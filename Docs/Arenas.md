@@ -1,0 +1,65 @@
+# Nightward arena field guide
+
+## A first route through each arena
+
+Watch the courtyard walls. Zombies approach the sills from outside and expose themselves as they climb. You can cast at them on approach or during the climb. Face a sill from inside and hold the trackpad click, left mouse button or Interact (Xbox X by default) for 3.5 seconds to weave a ward. Zombies have to claw it apart to get through. The summoning portal follows the dragon to its new lair. It opens when the room unlocks and cannot be sealed. [See a forest ward under attack](Survival-Ward.jpg).
+
+| Arena | Starting room | First complete circuit | Shards for that circuit |
+| --- | --- | --- | --- |
+| Vesper Abbey | The entrance court faces a straight cloister and the sanctum beyond it. | Enter the Cloister, pass a side tomb, then return through the West Crypt or East Chapel. The Bell Court offers space behind the starting area. | 200 |
+| Mount Pyre | Follow the ash trail up to Basalt Rise. | Open Sulfur Steps, enter the Caldera through the western gate and return to Basalt Rise through the southern gate. Entering the Caldera wakes Kilnspine. | 350 |
+| Cursed Elvin Forest | Five glades surround a central clearing. | Leave through Moonwell, travel south into Root Court, then return directly to the clearing. The full outer ring connects Root Court, Briar Hollow, Whispering Glade, Elder Shrine and Moonwell. | 150 |
+
+A gate opens when you own both areas beside it. Approach from either side to buy the adjoining area. The interaction prompt shows the name and shard price of the area you can buy from your side.
+
+| Shards | Vesper Abbey | Mount Pyre | Cursed Elvin Forest |
+| --- | --- | --- | --- |
+| 50 | West Crypt or East Chapel | Basalt Rise or Sulfur Steps | Briar Hollow or Moonwell |
+| 100 | Bell Court | Sunken Fissure or Obsidian Shelf | Root Court |
+| 150 | Cloister | Lava Crown | Whispering Glade |
+| 250 | Sanctum | Caldera | Elder Shrine |
+
+Walk over floating teal shards to collect them. A common zombie drops 0 or 1 and a brute drops 4 or 5, with equal odds. Each of the first three dragon defeats drops 10–12 shards. Big Mamma drops 50–60 and Big Daddy drops 75–90. Each monster drops one floating mana orb for every shard it drops. Walk over an orb to restore 1 mana. At full mana, you can still collect shards and leave the orbs for later. Each player has their own pickups, even when a companion lands the killing blow. Both types expire after three minutes.
+
+Each cleared wave pays another 125 shards directly. Each chest draw costs 400. It teaches a missing chest spell until you know all three and then adds 15% of base spell damage per draw for the run. Each area unlock is a one-time purchase. Opening all six areas of Mount Pyre costs 700 shards. The five areas in each other arena cost 600 shards. Using the altar, taking the relic and mounting or dismounting the centaur are free.
+
+The dragon starts behind the 250-shard seal. After each of its first two defeats, it returns the following wave in a different room, preferring a locked one.
+
+The chest stands near the starting formation. A cyan altar in Basalt Rise on Mount Pyre or the 150-shard room on the other maps restores the team to full health and grants each member a 100-point shield for up to two minutes. Claim the gold relic in the 250-shard room to add half the base damage to your spell power. Each reward can be claimed once per run.
+
+## Map events
+
+**Vesper Abbey.** Unlock both West Crypt and East Chapel to light their paired mirrors. Bell Court and Sanctum form a second pair. Walk or ride through the swirling glass to cross instantly.
+
+**Mount Pyre.** Five doors lead to the Caldera. After the third dragon defeat, Big Mamma erupts through the central vent. When she falls, the party flees through open gates as Big Daddy rises out of the mountain.
+
+**Cursed Elvin Forest.** Three wandering tree guardians strike nearby undead. On your first hit, a guardian raises a wall of stone and flowers. Stop attacking to stay on friendly terms. If you defeat all three, return to Briar Hollow. Vines protect the sapling for five minutes before the Cursed Ent tears free. Watch for reaching roots and dodge the slam. The boss drops 55 shards for each player.
+
+The Moonwell spring runs from a silver-tipped tree into a shallow pool on the eastern forest boundary. Its bank is low enough to cross on foot or from the saddle.
+
+<details>
+<summary>Where to find the friendly centaur in Endless survival</summary>
+
+The Rowan Guide waits in the **West Crypt** at Vesper Abbey (50 shards), the **Sulfur Steps** on Mount Pyre (50 shards after unlocking Basalt Rise), or **Briar Hollow** in the Cursed Elvin Forest (50 shards). Open the area and search behind cover. Approach the guide and use the displayed interaction key. Once mounted, move normally to canter and hold focus for a slower pace. Dismount in open space and the guide will wait there.
+
+</details>
+
+## How the rounds work
+
+The original Black Ops manual describes solo and cooperative survival. Black Ops II names Survival as the mode with progressively tougher waves. Treyarch's later round-based guide explains the distinction between the enemies in one group and the complete round. A lull in spawning can occur before the round is over. [Black Ops manual](https://cdn2.callofduty.com/assets/codbo/pdf/COD_360_OMAN_US_v2.pdf#page=3) · [Black Ops II manual](https://www.callofduty.com/content/dam/atvi/callofduty/blackops2/cod-bo2/manuals/Manual_PS3_EN.pdf#page=7) · [Round-based overview](https://www.callofduty.com/guides/blackops6/getting-started/call-of-duty-guides-black-ops-6-multiplayer-guide-cod-101-read-this-first)
+
+Nightward starts with 15 enemies and adds five per wave. Undead begin at a 1.0 m/s walk. The pace rises to 1.7 m/s on wave four, 2.65 on wave seven, 3.75 on wave ten and a capped 5.0 on wave thirteen. Brutes can appear from wave three and move 10% slower. Runners can appear from wave ten. The simulation keeps at most 44 enemies active and replenishes them as slots open. A nine-second break begins once the team finishes the full wave. Returning the team to full health gives players a reason to risk finishing the last group quickly.
+
+Treyarch's Terminus overview describes the tension between immediate survival, spending earned currency, and returning to a randomized reward station. The Liberty Falls guide explains how the station's location can influence a route choice at the very start. Nightward keeps its chest near the starting formation so the first reward is easy to find. A spellbook begins with three spells. Experience adds four, and each of the first three chest draws grants a different spell from the final three. Further draws increase power. [Treyarch design overview](https://www.callofduty.com/blog/2024/08/call-of-duty-black-ops-6-zombies-deep-dive-terminus-map-intel) · [Liberty Falls guide](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-liberty-falls)
+
+## Why the layouts differ
+
+Liberty Falls offers routes that reconnect. Terminus alternates narrow spaces with places to pause and regroup. The Tomb contrasts a broad shrine with a more intricate network of passages. Those examples suggested three distinct movement problems for Nightward. The Abbey rewards holding a long sightline. The foundry forces decisions at staggered corners. The grove lets the team switch directions between smaller pockets of cover. In the forest, a team can continue around the edge without re-entering the starting clearing. In the foundry, Sunken Fissure or Obsidian Shelf connects two longer circuits. [Liberty Falls](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-liberty-falls) · [Terminus](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-terminus) · [The Tomb](https://www.callofduty.com/guides/blackops6/zombies/call-of-duty-guides-black-ops-6-round-based-zombies-the-tomb)
+
+The playable area measures 46 × 46 meters. The team's starting formation, early enemies and chest share a clear central lane. The obstacles in `Web/layouts.json` define the same footprints for rendering and simulation. Epic's level-design guide recommends checking circulation, human scale and sightlines before building detailed scenery. Its camera documentation describes a retractable boom for managing obstructions. The camera reference supplied with the game informed the elevated, offset viewpoint. During a playtest, back up against a pillar while turning and check that the caster and incoming enemies stay visible. [Epic level blockout guide](https://dev.epicgames.com/documentation/unreal-engine/designer-01-project-setup-and-level-blockout-in-unreal-engine) · [Epic third-person camera guide](https://dev.epicgames.com/documentation/en-us/unreal-engine/setting-up-user-inputs-in-unreal-engine)
+
+## Verification
+
+- **Doors and loops.** A half-meter grid search checked all 77 sets of areas you can legally own across the three maps. There are 24 in the Abbey, 25 in the foundry and 28 in the forest. Every unobstructed cell in an owned area was reachable and sealed areas stayed inaccessible. The test allowed 0.41 meters of clearance around obstacles. After all areas opened, closing one doorway still left a route between its two sides for eight of the Abbey's nine doorways, all seven foundry doorways and all nine forest doorways. Bell Court has a single entrance.
+- **Enemy navigation.** The C++ simulation passed 1,155 checks of spawn placement and eligibility across all 77 cases. All 4,380 pursuits to team starting positions, the chest and unlocked landmarks reached their targets. With every area unlocked, an additional 8,775 routes from entry points to unobstructed three-meter grid targets passed. These tests used stationary targets and one pursuer at a time.
+- **Rendering.** The browser renderer groups static scenery into batches. A separate release performance test opens all five regions and places a 44-enemy horde in front of the player. Its frame times include the environment, characters, spells, shadows and post-processing. [Three.js instancing](https://threejs.org/docs/pages/InstancedMesh.html) · [Epic instancing guidance](https://dev.epicgames.com/documentation/unreal-engine/instanced-static-mesh-component-in-unreal-engine)

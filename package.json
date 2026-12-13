@@ -1,0 +1,24 @@
+{
+  "name": "nightward",
+  "private": true,
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "playwright": "1.65.2",
+    "three": "0.173.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/cinzel": "^5.3.1"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node build.mjs && node Tools/launch.mjs"
+  },
+  "optionalDependencies": {
+    "@oven/zig-darwin-arm64": "0.12.0-dev.1286",
+    "@oven/zig-darwin-x64": "0.12.0-dev.1286",
+    "@oven/zig-linux-x64": "0.12.0-dev.1286",
+    "@oven/zig-linux-arm64": "0.12.0-dev.1286",
+    "@oven/zig-win32-x64": "0.12.0-dev.1286"
+  }
+}

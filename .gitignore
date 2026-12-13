@@ -1,0 +1,12 @@
+node_modules/
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+.web-build/
+.vscode/
+*.xcworkspace/
+.DS_Store
+/Play Nightward.html
+.env
+.env.*

@@ -1,0 +1,73 @@
+.ctl-panel{width:min(78rem,100%);max-height:94vh;overflow:auto;margin:auto;padding:1.15rem 1.55rem .85rem;color:#e2e9e7;background:linear-gradient(135deg,#101f2af9,#0a151ef9 63%,#101a21fd);border-block:1px solid #a991648a;box-shadow:0 1rem 4rem #000a}
+.ctl-panel button{font:600 .96rem Barlow,sans-serif;letter-spacing:.015em;line-height:1.15;border-radius:3px}
+.ctl-panel button:hover,.ctl-panel button.focus,.ctl-panel button:focus-visible{border-color:#f6dba2;box-shadow:inset 0 0 0 1px #f6dba245;color:#fff4dc;background-color:#c49e5423}
+.ctl-head,.ctl-tools,.ctl-message{display:flex;align-items:center;justify-content:space-between;gap:.65rem}
+.ctl-head h2{font-size:2.02rem;margin:0}
+.ctl-panel .ctl-back{color:var(--gold);padding:.45rem .75rem}
+.ctl-presets{display:flex;gap:.35rem;border-bottom:1px solid #7a8e923f;padding:.65rem 0 .72rem}
+.ctl-presets button{border:1px solid #65788357;background:#09131d;padding:.45rem .86rem}
+.ctl-presets button[aria-pressed=true]{color:#ffe4b3;border-color:#b29866;background:#c69d5824}
+.ctl-layout{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,1fr);gap:1.25rem;align-items:stretch;padding:.8rem 0}
+.ctl-device{display:flex;flex-direction:column;justify-content:center;align-items:stretch;border:1px solid #68858e40;border-radius:6px;padding:.92rem;background:radial-gradient(ellipse at 50% 40%,#253947a3,transparent 73%),#09151d}
+.ctl-diagram{display:flex;align-items:center;justify-content:center;gap:.45rem;min-width:0;flex:1}
+.ctl-diagram svg{display:block;overflow:visible;min-width:0}
+.ctl-keyboard{width:100%;height:auto}
+.with-mouse .ctl-keyboard{width:84.5%}
+.ctl-mouse{width:14%}
+.ctl-pad{width:min(100%,35rem);max-height:15.5rem}
+.ctl-remap{align-self:center}
+.ctl-list{display:grid;grid-template-columns:1fr 1fr;gap:.65rem .76rem;align-items:start}
+.ctl-section h3{font:600 .88rem Barlow,sans-serif;color:var(--dev-ink);margin-bottom:.23rem}
+.ctl-bind{display:flex;width:100%;justify-content:space-between;align-items:center;gap:.16rem;text-align:left;padding:.19rem .24rem;min-height:1.47rem}
+.ctl-bind span{overflow-wrap:anywhere}
+.ctl-bind kbd,.ctl-fixed kbd{font:600 .79rem Barlow,sans-serif;white-space:nowrap;color:#cce1e6}
+.ctl-bind kbd{background:#0b151f;border:1px solid #62758078;border-radius:3px;padding:.08rem .29rem;color:var(--dev-ink)}
+.ctl-panel .ctl-bind.editing{border-color:var(--dev-ink);background:#89c6db18}
+.ctl-panel .motion{--dev-ink:#a6dca6;--key-bg:#2b4440}
+.ctl-panel .aim{--dev-ink:#99ddf3;--key-bg:#254550}
+.ctl-panel .magic{--dev-ink:#e3bcfc;--key-bg:#49384f}
+.ctl-panel .utility{--dev-ink:#f0c78b;--key-bg:#4d4130}
+.ctl-panel .fixed{--dev-ink:#a8b7c3;--key-bg:#24333e}
+.ctl-panel .unused{--dev-ink:#8a99a3;--key-bg:#19262f}
+.ctl-key text{font:600 11px Barlow,sans-serif;fill:var(--dev-ink);pointer-events:none}
+.ctl-key text.small{font-size:9px}
+.ctl-key text.tiny{font-size:7.2px}
+.ctl-key .face{fill:var(--key-bg);stroke:var(--dev-ink);stroke-width:.85}
+.ctl-key.unused .face,.ctl-key.fixed .face{stroke:#516371}
+.ctl-key .keyline{stroke:var(--dev-ink);opacity:.65;stroke-width:1.1}
+.ctl-key.unused .keyline,.ctl-key.fixed .keyline{opacity:.12}
+.ctl-key.chosen .face{stroke:#fff1c6;stroke-width:2.1;fill:#625435}
+.keyboard-bed,.mouse-body,.stick-well,.pad-logo{fill:#18242d;stroke:#667a85;stroke-width:1.1}
+.cable,.shell-seam,.grip,.grooves,.pad-seal,.thumb-rim{fill:none;stroke:#879496;stroke-width:1.4}
+.grip,.grooves,.thumb-rim{opacity:.55}
+.pad-shell{stroke:#82919a;stroke-width:1.3}
+.pad-seal{stroke:#cdd9ce;stroke-width:1.9}
+.dpad-disc{fill:#404f52;stroke:#6a7a7e;stroke-width:1.2}
+.ctl-key .pad-A{fill:#a3ef95}.ctl-key .pad-B{fill:#f89385}.ctl-key .pad-X{fill:#a7d8ff}.ctl-key .pad-Y{fill:#ffda81}
+.ctl-colors,.ctl-fixed{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem .9rem}
+.ctl-colors{margin-top:.65rem}
+.ctl-colors span,.ctl-fixed span{display:inline-flex;align-items:center;gap:.32rem;font-size:.86rem;line-height:1.22;color:#c6d3da}
+.ctl-colors span:before{content:'';width:.52rem;height:.52rem;border-radius:2px;background:var(--dev-ink)}
+.ctl-fixed{border-top:1px solid #60728042;padding-top:.64rem;margin-top:.64rem}
+.ctl-fixed span{font-size:.81rem;color:#aabac4}
+.ctl-fixed kbd{border:1px solid #687c855e;border-radius:3px;padding:.07rem .23rem}
+.ctl-message{border-block:1px solid #65788055;padding:.48rem .65rem;color:#cbd8df;min-height:2.8rem;font-size:.96rem}
+.ctl-message strong{font-weight:400}
+.ctl-message span{color:#f4d79f;padding-left:.3rem}
+.ctl-message.waiting{background:#9fc8dc14;min-height:3.25rem}
+.ctl-message.waiting strong{font-weight:600;color:#f7e4ba}
+.ctl-tools{padding-top:.46rem}
+.ctl-tools>div{display:flex;gap:.32rem}
+.ctl-tools button,.ctl-message button{padding:.4rem .64rem;color:#d9ccaf}
+@media(max-width:960px){.ctl-layout{gap:.65rem;grid-template-columns:minmax(0,1.3fr) minmax(17rem,1fr)}.ctl-panel{padding:.9rem}.ctl-device{padding:.55rem}.ctl-list{gap:.45rem}}
+@media(max-width:700px){.ctl-layout{grid-template-columns:1fr}.ctl-panel{max-height:90vh}.ctl-diagram{max-height:12.5rem}.ctl-keyboard,.ctl-pad{max-height:12.5rem}.ctl-colors{margin-top:.3rem}.ctl-presets{flex-wrap:wrap}.ctl-layout{padding:.5rem 0}.ctl-tools{flex-wrap:wrap}}
+@media(max-height:600px) and (min-width:701px){.ctl-panel{padding:.6rem 1rem}.ctl-head h2{font-size:1.6rem}.ctl-layout{padding:.45rem 0}.ctl-presets{padding:.3rem 0}.ctl-bind{min-height:1.28rem;padding:.1rem .22rem}.ctl-fixed{padding-top:.4rem;margin-top:.4rem}.ctl-message{min-height:2rem}}
+
+.ctl-key[data-mark],.ctl-panel:has(.ctl-message.waiting) .ctl-key{cursor:pointer}.ctl-key[data-mark]:hover .face,.ctl-panel:has(.ctl-message.waiting) .ctl-key:hover .face{stroke:#fff1c6;stroke-width:1.7}
+
+.ctl-pad{max-height:16.75rem}
+.ctl-callout text{font:600 11px Barlow,sans-serif;fill:var(--dev-ink)}
+.ctl-callout path{stroke:var(--dev-ink);opacity:.7;stroke-width:1}
+.ctl-pad .stick-caption{font:600 10px Barlow,sans-serif;fill:#eef5ed;paint-order:stroke;stroke:#293a41;stroke-width:2px}
+.pad-symbol{fill:none;stroke:var(--dev-ink);stroke-width:1.15}
+.ctl-key.chosen .face{stroke-dasharray:4 1.5}

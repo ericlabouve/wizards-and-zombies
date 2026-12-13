@@ -1,0 +1,57 @@
+import {Vector3,MathUtils} from 'three'
+import {sound} from './audio.js'
+const {smoothstep}=MathUtils
+const eye=new Vector3(),aim=new Vector3()
+const quake=(t,k)=>k*(Math.sin(t*47)+Math.cos(t*71)*.63)
+
+// One uninterrupted shared view, even if two players normally play split-screen.
+export function realmScenes(){
+  let phase=0,last=0,warn=0,roots=0
+  return (map,d,camera,notify)=>{
+    const volcano=map===1&&(d[1850]===11||d[1850]===12)
+    if(map===2){
+      const age=d[3101],stage=d[3100]
+      if(d[3106]&&warn!==d[3106]){
+        sound('gate')
+        notify(['TRUTHS','PEACE','TEAM UP?'][d[3106]-1],'Cease fire to keep the guardian friendly',3.3)
+      }
+      warn=d[3106]
+      if(d[3182]>roots)sound('rootSnap')
+      roots=d[3182]
+      if(stage!==phase){
+        if(stage===1)sound('gate')
+        if(stage===2)sound('quake')
+        if(stage===3)notify('The Cursed Ent','Dodge the roots and stay clear of its reach',3)
+        if(stage===4){sound('dragonSlain',2);notify('The grove is still','Cursed Ent defeated  ·  55 shards',4)}
+        phase=stage;last=0
+      }
+      if(stage===2){
+        if(last<2.2&&age>=2.2)sound('rootSnap')
+        if(last<3.5&&age>=3.5)sound('fatherWake',2)
+      }
+      last=age
+      if(!d[3105])return
+      if(stage===1){
+        const t=smoothstep(age,0,2.4)
+        eye.set(-12.4-t,1.05+.4*t,6.4-.5*t)
+        aim.set(-16,.28+.46*t,4)
+      }else{
+        const t=smoothstep(age,0,4.7),shock=Math.sin(Math.PI*smoothstep(age,2.1,5))
+        eye.set(-12+3*t,1.7+2*t+quake(age,.085*shock),9+4.7*t)
+        aim.set(-16,2.4+3.05*t,4)
+      }
+    }else if(volcano){
+      const erupt=d[1850]===12,daddy=d[1990]===(erupt?5:4)
+      const p=d[1857],t=erupt?2.15+p*3.6:p*2.15
+      const pull=smoothstep(t,0,2.15),burst=smoothstep(t,2.43,3.83),land=smoothstep(t,3.86,5.73)
+      const strength=.025+.08*pull+.21*Math.sin(Math.PI*smoothstep(t,2.46,3.43))+.09*land
+      const arc=t*.225-.7,r=(daddy?17:14)-6*pull+(daddy?17:12)*burst-3*land
+      eye.set(Math.sin(arc)*r+quake(t,strength),6+(daddy?10:6)*(1-pull)+2.3+(daddy?burst:smoothstep(t,2.32,2.96))*5.4+quake(t+.4,strength),-2+Math.cos(arc)*r)
+      aim.set(0,6.4+(daddy?12.5:8.6)*burst-(daddy?7:5)*land,-2)
+    }else return
+    camera.fov=map===2&&phase===2?59:53
+    camera.position.copy(eye);camera.lookAt(aim)
+    camera.updateProjectionMatrix();camera.updateMatrixWorld()
+    return true
+  }
+}

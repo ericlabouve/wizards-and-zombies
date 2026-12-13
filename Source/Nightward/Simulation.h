@@ -1,0 +1,1036 @@
+#pragma once
+#if defined(_MSC_VER)
+#include <cmath>
+#endif
+
+// Engine-independent world in metres. Both renderers drive the same simulation.
+namespace Night {
+constexpr int MaxDead = 44;
+constexpr int MaxEvents = 128;
+constexpr int SentryCapacity=100;
+constexpr float SentryInterval=.2f, SentryFlight=.15f, SentryDelay=.8f;
+// Keep every level reachable with the signed 32-bit XP stored in wizard profiles.
+constexpr int MaxWizardXP=2147483647;
+constexpr double FirstLevelCost=200, LevelCostGrowth=1.25;
+constexpr int levelForXP(int total){
+    int level=1;
+    for(double cost=FirstLevelCost;total>=int(cost+.5);cost*=LevelCostGrowth){
+        total-=int(cost+.5);
+        ++level;
+    }
+    return level;
+}
+constexpr int MaxCharacterLevel=levelForXP(MaxWizardXP);
+constexpr int LastSpellLevel=8;
+// Round each level's exact geometric cost only when awarding whole XP.
+constexpr int xpToNextLevel(int level){
+    if(level<1||level>=MaxCharacterLevel)return 0;
+    double exact=FirstLevelCost;
+    for(int i=1;i<level;i++)exact*=LevelCostGrowth;
+    return int(exact+.5);
+}
+constexpr int totalXPForLevel(int level){
+    int total=0;
+    for(int i=1;i<level&&i<MaxCharacterLevel;i++)total+=xpToNextLevel(i);
+    return total;
+}
+constexpr float capacityAtLevel(int level){
+    float capacity=100;
+    for(int i=3;i<=level&&i<=MaxCharacterLevel;i+=2)capacity*=1.1f;
+    return capacity;
+}
+// Each odd level after the first adds half of the original primary hit.
+constexpr float primaryAttackAtLevel(int level){return 1.f+.5f*((level-1)/2);}
+constexpr int spellManaCost(int slot){return slot==0?3:slot<3?10:slot<7?15:22;}
+enum Kind { bolt, burst, chain, cone, drain, pierce, nova, freeze, ward, heal,
+            storm, repel, sentry, haste, vortex, meteor, curse, sanctuary };
+enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot };
+inline float squareRoot(float value){
+#if defined(_MSC_VER)
+    return std::sqrt(value);
+#else
+    return __builtin_sqrtf(value);
+#endif
+}
+struct V {
+    float x, z;
+    V operator+(V b) const { return {x+b.x,z+b.z}; }
+    V operator-(V b) const { return {x-b.x,z-b.z}; }
+    V operator*(float s) const { return {x*s,z*s}; }
+    float dot(V b) const { return x*b.x+z*b.z; }
+    float length() const { return squareRoot(dot(*this)); }
+    V unit() const { float d=length(); return d<0.0001f ? V{0,0} : *this*(1/d); }
+};
+struct AimRay { V offset,dir; float height,slope; };
+struct Spell { const char* name; const char* description; Kind kind; float power,radius,cooldown,duration; const char* category; };
+struct Hero { const char* name; const char* title; unsigned color; Spell spells[10]; };
+struct Block { float x,z,w,d,h; };
+struct Opening { float x,z,w; bool vertical; int from; };
+struct Gate { const char* name; int cost,count; Opening holes[7]; };
+struct Arena { const char* name; V chest; int count; Block walls[64]; int gates; V spawns[20]; Gate seals[6]; V altar,relic; Block regions[6]; int roomCount; };
+#include "WorldData.inl"
+#include "AdventureData.inl"
+#include "MeadowData.inl"
+constexpr int maxCorners(){
+    int count=meadowArena.count*4;
+    for(const auto& level:arenas)if(level.count*4>count)count=level.count*4;
+    return count+4*24;
+}
+inline float low(float a,float b){return a<b?a:b;}
+inline float high(float a,float b){return a>b?a:b;}
+inline float absVal(float a){return a<0?-a:a;}
+inline float clamp(float a,float l,float h){return low(h,high(a,l));}
+inline float decay(float t,float dt){return high(0,t-dt);}
+
+struct HordeMind {
+    V flank,drift,seen;
+    float flankWidth,gait,notice,check,grudge,search;
+    int victim,favourite;
+    bool idle;
+    V shove;
+    float shoveLeft,stampedeAfter;
+};
+struct Actor {
+    HordeMind mind;
+    V p, dir;
+    float hp, maxHp, speed, attack, stun, hex, amp, shield, shieldTime, boost, boostTime;
+    float hurt, moving, casting, returnTime;
+    int type,entrySlot,entryPhase;
+    float entryT,entryLift,entryLane;
+};
+struct Area { V p; float life,tick; int slot, owner; V impact; float flight; int pods=0; };
+struct Event { int type, who; V a,b; float size; int slot; };
+// Casting, movement and progression belong to the controller that owns a wizard.
+struct PlayerState {
+    int gestureSlot;
+    float windup, windupTotal, recovery, recoveryTotal;
+    int castStage()const{return windup>0?1:recovery>0?2:0;}
+    float castPhase()const{
+        if(windup>0)return clamp(1-windup/windupTotal,0,1);
+        if(recovery>0)return clamp(1-recovery/recoveryTotal,0,1);
+        return 0;
+    }
+    int mana, xp, learned, target;
+    float invulnerable, cooldown[10], lock, buyDelay, powerScale;
+    int characterLevel,levelXP,nextLevelXP;
+    float castMana,maxMana;
+    float handsReady, alertHandsFor;
+    float jumpHeight, jumpVelocity;
+    bool jumpHeld,autoLocked;
+    int wardTarget;
+    float wardWork;
+};
+struct Simulation : PlayerState {
+    Actor party[4], dead[MaxDead];
+    Area zones[12];
+    Event events[MaxEvents];
+    PlayerState second;
+    struct PlayerInput {V move, facing;float pitch;int slot,flags;} queuedSecond;
+    int localPlayers, eventCount, map, wave, pending, living, kills, opened, blessings, mountOwner;
+    bool fillParty, sharedCamera, training, raisedTerrain;
+    float pause, spawn, age;
+    PlayerState& player(int id){return id==1?second:static_cast<PlayerState&>(*this);}
+    const PlayerState& player(int id)const{return id==1?second:static_cast<const PlayerState&>(*this);}
+    unsigned seed;
+    bool over;
+    Arena activeMap;
+#include "ShardLoot.inl"
+#include "DragonEncounter.inl"
+#include "Adventure.inl"
+#include "SurvivalEntrances.inl"
+#include "AbbeyMirrors.inl"
+#include "ForestGuardians.inl"
+    int partySize()const{return !adventure&&fillParty?4:localPlayers;}
+    const Arena& arena()const{return activeMap;}
+    struct CentaurSite { V home, direction; int region; };
+    static constexpr CentaurSite CentaurSites[]={
+        {{-16,15},{.6f,-.8f},2},        // Behind the West Crypt sarcophagi
+        {{-29,32},{.6f,-.8f},2},       // Sulfur Steps
+        {{-20.2f,7.0f},{.8f,-.6f},2}   // Beyond the ash trunk in Briar Hollow
+    };
+    struct { V parked,dir; bool riding,discovered; } centaur;
+    AimRay riderSight;
+    static constexpr float MountedRadius=.64f, RiderLift=.66f;
+    bool centaurVisible()const{return !adventure && (opened&(1<<CentaurSites[map].region));}
+    V centaurPosition()const{return centaur.riding?party[mountOwner].p:centaur.parked;}
+    bool mounted(int id)const{return centaur.riding&&mountOwner==id;}
+    float riderLift(int id=0)const{return mounted(id)?RiderLift:0;}
+    bool dismountSpot(V& landing,int id=0)const{
+        const V p=party[id].p,f=centaur.dir,r={-f.z,f.x};
+        const V exits[]={r*-1,r,f*-1,f,(f-r)*.7071f,(f+r)*.7071f,
+                         (r-f)*.7071f,(r+f)*-.7071f};
+        for(V dir:exits){
+            const V next=p+dir*1.18f;
+            if(inBounds(next)&&accessible(next)&&clear(p,next,.42f)){
+                landing=next;return true;
+            }
+        }
+        return false;
+    }
+    void switchRide(int id=0){
+        auto& lead=party[id];
+        if(mounted(id)){
+            V landing;
+            if(!dismountSpot(landing,id))return;
+            centaur.parked=lead.p;
+            lead.p=landing;
+            centaur.riding=false;
+        }else{
+            mountOwner=id;lead.p=centaur.parked;
+            centaur.riding=centaur.discovered=true;
+        }
+        player(id).buyDelay=.45f;
+        emit(CentaurRide,id,lead.p,centaurPosition(),1,centaur.riding?1:0);
+    }
+    // Test the path the hooves actually covered, independent of wand aim.
+    // One hit per pass, even when a wall pins the victim against the rider.
+    static constexpr float ShoveTime=.28f;
+    void stampede(int who,V origin,float distance,float dt){
+        if(dt<=0||distance<4.f*dt||hordeFrozen())return;
+        const V forward=centaur.dir,right={-forward.z,forward.x};
+        const float strength=low(1.f,distance/(dt*9.f));
+        for(auto& e:dead){
+            if(e.hp<=0||e.entrySlot||e.type>2)continue;
+            auto& m=e.mind;
+            const V offset=e.p-origin;
+            if(m.stampedeAfter>0){
+                if(age<m.stampedeAfter||offset.dot(offset)<4.f)continue;
+                m.stampedeAfter=0;
+            }
+            const float along=offset.dot(forward);
+            if(along<0)continue;
+            const V nearest=origin+forward*low(along,distance);
+            const V gap=e.p-nearest;
+            const float reach=MountedRadius+(e.type==2?.88f:.52f);
+            if(gap.dot(gap)>reach*reach||!clear(nearest,e.p))continue;
+            damage(e,48.f*strength,true,who);
+            if(e.hp<=0)continue;
+            const float side=offset.dot(right);
+            // Split the crowd to either side. Brutes absorb more momentum.
+            const V away=(forward+right*(side<0?-1.15f:1.15f)).unit();
+            m.shove=away*((e.type==2?1.65f:2.9f)*strength);
+            m.shoveLeft=ShoveTime;
+            m.stampedeAfter=age+.85f;
+            e.casting=0;
+            e.attack=high(e.attack,ShoveTime+.25f);
+        }
+    }
+    bool accessible(V p)const{
+        for(int i=0;i<arena().roomCount;i++){
+            const auto& region=arena().regions[i];
+            if(absVal(p.x-region.x)<=region.w*0.5f+0.0001f&&absVal(p.z-region.z)<=region.d*0.5f+0.0001f)
+                return (opened&(1<<i))!=0;
+        }
+        return true;
+    }
+    int destination(int row,int hole)const{
+        if(!(opened&(1<<row)))return row;
+        int from=arena().seals[row].holes[hole].from;
+        return from>=0&&!(opened&(1<<from))?from:-1;
+    }
+    bool sealed(int row,int hole)const{return destination(row,hole)>=0;}
+    void rebuildMap(){
+        activeMap=meadowActive?meadowArena:arenas[map];
+        for(int i=0;i<arena().roomCount;i++){
+            const auto& gate=activeMap.seals[i];
+            for(int j=0;j<gate.count;j++)if(sealed(i,j)){
+                auto opening=gate.holes[j];
+                activeMap.walls[activeMap.count++]=opening.vertical
+                    ? Block{opening.x,opening.z,0.8f,opening.w,3.2f}
+                    : Block{opening.x,opening.z,opening.w,0.8f,3.2f};
+            }
+        }
+        addGalleryColliders();
+        buildRoutes();
+    }
+    // 0 chest, 1..5 sealed passages, 6 altar, 7 relic, 8 story conversation, 9 mount, 10 dismount, 11 dungeon, 12 revive, 13 sixth gate.
+    int nearby(int who=0)const{
+        V p=party[who].p;
+        if(localPlayers==2&&party[1-who].hp<=0&&(p-party[1-who].p).length()<2.8f&&clear(p,party[1-who].p))return 12;
+        if(meadowActive&&meadowStage==3&&(p-meadowEntrance).length()<2.9f&&clear(p,meadowEntrance,.15f))return 11;
+        if((p-arena().chest).length()<2.65f)return 0;
+        for(int i=0;i<arena().roomCount;i++){
+            auto& gate=arena().seals[i];
+            for(int j=0;j<gate.count;j++){
+                int region=destination(i,j);
+                if(region<0)continue;
+                int from=gate.holes[j].from;
+                if(from>=0&&!(opened&(1<<i))&&!(opened&(1<<from)))continue;
+                const auto& gap=gate.holes[j];
+                float across=gap.vertical?p.z-gap.z:p.x-gap.x;
+                float distance=gap.vertical?p.x-gap.x:p.z-gap.z;
+                if(absVal(across)<gap.w*0.5f+0.22f&&absVal(distance)<3.1f)return region<5?region+1:13;
+            }
+        }
+        if(adventure&&dragon.state==1&&chapter==5&&!encounterLeft()&&!awaitingRoom&&(p-dragon.p).length()<5.1f&&clear(p,dragon.p))return 8;
+        if(accessible(arena().altar)&&!(blessings&1)&&(p-arena().altar).length()<2.9f)return 6;
+        if(accessible(arena().relic)&&!(blessings&2)&&(p-arena().relic).length()<2.9f)return 7;
+        if(player(who).jumpHeight>0)return -1;
+        if(mounted(who)){V landing;return dismountSpot(landing,who)?10:-1;}
+        if(!centaur.riding&&centaurVisible() && (p-centaur.parked).dot(p-centaur.parked)<2.4f*2.4f &&
+           clear(p,centaur.parked,.35f))return 9;
+        return -1;
+    }
+    void reviveHuman(int who,bool roundClear){
+        auto& ally=party[who];
+        // The survivor may have crossed the entire arena while the partner
+        // was down. Regroup on wave clear without moving the survivor.
+        if(roundClear && sharedCamera && localPlayers==2 && (ally.p-party[1-who].p).length()>6.f){
+            auto anchor=party[1-who].p;
+            const float radius=mounted(who)?MountedRadius:.41f;
+            ally.p=travel(anchor,{1.35f,0},radius);
+            if((ally.p-anchor).length()<.9f)ally.p=travel(anchor,{-1.35f,0},radius);
+        }
+        ally.hp=roundClear?ally.maxHp:ally.maxHp*.65f;
+        ally.hurt=ally.returnTime=0;
+        player(who).invulnerable=1.4f;
+        emit(Rescue,who,ally.p,{},1,roundClear?1:0);
+    }
+    void revivePartnerOnClear(){
+        if(localPlayers!=2||over)return;
+        for(int i=0;i<2;i++)if(party[i].hp<=0&&party[1-i].hp>0)reviveHuman(i,true);
+    }
+    void interact(int who=0){
+        auto& ps=player(who);
+        if(ps.buyDelay>0)return;
+        int id=nearby(who);
+        if(id==12){
+            reviveHuman(1-who,false);ps.buyDelay=.5f;return;
+        }
+        if(id<0)return;
+        if(meadowActive){interactMeadow(id,who);return;}
+        if(id==0){draw(who);return;}
+        if(id==9||id==10){switchRide(who);return;}
+        if(id==8){dialogue=1;ps.windup=ps.recovery=0;ps.jumpHeight=ps.jumpVelocity=0;ps.target=-1;ps.buyDelay=.5f;return;}
+        if(id<=5||id==13){
+            if(id==13)id=6; // Sixth gate, separate from altar and revival actions.
+            if(adventure&&(encounterLeft()||id!=chapter+1||awaitingRoom))return;
+            int cost=arena().seals[id-1].cost;
+            if(ps.mana<cost)return;
+            ps.mana-=cost; opened|=1<<(id-1); rebuildMap();
+            if(adventure)enterChapter(id);else emit(Opened,who,party[who].p,{},1,id);
+        }else{
+            blessings|=1<<(id-6);
+            if(id==6){for(int i=0;i<partySize();i++){
+                auto& a=party[i];
+                if(i>=localPlayers||a.hp>0)a.hp=a.maxHp;
+                a.shield=100;a.shieldTime=120;
+            }}
+            else for(int i=0;i<localPlayers;i++)player(i).powerScale+=.5f;
+            emit(Offering,who,party[who].p,{},1,id);
+        }
+        ps.buyDelay=0.5f;
+    }
+    const Spell& spell(int slot,int who=0)const{return roster[party[who].type].spells[slot];}
+    unsigned roll(unsigned n){
+        seed=seed*1664525u+1013904223u;
+        return (seed>>8)%n;
+    }
+    void emit(int type,int who,V a,V b,float size=1,int slot=0){
+        if(eventCount<MaxEvents)events[eventCount++]={type,who,a,b,size,slot};
+    }
+    bool clear(V a,V b,float margin=0.06f,int ignoreBlock=-1)const{
+        V half=(b-a)*0.5f, center=a+half;
+        for(int i=0;i<arena().count;i++){
+            if(i==ignoreBlock)continue;
+            auto& w=arena().walls[i];
+            V off=center-V{w.x,w.z};
+            float x=w.w*0.5f+margin, z=w.d*0.5f+margin;
+            if(absVal(off.x)>x+absVal(half.x)||absVal(off.z)>z+absVal(half.z))continue;
+            if(absVal(off.x*half.z-off.z*half.x)<=x*absVal(half.z)+z*absVal(half.x))return false;
+        }
+        return true;
+    }
+    V slide(V p,V delta,float r=0.41f)const{
+        V next=p+delta;
+        next.x=clamp(next.x,-mapLimit(),mapLimit());
+        next.z=clamp(next.z,-mapLimit(),mapLimit());
+        for(int i=0;i<arena().count;i++){
+            auto& w=arena().walls[i];
+            float x=w.w*0.5f+r,z=w.d*0.5f+r;
+            if(absVal(next.x-w.x)>=x||absVal(next.z-w.z)>=z)continue;
+            if(absVal(p.x-w.x)>=x-.00001f)next.x=w.x+(p.x<w.x?-x:x);
+            else next.z=w.z+(p.z<w.z?-z:z);
+        }
+        return next;
+    }
+    V travel(V p,V step,float radius=.41f)const{
+        for(int i=0;i<16;i++)p=slide(p,step*(1.f/16),radius);
+        return p;
+    }
+    // Cache distances between obstacle corners when a gate opens,
+    // then connect each moving actor and goal to their visible corners.
+    static constexpr int CornerCapacity=maxCorners();
+    V corners[CornerCapacity];
+    float paths[CornerCapacity][CornerCapacity];
+    float mapLimit()const{return map==1?36.f:23.f;}
+    bool inBounds(V p)const{return absVal(p.x)<=mapLimit()&&absVal(p.z)<=mapLimit();}
+    struct GoalRoutes{
+        V goal;
+        bool valid;
+        float remaining[CornerCapacity],cost[CornerCapacity];
+    };
+    GoalRoutes partyRoutes[4],escapeRoutes;
+    void buildRoutes(){
+        escapeRoutes.valid=false;
+        for(auto& route:partyRoutes)route.valid=false;
+        const int count=arena().count*4;
+        constexpr float unreachable=1e6f;
+        bool usable[CornerCapacity];
+        for(int i=0;i<count;i++){
+            const auto& w=arena().walls[i/4];
+            V point={w.x+(i&1?1:-1)*(w.w*0.5f+0.68f),w.z+(i&2?1:-1)*(w.d*0.5f+0.68f)};
+            corners[i]=point;
+            // A corner inside a neighbouring wall cannot be an endpoint of a clear segment.
+            usable[i]=inBounds(point)&&clear(point,point,.44f);
+            paths[i][i]=0;
+            for(int j=0;j<i;j++){
+                paths[i][j]=paths[j][i]=usable[i]&&usable[j]&&clear(point,corners[j],.44f)
+                    ? (point-corners[j]).length() : unreachable;
+            }
+        }
+        for(int k=0;k<count;k++)if(usable[k]){
+            const float* through=paths[k];
+            for(int i=0;i<count;i++){
+                float* row=paths[i];
+                const float toPivot=row[k];
+                if(i==k||toPivot>=unreachable)continue;
+                for(int j=0;j<count;j++)row[j]=low(row[j],toPivot+through[j]);
+            }
+        }
+    }
+    V pursue(V a,V goal,GoalRoutes* shared=nullptr)const{
+        if(clear(a,goal,0.405f))return (goal-a).unit();
+        const int count=arena().count*4;
+        GoalRoutes local;
+        GoalRoutes& routeCache=shared?*shared:local;
+        if(!shared||!routeCache.valid||routeCache.goal.x!=goal.x||routeCache.goal.z!=goal.z){
+            routeCache.valid=true;routeCache.goal=goal;
+            for(int j=0;j<count;j++){
+                routeCache.remaining[j]=clear(corners[j],goal,.405f)?(corners[j]-goal).length():1e6f;
+                routeCache.cost[j]=-1;
+            }
+        }
+        float best=1e6f;
+        V route=goal;
+        for(int i=0;i<count;i++){
+            const float d=(corners[i]-a).length();
+            if(!inBounds(corners[i])||d<0.2f||d+(corners[i]-goal).length()>=best||!clear(a,corners[i],0.405f))continue;
+            float& via=routeCache.cost[i];
+            if(via<0){
+                via=routeCache.remaining[i];
+                if(via>=1e6f)for(int j=0;j<count;j++)via=low(via,paths[i][j]+routeCache.remaining[j]);
+            }
+            if(d+via<best){best=d+via;route=corners[i];}
+        }
+        return (route-a).unit();
+    }
+    static float hordePace(int round,int type){
+        constexpr float paces[]={1.0f,1.7f,2.65f,3.75f,5.0f};
+        const int step=round<=1?0:round>=13?4:(round-1)/3;
+        return paces[step]*(type==2?.90f:1.f);
+    }
+    Actor* addDead(V p,int type){
+        for(auto& e:dead)if(e.hp<=0){
+            e={}; e.p=p; e.type=type; e.dir={0,1};
+            e.maxHp=e.hp=(65+10*wave+1.15f*wave*wave)*(type==2?3.8f:type==1?0.74f:1);
+            e.speed=hordePace(wave,type);
+            if(type==3){e.speed=3.15f;e.hp=e.maxHp=63+chapter*5;}
+            if(type==4){e.speed=1.05f;e.hp=e.maxHp=190+chapter*14;}
+            awaken(e);e.speed*=e.mind.gait;
+            e.attack=.25f+roll(70)*.01f;living++;return &e;
+        }
+        return nullptr;
+    }
+    void nextWave(){
+        // The dragon can still down a player during the intermission.
+        revivePartnerOnClear();
+        wave++; pending=10+wave*5; spawn=0.5f;
+        emit(Round,0,party[0].p,{},float(wave));
+        if(dragon.state==10&&wave>=dragon.returnWave)relocateDragon();
+        if(wave==1){
+            for(int i=0;i<6;i++){
+                if(spawnAtEntry(i%2,0,i/2,.08f+.18f*(i/2)))--pending;
+            }
+        }
+    }
+    void start(int hero,int level,unsigned randomSeed){
+        *this={}; localPlayers=1;fillParty=true;handsReady=1; alertHandsFor=1.15f; seed=randomSeed; lootSeed=randomSeed^0xc53e394du; map=level; learned=7; powerScale=1;target=-1;
+        adventure=level==3;meadowActive=adventure;
+        rebuildMap();
+        if(adventure){dragon.p=dragon.lair=adventureBoss;dragon.maxHp=dragon.hp=920;dragon.range=14;dragon.dir={0,-1};}
+        else{
+            resetDragon();
+            centaur.parked=CentaurSites[map].home;
+            centaur.dir=CentaurSites[map].direction;
+        }
+        V place[]={{0,9},{-2.7f,8},{2.7f,8},{0,11.6f}};
+        if(meadowActive)place[0]=meadowStart;
+        if(map==1)for(auto& p:place)p.z+=23;
+        for(int i=0;i<partySize();i++){
+            Actor& a=party[i]; a.type=(hero+i)%4; a.hp=a.maxHp=100;
+            a.p=place[i]; a.dir={0,-1}; a.attack=1.4f+i*0.3f;
+        }
+        if(map==2)resetForest();
+        restoreProgress(0,0);
+        if(adventure)beginMeadowStage(0);else nextWave();
+    }
+    void configureParty(int humans,bool fill,int hero2,bool shared){
+        localPlayers=humans==2?2:1;fillParty=fill;sharedCamera=shared;
+        int used=1<<party[0].type;
+        if(localPlayers==2){
+            const int requested=(hero2>=0&&hero2<4)?hero2:(party[0].type+1)%4;
+            auto& a=party[1];a={};a.type=requested;a.p=travel(party[0].p,{-1.5f,0});
+            a.dir=party[0].dir;a.boost=1;used|=1<<requested;
+            second={};second.powerScale=1;second.target=-1;second.handsReady=1;
+            restoreProgress(0,0,1);queuedSecond={{},a.dir,0,-1,0};
+        }
+        for(int i=localPlayers;i<4;i++){
+            if(i>=partySize()){party[i]={};continue;}
+            if(used&(1<<party[i].type))for(int h=0;h<4;h++)if(!(used&(1<<h))){party[i].type=h;break;}
+            used|=1<<party[i].type;
+        }
+    }
+    // Queue input only. Both humans advance on the single world tick.
+    void secondInput(float,float mx,float mz,float dx,float dz,float pitch,int slot,int flags){
+        queuedSecond={{mx,mz},{dx,dz},pitch,slot,flags};
+    }
+    void restoreSecondProgress(int totalXP,int chestBits){if(localPlayers==2)restoreProgress(totalXP,chestBits,1);}
+    // Only Adventure keeps both players together for scripted encounters.
+    static constexpr float AdventurePartyRange=18.f;
+    bool adventureTether() const {
+        return adventure&&sharedCamera&&localPlayers==2&&party[0].hp>0&&party[1].hp>0;
+    }
+    void setSharedCamera(bool shared){
+        sharedCamera=shared;
+        if(adventureTether()&&(party[0].p-party[1].p).length()>AdventurePartyRange){
+            party[1].p=travel(party[0].p,{1.35f,0},mounted(1)?MountedRadius:.41f);
+        }
+    }
+    int closestHuman(V pos)const{
+        if(localPlayers<2||party[1].hp<=0)return 0;
+        return party[0].hp<=0||(party[1].p-pos).length()<(party[0].p-pos).length()?1:0;
+    }
+    // Called after start when the selected wizard has an existing profile.
+    // The four level spells are derived from XP; chest discoveries are independent.
+    void restoreProgress(int lifetimeXP,int chestBits,int who=0){
+        auto& ps=player(who);
+        ps.xp=lifetimeXP<0?0:lifetimeXP;
+        ps.characterLevel=levelForXP(ps.xp);
+        ps.nextLevelXP=xpToNextLevel(ps.characterLevel);
+        ps.levelXP=ps.nextLevelXP?ps.xp-totalXPForLevel(ps.characterLevel):0;
+        const int spellLevel=ps.characterLevel<LastSpellLevel?ps.characterLevel:LastSpellLevel;
+        ps.learned=((1<<(3+spellLevel/2))-1)|(chestBits<0?0:chestBits&896);
+        ps.maxMana=ps.castMana=party[who].maxHp=party[who].hp=capacityAtLevel(ps.characterLevel);
+    }
+    void grantXP(int amount){for(int who=0;who<localPlayers;who++)grantPlayerXP(amount,who);}
+    void grantPlayerXP(int amount,int who){
+        auto& ps=player(who);
+        if(amount<=0)return;
+        const int gained=amount>MaxWizardXP-ps.xp?MaxWizardXP-ps.xp:amount;
+        ps.xp+=gained;
+        ps.levelXP+=gained;
+        while(ps.nextLevelXP && ps.levelXP>=ps.nextLevelXP){
+            ps.levelXP-=ps.nextLevelXP;
+            ps.nextLevelXP=xpToNextLevel(++ps.characterLevel);
+            // Shared XP still advances a downed wizard's stats, but cannot revive them.
+            ps.maxMana=ps.castMana=party[who].maxHp=capacityAtLevel(ps.characterLevel);
+            if(party[who].hp>0)party[who].hp=party[who].maxHp;
+            emit(LevelUp,who,party[who].p,{},primaryAttackAtLevel(ps.characterLevel),ps.characterLevel);
+            if(ps.characterLevel<=LastSpellLevel && ps.characterLevel%2==0)unlock(2+ps.characterLevel/2,who);
+        }
+        if(!ps.nextLevelXP)ps.levelXP=0;
+    }
+    void unlock(int slot,int who=0){
+        auto& ps=player(who);
+        ps.learned|=1<<slot;
+        emit(Learned,who,party[who].p,{},1,slot);
+    }
+    void damage(Actor& e,float amount,bool personal,int caster=-1){
+        if(e.hp<=0)return;
+        const int who=(caster==1&&localPlayers==2)?1:0;
+        const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1);
+        e.hp-=harm;
+        if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
+        e.hurt=0.14f;
+        if(e.hp>0){noticeCaster(e,personal?who:caster);return;}
+        // A freshly spawned zombie can reuse this slot on the same tick.
+        for(int i=0;i<localPlayers;++i){
+            auto& state=player(i);
+            if(state.autoLocked && state.target>=0 && state.target<MaxDead && &dead[state.target]==&e)
+                state.autoLocked=false;
+        }
+        e.hp=0; living--; kills++;
+        if(training){emit(Fall,e.type,e.p,{},1);return;}
+        grantXP(20);
+        const int commonDrop=int(lootRoll(2));
+        if(e.type<=2)dropShards(entryLootSpot(e),(e.type==2?4:0)+commonDrop);
+        else {
+            const int reward=personal?65:35;
+            for(int i=0;i<localPlayers;i++)player(i).mana+=reward;
+            // Dungeon creatures pay shards directly, but drop the same
+            // zero or one mana orb as the walkers in their chamber.
+            dropLoot(e.p,commonDrop,false);
+        }
+        emit(Fall,e.type,e.p,{},personal?1.f:0.55f);
+    }
+    void draw(int who=0){
+        auto& ps=player(who);
+        if(ps.buyDelay>0||(party[who].p-arena().chest).length()>2.65f||ps.mana<400)return;
+        ps.buyDelay=0.5f; ps.mana-=400;
+        int pool[3],count=0;
+        for(int i=7;i<10;i++)if(!(ps.learned&(1<<i)))pool[count++]=i;
+        if(count)unlock(pool[roll(count)],who);
+        else {ps.powerScale+=0.15f;emit(Purchase,who,arena().chest,{},ps.powerScale);}
+    }
+    // Keep a lock through strafing and crossing enemies. Reacquire only
+    // after losing sight, range or the enemy, or releasing focus.
+    int lockTarget(int who)const{
+        const auto& ps=player(who);
+        const auto& actor=party[who];
+        const V p=actor.p;
+        auto visible=[&](int id){
+            return id>=MaxDead?clear(p,targetPoint(id)):visibleEnemy(p,dead[id]);
+        };
+        if(ps.autoLocked && ps.target>=0 && targetAlive(ps.target) &&
+           (targetPoint(ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
+        float best=1e6f;
+        int chosen=-1;
+        for(int id=0;id<=MaxDead+(inForest()?4:0);++id){
+            if(id>MaxDead?!treeHostile(id):!targetAlive(id))continue;
+            const V delta=targetPoint(id)-p;
+            const float distance=delta.length();
+            if(distance>36.f)continue;
+            // Prefer nearby threats in the aiming direction, with a fallback
+            // behind the caster when surrounded or running away.
+            const float alignment=actor.dir.dot(delta)/high(.01f,distance);
+            const float score=distance+(1.f-alignment)*8.f;
+            if(score<best && visible(id)){best=score;chosen=id;}
+        }
+        return chosen;
+    }
+    // Match the renderer's smooth six-metre climb. Overhead players steer
+    // in the horizontal plane, so height is only relevant to eye-level aim.
+    float terrainRise(V at)const{
+        if(!raisedTerrain||(sharedCamera&&localPlayers==2))return 0;
+        const float t=clamp(((at-V{0,-2}).length()-9.f)/26.f,0.f,1.f);
+        return 6.f*(1.f-t*t*(3.f-2.f*t));
+    }
+    int aim(V p,V dir,float pitch,bool focus,AimRay ray={},int who=0)const{
+        const float floorY=terrainRise(p);
+        const bool mountedView=mounted(who)&&ray.dir.dot(ray.dir)>.9f;
+        const V eye=mountedView?p+ray.offset:p,forward=mountedView?ray.dir:dir;
+        auto project=[&](V point,float y,float& side,float& height){
+            const V d=point-eye;
+            side=absVal(d.x*forward.z-d.z*forward.x);
+            if(mountedView)height=absVal(ray.height+ray.slope*d.dot(forward)-y);
+        };
+        float best=100;
+        int which=-1;
+        if(dragonTarget()){
+            V d=dragon.p-p;float along=d.dot(dir),side=absVal(d.x*dir.z-d.z*dir.x);
+            const float lift=adventure?0.f:(dragon.scale-1.f)*2.45f+terrainRise(dragon.p)-floorY;
+            float height=absVal(pitch*(along+3.6f)-.5f-lift+riderLift(who)+player(who).jumpHeight);
+            project(dragon.p,2.45f+lift,side,height);
+            if(along>0&&along<36&&side<1.6f*rivalScale()+along*(focus?.085f:.14f)&&height<3*rivalScale()+along*.16f&&clear(p,dragon.p)){
+                best=(high(0,side-.8f*rivalScale())+height*.2f)/(along+3)+along*.004f;which=MaxDead;
+            }
+        }
+        for(int i=0;i<MaxDead;i++){
+            auto& e=dead[i]; if(e.hp<=0)continue;
+            V d=e.p-p; float along=d.dot(dir);
+            float side=absVal(d.x*dir.z-d.z*dir.x);
+            if(along<0||along>36)continue;
+            const float lift=e.entryLift+terrainRise(e.p)-floorY;
+            float height=absVal(pitch*(along+3.6f)+1.05f+riderLift(who)+player(who).jumpHeight-lift-(e.type==2?0.65f:0));
+            project(e.p,lift+(e.type==2?1.85f:1.22f),side,height);
+            if(side>0.82f+along*(focus?0.085f:0.14f))continue;
+            if(height>2.1f+along*0.16f)continue;
+            float score=(side+height*0.2f)/(along+3)+along*0.004f;
+            if(score<best&&visibleEnemy(p,e)){best=score;which=i;}
+        }
+        // Unprovoked keepers require deliberate aim. Soft targeting and
+        // secondary chains never select one to initiate a fight.
+        if(inForest())for(int i=0;i<4;i++){
+            const int id=FirstKeeper+i;
+            if(!treeTarget(id))continue;
+            const V q=trees[i].p,d=q-p;
+            const float along=d.dot(dir);
+            if(along<=0||along>36)continue;
+            const float middle=i<3?2.3f:grovePhase==Sapling?.45f+3*groveTime/SaplingTime:4.1f;
+            const float radius=i<3?1.12f:grovePhase==Sapling?.52f+1.5f*groveTime/SaplingTime:2.25f;
+            float side=absVal(d.x*dir.z-d.z*dir.x);
+            float height=absVal(pitch*(along+3.6f)+2.f+riderLift(who)+player(who).jumpHeight-middle);
+            project(q,middle,side,height);
+            const float score=(side+.12f*height)/(along+3)+along*.004f;
+            if(side<radius+along*.022f&&height<middle+1&&score<best&&clear(p,q)){
+                which=id;best=score;
+            }
+        }
+        return which;
+    }
+    void splash(V point,const Spell& s,float amount,int slot=-1,int who=0){
+        for(auto& e:dead)if(e.hp>0&&(e.p-point).length()<=s.radius&&visibleEnemy(point,e)){
+            if(s.kind==freeze)e.stun=high(e.stun,s.duration);
+            if(s.kind==repel){if(!e.entrySlot)e.p=avoidLair(e.p,travel(e.p,(e.p-point).unit()*5));e.stun=s.duration;}
+            if(s.kind==curse){e.hex=s.duration;e.amp=s.power;continue;}
+            if(s.kind==vortex&&!e.entrySlot)e.p=avoidLair(e.p,travel(e.p,(point-e.p)*0.42f));
+            damage(e,amount,true,who);
+        }
+        if(inForest())for(int i=0;i<4;i++){
+            const int id=FirstKeeper+i;
+            if(!treeTarget(id)||(s.kind==sentry&&!treeHostile(id)))continue;
+            if((trees[i].p-point).length()<=s.radius+1.f&&clear(point,trees[i].p))damageTree(id,amount,true,who);
+        }
+        if(!dragonTarget()||(dragon.p-point).length()>s.radius+1.2f*rivalScale()||!clear(point,dragon.p))return;
+        if(reflectSpell(who,slot,amount))return;
+        if(s.kind==curse){dragon.hex=s.duration;dragon.amp=s.power;return;}
+        damageDragon(amount,true,who);
+        if(!dragonTarget()||dragon.staggerGrace>0)return;
+        if(s.kind==freeze||s.kind==repel||s.kind==vortex){
+            dragon.poise+=s.kind==vortex?.28f:.75f;
+            if(dragon.poise>=1){
+                dragon.poise=0;dragon.staggerGrace=5;dragonPhase(6,1.15f);
+            }
+        }
+    }
+    const Area* activeSentry(int who)const{
+        for(const auto& z:zones)
+            if(z.life>0&&z.owner==who&&spell(z.slot,who).kind==sentry)return &z;
+        return nullptr;
+    }
+    int sentryAmmo(int who)const{
+        const auto* z=activeSentry(who);
+        return z?z->pods:0;
+    }
+    // The pod lands where the target was when it fired. A fast monster
+    // can evade it, while a whole pack can be caught in the same blast.
+    void tickSentry(Area& z,const Spell& s,float dt){
+        if(z.flight>0){
+            z.flight-=dt;
+            if(z.flight<=0){
+                splash(z.impact,s,s.power,z.slot,z.owner);
+                emit(Pulse,z.owner,z.impact,{},s.radius,z.slot);
+            }
+        }
+        // Keep the final projectile alive through impact. The zone has
+        // no time limit, even when a whole wave passes out of sight.
+        if(z.flight>0)return;
+        if(!z.pods){z.life=0;return;}
+        if(z.life<=0||z.tick>0)return;
+        int best=-1;
+        float nearest=0;
+        for(int i=0;i<=MaxDead+(inForest()?4:0);i++)if(i>MaxDead?treeHostile(i):targetAlive(i)){
+            const V point=targetPoint(i),gap=point-z.p;
+            const float d2=gap.dot(gap);
+            if(best>=0&&d2>=nearest)continue;
+            if(i>=MaxDead?clear(z.p,point):visibleEnemy(z.p,dead[i])){
+                nearest=d2;best=i;
+            }
+        }
+        // Retry at a bounded rate without accumulating missed volleys.
+        if(best<0){z.tick=.08f;return;}
+        --z.pods;
+        z.flight=high(.001f,SentryFlight+z.tick);
+        z.tick+=SentryInterval;
+        z.impact=targetPoint(best);
+        emit(SeedShot,z.owner,z.p,z.impact,z.flight,z.slot);
+    }
+    void aid(V point,const Spell& s){
+        for(auto& a:party)if(a.hp>0&&(a.p-point).length()<=s.radius+0.01f){
+            if(s.kind==haste){a.boostTime=s.duration;a.boost=s.power;}
+            else a.hp=low(a.maxHp,a.hp+s.power);
+        }
+    }
+    void cast(int slot,float pitch,int who=0){
+        auto& ps=player(who);
+        if(slot<0||slot>=10||!(ps.learned&(1<<slot))||ps.cooldown[slot]>0||ps.lock>0||ps.windup>0)return;
+        constexpr float preparations[]={.10f,.19f,.22f,.29f,.11f,.14f,.34f,.31f,.27f,.37f,.48f,.23f,.17f,.32f,.49f,.64f,.36f,.51f};
+        if(spell(slot,who).kind==sentry&&activeSentry(who))return;
+        const int cost=spellManaCost(slot);
+        if(ps.castMana<cost)return;
+        ps.castMana-=cost;
+        const Spell& s=spell(slot,who);
+        ps.gestureSlot=slot;
+        ps.windupTotal=preparations[s.kind]+(slot>=7?.13f:0);
+        if(party[who].type==1&&slot==6)ps.windupTotal=.58f;
+        // Primary casts keep their repeat interval even with a short wind-up.
+        if(slot==0)ps.windupTotal=low(ps.windupTotal,.14f);
+        ps.windup=ps.windupTotal;
+        ps.recovery=0;
+        ps.cooldown[slot]=s.cooldown;
+        emit(Gather,who,party[who].p,{},ps.windup,slot);
+    }
+    void releaseCast(float pitch,int who=0){
+        auto& ps=player(who);
+        const int slot=ps.gestureSlot;
+        Actor& a=party[who];
+        const Spell& s=spell(slot,who);
+        // Snapshot once so leveling up mid-burst or mid-pierce never splits
+        // damage across victims. Healing and other spell effects stay at base.
+        const float hitPower=s.power*(slot==0?primaryAttackAtLevel(ps.characterLevel):1);
+        ps.windup=0;
+        ps.recoveryTotal=slot==0?.24f:slot>=7?.64f:.43f;
+        ps.recovery=ps.recoveryTotal;
+        a.casting=ps.recovery;
+        ps.lock=slot==0?.075f:.15f;
+        V p=a.p, dir=a.dir;
+        V point;
+        if(ps.target>=0)point=targetPoint(ps.target);
+        else if(mounted(who)&&riderSight.dir.dot(riderSight.dir)>.9f){
+            // Project the crosshair to the ground, then measure the spell's
+            // range from the caster and stop at any wall along the cast.
+            const float depth=clamp(riderSight.height/high(.05f,-riderSight.slope),3,36);
+            const V toGround=riderSight.offset+riderSight.dir*depth;
+            const float distance=toGround.length();
+            if(distance>.01f&&toGround.dot(dir)>.01f)dir=toGround*(1.f/distance);
+            point=travel(p,dir*clamp(distance,3,16));
+        }else point=travel(p,dir*clamp((2.f+riderLift(who)+ps.jumpHeight)/high(.05f,-pitch),3,16));
+        // Preserve the aim BEFORE damage or crowd control moves the target.
+        if(s.kind==sentry)point=travel(p,dir*3.55f+V{-dir.z,dir.x}*.95f);
+        emit(Release,who,p,point,ps.recovery,slot);
+        switch(s.kind){
+        case bolt: case drain: case chain: {
+            emit(Beam,who,p,point,1,slot);
+            if(ps.target<0)break;
+            int id=ps.target;
+            bool visited[FirstKeeper+4]={};
+            for(int j=0;j<(s.kind==chain?(slot>=7?9:4):1);j++){
+                visited[id]=true;
+                const V from=targetPoint(id);
+                if(id==MaxDead&&reflectSpell(who,slot,hitPower))break;
+                damageTarget(id,hitPower,true,who);
+                if(s.kind==drain)a.hp=low(a.maxHp,a.hp+s.power*0.16f);
+                if(s.kind!=chain)break;
+                float best=s.radius; int to=-1;
+                for(int i=0;i<=MaxDead+(inForest()?4:0);i++)if(!visited[i]&&(i>MaxDead?treeHostile(i):targetAlive(i))){
+                    V candidate=targetPoint(i);float d=(candidate-from).length();
+                    if(d<best&&(i>=MaxDead?clear(from,candidate):visibleEnemy(from,dead[i]))){best=d;to=i;}
+                }
+                if(to<0)break;
+                emit(Beam,-1,from,targetPoint(to),1,slot); id=to;
+            }
+            break;
+        }
+        case cone: case pierce:{
+            if(ps.target>=0)dir=(point-p).unit();
+            // Keep the defensive slot's brief protection on Wraith Claw.
+            if(a.type==3&&slot==1)ps.invulnerable=high(ps.invulnerable,.6f);
+            bool coneCast=s.kind==cone;
+            float range=coneCast?s.radius:34;
+            for(auto& e:dead)if(e.hp>0){
+                V d=e.p-p;float along=d.dot(dir);
+                if(along>0&&along<range&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who);
+            }
+            if(dragonTarget()){
+                V d=dragon.p-p;float along=d.dot(dir);
+                if(along>0&&along<range+1.2f*rivalScale()&&absVal(d.x*dir.z-d.z*dir.x)<1.2f*rivalScale()+(coneCast?.8f+along*.65f:s.radius+.32f)&&clear(p,dragon.p))
+                    damageDragon(hitPower,true,who,slot);
+            }
+            if(inForest())for(int i=0;i<4;i++){
+                const V delta=trees[i].p-p;const float along=delta.dot(dir);
+                if(treeTarget(FirstKeeper+i)&&along>0&&along<range+1&&
+                   absVal(delta.x*dir.z-delta.z*dir.x)<(coneCast?1.f+along*.65f:s.radius+.55f)&&clear(p,trees[i].p))
+                    damageTree(FirstKeeper+i,hitPower,true,who);
+            }
+            emit(Beam,who,p,travel(p,dir*range),coneCast?3:1.6f,slot);
+            break;
+        }
+        case ward:a.shield=s.power;a.shieldTime=s.duration;emit(Pulse,who,p,{},1.65f,slot);break;
+        case heal:case haste:aid(p,s);emit(Pulse,who,p,{},s.radius,slot);break;
+        case sentry:case sanctuary:case vortex:case storm:case meteor:{
+            if(s.kind==sanctuary)point=p;
+            for(auto& z:zones)if(z.life<=0){
+                if(s.kind==sentry)z={point,1,SentryDelay,slot,who,{},0,SentryCapacity};
+                else{
+                    const float delay=s.kind==storm&&a.type==0&&slot==9?.32f:0;
+                    z={point,high(0.1f,s.duration),delay,slot,who,{},0};
+                }
+                emit(Mark,who,point,{},s.radius,slot);break;
+            }
+            break;
+        }
+        default:
+            if(s.kind==nova||s.kind==repel)point=a.p;
+            else emit(Beam,who,p,point,1,slot);
+            splash(point,s,hitPower,slot,who);emit(Pulse,who,point,{},s.radius,slot);
+        }
+    }
+#include "AllyBehaviour.inl"
+#include "HordeBehaviour.inl"
+    int crowdPositions(V* neighbours)const{
+        int count=0;
+        for(const auto& other:dead)if(other.hp>0)neighbours[count++]=other.p;
+        return count;
+    }
+    void shamble(Actor& e,float dt){
+        V neighbours[MaxDead];
+        shamble(e,dt,neighbours,crowdPositions(neighbours));
+    }
+    void wound(int victim,V origin,float amount){
+        if(victim<0||victim>=partySize()||(victim<localPlayers&&(player(victim).invulnerable>0||inMeadowCamp(party[victim].p))))return;
+        Actor& a=party[victim];
+        float blocked=low(a.shield,amount);a.shield-=blocked;
+        a.hp=high(0,a.hp-amount+blocked);
+        a.hurt=0.45f;a.returnTime=15;
+        emit(Hit,victim,origin,a.p,amount-blocked);
+        if(victim<localPlayers){
+            player(victim).invulnerable=.42f;
+            if(a.hp<=0){a.moving=a.casting=0;auto& ps=player(victim);ps.autoLocked=false;ps.target=-1;ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
+                if(localPlayers==1||party[1-victim].hp<=0)over=true;}
+        }
+    }
+    V boundedMove(int who,V before,V after,float radius)const{
+        if(!adventureTether())return after;
+        const V other=party[1-who].p,gap=after-other;
+        const float oldDistance=(before-other).length(),limit=high(AdventurePartyRange,oldDistance);
+        if(gap.length()<=limit)return after;
+        const V bounded=other+gap.unit()*limit;
+        return clear(before,bounded,radius)?bounded:before;
+    }
+    void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool manualFocus=false){
+        auto& ps=player(who);Actor& hero=party[who];
+        if(hero.hp<=0)return;
+        ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
+        ps.castMana=low(ps.maxMana,ps.castMana+dt*5);
+        for(float& c:ps.cooldown)c=decay(c,dt*hero.boost);
+        if(facing.dot(facing)>.01f)hero.dir=facing.unit();
+        hero.moving=low(1,move.length());
+        if(move.length()>1)move=move.unit();
+        const float speed=mounted(who)?(focus?5.4f:9.f):(focus?3.3f:sprint?7.f:5.1f);
+        const float radius=mounted(who)?MountedRadius:.41f;
+        V previous=hero.p;
+        const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);
+        hero.p=boundedMove(who,previous,next,radius);
+        if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
+            ps.jumpVelocity=5.9f;
+            emit(JumpTakeoff,who,hero.p,hero.p);
+        }
+        ps.jumpHeld=jump;
+        if(ps.jumpVelocity!=0||ps.jumpHeight>0){
+            constexpr float gravity=19.6f;
+            ps.jumpHeight+=dt*(ps.jumpVelocity-.5f*gravity*dt);
+            ps.jumpVelocity-=gravity*dt;
+            if(ps.jumpHeight<=0&&ps.jumpVelocity<=0)ps.jumpHeight=ps.jumpVelocity=0;
+        }
+        const V traveled=hero.p-previous;
+        if(mounted(who)&&traveled.dot(traveled)>.000001f){
+            const float distance=traveled.length();
+            centaur.dir=traveled*(1.f/distance);
+            stampede(who,previous,distance,dt);
+        }
+        if(map==0&&!training&&crossAbbeyMirror(who,previous))ray={};
+        if(mounted(who))riderSight=ray;
+        // sharedCamera is set for both solo and co-op third person.
+        const bool autoAim=focus&&sharedCamera&&!manualFocus;
+        ps.target=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
+        ps.autoLocked=autoAim&&ps.target>=0;
+        if(ps.autoLocked){
+            const V delta=targetPoint(ps.target)-hero.p;
+            if(delta.dot(delta)>.0001f)hero.dir=delta.unit();
+        }
+        if(!adventure)workOnWard(dt,wardHeld,who);
+        if(use&&aimedEntry(who)<0)interact(who);
+        if(dialogue)return;
+        if(ps.windup>0){
+            ps.windup-=dt*hero.boost;
+            if(ps.windup<=0)releaseCast(pitch,who);
+        }else{
+            ps.recovery=decay(ps.recovery,dt);
+            cast(active,pitch,who);
+        }
+    }
+    void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool manualFocus=false){
+        eventCount=0;
+        if(over||won)return;
+        if(duelPhase==1){advancePotion(dt);return;}
+        if(duelPhase==3){advanceEscape(dt);return;}
+        if(dialogue)return;
+        if(map==2&&!training&&forestMovie()){tickForest(dt);return;}
+        age+=dt;
+        if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);return;}
+        for(int i=0;i<partySize();i++){
+            Actor& a=party[i];
+            a.shieldTime=decay(a.shieldTime,dt);if(a.shieldTime<=0)a.shield=0;
+            a.boostTime=decay(a.boostTime,dt);if(a.boostTime<=0)a.boost=1;
+            a.attack=decay(a.attack,dt*a.boost);a.hurt=decay(a.hurt,dt);a.casting=decay(a.casting,dt);
+            if(a.hp>0&&a.returnTime>0)a.returnTime=decay(a.returnTime,dt);
+            if(a.hp>0){
+                if(i<localPlayers)a.hp=low(a.maxHp,a.hp+dt*2);
+                else if(a.returnTime<=10)a.hp=low(a.maxHp,a.hp+dt*3);
+            }
+        }
+        movePlayer(0,dt,move,facing,pitch,active,jump,use,focus,sprint,ray,wardHeld,manualFocus);
+        if(localPlayers==2&&!dialogue&&!storyMoving()){
+            const auto input=queuedSecond;
+            movePlayer(1,dt,input.move,input.facing,input.pitch,input.slot,input.flags&1,input.flags&2,input.flags&4,input.flags&8,{},input.flags&128);
+            queuedSecond={{},party[1].dir,0,-1,0};
+        }
+        collectShards();
+        if(!adventure)discoverDragon();
+        if(dialogue||storyMoving())return;
+        Actor& hero=party[0];
+        for(auto& z:zones)if(z.life>0){
+            z.tick-=dt;
+            auto& s=spell(z.slot,z.owner);
+            if(s.kind==sentry){tickSentry(z,s,dt);continue;}
+            z.life-=dt;
+            if(s.kind==meteor){
+                if(z.life<=0){splash(z.p,s,s.power,z.slot,z.owner);emit(Strike,z.owner,z.p,{},s.radius,z.slot);}
+            }else if(z.tick<=0&&z.life-z.tick>.0001f){
+                // Count scheduled pulses before expiry, never a bonus tick
+                // if the frame straddles the exact end of the field.
+                z.tick+=0.5f;
+                if(s.kind==sanctuary)aid(z.p,s);else splash(z.p,s,s.power,z.slot,z.owner);
+                emit(Pulse,z.owner,z.p,{},s.radius,z.slot);
+            }
+        }
+        if(storyMoving())return;
+        if(map==2&&!training)tickForest(dt);
+        for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving())return;}
+        // Movement stays in slot order. A compact position array keeps the crowd
+        // separation loop cache-friendly and skips empty slots on early waves.
+        V neighbours[MaxDead];
+        const int count=crowdPositions(neighbours);
+        int index=0;
+        bool raiseHands=focus || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state==13);
+        for(auto& e:dead)if(e.hp>0){
+            const V reach=e.p-hero.p;
+            if(reach.dot(reach)<49.f) raiseHands=true;
+            if(training){
+                e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
+            }else if(!hordeFrozen())shamble(e,dt,neighbours,count);
+            if(meadowActive&&e.p.x<0)e.p.z=low(e.p.z,meadowSafeLine-.5f);
+            neighbours[index++]=e.p;
+        }
+        alertHandsFor=raiseHands?1.4f:decay(alertHandsFor,dt);
+        if(localPlayers==2){
+            bool alerted=second.castStage()!=0||party[1].hurt>0||dragonTarget();
+            for(int i=0;i<count&&!alerted;i++){const V reach=neighbours[i]-party[1].p;alerted=reach.dot(reach)<49;}
+            second.alertHandsFor=alerted?1.4f:decay(second.alertHandsFor,dt);
+            second.handsReady+=((second.alertHandsFor>0?1.f:0.f)-second.handsReady)*clamp(dt*(second.alertHandsFor>0?12.f:1.65f),0.f,1.f);
+        }
+        const float change=alertHandsFor>0 ? 12.f : 1.65f;
+        handsReady+=((alertHandsFor>0?1.f:0.f)-handsReady)*clamp(change*dt,0.f,1.f);
+        if(training)return; // A cleared demonstration never schedules a new wave.
+        if(adventure){advanceAdventure(dt);return;}
+        advanceDragon(dt);
+        if(hordeFrozen()||hordeFleeing())return;
+        if(pending>0&&living<MaxDead){
+            spawn-=dt;
+            if(spawn<=0){
+                const int kind=wave>=3&&pending%13==0?2:wave>=10&&roll(100)<30?1:0;
+                if(spawnSurvivorWaveEnemy(kind))--pending;
+                spawn=high(0.24f,0.8f-wave*0.06f);
+            }
+        }
+        if(!living&&!pending&&!over){
+            if(pause<=0){
+                pause=9;for(int i=0;i<localPlayers;i++)player(i).mana+=125;grantXP(40);
+                revivePartnerOnClear();
+                for(auto& a:party){a.hp=a.maxHp;a.returnTime=0;}
+            }else if((pause-=dt)<=0){pause=0;nextWave();}
+        }
+    }
+};
+}

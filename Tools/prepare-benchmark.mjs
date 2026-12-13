@@ -1,0 +1,286 @@
+import {readFileSync,writeFileSync} from 'node:fs'
+import {build} from 'esbuild'
+import {execFileSync as run} from 'node:child_process'
+const read=p=>readFileSync(p,'utf8')
+const source=read('Web/bridge.cpp').replace('"../Source','"../Source')+`
+extern "C" void finishCareerRun(){
+    game.grantXP(200);
+    for(int i=0;i<game.localPlayers;++i)game.unlock(9,i);
+    game.over=true;
+    snapshot();
+}
+extern "C" void visitBreach(int index){
+    if(!game.entryActive(index))return;
+    const auto& site=game.entry(index);
+    game.party[0].p=game.entryPoint(site,2.5f,0);
+    game.party[0].dir=site.inward*-1;
+    for(auto& enemy:game.dead)enemy={};
+    game.living=0;game.pending=9;game.spawn=120;game.invulnerable=120;
+    for(int i=1;i<4;++i)game.party[i].attack=120;
+    game.wardTarget=0;game.wardWork=0;game.entryWards[index]={};snapshot();
+}
+extern "C" void approachBreach(int index){
+    game.spawnAtEntry(index,0,1,.04f);snapshot();
+}
+extern "C" void visitGuide(){
+    if(game.adventure)return;
+    game.opened=31;game.rebuildMap();game.buyDelay=0;game.invulnerable=10000;
+    game.pending=8;game.spawn=180;
+    for(auto& e:game.dead)e={};game.living=0;
+    const V position=game.centaur.parked;
+    game.party[0].p=position+game.centaur.dir*1.32f;
+    game.party[0].dir=game.centaur.dir*-1;
+    snapshot();
+}
+extern "C" void practiceRide(){
+    if(game.adventure||!game.centaur.riding)return;
+    game.party[0].p={0,2};game.centaur.dir={0,-1};game.buyDelay=0;
+    snapshot();
+}
+extern "C" void meadowWaypoint(int location){
+    if(!game.meadowActive)return;
+    auto& wizard=game.party[0];
+    if(location==0){
+        constexpr V entries[]={{-13,8.3f},{-11,-5},{4,-12},{13,5}};
+        wizard.p=entries[game.meadowStage];wizard.dir=(meadowSpawns[game.meadowStage][0]-wizard.p).unit();
+    }else if(location==1&&game.meadowStage<3){
+        const auto& gap=game.arena().seals[game.meadowStage].holes[0];
+        constexpr V inward[]={{0,-1},{1,0},{0,1}};
+        wizard.dir=inward[game.meadowStage];wizard.p=V{gap.x,gap.z}-wizard.dir*1.45f;
+    }else if(location==2){
+        wizard.p=meadowEntrance+V{0,-1.6f};wizard.dir={0,1};
+    }else if(location==3){
+        wizard.p=meadowStart;wizard.dir={0,-1};
+    }
+    snapshot();
+}
+extern "C" int aimMeadowEnemy(){
+    if(!game.meadowActive)return -1;
+    auto& wizard=game.party[0];
+    int nearest=-1;float distance=100;
+    for(int i=0;i<MaxDead;i++){
+        const auto& e=game.dead[i];if(e.hp<=0||!game.clear(wizard.p,e.p))continue;
+        const float d=(e.p-wizard.p).length();
+        if(d<distance){nearest=i;distance=d;}
+    }
+    if(nearest>=0)wizard.dir=(game.dead[nearest].p-wizard.p).unit();
+    snapshot();return nearest;
+}
+extern "C" void caveTrial(int phase){
+    if(!game.adventure)return;
+    if(phase==0)game.enterDungeon();
+    if(phase==1){
+        game.mirrorActive=0;game.dragonPhase(3,1);game.damageDragon(1e5f,true);
+    }
+    if(phase==2){
+        game.opened=31;game.rebuildMap();
+        game.party[0].p={-6,9};game.party[1].p={-6,-9};
+    }
+    snapshot();
+}
+extern "C" void tribunal(){
+    if(!game.adventure)return;
+    if(game.meadowActive)game.enterDungeon();
+    game.opened=31;game.rebuildMap();game.enterChapter(5);
+    game.living=game.pending=0;game.awaitingRoom=false;game.clueGiven=true;game.buyDelay=0;
+    for(auto& e:game.dead)e={};
+    auto& wizard=game.party[0];wizard.p=game.dragon.p+V{0,-3.8f};wizard.dir={0,1};wizard.shield=1500;wizard.shieldTime=180;
+    game.learned=1023;game.invulnerable=10000;snapshot();
+}
+extern "C" void adventureCrowd(){
+    if(!game.adventure)return;
+    game.living=0;
+    for(auto& e:game.dead)e={};
+    for(int z=4;z<23&&game.living<MaxDead;z+=2)for(int x=9;x<23&&game.living<MaxDead;x+=2){
+        V p={float(x),float(z)};
+        if(!game.clear(p,p,.45f))continue;
+        game.addDead(p,game.living%3==0?3:game.living%3==1?4:0);
+    }
+    for(auto& e:game.dead)if(e.hp>0)e.hp=e.maxHp=9000;
+    game.dragon.maxHp=game.dragon.hp=99999;game.invulnerable=10000;snapshot();
+}
+extern "C" void openDragonRoom(int all){
+    game.opened|=all?31:(1<<game.dragon.room);
+    game.rebuildMap();game.invulnerable=10000;
+    game.learned=1023;game.pending=30;game.spawn=180;
+    for(auto& ally:game.party)ally.attack=180;
+    snapshot();
+}
+extern "C" void watchDragon(float dist){
+    const auto& d=game.dragon;
+    V bearings[]={{0,1},{1,0},{-1,0},{0,-1},{.707f,.707f},{-.707f,.707f},{.707f,-.707f},{-.707f,-.707f}};
+    for(;dist>=1.5f;dist-=.5f)for(V bearing:bearings){
+        V p=d.p+bearing*dist;
+        if(!game.inBounds(p)||!game.accessible(p)||!game.clear(p,p,.41f)||!game.clear(p,d.p,.02f))continue;
+        game.party[0].p=p;game.party[0].dir=bearing*-1.f;
+        snapshot();return;
+    }
+    snapshot();
+}
+extern "C" void defeatGuardian(){
+    game.eventCount=0;
+    game.damageDragon(100000,true);snapshot();
+}
+extern "C" void endDragonWave(){
+    for(auto& e:game.dead)e={};
+    game.living=game.pending=0;game.pause=.1f;snapshot();
+}
+extern "C" void dragonCrowd(){
+    game.living=0;for(auto& e:game.dead)e={};
+    auto& d=game.dragon;game.wave=15;
+    for(int iz=-3;iz<11&&game.living<MaxDead;iz++)for(int ix=-5;ix<6&&game.living<MaxDead;ix++){
+        V p=d.lair+V{float(ix)*1.27f,float(iz)*1.16f};
+        if(!game.inBounds(p)||!game.clear(p,p,.46f)||(p-d.p).length()<1.7f)continue;
+        game.addDead(p,game.living%3);
+    }
+    for(auto& e:game.dead)if(e.hp>0)e.maxHp=e.hp=10000;
+    game.party[0].hp=100;game.invulnerable=10000;snapshot();
+}
+extern "C" void coopTrial(int phase){
+    if(phase==1)game.wound(0,{},1000);
+    else{
+        game.opened=31;game.rebuildMap();game.pending=8;game.spawn=180;
+        game.living=0;for(auto& e:game.dead)e={};
+        game.party[0].hp=game.party[1].hp=100;
+        game.party[0].p={1,9};game.party[1].p={-1,9};
+        if(phase==3){
+            game.party[0].p={-22,22};game.party[1].p={22,-22};
+        }
+        if(phase==0){
+            for(int i=-1;i<=1;i+=2){
+                auto& e=*game.addDead({float(i)*2.5f,3.8f},0);
+                e.stun=100;e.hp=e.maxHp=500;
+            }
+        }
+    }
+    snapshot();
+}
+extern "C" void visitLairDoor(){
+    const auto& gate=game.arena().seals[game.dragon.room];
+    const auto& door=gate.holes[0];
+    game.opened=1<<door.from;game.rebuildMap();
+    game.invulnerable=120;game.spawn=120;game.pending=8;game.living=0;
+    for(auto& e:game.dead)e={};
+    const V facing=door.vertical?V{1,0}:V{0,-1};
+    game.party[0].p=V{door.x,door.z}-facing*5.f;
+    game.party[0].dir=facing;
+    game.clearShardPiles();
+    game.dropShards(game.party[0].p+facing*2.8f,5);
+    game.mana=gate.cost;game.castMana=game.maxMana;snapshot();
+}
+extern "C" void testOrbCollection(int need){
+    if(game.shardPileCount)game.party[0].p=game.shardPiles[0].p;
+    game.castMana=game.maxMana-need;
+    game.collectShards();snapshot();
+}
+extern "C" int atGate(){
+    game.mana=1000;
+    for(int row=0;row<5;row++)for(int i=0;i<game.arena().seals[row].count;i++){
+        const auto& door=game.arena().seals[row].holes[i];
+        if(door.from>=0)continue;
+        V delta=door.vertical?V{1.25f,0}:V{0,1.25f};
+        for(int side=-1;side<=1;side+=2){
+            game.party[0].p=V{door.x,door.z}+delta*float(side);
+            if(!game.accessible(game.party[0].p)||!game.clear(game.party[0].p,game.party[0].p,.41f))continue;
+            if(game.nearby()==row+1){snapshot();return row;}
+        }
+    }
+    return -1;
+}
+extern "C" void horde(){
+    game.opened=(1<<game.arena().roomCount)-1;game.rebuildMap();game.wave=15;game.pending=90;
+    game.restoreProgress(1890,896);game.learned=1023;game.mana=1500;
+    for(auto& e:game.dead)e={};
+    game.living=0;
+    for(int i=0;game.living<MaxDead && i<220;i++){
+        V p={float(i%9-4)*1.24f,4.0f-float(i/9)*1.14f};
+        if(!game.clear(p,p,.44f))continue;
+        game.addDead(p,i%3);
+    }
+    for(auto& e:game.dead)e.hp=e.maxHp=9000;
+    game.party[0].hp=100;game.invulnerable=10000;snapshot();
+}
+`
+writeFileSync('.web-build/late.cpp',source)
+run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
+      {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
+      {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
+    ].slice(0,localPlayers);
+    window.skipToSummit=()=>{core.finishCareerRun();startPursuit()};
+    window.emberProbe=()=>flight?.trial;
+    window.finishCareerRun=()=>core.finishCareerRun();
+    window.visitBreach=(index=0)=>{core.visitBreach(index);yaw=Math.atan2(data[34],-data[35]);pitch=.01;noticeTime=0};
+    window.approachBreach=(index=0)=>core.approachBreach(index);
+    window.breachState=(index=0)=>({site:data[2049],progress:data[2050],hp:data[2062+8*index],phase:data[2200],lift:data[2202],time:data[10],screen});
+    window.visitGuide=()=>{core.visitGuide();yaw=Math.atan2(-data[1974],data[1975]);pitch=-.18};
+    window.practiceRide=()=>{core.practiceRide();yaw=0;pitch=-.12};
+    window.rideState=()=>({state:Array.from(data?.slice(1970,1977)||[]),visible:centaur?.root.visible,
+      height:actors[0]?.root.position.y,eye:camera?.position.y,
+      knee:actors[0]?.root.children[0].skeleton.getBoneByName('shin1').rotation.x,
+      foreleg:centaur?.root.children[0].skeleton.getBoneByName('lowerFL').rotation.x});
+    window.observeFlight=()=>flight?.race;
+    window.flightProbe=()=>({stage:flight?.stage,phase:flight?.race.phase,time:flight?.race.time,reason:flight?.race.reason,
+      cleared:progress.cleared,screen,party:flight?.race.players});
+    window.flightTrial=step=>{
+      const r=flight.race
+      if(step==='close'){r.time=149.9;r.gap=.001;r.players.forEach(p=>p.speed=46)}
+      if(step==='lose')r.time=149.99
+      if(step==='win')r.target.hp=0
+      if(step==='skip')flight.skip()
+      if(step==='hit')r.target.hp=1
+    };
+    window.jumpView=()=>({height:data[7],body:actors[0].root.position.y,eye:camera.position.y});
+    window.handPreviewFrame=()=>renderer?.info.render.frame;
+    window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.siege=()=>{core.horde();noticeTime=0};window.atGate=()=>core.atGate();
+    window.meadowProbe=()=>({active:!!data[1980],stage:data[1981],opened:data[1982],started:!!data[1983],remaining:data[1984],
+      nearby:data[25],partyHP:[data[36],data[52],data[68],data[84]],position:[data[32],data[33]],shards:data[2],level:data[1960],learned:data[5]});
+    window.meadowWaypoint=where=>{const key=['fight','gate','entrance','camp'].indexOf(where);if(key<0)throw Error('Unknown meadow waypoint');
+      core.meadowWaypoint(key);yaw=Math.atan2(data[34],-data[35]);pitch=-.08;noticeTime=0;};
+    window.aimMeadowEnemy=()=>{const target=core.aimMeadowEnemy();
+      if(target>=0){yaw=Math.atan2(data[34],-data[35]);pitch=-.08}return target;};
+    window.caveTrial=phase=>{core.caveTrial(phase);noticeTime=0};
+    window.lookDown=()=>{pitch=-.72};
+    window.caveProbe=()=>({ready:!meadowScene&&screen==='play',height:camera.position.y,
+      clips:(scene?.children||[]).filter(m=>m.isInstancedMesh&&m.material?.clippingPlanes?.length).map(m=>m.material.clippingPlanes.length)});
+    window.tribunal=()=>{core.tribunal();yaw=Math.PI;pitch=.025;noticeTime=0};window.adventureCrowd=()=>core.adventureCrowd();
+    window.openDragonRoom=all=>core.openDragonRoom(Number(all));
+    window.watchDragon=(dist=6,tilt=.08)=>{core.watchDragon(dist);yaw=Math.atan2(data[34],-data[35]);pitch=tilt};
+    window.defeatGuardian=()=>{core.defeatGuardian();events()};
+    window.endDragonWave=()=>core.endDragonWave();
+    window.visitLairDoor=()=>{core.visitLairDoor();yaw=Math.atan2(data[34],-data[35]);pitch=-.235;noticeTime=0};
+    window.checkOrbs=need=>{
+      core.testOrbCollection(need)
+      return [data[2],data[1963],data[4096],data[4096]?data[4100]:0]
+    };
+    window.visibleDrops=()=>['Shared shards','Shared mana orbs'].map(name=>scene.getObjectByName(name)?.geometry.instanceCount);
+    window.shardTotal=()=>{
+      let count=data[2];
+      for(let i=0;i<data[4096];i++){
+        let mask=data[4100+i*3]&4095;
+        while(mask){mask&=mask-1;count++}
+      }
+      return count;
+    };
+    window.dragonProbe=()=>({walked:data[1865],speed:data[1866],prey:data[1867],state:data[1850],phase:data[1857],room:data[1991],round:data[1990],
+      y:data[1993],scale:data[1992],power:data[1994],hp:data[1855],maxHp:data[1856],frozen:!!data[1995],
+      visible:dragonRig.root.visible,visualY:dragonRig.root.position.y,visualScale:dragonRig.root.scale.x,
+      visualX:dragonRig.root.position.x,visualZ:dragonRig.root.position.z,
+      horns:dragonRig.root.getObjectByName('Big Daddy • hooked horns')?.visible,
+      opened:data[24],wave:data[0],x:data[1851],z:data[1852],time:data[10],width:canvas.width,height:canvas.height});
+    window.hordePositions=()=>Array.from({length:44},(_,i)=>[data[96+16*i],data[97+16*i]]);
+    window.dragonCrowd=()=>core.dragonCrowd();
+    window.coopTrial=phase=>core.coopTrial(phase);
+    window.coopProbe=()=>({screen,firstPerson,locked:[data[2452],data[2453]],targets:[data[8],data[2408]],players:data?.[2438],party:data?.[2439],shared:data?.[2440],
+      framing:[32,48].flatMap(p=>[0,3.8].map(h=>new T.Vector3(data[p],h,data[p+1]).project(camera).toArray())),
+      selected:[hero,secondHero],hp:[data?.[36],data?.[52]],position:[...data.slice(32,34),...data.slice(48,50)],
+      facings:[...data.slice(34,36),...data.slice(50,52)],jump:[data[7],data[2407]],mana:[data[1963],data[2435]],
+      spells:[spell,secondSpell],shown:actors.slice(0,4).map(a=>!!a?.root.visible),
+      camera:[camera.position.x,camera.position.y,camera.position.z],aspect:camera.aspect,
+      partnerCamera:partnerCamera&&[partnerCamera.position.x,partnerCamera.position.y,partnerCamera.position.z],
+      width:canvas.width,height:canvas.height,fps});
+    window.crowd=()=>Array.from({length:44},(_,i)=>data[100+16*i]).filter(n=>n>0).length;
+    window.gpuName=()=>{const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'unreported'};`,resolveDir:process.cwd()+'/Web'},bundle:true,write:false,minify:true,loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.glb':'base64','.adpcm':'base64','.pcm':'base64'},define:{WASM_BYTES:JSON.stringify(readFileSync('.web-build/late.wasm').toString('base64'))}})
+const html=read('Play Nightward.html').replace(/<script>[\s\S]*?<\/script>/,()=>'<script>'+js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script')+'</script>')
+writeFileSync('.web-build/benchmark.html',html)

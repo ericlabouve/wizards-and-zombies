@@ -1,0 +1,74 @@
+[
+  {
+    "name": "Elara",
+    "title": "Starcaller",
+    "color": "#7ce9ff",
+    "lore": "The last keeper of the north observatory. She charts a safe path through the dead.",
+    "spells": [
+      { "name": "Star Needle", "kind": "bolt", "category": "Attack", "power": 39, "radius": 0, "cooldown": 0.36, "duration": 0, "description": "Fire a precise lance of starlight." },
+      { "name": "Glass Halo", "kind": "ward", "category": "Defense", "power": 65, "radius": 0, "cooldown": 11, "duration": 6, "description": "Raise a halo of ice that absorbs 65 damage for up to 6 seconds." },
+      { "name": "Cold Orbit", "kind": "freeze", "category": "Control", "power": 48, "radius": 5.5, "cooldown": 7, "duration": 3.2, "description": "Seal a group of undead in ice for 3.2 seconds." },
+      { "name": "Constellation", "kind": "chain", "category": "Attack", "power": 86, "radius": 5.5, "cooldown": 4, "duration": 0, "description": "Link up to four enemies with a current of icy starlight." },
+      { "name": "Polar Night", "kind": "storm", "category": "Attack", "power": 21, "radius": 5, "cooldown": 12, "duration": 6, "description": "Rain shards of ice over a wide area." },
+      { "name": "Skyfall", "kind": "meteor", "category": "Attack", "power": 260, "radius": 5.8, "cooldown": 14, "duration": 0.65, "description": "Drop a frozen star onto the marked ground." },
+      { "name": "Lightyear", "kind": "pierce", "category": "Attack", "power": 138, "radius": 1.1, "cooldown": 5.4, "duration": 0, "description": "Drive a lance of glacial light through a line of undead." },
+      { "name": "Redshift", "kind": "haste", "category": "Support", "power": 1.8, "radius": 18, "cooldown": 20, "duration": 7, "description": "Call a rising tide to speed up movement and casting by 80% for 7 seconds." },
+      { "name": "Event Horizon", "kind": "vortex", "category": "Control", "power": 72, "radius": 8.5, "cooldown": 13, "duration": 3.5, "description": "Drag enemies into a whirlpool that crushes them in seven pulses." },
+      { "name": "Daybreak", "kind": "storm", "category": "Attack", "power": 68, "radius": 5, "cooldown": 14, "duration": 2.5, "description": "Summon an ice dragon to bathe the target area in five waves of frostfire." }
+    ]
+  },
+  {
+    "name": "Orren",
+    "title": "Cinder Sage",
+    "color": "#ff9256",
+    "lore": "A bellfounder who sealed the first breach. He carries the heat of his ruined forge.",
+    "spells": [
+      { "name": "Live Coal", "kind": "burst", "category": "Attack", "power": 45, "radius": 1.55, "cooldown": 0.5, "duration": 0, "description": "Burst on impact and scorch nearby enemies." },
+      { "name": "Backdraft", "kind": "repel", "category": "Control", "power": 42, "radius": 5.6, "cooldown": 6, "duration": 0.7, "description": "Drive surrounding undead away in a blast of heat." },
+      { "name": "Kiln Breath", "kind": "cone", "category": "Attack", "power": 135, "radius": 9, "cooldown": 5.5, "duration": 0, "description": "Blast a column of spiraling fire through enemies ahead." },
+      { "name": "Black Iron", "kind": "ward", "category": "Defense", "power": 100, "radius": 0, "cooldown": 14, "duration": 4, "description": "Harden your skin against 100 damage for 4 seconds." },
+      { "name": "Bell Toll", "kind": "nova", "category": "Attack", "power": 115, "radius": 4.7, "cooldown": 6.3, "duration": 0, "description": "Ring the forge bell to sear enemies within five steps." },
+      { "name": "Hammerfall", "kind": "meteor", "category": "Attack", "power": 355, "radius": 4.3, "cooldown": 12, "duration": 1.1, "description": "Smash a cluster of enemies with a falling forge hammer." },
+      { "name": "Magma Bloom", "kind": "nova", "category": "Attack", "power": 192, "radius": 6.8, "cooldown": 9, "duration": 0, "description": "Erupt in a shower of molten rock that burns enemies on all sides." },
+      { "name": "Brand", "kind": "curse", "category": "Support", "power": 2.2, "radius": 8, "cooldown": 13, "duration": 8, "description": "Brand the horde to suffer 2.2× damage for 8 seconds." },
+      { "name": "Ember Wake", "kind": "storm", "category": "Attack", "power": 68, "radius": 5, "cooldown": 11, "duration": 5, "description": "Lay a bed of coals that flares twice a second." },
+      { "name": "Furnace Heart", "kind": "drain", "category": "Attack", "power": 430, "radius": 0, "cooldown": 11, "duration": 0, "description": "Draw life from a single foe through a fiery phoenix, restoring up to 69 health." }
+    ]
+  },
+  {
+    "name": "Ivara",
+    "title": "Thornkeeper",
+    "color": "#73f5ac",
+    "lore": "A gardener from the burial groves. She knows which roots will hold and which will heal.",
+    "spells": [
+      { "name": "Wildthorn", "kind": "pierce", "category": "Attack", "power": 39, "radius": 0.55, "cooldown": 0.45, "duration": 0, "description": "Thread a thorn through enemies in a row." },
+      { "name": "Heartwood", "kind": "heal", "category": "Healing", "power": 44, "radius": 10, "cooldown": 12, "duration": 0, "description": "Restore 44 health to yourself and nearby allies." },
+      { "name": "Briar Snare", "kind": "freeze", "category": "Control", "power": 78, "radius": 4.4, "cooldown": 7.5, "duration": 2.5, "description": "Bind a cluster of undead in biting roots." },
+      { "name": "Orchard", "kind": "sanctuary", "category": "Healing", "power": 8, "radius": 5.3, "cooldown": 17, "duration": 7, "description": "Grow a refuge that heals allies who stay inside." },
+      { "name": "Seedburst", "kind": "burst", "category": "Attack", "power": 104, "radius": 3.3, "cooldown": 3.8, "duration": 0, "description": "Scatter a pod of razor seeds on impact." },
+      { "name": "Sap Rising", "kind": "haste", "category": "Support", "power": 1.35, "radius": 16, "cooldown": 18, "duration": 9, "description": "Speed up the whole party within a wide radius." },
+      { "name": "Rotbloom", "kind": "curse", "category": "Support", "power": 1.5, "radius": 7.5, "cooldown": 13, "duration": 9, "description": "Weaken a broad swath of the horde." },
+      { "name": "Gale Leaf", "kind": "repel", "category": "Control", "power": 185, "radius": 10, "cooldown": 10, "duration": 2.2, "description": "Blast enemies away and stun them for 2.2 seconds." },
+      { "name": "Seed Sentry", "kind": "sentry", "category": "Summon", "power": 30, "radius": 2.6, "cooldown": 12, "duration": 0, "description": "Grow a sentry with 100 explosive seeds. It fires five per second at enemies in sight and waits when blocked." },
+      { "name": "Old Growth", "kind": "vortex", "category": "Control", "power": 123, "radius": 6, "cooldown": 12, "duration": 2.5, "description": "Lash out in all directions with giant vines that pull enemies inward." }
+    ]
+  },
+  {
+    "name": "Sable",
+    "title": "Veilbinder",
+    "color": "#cd9aff",
+    "lore": "The ferryman of the sunken city. She slips between shadows and steals life from the dead.",
+    "spells": [
+      { "name": "Dusk Thread", "kind": "drain", "category": "Attack", "power": 30, "radius": 0, "cooldown": 0.35, "duration": 0, "description": "Siphon health with a thread of shadow." },
+      { "name": "Wraith Claw", "kind": "cone", "category": "Attack", "power": 98, "radius": 7, "cooldown": 5.5, "duration": 0, "description": "Slash foes ahead and avoid damage for 0.6 seconds." },
+      { "name": "Undertow", "kind": "vortex", "category": "Control", "power": 36, "radius": 6.4, "cooldown": 7, "duration": 2.4, "description": "Drag a wide group into a single knot." },
+      { "name": "Last Fare", "kind": "curse", "category": "Support", "power": 1.85, "radius": 4.3, "cooldown": 8.5, "duration": 5, "description": "Expose enemies to a short surge of extra damage." },
+      { "name": "Night Ferry", "kind": "pierce", "category": "Attack", "power": 164, "radius": 0.85, "cooldown": 5, "duration": 0, "description": "Carve a narrow passage through a pursuing line." },
+      { "name": "Hush", "kind": "freeze", "category": "Control", "power": 22, "radius": 4.7, "cooldown": 10, "duration": 4.7, "description": "Silence a group in place for nearly five seconds." },
+      { "name": "False Moon", "kind": "ward", "category": "Defense", "power": 46, "radius": 0, "cooldown": 8, "duration": 5, "description": "Conjure a light barrier that absorbs 46 damage." },
+      { "name": "Grave Choir", "kind": "chain", "category": "Attack", "power": 240, "radius": 8, "cooldown": 9, "duration": 0, "description": "Pass a deadly whisper between up to nine enemies." },
+      { "name": "Eclipse", "kind": "storm", "category": "Summon", "power": 43, "radius": 7.5, "cooldown": 15, "duration": 8, "description": "Summon two demons to claw at enemies in the circle for 8 seconds." },
+      { "name": "Death Tide", "kind": "cone", "category": "Attack", "power": 385, "radius": 10, "cooldown": 10, "duration": 0, "description": "Sweep a colossal black blade across the enemies in front of you." }
+    ]
+  }
+]

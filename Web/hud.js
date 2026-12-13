@@ -1,0 +1,470 @@
+import {pyreHeight} from './pyreHeight.js'
+import {mirrorSites} from './abbeyMirrors.js'
+import heroes from './magic.json'
+import dungeon from './adventureLayout.json'
+import meadow from './adventureMeadowLayout.json'
+import {chambers} from './adventureStory.js'
+import maps from './layouts.json'
+import {bindings,keyboardId,padId,keyLabel} from './controls.js'
+export const dragonNames=['Giltmaw','Kilnspine','Hollowbough']
+export const guardianName=(map,round)=>round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
+const canvas=document.getElementById('hud'),g=canvas.getContext('2d')
+const clamp01=v=>Math.min(1,Math.max(0,v))
+const gold='#f6d28e',ivory='#fff3db',dark='#030c18cc'
+const glyph=[
+  'M24 1L28 18L43 9L31 23L47 25L30 29L38 43L24 32L10 43L18 29L1 25L17 23L5 9L20 18Z M24 17L29 25L24 31L19 25Z',
+  'M24 3C23 15 35 14 33 25C38 23 39 21 39 19C51 44 23 49 14 40C4 29 13 15 19 13L18 24Q27 17 24 3Z M24 26Q36 39 24 42Q14 39 24 26Z',
+  'M24 45V13M24 37L10 25L7 13M11 26L3 24M10 22L16 15L15 7M24 37L38 25L41 13M37 26L45 24M38 22L32 15L33 7M24 1L29 11L24 18L19 11Z',
+  'M32 5A20 20 0 1 0 44 32A17 17 0 0 1 32 5Z M34 12L37 20L44 22L37 24L34 32L31 24L24 22L31 20Z'
+]
+export const sigil=i=>'<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="'+glyph[i]+'"/></svg>'
+const paths=glyph.map(d=>new Path2D(d))
+const radarArrow=new Path2D('M0 -7L5 5L0 3L-5 5Z')
+const arrows=['↑','↓','←','→']
+const faceInk=['#b9df99','#ffaf99','#9dd5ff','#ffe09c']
+const faceFill=['#183524','#502b2a','#173b54','#473b20']
+const spellKeys=['primary','ward','special']
+const openCount=Array.from({length:64},(_,mask)=>mask.toString(2).split('1').length-1)
+const caps=new Map()
+let fade,panel,cachedHeight=-1
+export function sizeHUD(){
+  const k=Math.min(devicePixelRatio,1.6)
+  const w=Math.floor(innerWidth*k),h=Math.floor(innerHeight*k)
+  if(canvas.width===w&&canvas.height===h&&g.getTransform().a===k)return
+  canvas.width=w;canvas.height=h
+  g.setTransform(k,0,0,k,0,0)
+  cachedHeight=-1; widths.clear(); caps.clear()
+}
+export function clearHUD(){g.clearRect(0,0,innerWidth,innerHeight)}
+function text(t,x,y,size,color=ivory,align='left',face='Barlow'){
+  g.fillStyle=color;g.font='600 '+size+'px '+face;g.textAlign=align;g.fillText(t,x,y)
+}
+function rect(x,y,w,h,c){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function line(x,y,b,d,c,l=1){
+  g.beginPath();g.moveTo(x,y);g.lineTo(b,d);g.strokeStyle=c;g.lineWidth=l;g.stroke()
+}
+function circle(x,y,r,c,fill=false){
+  g.beginPath();g.arc(x,y,r,0,Math.PI*2)
+  if(fill){g.fillStyle=c;g.fill()}else{g.lineWidth=1.3;g.strokeStyle=c;g.stroke()}
+}
+function icon(i,x,y,s,color){
+  g.save();g.translate(x-s/2,y-s/2);g.scale(s/48,s/48)
+  g.lineWidth=2;g.strokeStyle=color;g.stroke(paths[i]);g.restore()
+}
+const widths=new Map()
+document.fonts?.addEventListener('loadingdone',()=>{widths.clear();caps.clear();spellLayout=undefined})
+function labelWidth(label,size){
+  const key=size+'|'+label
+  if(!widths.has(key)){
+    g.font='600 '+size+'px Barlow'
+    widths.set(key,Math.ceil(g.measureText(label).width))
+  }
+  return widths.get(key)
+}
+function capLabel(code,id){
+  if(code==='Pad8'&&id==='xbox')return '▣'
+  if(code==='Pad9'&&id==='xbox')return '☰'
+  if(code==='Pad10')return 'LS'
+  if(code==='Pad11')return 'RS'
+  if(/^Pad1[2-5]$/.test(code))return arrows[Number(code.slice(3))-12]
+  return keyLabel(code,id)
+}
+function capGeometry(code,id){
+  const key=id+'|'+code
+  let cap=caps.get(key)
+  if(cap)return cap
+  const label=capLabel(code,id),w=Math.max(23,labelWidth(label,13)+13)
+  const pad=code.startsWith('Pad'),n=pad?Number(code.slice(3)):-1
+  const face=n>=0&&n<4,stick=n===10||n===11
+  const shape=new Path2D()
+  if(face||stick)shape.arc(w/2,0,10.5,0,Math.PI*2)
+  else if(n>=12){
+    const cx=w/2
+    const pts=[[-4,-10],[4,-10],[4,-4],[10,-4],[10,4],[4,4],[4,10],[-4,10],[-4,4],[-10,4],[-10,-4],[-4,-4]]
+    pts.forEach(([x,y],i)=>i?shape.lineTo(cx+x,y):shape.moveTo(cx+x,y))
+    shape.closePath()
+  }else shape.roundRect(.5,-9.5,w-1,19,pad?7:3)
+  cap={shape,label,w,pad,n,stick,color:face?faceInk[n]:'#dfebee',fill:face?faceFill[n]:'#101e2a'}
+  caps.set(key,cap)
+  return cap
+}
+function capWidth(code,id){return capGeometry(code,id).w}
+function keycap(code,id,x,y){
+  const {shape,label,w,pad,n,stick,color,fill}=capGeometry(code,id)
+  g.save();g.translate(x,y);g.shadowBlur=0;g.lineWidth=1.2;g.fillStyle=fill;g.strokeStyle=color
+  g.fill(shape);g.stroke(shape)
+  if(!pad)line(3,7,w-3,7,'#9ab1bf62')
+  if(id==='xbox'&&n===8){
+    g.strokeStyle=color;g.lineWidth=1.2
+    g.strokeRect(w/2-5,-4,7.5,5.5);g.fillStyle=fill;g.fillRect(w/2-2,-1.5,7.5,5.5)
+    g.strokeRect(w/2-2,-1.5,7.5,5.5)
+  }else text(label,w/2,4.4,stick?10.5:13,color,'center')
+  g.restore()
+  return w
+}
+function prompt(codes,id,label,anchor,y,align='center',color=ivory,size=15){
+  const capSpace=codes.reduce((sum,code)=>sum+capWidth(code,id)+5,0)
+  const labelSpace=label?labelWidth(label,size)+4:0
+  const width=capSpace-5+labelSpace+(label?5:0)
+  let x=anchor-(align==='right'?width:align==='center'?width/2:0)
+  for(const code of codes)x+=keycap(code,id,x,y)+5
+  if(label)text(label,x+2,y+size*.32,size,color)
+}
+const radarLayouts=new WeakMap()
+function radarLayout(map,mask){
+  const unit=map===maps[1]?1.75:2.7
+  let layout=radarLayouts.get(map)
+  if(!layout){
+    const walls=new Path2D()
+    for(const b of map.blocks)walls.rect((b.x-b.w/2)*unit,(b.z-b.d/2)*unit,b.w*unit,b.d*unit)
+    layout={walls,gates:[]}
+    radarLayouts.set(map,layout)
+  }
+  if(!layout.gates[mask]){
+    const path=new Path2D()
+    map.gates.forEach((gate,i)=>{
+      for(const gap of gate.openings){
+        if((mask&(1<<i))&&(gap.from<0||(mask&(1<<gap.from))))continue
+        const rx=gap.vertical?1:gap.w*unit*.5,rz=gap.vertical?gap.w*unit*.5:1
+        path.rect(gap.cx*unit-rx,gap.cz*unit-rz,rx*2,rz*2)
+      }
+    })
+    layout.gates[mask]=path
+  }
+  return layout
+}
+function radar(d,yaw,map,x,y){
+  g.save();g.translate(x,y);g.shadowBlur=0
+  circle(0,0,64,dark,true);circle(0,0,64,'#e0cb9d91')
+  g.clip();g.rotate(-yaw)
+  for(let j=0;j<2;j++)circle(0,0,21*(j+1),'#afdae422')
+  const unit=map===maps[1]?1.75:2.7
+  const paths=radarLayout(map,d[24])
+  g.save();g.translate(-d[32]*unit,-d[33]*unit)
+  g.fillStyle='#a7bbce40';g.fill(paths.walls)
+  g.fillStyle='#72e6ff';g.fill(paths.gates[d[24]])
+  if(map===maps[0])for(const [mx,mz,,room] of mirrorSites){
+    const pair=room===2||room===3?12:18
+    if((d[24]&pair)===pair)circle(mx*unit,mz*unit,4,pair===12?'#adfaff':'#dfadff')
+  }
+  if(d[3108])for(let i=3110;i<=3170;i+=20){
+    if(d[i+4]>0)circle(d[i]*unit,d[i+1]*unit,i===3170?5:3,d[i+7]?'#ff9749':'#94ed92',true)
+  }
+  g.fillStyle='#ff6853';g.beginPath()
+  for(let p=96;p<800;p+=16){
+    if(d[p+4]<=0)continue
+    const px=d[p]*unit,pz=d[p+1]*unit,r=d[p+6]===2?4:2.3
+    g.moveTo(px+r,pz);g.arc(px,pz,r,0,Math.PI*2)
+  }
+  g.fill()
+  for(let p=48;p<32+16*(d[2439]||(d[1868]?1:4));p+=16)if(d[p+4]>0)circle(d[p]*unit,d[p+1]*unit,2.8,heroes[d[p+6]].color,true)
+  g.restore()
+  const mark=map===meadow?(d[1981]<3?meadow.gates[d[1981]].openings[0]:meadow.entrance):map===dungeon?(d[1869]<5?map.gates[d[1869]].openings[0]:map.boss):map.chest
+  const dx=(mark.cx??mark.x)-d[32],dz=(mark.cz??mark.z)-d[33],scale=Math.min(unit,57/Math.hypot(dx,dz))
+  g.save();g.translate(dx*scale,dz*scale);g.rotate(.785);rect(-3.5,-3.5,7,7,gold);g.restore()
+  g.rotate(yaw);g.fillStyle='white';g.fill(radarArrow);g.restore()
+}
+const spellColors={
+  Attack:'#ffae8f',Defense:'#95dbff',Healing:'#91e9a7',
+  Control:'#d5b2ff',Summon:'#8fe7db',Support:'#f4d78c'
+}
+let spellLayout
+function layoutSpellNotice(spell,width){
+  const badge=spell.category.toUpperCase(),tint=spellColors[spell.category]??gold;
+  const badgeWidth=labelWidth(badge,13)+18;
+  const lines=[];
+  let row='';
+  for(const word of spell.description.split(' ')){
+    const next=row?row+' '+word:word;
+    if(row && labelWidth(next,16)>width-32){lines.push(row);row=word;}
+    else row=next;
+  }
+  lines.push(row);
+  return {spell,width,tint,badge,badgeWidth,lines};
+}
+function drawSpellNotice(spell,remaining,c,bottom,maxWidth){
+  const width=Math.min(440,maxWidth),left=c-width/2;
+  if(spellLayout?.spell!==spell || spellLayout.width!==width)spellLayout=layoutSpellNotice(spell,width);
+  const {tint,badge,badgeWidth,lines}=spellLayout;
+  const top=bottom-48-lines.length*19;
+  g.save();g.globalAlpha=clamp01(remaining*4);
+  rect(left,top,width,bottom-top,'#03101df0');
+  rect(left,top,3,bottom-top,tint);
+  text(spell.name,left+15,top+28,21,ivory,'left','Cinzel');
+  const badgeLeft=left+width-13-badgeWidth;
+  rect(badgeLeft,top+10,badgeWidth,21,tint);
+  g.shadowBlur=0;
+  text(badge,badgeLeft+badgeWidth/2,top+25,13,'#101a21','center');
+  lines.forEach((line,i)=>text(line,left+16,top+51+i*19,16,'#deedf4'));
+  g.restore();
+}
+function groveStatus(d,x,y,duo=false){
+  if(!d[3108])return
+  if(d[3100]===1){
+    const seconds=Math.ceil(d[3104])
+    text('Briar Hollow  ·  Awakens in '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'),x,y,16,'#d9ffa9')
+    return
+  }
+  for(let i=0;i<4;i++){
+    const p=3110+20*i
+    if(d[p+4]<=0||(!d[p+7]&&d[8]!==i+45&&!(duo&&d[2408]===i+45)))continue
+    const hue=d[p+7]?'#ffad76':'#cbebb4'
+    text(i===3?'Cursed Ent':['Truths','Peace','Team Up?'][i]+'  ·  '+(d[p+7]?'Hostile':'Guardian'),x,y,15,hue)
+    rect(x,y+6,190,5,dark);rect(x,y+6,190*clamp01(d[p+4]/d[p+5]),5,hue)
+    y+=32
+  }
+}
+export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint){
+  clearHUD()
+  const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
+  const w=innerWidth/k,H=innerHeight/k,c=w/2
+  const id=pad?padId:keyboardId,keys=bindings(id)
+  g.save();g.scale(k,k)
+  if(cachedHeight!==H){
+    cachedHeight=H
+    fade=g.createLinearGradient(0,0,0,H)
+    fade.addColorStop(0,'#01081a99');fade.addColorStop(.18,'#01081a00');fade.addColorStop(.73,'#01081a00');fade.addColorStop(1,'#01081adc')
+    panel=g.createLinearGradient(0,H-91,0,H-29)
+    panel.addColorStop(0,'#071222da');panel.addColorStop(1,'#020916aa')
+  }
+  rect(0,0,w,H,fade)
+  g.shadowColor='#010614';g.shadowBlur=5
+  text(outside?'T R A I L':adventure?'C H A M B E R':'W A V E',36,41,14,gold)
+  text(String(outside?d[1981]+1:d[0]).padStart(2,'0'),33,91,51,ivory,'left','Cinzel')
+  line(113,36,113,90,'#ebce9177')
+  text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:map.name,130,56,20,ivory,'left','Cinzel')
+  text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
+  groveStatus(d,36,119)
+  radar(d,yaw,map,w-98,96)
+  text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
+  if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
+    const room=map.gates[d[1991]]?.name
+    if(room)text(room,w-98,205,14,gold,'center')
+  }
+  if(!adventure&&d[1850]===1)text(guardianName(m,d[1990])+' stirs  ·  '+Math.max(1,Math.ceil(3*(1-d[1857])))+'s',c,38,18,gold,'center')
+  if(fps)text(fps+' FPS',w-26,24,13,'#cedee5','right')
+  const locked=lockPoint&&lockPoint.z<1&&Math.abs(lockPoint.x)<1&&Math.abs(lockPoint.y)<1
+  const x=locked?(lockPoint.x+1)*w/2:c,y=locked?(1-lockPoint.y)*H/2:H*.5
+  const on=d[8]>=0, reticle=on?'#ffdd94':'#ffffffee'
+  if(locked)lockMarker(x,y,color,16)
+  else{
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2
+      line(x+Math.sin(a)*6,y+Math.cos(a)*6,x+Math.sin(a)*12,y+Math.cos(a)*12,reticle,1.8)
+    }
+    circle(x,y,1.65,reticle,true)
+  }
+  if(hitMark>0){
+    g.save();g.globalAlpha=Math.min(1,hitMark*8.5)
+    for(const sx of [-1,1])for(const sy of [-1,1])line(x+sx*7,y+sy*7,x+sx*14,y+sy*14,'#ffe6ac',2.3)
+    g.restore()
+  }
+  if(on&&d[8]<44&&aimPoint&&aimPoint.z<1){
+    const hp=96+16*d[8]
+    if(d[hp+4]>0){
+      const ax=(aimPoint.x+1)*w/2,ay=(1-aimPoint.y)*H/2
+      rect(ax-24,ay,48,4,dark);rect(ax-24,ay,48*d[hp+4]/d[hp+5],4,'#ff795d')
+    }
+  }
+  for(let i=1;i<(d[2439]||(adventure?1:4));i++){
+    const p=32+16*i,friend=heroes[d[p+6]],py=H-201+i*26
+    text(friend.name,36,py,15,friend.color)
+    if(d[p+4]>0){rect(101,py-9,90,6,dark);rect(101,py-9,90*clamp01(d[p+4]/d[p+5]),6,friend.color)}
+    else text('Reviving  '+Math.ceil(d[p+14]),101,py,14,gold)
+  }
+  icon(h,50,H-91,32,color);text(hero.name+'  ·  '+d[1960],75,H-85,20,ivory,'left','Cinzel')
+  text(Math.min(Math.ceil(d[36]),Math.round(d[37]))+' / '+Math.round(d[37])+' HP',296,H-85,15,ivory,'right')
+  rect(36,H-74,260,8,dark);rect(36,H-74,260*clamp01(d[36]/d[37]),8,'#e46b5f')
+  if(d[44]>0)rect(36,H-79,260*clamp01(d[44]/d[37]),3,'#9beaff')
+  text(Math.floor(d[1963])+' / '+Math.round(d[1964])+' mana',36,H-49,15,'#9beaff')
+  rect(36,H-43,260,5,dark);rect(36,H-43,260*clamp01(d[1963]/d[1964]),5,'#63bde8')
+  const xp=!d[1962]?'Mastery reached':d[1962]>=100000?Math.min(99,Math.floor(100*d[1961]/d[1962]))+'% to next level':
+    d[1961]+' / '+d[1962]+' XP'
+  text('Level '+d[1960]+'  ·  '+xp,36,H-17,14,'#e5edf1')
+  // Keep the balance inside the health bar's width, even in a very long run.
+  g.fillStyle='#92efff';g.textAlign='right'
+  g.fillText('◆ '+d[2]+' shards',296,H-17,88)
+  for(let a=0;a<3;a++){
+    const i=a===2?slot:a===0&&id==='laptop'?laptopSlot:a
+    const px=c+(a-1)*157,py=H-62,cd=d[14+i]
+    const active=i>=7?gold:color
+    rect(px-74,py-29,148,62,panel)
+    line(px-74,py-29,px-74,py-22,'#d2c29777');line(px+74,py-29,px+74,py-22,'#d2c29777')
+    line(px-70,py+32,px+70,py+32,'#ab9f7f38')
+    const seeds=hero.spells[i].kind==='sentry'&&d[8180]
+    rect(px-74,py-29,148*(seeds?seeds/100:1-cd/hero.spells[i].cooldown),2,seeds?color:active)
+    text(hero.spells[i].name,px,py-2,15,cd>.5&&!seeds?'#acb8c4':ivory,'center')
+    if(seeds)text(seeds+' seeds left',px,py+16,14,color,'center')
+    else prompt([keys[spellKeys[a]]],id,cd>.5?cd.toFixed(1)+'s':'',px,py+16,'center',active,14)
+  }
+  prompt([keys.prev,keys.next],id,id==='laptop'?'Select spell':'Change spell',c,H-111)
+  prompt([keys.jump],id,'Jump',w-35,H-82,'right',d[7]>0?'#a7b9cd':ivory)
+  prompt([keys.book],id,'Spellbook',w-35,H-55,'right')
+  prompt([keys.pause],id,'Pause',w-35,H-28,'right')
+  const near=d[25]
+  let action=''
+  if(near===0)action=((d[5]&896)===896?'Empower spells +15%':'Draw a rare spell')+'   ·   400 shards'
+  else if(near>0&&(near<=5||near===13)){
+    const gate=map.gates[near===13?5:near-1]
+    action=outside?(d[1984]?'Clear the trail first':'Open '+gate.name+'   ·   '+gate.cost+' shards'):adventure?(d[1872]?'Defeat the chamber guardians':'Unseal '+gate.name):'Open '+gate.name+'   ·   '+gate.cost+' shards'
+  }else if(near===6)action=adventure?'Claim a shield':'Claim party shields'
+  else if(near===8 && adventure)action='Speak to Aster'
+  else if(near===9)action='Ride the Rowan Guide'
+  else if(near===10)action='Dismount'
+  else if(near===11)action=d[1984]?'Clear the trail first':'Enter the Drowned Reliquary'
+  else if(near===7)action='Claim relic   ·   +50% spell damage'
+  else if(!adventure&&d[6]>0)action='◆   Mystery chest   ·   '+Math.round(Math.hypot(map.chest.x-d[32],map.chest.z-d[33]))+' m   ·   400 shards'
+  const wardSite=!adventure&&d[2049]>=0
+  const aimedSite=adventure?-1:d[2051]
+  const wardHealth=aimedSite>=0?d[2062+8*aimedSite]:0
+  if(wardHealth>0)action='Ward integrity   '+Math.ceil(100*wardHealth)+'%'
+  else if(wardSite)action=d[2050]>0?'Weaving wall   '+Math.floor(d[2050]*100)+'%':'Hold to weave a wall   ·   3.5 s'
+  const actionKeys=wardSite&&id!=='xbox'?[...new Set(['Mouse0',keys.use])]:[keys.use]
+  const interactive=wardHealth<=0&&(near>=0||wardSite)
+  if(action){
+    const bw=labelWidth(action,16)+(interactive?actionKeys.reduce((n,k)=>n+capWidth(k,id)+6,34):28)
+    rect(c-bw/2,H-180,bw,36,'#030915df')
+    if(interactive)prompt(actionKeys,id,action,c,H-162,'center',gold,16)
+    else text(action,c,H-157,16,gold,'center')
+  }
+  if(spellNotice && spellNoticeTime>0)drawSpellNotice(spellNotice,spellNoticeTime,c,H-(action?192:134),w-32)
+  if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]===13)){
+    const barWidth=Math.min(340,w*.31),left=c-barWidth/2
+    const cue=adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
+    text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
+    rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
+    if(mirror||!message||d[1850]===13||(!adventure&&d[1850]===4))text(mirror||cue,c,message?123:68,15,mirror?'#a9edff':d[1850]===4?'#ffe2a4':'#e8d6ca','center')
+  }
+  if(message){
+    g.save();g.globalAlpha=clamp01(noticeTime*3.7)
+    text(message[0],c,77,24,gold,'center','Cinzel')
+    if(message[1])text(message[1],c,103,17,ivory,'center')
+    g.restore()
+  }
+  g.restore()
+}
+
+function lockMarker(x,y,color,r){
+  g.save()
+  g.lineWidth=2.3;g.strokeStyle=color;g.shadowColor='#020710';g.shadowBlur=4
+  for(let j=0;j<4;j++){
+    const a=j*Math.PI/2
+    g.beginPath();g.arc(x,y,r,a-.5,a+.5);g.stroke()
+  }
+  g.restore()
+}
+function playerTarget(glyph,camera,d,index,w,h,project,map){
+  const p=32+16*index,at=(x,y,z)=>project.set(x,y+(map===1?pyreHeight(x,z):0),z).project(camera)
+  let v=at(d[p],1.99+d[index?2407:7],d[p+1]),x=(v.x+1)*w*.5,y=(1-v.y)*h*.5
+  const hue=heroes[d[p+6]].color
+  // At arena-wide zoom the original nameplate covers an entire wizard.
+  // Keep a readable marker even against the shadows by the outer walls.
+  const wide=d[1868]?0:clamp01((camera.position.y-18)/12)
+  if(wide>0&&d[p+4]>0){
+    const headX=x,headY=y
+    v=at(d[p],.9+d[index?2407:7],d[p+1])
+    const cx=(v.x+1)*w*.5,cy=(1-v.y)*h*.5
+    g.save();g.globalAlpha=wide
+    circle(cx,cy,12,'#06121b');circle(cx,cy,11,hue)
+    g.restore()
+    x=headX+wide*(index?32:-32)
+    y=headY+wide*(cy-headY-9)
+  }
+  rect(x-18,y-15,36,18,'#06121bd9');text(glyph,x,y-1,13,hue,'center')
+  if(d[p+4]<=0)return
+  if(d[2452+index]){
+    const id=d[index?2408:8],boss=id===44,t=boss?1851:id>44?3110+(id-45)*20:96+16*id
+    const height=id>44?(id===48?4.1:2.3):boss?(d[1868]?1.65:2.1*d[1992]):d[2202+4*id]+(d[t+6]===2?1.9:1.2)
+    const aim=at(d[t],height,d[t+1])
+    const ax=(aim.x+1)*w*.5,ay=(1-aim.y)*h*.5
+    const same=index&&d[2452]&&d[8]===id
+    if(aim.z<1 && Math.abs(aim.x)<1 && Math.abs(aim.y)<1){
+      lockMarker(ax,ay,hue,(boss?26:15)+(same?6:0))
+    }else{
+      // A target may remain locked just beyond the shared view.
+      const scale=Math.max(Math.abs(aim.x)/.93,Math.abs(aim.y)/.72)
+      if(scale>0)lockMarker((1+aim.x/scale)*w*.5,(1-aim.y/scale)*h*.5,hue,same?14:9)
+    }
+  }
+  const sin=d[p+2],cos=-d[p+3]
+  v=at(d[p]+sin*2.45,.12,d[p+1]-cos*2.45)
+  const tx=(v.x+1)*w*.5,ty=(1-v.y)*h*.5
+  circle(tx,ty,3,hue)
+}
+
+function coopPrompt(d,p,m){
+  const near=p[25],adventure=m===3,map=d[1980]?meadow:adventure?dungeon:maps[m]
+  if(!adventure&&p[2049]>=0)return p[2050]>0?'Weaving wall  '+Math.floor(p[2050]*100)+'%':'Hold to weave a wall'
+  if(near===0)return ((p[5]&896)===896?'Empower spells':'Draw a rare spell')+'  ·  400 shards'
+  if(near>0&&(near<=5||near===13)){
+    const gate=map.gates[near===13?5:near-1]
+    if(!gate)return ''
+    if(adventure&&!(d[1980]))return d[1872]?'Defeat the chamber guardians':'Unseal '+gate.name
+    return d[1980]&&d[1984]?'Clear the trail first':gate.name+'  ·  '+gate.cost+' shards'
+  }
+  return ({6:'Claim shields',7:'Claim relic',8:'Speak to Aster',9:'Ride the Rowan Guide',10:'Dismount',11:d[1984]?'Clear the trail first':'Enter the Drowned Reliquary',12:'Revive your partner'})[near]||''
+}
+
+export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,remaining,fps,devices,spellNotices){
+  clearHUD()
+  const k=Math.max(.65,Math.min(innerWidth/1150,innerHeight/720,1.35))
+  const w=innerWidth/k,H=innerHeight/k,half=w/2
+  const outside=map===3&&d[1980],adventure=map===3
+  const name=outside?meadow.name:adventure?chambers[d[1869]]:maps[map].name
+  g.save();g.scale(k,k);g.shadowColor='#020912';g.shadowBlur=5
+  const fade=g.createLinearGradient(0,H-124,0,H)
+  fade.addColorStop(0,'#03071600');fade.addColorStop(1,'#030716dd');rect(0,H-124,w,124,fade)
+  if(split)line(half,0,half,H,'#101c29',3)
+  for(let i=0;i<2;i++){
+    const pane=i*half,p=i?partner:d,h=d[38+16*i],character=heroes[h],left=pane+19
+    const target=p[8],mana=p[1963],maxMana=p[1964],hp=p[36],maxHP=p[37]
+    const slot=slots[i],skill=character.spells[slot],tint=character.color,dev=devices[i],keys=bindings(dev)
+    if(split){
+      const cx=pane+half*.5,cy=H*.5,col=target>=0?'#ffe5a7':'#f5fbff'
+      for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])line(cx+x*5,cy+y*5,cx+x*11,cy+y*11,col,1.5)
+      circle(cx,cy,1.45,col,true)
+      text('P'+(i+1)+'   '+character.name,left,30,17,tint)
+    }else playerTarget('P'+(i+1),camera,d,i,w,H,project,map)
+    const bar=Math.min(185,half*.30)
+    text('P'+(i+1)+'   '+character.name+'   ·   Lv '+p[1960],left,H-64,17,tint)
+    rect(left,H-56,bar,6,dark);rect(left,H-56,bar*clamp01(hp/maxHP),6,'#ea746a')
+    rect(left,H-46,bar,4,dark);rect(left,H-46,bar*clamp01(mana/maxMana),4,'#75d2f4')
+    text(Math.ceil(hp)+' HP   ·   '+Math.floor(mana)+' mana',left,H-24,13,ivory)
+    text('◆ '+p[2]+' shards',left,H-8,13,'#94edeb')
+    if(hp<=0){
+      text(adventure?'Waiting for rescue or a room clear':d[6]>0?'Returning next wave':'Waiting for rescue or a wave clear',pane+half/2,H-101,15,gold,'center')
+      continue
+    }
+    const right=pane+half-19
+    text(skill.name,right,H-50,19,tint,'right','Cinzel')
+    const cd=p[14+slot],seeds=skill.kind==='sentry'&&d[8180+3*i]
+    text(seeds?seeds+' seeds left':cd>.1?cd.toFixed(1)+' s':skill.category,right,H-31,14,ivory,'right')
+    const action=coopCastLabel(keys,dev,slot)
+    text(action,right,H-11,13,'#d4e6ef','right')
+    const promptText=coopPrompt(d,p,map)
+    if(promptText){const center=pane+half/2
+      text(keyLabel(keys.use,dev)+'  ·  '+promptText,center,H-101,15,gold,'center')}
+    const notice=spellNotices[i]
+    if(notice?.time>0)drawSpellNotice(notice.spell,notice.time,pane+half/2,H-(promptText?120:92),half-28)
+  }
+  groveStatus(d,19,60,true)
+  const top=split?48:30
+  text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
+  if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
+  if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]===13){
+    const y=top+48,bw=Math.min(250,w*.3)
+    text(adventure?'Aster':guardianName(map,d[1990]),w*.5,y,17,gold,'center')
+    rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
+  }
+  if(message&&remaining>0){const y=top+97
+    text(message[0],w*.5,y,21,gold,'center','Cinzel');if(message[1])text(message[1],w*.5,y+21,14,ivory,'center')}
+  if(fps)text(fps+' FPS',w-18,21,13,ivory,'right')
+  g.restore()
+}
+
+function coopCastLabel(keys,device,slot){
+  const cast=device==='laptop'||slot===0?'primary':slot===1?'ward':'special'
+  const key=keys[cast]||keys.primary
+  return keyLabel(key,device)+'  Cast    '+keyLabel(keys.next,device)+'  Cycle'
+}

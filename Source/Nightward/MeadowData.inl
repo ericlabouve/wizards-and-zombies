@@ -1,0 +1,7 @@
+// Generated from Web/adventureMeadowLayout.json.
+inline constexpr Arena meadowArena={"Starling Meadow",{100.0f,100.0f},11,{{0.0f,-19.15f,0.88f,9.7f,2.5f},{0.0f,7.15f,0.88f,33.7f,2.5f},{-18.65f,0.0f,10.7f,0.88f,2.5f},{1.0f,0.0f,19.4f,0.88f,2.5f},{19.65f,0.0f,8.7f,0.88f,2.5f},{-18.0f,15.0f,3.1f,0.26f,2.45f},{-11.0f,13.8f,3.1f,0.26f,2.45f},{-6.6f,14.6f,3.1f,0.26f,2.45f},{15.0f,20.3f,5.4f,0.6f,3.4f},{12.75f,18.3f,1.35f,2.2f,3.4f},{17.25f,18.3f,1.35f,2.2f,3.4f}},12,{{-18.5f,4.5f},{-8.0f,3.3f},{-5.2f,7.0f},{-19.0f,-10.0f},{-8.0f,-18.2f},{-3.5f,-13.8f},{10.0f,-18.0f},{19.0f,-9.0f},{13.7f,-4.7f},{20.0f,10.0f},{11.2f,13.0f},{16.5f,15.1f}},{{"Bellflower Hollow",70,1,{{-11.0f,0.0f,4.6f,false,-1}}},{"Kingfisher Brook",90,1,{{0.0f,-12.0f,4.6f,true,0}}},{"Lantern Rise",120,1,{{13.0f,0.0f,4.6f,false,1}}}},{100.0f,100.0f},{100.0f,100.0f},{{-12.0f,-12.0f,24.0f,24.0f,0.0f},{12.0f,-12.0f,24.0f,24.0f,0.0f},{12.0f,12.0f,24.0f,24.0f,0.0f}},3};
+inline constexpr V meadowStart={-13.0f,19.0f}, meadowEntrance={15.0f,18.0f};
+inline constexpr V meadowSigns[3]={{-18.0f,15.0f},{-11.0f,13.8f},{-6.6f,14.6f}};
+inline constexpr float meadowSafeLine=12.0f;
+inline constexpr int meadowCounts[4]={2,3,4,3};
+inline constexpr V meadowSpawns[4][3]={{{-18.5f,4.5f},{-8.0f,3.3f},{-5.2f,7.0f}},{{-19.0f,-10.0f},{-8.0f,-18.2f},{-3.5f,-13.8f}},{{10.0f,-18.0f},{19.0f,-9.0f},{13.7f,-4.7f}},{{20.0f,10.0f},{11.2f,13.0f},{16.5f,15.1f}}};
