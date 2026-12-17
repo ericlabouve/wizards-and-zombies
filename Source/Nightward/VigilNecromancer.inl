@@ -7,6 +7,7 @@ FMesh* BellStaff=nullptr;
 FMesh* VotiveFlask=nullptr;
 FMesh* SilverMirror=nullptr;
 FMesh* EscapePortal=nullptr;
+FGeometry ReturnBoltGeometry;
 FMesh* ReturnBolts[Night::Simulation::MaxReflections]={};
 int BoltOwners[Night::Simulation::MaxReflections]={};
 int LastMageState=-1;
@@ -83,13 +84,8 @@ void BuildAster()
     Portal.Gem(FVector(-13,-26,-16),2,7,Flame);
     for(int I=0;I<13;I++)Portal.Gem(FVector(-8,95*FMath::Sin(3.3f*I),84+77*FMath::Cos(2.3f*I)),1.6f,2.6f,Frost);
     EscapePortal=MeshAt(Portal,FVector::ZeroVector);EscapePortal->SetVisibility(false);
-    FGeometry Comet;
-    Comet.Gem(FVector::ZeroVector,9,9,Frost);
-    Comet.Rod(FVector(-62,0,0),FVector(-3,0,0),.45f,5.5f,Frost,8);
-    for(auto& Bolt:ReturnBolts){
-        Bolt=MeshAt(Comet,FVector::ZeroVector);
-        Bolt->SetVisibility(false);
-    }
+    ReturnBoltGeometry.Gem(FVector::ZeroVector,9,9,Frost);
+    ReturnBoltGeometry.Rod(FVector(-62,0,0),FVector(-3,0,0),.45f,5.5f,Frost,8);
     FGeometry Lane;
     for(int Side:{-1,1}) Lane.Rod(FVector(0,Side*90,0),FVector(100,Side*90,0),2.7f,2.7f,Violet,5);
     Lane.Rod(FVector(0,0,3),FVector(100,0,3),5,2,Violet,7);
@@ -132,6 +128,12 @@ void DrawAster(const Night::Simulation& Game,float Dt)
     }
     for(int I=0;I<Night::Simulation::MaxReflections;++I){
         const auto& Shot=Game.reflections[I];
+        // Grow only to the number of overlapping reflections actually seen.
+        if(!ReturnBolts[I]){
+            if(!Shot.active||Potion)continue;
+            ReturnBolts[I]=MeshAt(ReturnBoltGeometry,FVector::ZeroVector);
+            BoltOwners[I]=-1;
+        }
         ReturnBolts[I]->SetVisibility(Shot.active && !Potion);
         if(!Shot.active || Potion){BoltOwners[I]=-1;continue;}
         const FVector Flight=Position(Shot.to-Shot.from);

@@ -1,9 +1,18 @@
 import * as T from 'three'
+import {consoleView,worldScale} from './graphics.js'
 import heroes from './magic.json'
 import {createWizard,createZombie} from './actors.js'
 import {firstPersonGrips} from './grips.js'
 import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createCastArt} from './castArt.js'
+import {invokeCreation,firstCreation} from '../Server/creation.mjs'
+import {timingText,totalTime} from './spellTiming.mjs'
+import {spellDetails} from './spellDetails.mjs'
+import {spellAtLevel} from '../Server/power.mjs'
+import {poseSummoner,summoningHands,summonTrails} from './summonGesture.js'
+import {divineArt,ascension} from './godArt.js'
+import {artBounds} from './createdArt.js'
+import {workshop} from './workshop.js'
 import {Film} from './film.js'
 import {sound} from './audio.js'
 import {bookStage} from './bookStage.js'
@@ -41,6 +50,20 @@ const marks={
 const svg=path=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="'+path+'"/></svg>'
 const eye=svg('M2 12Q12-2 22 12 12 26 2 12ZM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z')
 const replay=svg('M4 10a8 8 0 1 1 1 7M4 4v6h6')
+
+// Fit a large summon once at release, keeping the same composition throughout
+// its animation. Leave room for the result and caption over the canvas.
+function wideShot(bounds,aspect){
+  if(!bounds)return
+  const {min,max}=bounds
+  const width=max.x-min.x,top=Math.max(2,max.y)
+  if(width<=4.5*Math.max(.84,aspect)&&top<=3.6)return
+  const tan=Math.tan(T.MathUtils.degToRad(57/2))
+  const depth=Math.max(0,max.z)
+  const distance=Math.max(width/(1.84*aspect),top/1.32)/tan+depth*.28
+  const x=(min.x+max.x)/2,y=.28*top
+  return {x,y,z:Math.min(27,Math.max(4.3,distance))}
+}
 export function bookMarkup(){
   return `<section class="codex">
     <div class="pages">
@@ -49,6 +72,7 @@ export function bookMarkup(){
       <div class="schools">${heroes.map((h,i)=>`<button data-action="guide-hero${i}" style="--tint:${h.color}">${h.name}</button>`).join('')}</div>
       <div class="spell-head"><span>Spell</span><span>Category</span><span>Mana</span><span>Cooldown</span></div>
       <div class="spells"></div>
+      <button class="lab-open" data-action="book-lab">✧ God Mode</button>
       <div class="book-note">✓ Learned in Adventure <span>◆ Chest spells cost 400 shards</span></div>
     </div>
     <section class="theatre" aria-label="Spell preview">
@@ -62,22 +86,22 @@ export function bookMarkup(){
   </section>`
 }
 
-export function openBook(el,module,careers,illustrated,waitImages){
+export function openBook(el,module,careers,illustrated,waitImages,god){
   // Give previews their own WASM memory. Even rare, unlearned spells use
   // the actual charge, release, wrist animation and recovery from combat.
   const sim=new WebAssembly.Instance(module).exports
   const find=s=>el.querySelector(s)
   const canvas=find('#book-scene')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
+  const renderer=new T.WebGLRenderer({canvas,antialias:!consoleView,powerPreference:'high-performance'})
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1
-  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+  renderer.shadowMap.enabled=!consoleView;renderer.shadowMap.type=T.PCFSoftShadowMap
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.07,190)
   scene.add(camera)
-  const film=renderer.extensions.has('EXT_color_buffer_float')?new Film(renderer,camera):null
+  const film=!consoleView&&renderer.extensions.has('EXT_color_buffer_float')?new Film(renderer,camera):null
   const stage=bookStage(scene),casting=createCastArt(scene),effects=createBookEffects(scene)
   const origin=new T.Vector3(),focus=new T.Vector3(),target=new T.Vector3(0,1.3,-5)
   const result=find('.book-result'),seeds=find('.book-seeds'),projected=new T.Vector3()
-  let lastResult='',restored=false
+  let lastResult='',restored=false,damageDealt=0
   const pack=Array.from({length:5},(_,i)=>{
     const z=createZombie(0,i)
     scene.add(z.root)
@@ -89,13 +113,19 @@ export function openBook(el,module,careers,illustrated,waitImages){
   })
   function drawTargets(dt){
     const ammo=frame[8180]
-    const count=ammo?ammo+' seeds left':''
+    const summonsActive=custom?(frame[3500]?1:0)+frame[8192]:0
+    const count=ammo?ammo+' seeds left':summonsActive>1?summonsActive+' summons active':''
     if(seeds.textContent!==count)seeds.textContent=count
     const reset=!!frame[8190]
     if(reset&&!restored)effects.reset()
     restored=reset
     const hit=frame[8188],down=frame[8189]
-    const summary=reset?'Targets restored':hit?hit+' / 5 hit  ·  '+down+' defeated':''
+    let lost=0
+    if(custom&&hit&&!reset){
+      for(let i=96;i<96+5*16;i+=16)lost+=Math.max(0,frame[i+5]-Math.max(0,frame[i+4]))
+    }
+    damageDealt=Math.max(damageDealt,lost)
+    const summary=reset?'Targets restored':hit?hit+' / 5 hit  ·  '+down+' defeated'+(damageDealt?' · '+Number(damageDealt.toFixed(1))+' HP lost':''):''
     if(lastResult!==summary){
       result.textContent=lastResult=summary
       result.classList.toggle('restored',reset)
@@ -130,6 +160,118 @@ export function openBook(el,module,careers,illustrated,waitImages){
   }
   let hero,slot,wizard,hands,frame,first=false,time=0,release=-1,loading=false,revision=0
   let width=0,height=0,playSound=false
+  let lab,choice,custom=false,light,lift=0,chant=0
+  const impact=document.createElement('div')
+  impact.className='lab-impact'
+  find('.book-kind').after(impact)
+  const frameSize=8193+17*252
+  const designs=new Map(),summons=new T.Group(),blank=new Float32Array(frameSize)
+  scene.add(summons)
+  summons.position.z=-8
+  const trails=summonTrails(summons,()=>0)
+  const divine=divineArt(summons,()=>0,designs,sound)
+  const viewButton=find('.book-top button')
+  const replayButton=find('[data-action="book-replay"]')
+  function playground(open){
+    if(open){
+      lab=workshop(el,god,preview)
+    }else{
+      lab.dispose()
+      lab=choice=null
+      light?.dispose()
+      light=null
+      lift=chant=wizard.root.position.y=0
+      impact.replaceChildren()
+      viewButton.hidden=false
+      custom=false
+      width=0
+      divine(blank,[])
+      designs.clear()
+      replayButton.hidden=false
+      replayButton.lastChild.textContent=' Replay'
+      find('.book-kind').hidden=false
+      cast(slot,false)
+    }
+  }
+  function preview(entry,play,level=choice?.level??19){
+    const resolved=entry&&spellAtLevel(entry.cast,level)
+    const orbit=resolved?.program.reduce((r,[op,,,radius])=>op==='orbit'?Math.max(r,radius):r,0)||0
+    choice={entry,level,orbit}
+    width=0
+    custom=true
+    divine(blank,[])
+    designs.clear()
+    replayButton.hidden=!entry
+    replayButton.lastChild.textContent=' Cast spell'
+    find('h3').textContent=entry?.cast.name||'Training ground'
+    find('.book-caption p').textContent=entry?.transcript?'“'+entry.transcript+'”':
+      entry?.brief||(entry?'':'Select a saved spell to test it against the undead.')
+    find('.book-kind').hidden=!entry
+    impact.replaceChildren()
+    if(entry){
+      const {categories,damage,hits,lines}=spellDetails(resolved)
+      const badge=find('.book-kind b')
+      badge.textContent=categories.join(' · ')
+      badge.dataset.kind=categories[0]
+      find('.book-kind span').textContent=resolved.duration+'s active · '+resolved.cost+' mana · No cooldown'
+      const summary=document.createElement('strong')
+      const breakdown=document.createElement('div')
+      summary.textContent=hits?'Base damage · '+damage+' per enemy'+(hits>1?' if all '+hits+' hits land':''):''
+      breakdown.textContent=lines.join('  •  ')
+      impact.append(summary,breakdown)
+      if(entry.timing){
+        const log=document.createElement('details')
+        const title=document.createElement('summary')
+        title.textContent='Created in '+totalTime(entry.timing)+' · Stage times'
+        log.append(title,timingText(entry.timing))
+        impact.append(log)
+      }
+      if(entry.revision||(entry.transcript&&entry.brief)||entry.references?.length){
+        const design=document.createElement('details')
+        const title=document.createElement('summary')
+        title.textContent=entry.revision?'Latest edit and spell design':'Spell design'
+        design.append(title)
+        if(entry.revision){
+          const edit=document.createElement('div')
+          edit.textContent='“'+entry.revision+'”'
+          design.append(edit)
+        }
+        if(entry.transcript&&entry.brief)design.append(entry.brief)
+        if(entry.references?.length){
+          const sources=document.createElement('div')
+          sources.className='lab-sources'
+          sources.append('Images sent to the artist')
+          for(const {concept,url} of entry.references){
+            const link=document.createElement('a')
+            link.textContent=concept+' ↗'
+            link.href=url
+            link.target='_blank'
+            link.rel='noopener noreferrer'
+            sources.append(link)
+          }
+          design.append(sources)
+        }
+        impact.append(design)
+      }
+      impact.scrollTop=0
+    }
+    reset(-1,false)
+    if(entry&&play){
+      designs.set(firstCreation,entry.cast)
+      invokeCreation(sim,0,firstCreation,entry.cast,0,level)
+      sim.advance(.001)
+      if(!first&&frame[3500]){
+        const bounds=artBounds(resolved)
+        if(bounds){
+          const yaw=Math.atan2(frame[3503],frame[3504])
+          bounds.applyMatrix4(new T.Matrix4().makeRotationY(yaw))
+          choice.bounds=bounds.translate(new T.Vector3(frame[3501],0,frame[3502]+summons.position.z))
+        }
+      }
+      canvas.dataset.cast='release'
+      sound('cast',hero,.4,'summon')
+    }else canvas.dataset.cast='idle'
+  }
   function select(id){
     const h=heroes[id],career=careers[id],level=sim.levelForXP(career.xp)
     hero=id
@@ -162,7 +304,8 @@ export function openBook(el,module,careers,illustrated,waitImages){
     find('.book-top span').textContent='Switch to '+(first?'third':'first')+' person'
     canvas.dataset.view=first?'first':'third'
     width=0
-    cast(slot??0,false)
+    if(custom)preview(choice.entry,!!(frame[3500]||frame[8192]))
+    else cast(slot??0,false)
   }
   function cast(index,audible=true){
     slot=index
@@ -173,12 +316,16 @@ export function openBook(el,module,careers,illustrated,waitImages){
     find('.book-kind span').textContent=categories[spell.category]
     find('h3').textContent=spell.name
     find('.book-caption p').textContent=spell.description
+    reset(index,audible)
+  }
+  function reset(index,audible){
     effects.reset()
     release=-1;playSound=audible
     canvas.dataset.cast='gather'
     for(const unit of pack){unit.death=0;unit.trail=1}
     restored=false
-    frame=new Float32Array(sim.memory.buffer,sim.trainingRoom(hero,slot),8192)
+    damageDealt=0
+    frame=new Float32Array(sim.memory.buffer,sim.trainingRoom(hero,index),frameSize)
     sim.advance(.001)
     const token=++revision
     loading=true
@@ -188,13 +335,28 @@ export function openBook(el,module,careers,illustrated,waitImages){
     if(loading)return
     const w=canvas.clientWidth,h=canvas.clientHeight
     if(!w||!h)return
-    if(w!==width||h!==height){
+    // Show the full character while speaking, then restore the chosen view.
+    const recording=!!lab?.dictating
+    lift=T.MathUtils.clamp(lift+(recording?1:-1)*dt*3,0,1)
+    chant=lift?chant+dt:0
+    const closeUp=first&&!lift
+    wizard.root.visible=!closeUp
+    if(hands)hands.root.visible=closeUp
+    wizard.root.position.y=0
+    if(lift&&!light)light=ascension(scene)
+    if(viewButton.hidden!==!!lift)viewButton.hidden=!!lift
+    if(w!==width||h!==height||camera.userData.closeUp!==closeUp){
+      camera.userData.closeUp=closeUp
       width=w;height=h
-      const ratio=Math.min(devicePixelRatio,1.65,Math.sqrt(1750000/(w*h)))
+      const ratio=worldScale(w,h,1750000,1,1.65)
       renderer.setDrawingBufferSize(w,h,ratio)
       film?.size(canvas.width,canvas.height)
       camera.aspect=w/h
-      camera.fov=first?69:57
+      camera.fov=closeUp?(custom?78:69):57
+      const shot=custom&&!closeUp&&wideShot(choice.bounds,camera.aspect)
+      if(custom)choice.shot=shot
+      // Exclude the foreground arch when backing out of the observatory.
+      camera.near=shot?Math.max(.07,shot.z-1.9):.07
       camera.updateProjectionMatrix()
     }
     time+=dt
@@ -204,20 +366,31 @@ export function openBook(el,module,careers,illustrated,waitImages){
     if(release<0||time-release<10||frame[8180]>0)sim.advance(dt*(before===1?(slot===0?.32:.58):before===2&&slot===0?.4:1))
     else frame[12]=0
     const state=frame[28],phase=frame[29]
-    if(state!==before)canvas.dataset.cast=state===2?'release':'idle'
+    if(custom)canvas.dataset.cast=frame[3500]||frame[8192]?'release':'idle'
+    else if(state!==before)canvas.dataset.cast=state===2?'release':'idle'
     if(state===2&&before===1){
       release=time
       if(playSound)sound('cast',hero,.4,spell.kind)
     }
     target.set(frame[96],1.22,frame[97]-8)
-    if(first){
+    if(closeUp){
       camera.position.set(0,1.64,0);camera.lookAt(0,1.15,-4.4)
       frame[1846]=1
-      hands.update(camera,time,0,false,frame)
+      hands.update(camera,time,0,false,custom?summoningHands(frame,frame,0):frame)
     }else{
       const zoom=Math.max(1,.94/camera.aspect)
       // Look over the sentry so the group and the swivel stay visible together.
-      if(spell.kind==='sentry'){
+      if(custom){
+        // Frame the orbit without swinging the camera after a fast companion.
+        const extra=Math.max(lift*1.6,Math.min(6,choice.orbit*1.25))
+        camera.position.set(1.35*zoom,3.6+extra*.48,(4.3+extra)*zoom)
+        camera.lookAt(0,1.3+.35*lift,-2.55+extra*.35+lift)
+        if(choice.shot){
+          const {x,y,z}=choice.shot
+          camera.position.set(x,y+2.1,Math.max(z,camera.position.z))
+          camera.lookAt(x,y,-2.35)
+        }
+      }else if(spell.kind==='sentry'){
         camera.position.set(-4.5*zoom,4.95,3.22*zoom)
         camera.lookAt(0,1.04,-3.14)
       }else{
@@ -225,22 +398,31 @@ export function openBook(el,module,careers,illustrated,waitImages){
         camera.lookAt(0,1.05,-2.7)
       }
       wizard.castPose(spell.kind,state,phase,slot)
+      if(custom)poseSummoner(wizard,frame,0)
       wizard.update(time,dt,0,Math.min(1,frame[40]*3),0,0)
     }
+    light?.update(wizard,chant,lift)
     camera.updateMatrixWorld()
     drawTargets(dt)
-    const caster=first?hands:wizard
+    const caster=closeUp?hands:wizard
     caster.tip.getWorldPosition(origin);caster.focusAnchor.getWorldPosition(focus)
-    const pose={time,dt,stage:state,phase,kind:spell.kind,hero,slot,origin,focus,target,firstPerson:first,height:canvas.height,position:wizard.root.position}
+    const pose={time,dt,stage:state,phase,kind:spell.kind,hero,slot,origin,focus,target,firstPerson:closeUp,height:canvas.height,position:wizard.root.position}
     stage.update(time);casting.update(pose);effects.update(pose,frame)
+    trails.show(custom?frame:blank,0,caster,closeUp)
+    if(custom)divine(frame,[])
     if(film)film.draw(scene,0);else renderer.render(scene,camera)
   }
   function dispose(){
     revision++
+    lab?.dispose()
+    light?.dispose()
+    trails.dispose()
+    divine(blank,[])
     for(const {z} of pack)z.dispose()
     wizard.dispose();hands?.dispose();casting.dispose();effects.dispose?.();stage.dispose()
     renderer.dispose();renderer.forceContextLoss()
   }
   select(0)
-  return {update,dispose,select,cast,toggle:()=>view(!first),replay:()=>cast(slot)}
+  return {update,dispose,select,cast,playground,get lab(){return lab},toggle:()=>view(!first),
+    replay:()=>custom?preview(choice.entry,true):cast(slot)}
 }

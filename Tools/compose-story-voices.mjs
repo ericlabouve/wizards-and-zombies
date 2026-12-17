@@ -15,7 +15,7 @@ const {KokoroTTS}=require('kokoro-js')
 const model=existsSync(studio+'/model/onnx/model_quantized.onnx')?studio+'/model':'onnx-community/Kokoro-82M-v1.0-ONNX'
 const tts=await KokoroTTS.from_pretrained(model,{device:'cpu',dtype:'q8'})
 const voices={Aster:['bm_george',1.01],Elara:['bf_emma',1],Orren:['am_michael',.98],Ivara:['af_heart',1.02],Sable:['af_bella',.98]}
-const {cues,instructions,splitLine,fightLine}=await import('data:text/javascript;base64,'+readFileSync('Web/embersTrial.js').toString('base64'))
+const {cues,instructions,splitLine}=await import('data:text/javascript;base64,'+readFileSync('Web/embersTrial.js').toString('base64'))
 const lines=JSON.parse(readFileSync('Web/adventureStory.js','utf8').match(/const lines=(\[[\s\S]*?\])/)[1])
 // Duration caps leave a small margin before each timed caption advances.
 const scripts=[
@@ -23,7 +23,7 @@ const scripts=[
   [lines[7],2.53],[lines[8],2.47],[lines[9],2.03],
   ['Keep up, little bones!',3],
   ['Vyr! Tear the sky out from under them!',4.1,'Veer! Tear the sky out from under them!'],
-  ...instructions.map(line=>[line,5]),[splitLine,3.15],[fightLine,5],
+  ...instructions.map(line=>[line,5]),[splitLine,3.15],
   // The glove toss cuts to the players after 4.8 s, before the full scene ends.
   ...cues.map(([scene,duration,line])=>[line,(scene==='gloves'?4.8:duration)-.15])
 ]

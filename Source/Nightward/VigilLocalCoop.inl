@@ -59,7 +59,8 @@ void AVigilController::ReadPartner(float Dt)
     const float S=FMath::Sin(PartnerHeading),C=FMath::Cos(PartnerHeading);
     const int Slot=Held(VigilInput::Special)?PartnerSpell:Held(VigilInput::Ward)?1:Held(VigilInput::Primary)?0:-1;
     const int Flags=(Press(VigilInput::Jump)?1:0)|(Press(VigilInput::Use)?2:0)|(Focus?4:0)|
-        (Held(VigilInput::Sprint)?8:0)|(Held(VigilInput::Use)?128:0);
+        (Held(VigilInput::Sprint)?8:0)|(Held(VigilInput::Use)?128:0)|
+        (!Game.adventure&&EndlessAim!=0&&((EndlessAim==1)!=(!bFirstPerson))?256:0);
     Game.secondInput(Dt,bFirstPerson?C*X+S*Z:X,bFirstPerson?S*X-C*Z:-Z,S,-C,PartnerPitch,Slot,Flags);
 }
 
@@ -70,6 +71,16 @@ void AVigilController::UpdatePartnerCamera(float Dt)
     const auto P=Game.party[1].p;
     if(bFirstPerson){
         if(bOverheadReady)FollowCamera->GetCameraComponent()->SetAspectRatio(GetDefault<UCameraComponent>()->AspectRatio);
+        if(Game.second.autoLocked && Game.second.target>=0){
+            const int Target=Game.second.target;
+            const auto Delta=Game.targetPoint(Target)-P;
+            const float Weight=1-FMath::Exp(-12.f*Dt);
+            PartnerHeading+=FMath::FindDeltaAngleRadians(PartnerHeading,FMath::Atan2(Delta.x,-Delta.z))*Weight;
+            const float AimHeight=Target==Night::MaxDead?2.45f*Game.dragon.scale:Target>Night::MaxDead?2.3f:
+                Game.dead[Target].entryLift+(Game.dead[Target].type==2?1.85f:1.22f);
+            const float Pitch=FMath::Atan2(AimHeight-1.64f-Game.second.jumpHeight-(Game.mounted(1)?.48f:0.f),Delta.length());
+            PartnerPitch+=(FMath::Clamp(Pitch,-.55f,.45f)-PartnerPitch)*Weight;
+        }
         const float Height=164.f+100.f*Game.second.jumpHeight;
         SeatTwo->FollowCamera->SetActorLocationAndRotation(FVector(-100*P.z,100*P.x,Height),
             FRotator(FMath::RadiansToDegrees(PartnerPitch),FMath::RadiansToDegrees(PartnerHeading),0));

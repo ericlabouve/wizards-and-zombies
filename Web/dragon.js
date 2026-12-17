@@ -481,7 +481,8 @@ export function createDragon(scene,map){
     }
   }
   function update(data,dt){
-    const state=data[1850]|0,p=clamp(data[1857]||0,0,1)
+    // Pose the sleeping dragon even before the gate starts its wake timer.
+    const state=data[1850]===0&&data[1990]>0?1:data[1850]|0,p=clamp(data[1857]||0,0,1)
     dt=clamp(Number.isFinite(dt)?dt:0,0,.15)
     if(state===0||state===10){root.visible=false;lastState=state;return}
     const mother=data[1990]===4,father=data[1990]===5,scale=data[1992]||1,altitude=data[1993]||0
@@ -569,9 +570,9 @@ export function createDragon(scene,map){
       f.rotation.z=side*(.062*raise+.34*asleep+.41*dead)
       h.rotation.z=side*(.23*asleep+.24*dead)
     }
-    const flying=state===9||state===12
+    const flying=state===9||state===12||state===15
     if(flying){
-      const rising=state===9, airborne=rising?smooth(p/.18):1-smooth((p-.79)/.21)
+      const rising=state===9, airborne=state===15?Math.sin(Math.PI*p):rising?smooth(p/.18):1-smooth((p-.79)/.21)
       const beat=p*(rising?3.15:swoop?2.5:3.55)*tau
       // Rotate the arm at its shoulder first. The membrane follows a beat later.
       for(const side of [-1,1]){
@@ -582,11 +583,22 @@ export function createDragon(scene,map){
         bones['fore'+k].rotation.x-=.56*airborne;bones['wrist'+k].rotation.x+=.92*airborne
         bones['hind'+k].rotation.x+=.67*airborne;bones['hock'+k].rotation.x-=.87*airborne
       }
-      if(swoop){
+      if(state===15){
+        bones.body.rotation.z-=.53*airborne
+        bones.body.rotation.x-=.3*Math.sin(tau*p)
+      }else if(swoop){
         bones.body.rotation.x+=(.52-.69*smooth((p-.44)/.34))*airborne
         bones.body.rotation.z-=.35*Math.sin(Math.PI*p)*airborne
       }else bones.body.rotation.x+=(rising?-.22:.17)*airborne
       bones.tail2.rotation.x-=.13*airborne
+    }else if(state===14){
+      const coil=smooth(p/.36)*(1-smooth((p-.36)/.39))
+      const turn=smooth((p-.35)/.47)
+      root.rotation.y+=tau*turn-.6*coil
+      bones.body.rotation.x+=.25*coil
+      bones.tail1.rotation.y+=.81*coil
+      bones.tail2.rotation.y+=.63*Math.sin(tau*p)
+      bones.tail1.rotation.x-=.46*Math.sin(Math.PI*p)
     }else if(state===13){
       // Telegraph high and outside, slash diagonally across the chest at 55%,
       // then drop back onto the same planted wrist.

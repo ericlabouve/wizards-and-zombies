@@ -105,13 +105,19 @@ static void lockOn(){
     assert(g.target==-1&&!g.autoLocked&&g.second.target==-1);
     b.p={1,5};focusTick(-1);assert(g.autoLocked);
     tick();assert(!g.autoLocked&&!g.second.autoLocked);
+    g.secondInput(dt,0,0,-1,0,0,-1,260);
+    g.step(dt,{},{1,0},0,-1,false,false,true,false,{},false,true);
+    assert(!g.autoLocked&&!g.second.autoLocked); // Always off in shared view
     g.setSharedCamera(false);focusTick(-1);
     assert(!g.autoLocked&&!g.second.autoLocked&&g.target==-1&&g.second.target==-1);
+    g.secondInput(dt,0,0,-1,0,0,-1,260);
+    g.step(dt,{},{1,0},0,-1,false,false,true,false,{},false,true);
+    assert(g.autoLocked&&g.second.autoLocked); // Always on in split view
     prepare();g.configureParty(1,false,1,true);
     g.dragon.state=3;g.dragon.hp=100;g.dragon.p={-2,6};g.dragon.phase=2;
-    g.step(dt,{},{1,0},0,-1,false,false,true,false,{},false,true);
-    assert(!g.autoLocked&&g.target==-1); // pointer focus stays manual
     g.step(dt,{},{1,0},0,-1,false,false,true,false);
+    assert(!g.autoLocked&&g.target==-1); // solo focus stays manual by default
+    g.step(dt,{},{1,0},0,-1,false,false,true,false,{},false,true);
     assert(g.autoLocked&&g.target==MaxDead);
 }
 static void combat(){
@@ -166,14 +172,17 @@ static void roundRecovery(){
         auto& enemy=*g.addDead({0,6},0);
         g.damage(enemy,1000,true,1-who);tick();
         assert(ps.characterLevel==2&&ally.hp==0&&!g.pause);
+        const int otherXP=g.player(1-who).xp, otherShards=g.player(1-who).mana;
+        assert(ps.xp==215&&ps.mana==0);
         g.pending=0;tick();
         assert(ally.hp==ally.maxHp&&!ally.returnTime&&ps.invulnerable>0&&roundRescues(who)==1);
-        assert(ps.xp==255&&ps.learned==(128|15)&&ps.mana==125);
+        assert(ps.xp==215&&ps.learned==(128|15)&&ps.mana==0);
+        assert(g.player(1-who).xp==otherXP&&g.player(1-who).mana==otherShards);
         tick();assert(!roundRescues(who));
         // A dragon can knock out a wizard after the wave clears.
         ps.invulnerable=0;g.wound(who,{},1000);assert(!ally.hp);
         g.pause=.01f;tick();
-        assert(g.wave==2&&ally.hp==ally.maxHp&&roundRescues(who)==1&&ps.mana==125);
+        assert(g.wave==2&&ally.hp==ally.maxHp&&roundRescues(who)==1&&ps.mana==0&&ps.xp==215);
     }
     prepare(0,3,true);
     g.wound(0,{},1000);g.wound(1,{},1000);g.pending=0;tick();

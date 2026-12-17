@@ -107,7 +107,7 @@ export function makeShardPickups(scene){
   falling.name='Shards falling from the dragon';scene.add(falling)
   const gem=new T.Object3D();gem.scale.set(.077,.116,.077)
   let revision=-1
-  return {update(data){
+  return {update(data,hideLoot){
     material.uniforms.age.value=data[10]
     let airCount=0
     if(data[1850]===9)for(let j=0;j<12;j++){
@@ -119,6 +119,11 @@ export function makeShardPickups(scene){
     }
     falling.count=airCount;falling.visible=airCount>0
     if(airCount)falling.instanceMatrix.needsUpdate=true
+    if(hideLoot){
+      if(revision!==-1)for(const pile of [...shards,...orbs])pile.mesh.visible=false
+      revision=-1
+      return
+    }
     if(revision===data[4097])return
     revision=data[4097]
     const duo=data[2438]===2

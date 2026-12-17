@@ -11,7 +11,7 @@ constexpr int SentryCapacity=100;
 constexpr float SentryInterval=.2f, SentryFlight=.15f, SentryDelay=.8f;
 // Keep every level reachable with the signed 32-bit XP stored in wizard profiles.
 constexpr int MaxWizardXP=2147483647;
-constexpr double FirstLevelCost=200, LevelCostGrowth=1.25;
+constexpr double FirstLevelCost=200, LevelCostGrowth=1.5;
 constexpr int levelForXP(int total){
     int level=1;
     for(double cost=FirstLevelCost;total>=int(cost+.5);cost*=LevelCostGrowth){
@@ -35,16 +35,16 @@ constexpr int totalXPForLevel(int level){
     return total;
 }
 constexpr float capacityAtLevel(int level){
-    float capacity=100;
-    for(int i=3;i<=level&&i<=MaxCharacterLevel;i+=2)capacity*=1.1f;
-    return capacity;
+    double capacity=100;
+    for(int i=3;i<=level&&i<=MaxCharacterLevel;i+=2)capacity*=1.2;
+    return float(capacity);
 }
 // Each odd level after the first adds half of the original primary hit.
 constexpr float primaryAttackAtLevel(int level){return 1.f+.5f*((level-1)/2);}
 constexpr int spellManaCost(int slot){return slot==0?3:slot<3?10:slot<7?15:22;}
 enum Kind { bolt, burst, chain, cone, drain, pierce, nova, freeze, ward, heal,
             storm, repel, sentry, haste, vortex, meteor, curse, sanctuary };
-enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot };
+enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact };
 inline float squareRoot(float value){
 #if defined(_MSC_VER)
     return std::sqrt(value);
@@ -97,6 +97,9 @@ struct Actor {
     float hurt, moving, casting, returnTime;
     int type,entrySlot,entryPhase;
     float entryT,entryLift,entryLane;
+    // Pact allies keep the normal zombie mesh and movement slots.
+    int pact,pactOwner;
+    float pactTime,pactPower,pactRest,slow;
 };
 struct Area { V p; float life,tick; int slot, owner; V impact; float flight; int pods=0; };
 struct Event { int type, who; V a,b; float size; int slot; };
@@ -124,22 +127,26 @@ struct Simulation : PlayerState {
     Actor party[4], dead[MaxDead];
     Area zones[12];
     Event events[MaxEvents];
-    PlayerState second;
-    struct PlayerInput {V move, facing;float pitch;int slot,flags;} queuedSecond;
+    // Seat zero remains the inherited PlayerState for the existing native controller.
+    PlayerState second, extraPlayers[2];
+    struct PlayerInput {V move, facing;float pitch;int slot,flags;} queuedInput[4];
+    bool online, thirdPerson[4];
     int localPlayers, eventCount, map, wave, pending, living, kills, opened, blessings, mountOwner;
     bool fillParty, sharedCamera, training, raisedTerrain;
     float pause, spawn, age;
-    PlayerState& player(int id){return id==1?second:static_cast<PlayerState&>(*this);}
-    const PlayerState& player(int id)const{return id==1?second:static_cast<const PlayerState&>(*this);}
+    PlayerState& player(int id){return id==1?second:id>=2&&id<4?extraPlayers[id-2]:static_cast<PlayerState&>(*this);}
+    const PlayerState& player(int id)const{return id==1?second:id>=2&&id<4?extraPlayers[id-2]:static_cast<const PlayerState&>(*this);}
     unsigned seed;
     bool over;
     Arena activeMap;
 #include "ShardLoot.inl"
+#include "PyreHazards.inl"
 #include "DragonEncounter.inl"
 #include "Adventure.inl"
 #include "SurvivalEntrances.inl"
 #include "AbbeyMirrors.inl"
 #include "ForestGuardians.inl"
+#include "Invocations.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
     struct CentaurSite { V home, direction; int region; };
@@ -190,7 +197,7 @@ struct Simulation : PlayerState {
         const V forward=centaur.dir,right={-forward.z,forward.x};
         const float strength=low(1.f,distance/(dt*9.f));
         for(auto& e:dead){
-            if(e.hp<=0||e.entrySlot||e.type>2)continue;
+            if(e.hp<=0||e.pact||e.entrySlot||e.type>2)continue;
             auto& m=e.mind;
             const V offset=e.p-origin;
             if(m.stampedeAfter>0){
@@ -216,6 +223,7 @@ struct Simulation : PlayerState {
         }
     }
     bool accessible(V p)const{
+        if(craterOpen&&(p-ventCenter).length()<craterRadius)return false;
         for(int i=0;i<arena().roomCount;i++){
             const auto& region=arena().regions[i];
             if(absVal(p.x-region.x)<=region.w*0.5f+0.0001f&&absVal(p.z-region.z)<=region.d*0.5f+0.0001f)
@@ -243,10 +251,21 @@ struct Simulation : PlayerState {
         addGalleryColliders();
         buildRoutes();
     }
+    int reviveTarget(int who)const{
+        const V p=party[who].p;
+        int target=-1;
+        float closest=2.8f;
+        for(int i=0;i<localPlayers;i++)if(i!=who&&party[i].hp<=0){
+            const float distance=(p-party[i].p).length();
+            if(distance<closest&&clear(p,party[i].p)){target=i;closest=distance;}
+        }
+        return target;
+    }
     // 0 chest, 1..5 sealed passages, 6 altar, 7 relic, 8 story conversation, 9 mount, 10 dismount, 11 dungeon, 12 revive, 13 sixth gate.
     int nearby(int who=0)const{
+        if(party[who].hp<=0)return -1;
         V p=party[who].p;
-        if(localPlayers==2&&party[1-who].hp<=0&&(p-party[1-who].p).length()<2.8f&&clear(p,party[1-who].p))return 12;
+        if(reviveTarget(who)>=0)return 12;
         if(meadowActive&&meadowStage==3&&(p-meadowEntrance).length()<2.9f&&clear(p,meadowEntrance,.15f))return 11;
         if((p-arena().chest).length()<2.65f)return 0;
         for(int i=0;i<arena().roomCount;i++){
@@ -286,22 +305,29 @@ struct Simulation : PlayerState {
         player(who).invulnerable=1.4f;
         emit(Rescue,who,ally.p,{},1,roundClear?1:0);
     }
-    void revivePartnerOnClear(){
-        if(localPlayers!=2||over)return;
-        for(int i=0;i<2;i++)if(party[i].hp<=0&&party[1-i].hp>0)reviveHuman(i,true);
+    bool hasSurvivor()const{
+        for(int i=0;i<localPlayers;i++)if(party[i].hp>0)return true;
+        return false;
     }
-    void interact(int who=0){
+    void revivePartnerOnClear(){
+        if(localPlayers<2||over||!hasSurvivor())return;
+        for(int i=0;i<localPlayers;i++)if(party[i].hp<=0)reviveHuman(i,true);
+    }
+    void interact(int who=0,int expected=-1){
         auto& ps=player(who);
         if(ps.buyDelay>0)return;
         int id=nearby(who);
+        // A teammate may have just completed the requested interaction.
+        // Never turn their second rescue press into a purchase at the chest.
+        if(expected>=0&&id!=expected)return;
         if(id==12){
-            reviveHuman(1-who,false);ps.buyDelay=.5f;return;
+            reviveHuman(reviveTarget(who),false);ps.buyDelay=.5f;return;
         }
         if(id<0)return;
         if(meadowActive){interactMeadow(id,who);return;}
         if(id==0){draw(who);return;}
         if(id==9||id==10){switchRide(who);return;}
-        if(id==8){dialogue=1;ps.windup=ps.recovery=0;ps.jumpHeight=ps.jumpVelocity=0;ps.target=-1;ps.buyDelay=.5f;return;}
+        if(id==8){dialogue=1;stopPartyActions();ps.buyDelay=.5f;return;}
         if(id<=5||id==13){
             if(id==13)id=6; // Sixth gate, separate from altar and revival actions.
             if(adventure&&(encounterLeft()||id!=chapter+1||awaitingRoom))return;
@@ -352,7 +378,7 @@ struct Simulation : PlayerState {
             if(absVal(p.x-w.x)>=x-.00001f)next.x=w.x+(p.x<w.x?-x:x);
             else next.z=w.z+(p.z<w.z?-z:z);
         }
-        return next;
+        return rimSafe(next,r);
     }
     V travel(V p,V step,float radius=.41f)const{
         for(int i=0;i<16;i++)p=slide(p,step*(1.f/16),radius);
@@ -400,7 +426,7 @@ struct Simulation : PlayerState {
         }
     }
     V pursue(V a,V goal,GoalRoutes* shared=nullptr)const{
-        if(clear(a,goal,0.405f))return (goal-a).unit();
+        if(clear(a,goal,0.405f))return aroundVent(a,goal);
         const int count=arena().count*4;
         GoalRoutes local;
         GoalRoutes& routeCache=shared?*shared:local;
@@ -423,7 +449,7 @@ struct Simulation : PlayerState {
             }
             if(d+via<best){best=d+via;route=corners[i];}
         }
-        return (route-a).unit();
+        return aroundVent(a,route);
     }
     static float hordePace(int round,int type){
         constexpr float paces[]={1.0f,1.7f,2.65f,3.75f,5.0f};
@@ -475,15 +501,41 @@ struct Simulation : PlayerState {
         restoreProgress(0,0);
         if(adventure)beginMeadowStage(0);else nextWave();
     }
+    V spawnBesideLeader(int who)const{
+        constexpr V offsets[]={{0,0},{-1.5f,0},{1.5f,0},{0,1.5f}};
+        return travel(party[0].p,offsets[who]);
+    }
+    void prepareHuman(int who,int hero){
+        auto& a=party[who];
+        if(who){a={};a.p=spawnBesideLeader(who);a.dir=party[0].dir;}
+        a.type=hero;a.boost=1;
+        auto& ps=player(who);
+        ps={};ps.powerScale=1;ps.target=-1;ps.handsReady=1;ps.alertHandsFor=1.15f;
+        restoreProgress(0,0,who);
+        queuedInput[who]={{},a.dir,0,-1,0};
+    }
+    void configureOnline(int count,const int* heroes){
+        online=true;sharedCamera=false;fillParty=false;
+        localPlayers=count<1?1:count>4?4:count;
+        int used=0;
+        for(int who=0;who<localPlayers;who++){
+            int hero=heroes[who];
+            if(hero<0||hero>=4||(used&(1<<hero))){
+                hero=0;while(used&(1<<hero))++hero;
+            }
+            used|=1<<hero;
+            prepareHuman(who,hero);
+            thirdPerson[who]=false;
+        }
+        for(int i=localPlayers;i<4;i++)party[i]={};
+    }
     void configureParty(int humans,bool fill,int hero2,bool shared){
-        localPlayers=humans==2?2:1;fillParty=fill;sharedCamera=shared;
+        online=false;localPlayers=humans==2?2:1;fillParty=fill;sharedCamera=shared;
         int used=1<<party[0].type;
         if(localPlayers==2){
             const int requested=(hero2>=0&&hero2<4)?hero2:(party[0].type+1)%4;
-            auto& a=party[1];a={};a.type=requested;a.p=travel(party[0].p,{-1.5f,0});
-            a.dir=party[0].dir;a.boost=1;used|=1<<requested;
-            second={};second.powerScale=1;second.target=-1;second.handsReady=1;
-            restoreProgress(0,0,1);queuedSecond={{},a.dir,0,-1,0};
+            prepareHuman(1,requested);
+            used|=1<<requested;
         }
         for(int i=localPlayers;i<4;i++){
             if(i>=partySize()){party[i]={};continue;}
@@ -493,23 +545,52 @@ struct Simulation : PlayerState {
     }
     // Queue input only. Both humans advance on the single world tick.
     void secondInput(float,float mx,float mz,float dx,float dz,float pitch,int slot,int flags){
-        queuedSecond={{mx,mz},{dx,dz},pitch,slot,flags};
+        queuedInput[1]={{mx,mz},{dx,dz},pitch,slot,flags};
+    }
+    // Inputs are keyed by canonical seat. The viewer never affects simulation order.
+    void queueOnline(int who,PlayerInput input,bool third){
+        if(!online||who<0||who>=localPlayers)return;
+        // A delayed Use must match the prompt shown when pressed. Zero is
+        // legacy input, 1..14 encode nearby()+1 and 15 means no prompt.
+        const int prompt=(input.flags>>10)&15;
+        if((input.flags&2)&&prompt&&(prompt==15||nearby(who)!=prompt-1))input.flags&=~2;
+        queuedInput[who]=input;
+        thirdPerson[who]=third;
+    }
+    void stepOnline(float dt){
+        if(!online)return;
+        int dialogueFlags=0;
+        for(int i=0;i<localPlayers;i++)dialogueFlags|=queuedInput[i].flags&48;
+        if(dialogue&&dialogueFlags){
+            eventCount=0;
+            advanceDialogue(dialogueFlags&32);
+        }else{
+            const auto input=queuedInput[0];
+            const int f=input.flags;
+            step(dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256);
+        }
+        // Discard one-shot commands even if a cutscene interrupted this tick.
+        for(int i=0;i<localPlayers;i++)queuedInput[i]={{},party[i].dir,0,-1,0};
     }
     void restoreSecondProgress(int totalXP,int chestBits){if(localPlayers==2)restoreProgress(totalXP,chestBits,1);}
     // Only Adventure keeps both players together for scripted encounters.
     static constexpr float AdventurePartyRange=18.f;
     bool adventureTether() const {
-        return adventure&&sharedCamera&&localPlayers==2&&party[0].hp>0&&party[1].hp>0;
+        return !online&&adventure&&sharedCamera&&localPlayers==2&&party[0].hp>0&&party[1].hp>0;
     }
     void setSharedCamera(bool shared){
+        // Online camera changes arrive only in the same input stream as movement.
+        if(online)return;
         sharedCamera=shared;
         if(adventureTether()&&(party[0].p-party[1].p).length()>AdventurePartyRange){
             party[1].p=travel(party[0].p,{1.35f,0},mounted(1)?MountedRadius:.41f);
         }
     }
     int closestHuman(V pos)const{
-        if(localPlayers<2||party[1].hp<=0)return 0;
-        return party[0].hp<=0||(party[1].p-pos).length()<(party[0].p-pos).length()?1:0;
+        int best=0;
+        for(int i=1;i<localPlayers;i++)if(party[i].hp>0&&
+            (party[best].hp<=0||(party[i].p-pos).length()<(party[best].p-pos).length()))best=i;
+        return best;
     }
     // Called after start when the selected wizard has an existing profile.
     // The four level spells are derived from XP; chest discoveries are independent.
@@ -547,8 +628,8 @@ struct Simulation : PlayerState {
         emit(Learned,who,party[who].p,{},1,slot);
     }
     void damage(Actor& e,float amount,bool personal,int caster=-1){
-        if(e.hp<=0)return;
-        const int who=(caster==1&&localPlayers==2)?1:0;
+        if(e.hp<=0||e.pact)return;
+        const int who=caster>=0&&caster<localPlayers?caster:0;
         const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1);
         e.hp-=harm;
         if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
@@ -560,9 +641,10 @@ struct Simulation : PlayerState {
             if(state.autoLocked && state.target>=0 && state.target<MaxDead && &dead[state.target]==&e)
                 state.autoLocked=false;
         }
+        rememberFallen(e);
         e.hp=0; living--; kills++;
         if(training){emit(Fall,e.type,e.p,{},1);return;}
-        grantXP(20);
+        grantXP(e.type==2?40:e.type==1?30:20);
         const int commonDrop=int(lootRoll(2));
         if(e.type<=2)dropShards(entryLootSpot(e),(e.type==2?4:0)+commonDrop);
         else {
@@ -573,6 +655,7 @@ struct Simulation : PlayerState {
             dropLoot(e.p,commonDrop,false);
         }
         emit(Fall,e.type,e.p,{},personal?1.f:0.55f);
+        if(adventure)finishEncounter();
     }
     void draw(int who=0){
         auto& ps=player(who);
@@ -860,24 +943,40 @@ struct Simulation : PlayerState {
 #include "HordeBehaviour.inl"
     int crowdPositions(V* neighbours)const{
         int count=0;
-        for(const auto& other:dead)if(other.hp>0)neighbours[count++]=other.p;
+        for(const auto& other:dead)if(other.hp>0&&!other.pact)neighbours[count++]=other.p;
         return count;
     }
     void shamble(Actor& e,float dt){
         V neighbours[MaxDead];
         shamble(e,dt,neighbours,crowdPositions(neighbours));
     }
-    void wound(int victim,V origin,float amount){
-        if(victim<0||victim>=partySize()||(victim<localPlayers&&(player(victim).invulnerable>0||inMeadowCamp(party[victim].p))))return;
+    void wound(int victim,V origin,float amount,bool continuous=false){
+        if(victim<0||victim>=partySize()||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
         Actor& a=party[victim];
-        float blocked=low(a.shield,amount);a.shield-=blocked;
-        a.hp=high(0,a.hp-amount+blocked);
-        a.hurt=0.45f;a.returnTime=15;
-        emit(Hit,victim,origin,a.p,amount-blocked);
+        if(victim<localPlayers&&a.hp>0&&reflectStrength[victim]>0){
+            amount=reflectIncoming(victim,origin,amount);
+            if(amount<=0)return;
+        }
+        const float blocked=low(a.shield,amount);a.shield-=blocked;
+        const float damage=victim<localPlayers?interceptDamage(victim,amount-blocked):amount-blocked;
+        a.hp=high(0,a.hp-damage);
+        a.returnTime=15;
+        // A sustained stream respects active protection. Throttle its sound and
+        // shake independently so each slice can drain shields and health.
+        if(!continuous||a.hurt<=0||a.hp<=0){
+            a.hurt=.45f;
+            emit(Hit,victim,origin,a.p,damage);
+        }
         if(victim<localPlayers){
-            player(victim).invulnerable=.42f;
-            if(a.hp<=0){a.moving=a.casting=0;auto& ps=player(victim);ps.autoLocked=false;ps.target=-1;ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
-                if(localPlayers==1||party[1-victim].hp<=0)over=true;}
+            if(!continuous)player(victim).invulnerable=.42f;
+            if(a.hp<=0){
+                a.moving=a.casting=0;
+                auto& ps=player(victim);
+                ps.autoLocked=ps.jumpHeld=false;ps.target=-1;
+                ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
+                ps.wardTarget=0;ps.wardWork=0;
+                if(!hasSurvivor())over=true;
+            }
         }
     }
     V boundedMove(int who,V before,V after,float radius)const{
@@ -888,7 +987,7 @@ struct Simulation : PlayerState {
         const V bounded=other+gap.unit()*limit;
         return clear(before,bounded,radius)?bounded:before;
     }
-    void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool manualFocus=false){
+    void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool focusOverride=false,int expected=-1){
         auto& ps=player(who);Actor& hero=party[who];
         if(hero.hp<=0)return;
         ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
@@ -921,8 +1020,11 @@ struct Simulation : PlayerState {
         }
         if(map==0&&!training&&crossAbbeyMirror(who,previous))ray={};
         if(mounted(who))riderSight=ray;
-        // sharedCamera is set for both solo and co-op third person.
-        const bool autoAim=focus&&sharedCamera&&!manualFocus;
+        // Bit 256 reverses the Endless camera default for this player's focus.
+        // Adventure keeps its existing third-person controller lock.
+        const bool overhead=!online&&localPlayers==2&&sharedCamera;
+        const bool autoAim=focus&&(adventure?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
+                                             :(overhead!=focusOverride));
         ps.target=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
         ps.autoLocked=autoAim&&ps.target>=0;
         if(ps.autoLocked){
@@ -930,8 +1032,11 @@ struct Simulation : PlayerState {
             if(delta.dot(delta)>.0001f)hero.dir=delta.unit();
         }
         if(!adventure)workOnWard(dt,wardHeld,who);
-        if(use&&aimedEntry(who)<0)interact(who);
-        if(dialogue)return;
+        if(use&&aimedEntry(who)<0){
+            const bool outside=meadowActive;
+            interact(who,expected);
+            if(dialogue||meadowActive!=outside)return;
+        }
         if(ps.windup>0){
             ps.windup-=dt*hero.boost;
             if(ps.windup<=0)releaseCast(pitch,who);
@@ -940,15 +1045,25 @@ struct Simulation : PlayerState {
             cast(active,pitch,who);
         }
     }
-    void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool manualFocus=false){
+    void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false){
         eventCount=0;
         if(over||won)return;
         if(duelPhase==1){advancePotion(dt);return;}
         if(duelPhase==3){advanceEscape(dt);return;}
         if(dialogue)return;
         if(map==2&&!training&&forestMovie()){tickForest(dt);return;}
+        if(localPlayers==1&&calls[0].channel>0&&canInvoke(0)){
+            // During solo speech only locomotion and the channel safety timeout advance.
+            auto& hero=party[0];
+            if(facing.dot(facing)>.01f)hero.dir=facing.unit();
+            hero.moving=low(1,move.length());
+            if(move.length()>1)move=move.unit();
+            hero.p=slide(hero.p,move*(dt*(sprint?7.f:5.1f)),mounted(0)?MountedRadius:.41f);
+            calls[0].channel=decay(calls[0].channel,dt);
+            return;
+        }
         age+=dt;
-        if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);return;}
+        if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);advanceEruption(dt);return;}
         for(int i=0;i<partySize();i++){
             Actor& a=party[i];
             a.shieldTime=decay(a.shieldTime,dt);if(a.shieldTime<=0)a.shield=0;
@@ -960,12 +1075,40 @@ struct Simulation : PlayerState {
                 else if(a.returnTime<=10)a.hp=low(a.maxHp,a.hp+dt*3);
             }
         }
-        movePlayer(0,dt,move,facing,pitch,active,jump,use,focus,sprint,ray,wardHeld,manualFocus);
-        if(localPlayers==2&&!dialogue&&!storyMoving()){
-            const auto input=queuedSecond;
-            movePlayer(1,dt,input.move,input.facing,input.pitch,input.slot,input.flags&1,input.flags&2,input.flags&4,input.flags&8,{},input.flags&128);
-            queuedSecond={{},party[1].dir,0,-1,0};
+        prepareDivine(dt);
+        tickCalls(dt);
+        if(!storyMoving()&&!hordeFrozen())advancePacts(dt);
+        if(storyMoving())return;
+        if(!adventure)for(auto& wall:entryWards)wall.flash=decay(wall.flash,dt*2.5f);
+        const bool outside=meadowActive;
+        bool focusing[4]={focus};
+        int expected[4]={-1,-1,-1,-1};
+        // Resolve each Use press against the same starting world. Ignore
+        // commands queued while down, even if revived earlier in seat order.
+        unsigned activeSeats=0;
+        for(int who=0;who<localPlayers;who++){
+            if(party[who].hp<=0)continue;
+            activeSeats|=1u<<who;
+            if(!(who?(queuedInput[who].flags&2):use))continue;
+            expected[who]=nearby(who);
+            // A scene transition supersedes concurrent casts and movement,
+            // whichever seat initiated it. Do not charge for a cancelled cast.
+            if(localPlayers>1&&(expected[who]==8||expected[who]==11)){
+                interact(who,expected[who]);
+                if(dialogue||outside!=meadowActive)break;
+            }
         }
+        if(!dialogue&&outside==meadowActive)
+            movePlayer(0,dt,move,facing,pitch,active,jump,use,focus,sprint,ray,wardHeld,focusOverride,expected[0]);
+        for(int who=1;who<localPlayers;who++){
+            const auto input=queuedInput[who];
+            queuedInput[who]={{},{},0,-1,0};
+            if(!(activeSeats&(1u<<who))||dialogue||storyMoving()||meadowActive!=outside)continue;
+            const int f=input.flags;
+            focusing[who]=(f&4)!=0;
+            movePlayer(who,dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256,expected[who]);
+        }
+        if(meadowActive!=outside)return;
         collectShards();
         if(!adventure)discoverDragon();
         if(dialogue||storyMoving())return;
@@ -993,28 +1136,29 @@ struct Simulation : PlayerState {
         V neighbours[MaxDead];
         const int count=crowdPositions(neighbours);
         int index=0;
-        bool raiseHands=focus || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state==13);
-        for(auto& e:dead)if(e.hp>0){
+        bool raiseHands=focus || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state>=13);
+        for(auto& e:dead)if(e.hp>0&&!e.pact){
             const V reach=e.p-hero.p;
             if(reach.dot(reach)<49.f) raiseHands=true;
             if(training){
                 e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
-            }else if(!hordeFrozen())shamble(e,dt,neighbours,count);
+            }else if(!hordeFrozen())shamble(e,dt*(1-e.slow),neighbours,count);
             if(meadowActive&&e.p.x<0)e.p.z=low(e.p.z,meadowSafeLine-.5f);
             neighbours[index++]=e.p;
         }
         alertHandsFor=raiseHands?1.4f:decay(alertHandsFor,dt);
-        if(localPlayers==2){
-            bool alerted=second.castStage()!=0||party[1].hurt>0||dragonTarget();
-            for(int i=0;i<count&&!alerted;i++){const V reach=neighbours[i]-party[1].p;alerted=reach.dot(reach)<49;}
-            second.alertHandsFor=alerted?1.4f:decay(second.alertHandsFor,dt);
-            second.handsReady+=((second.alertHandsFor>0?1.f:0.f)-second.handsReady)*clamp(dt*(second.alertHandsFor>0?12.f:1.65f),0.f,1.f);
+        for(int who=1;who<localPlayers;who++){
+            auto& ps=player(who);
+            bool alerted=focusing[who]||ps.castStage()!=0||party[who].hurt>0||dragonTarget();
+            for(int i=0;i<count&&!alerted;i++){const V reach=neighbours[i]-party[who].p;alerted=reach.dot(reach)<49;}
+            ps.alertHandsFor=alerted?1.4f:decay(ps.alertHandsFor,dt);
+            ps.handsReady+=((ps.alertHandsFor>0?1.f:0.f)-ps.handsReady)*clamp(dt*(ps.alertHandsFor>0?12.f:1.65f),0.f,1.f);
         }
         const float change=alertHandsFor>0 ? 12.f : 1.65f;
         handsReady+=((alertHandsFor>0?1.f:0.f)-handsReady)*clamp(change*dt,0.f,1.f);
         if(training)return; // A cleared demonstration never schedules a new wave.
         if(adventure){advanceAdventure(dt);return;}
-        advanceDragon(dt);
+        advanceDragon(dt*(1-dragonSlow));advanceEruption(dt);
         if(hordeFrozen()||hordeFleeing())return;
         if(pending>0&&living<MaxDead){
             spawn-=dt;
@@ -1026,7 +1170,7 @@ struct Simulation : PlayerState {
         }
         if(!living&&!pending&&!over){
             if(pause<=0){
-                pause=9;for(int i=0;i<localPlayers;i++)player(i).mana+=125;grantXP(40);
+                pause=9;
                 revivePartnerOnClear();
                 for(auto& a:party){a.hp=a.maxHp;a.returnTime=0;}
             }else if((pause-=dt)<=0){pause=0;nextWave();}

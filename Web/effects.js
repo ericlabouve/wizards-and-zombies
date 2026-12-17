@@ -7,12 +7,14 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {makeReliquaryReward} from './reliquaryReward.js'
 import chestAsset from './Art/reliquary.glb'
-import {embeddedBytes} from './embeddedBytes.js'
+import {embeddedBytes,fetchAsset} from './embeddedBytes.js'
 
 let chestTemplate
-function loadChest(){
+export function loadChest(){
   if(!chestTemplate){
-    chestTemplate=new GLTFLoader().parseAsync(embeddedBytes(chestAsset).buffer,'').then(asset=>{
+    const hosted=chestAsset.startsWith('/models/')
+    const bytes=hosted?fetchAsset(chestAsset,'model/gltf-binary'):Promise.resolve(embeddedBytes(chestAsset))
+    chestTemplate=bytes.then(data=>new GLTFLoader().parseAsync(data.buffer,'')).then(asset=>{
       asset.scene.scale.setScalar(1.95)
       asset.scene.traverse(object=>{
         if(!object.isMesh)return
@@ -20,14 +22,29 @@ function loadChest(){
         object.material.envMapIntensity=.8
       })
       return asset.scene
-    }).catch(error=>{chestTemplate=null;throw error})
+    }).catch(error=>{
+      chestTemplate=null
+      if(!hosted)throw error
+      return null
+    })
   }
   return chestTemplate
 }
 
-export function makeChest(scene,spot){
+export function makeChest(scene,spot,groundY=0){
   const chest=new T.Group()
-  chest.position.set(spot.x,0,spot.z)
+  chest.position.set(spot.x,groundY,spot.z)
+  if(groundY>0){
+    // A rigid foundation keeps the asynchronously loaded box, lid and hardware together.
+    chest.userData.levelOnSlope=true
+    chest.position.y+=.25
+    const base=new T.Mesh(new T.BoxGeometry(2.05,.65,1.38),
+      new T.MeshStandardMaterial({color:0x493b39,roughness:.88}))
+    base.position.y=-.325;base.receiveShadow=true;chest.add(base)
+    const lip=new T.Mesh(new T.BoxGeometry(2.12,.085,1.45),
+      new T.MeshStandardMaterial({color:0x95592f,metalness:.4,roughness:.58}))
+    lip.position.y=-.075;lip.receiveShadow=true;chest.add(lip)
+  }
   chest.rotation.y=spot.x>0?-.5:.5
   scene.add(chest)
   const gold=new T.MeshBasicMaterial({color:0xffda85,toneMapped:false})
@@ -60,6 +77,22 @@ export function makeChest(scene,spot){
   let box,closed=false
   const loading=loadChest().then(template=>{
     if(closed)return
+    if(!template){
+      // A temporary model failure keeps an operable chest. The existing
+      // hinge and seal still control its opening, rewards and glow.
+      const wood=new T.MeshStandardMaterial({color:0x734429,roughness:.76})
+      const plank=(parent,y,z,height)=>{
+        const piece=new T.Mesh(new T.BoxGeometry(1.68,height,.99),wood)
+        piece.position.set(0,y,z)
+        piece.castShadow=piece.receiveShadow=true
+        parent.add(piece)
+      }
+      plank(chest,.42,0,.78)
+      plank(hinge,.118,.502,.23)
+      hardware(chest,[-.59,.59].map(x=>new T.BoxGeometry(.11,.79,1.01).translate(x,.42,0)))
+      hardware(hinge,[-.59,.59].map(x=>new T.BoxGeometry(.11,.245,1.01).translate(x,.118,.502)))
+      return
+    }
     box=template.clone(true)
     chestLid=box.getObjectByName('treasure_chest_lid')
     lock=box.getObjectByName('treasure_chest_lock')
@@ -248,9 +281,9 @@ export class Effects{
       }
     }
   }
-  update(dt,data,color,height){
+  update(dt,data,color,height,hideLoot=false){
     this.time.value+=dt
-    this.pickups.update(data)
+    this.pickups.update(data,hideLoot)
     this.motes.update(dt,height)
     const fade=Math.exp(-dt*8)
     this.light.intensity*=fade;this.impactLight*=fade

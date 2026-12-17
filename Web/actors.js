@@ -34,6 +34,7 @@ import surface6 from '../Content/Data/actor6_normal.jpg';
 
 const surfaces=[surface0,surface1,surface2,surface3,surface4,surface5,surface6];
 const atlases=[elara,orren,ivara,sable,walker,runner,brute];
+export const actorImages=id=>id===-1?[asterAtlas,asterRelief]:[atlases[id],surfaces[id]];
 const accents=[0x7ce9ff,0xff9256,0x73f5ac,0xcd9aff,0xc0ff3c,0xffbd45,0x9aff49];
 const vec=(x,y,z)=>new THREE.Vector3(x,y,z);
 const tau=Math.PI*2;
@@ -1199,6 +1200,27 @@ function actor(id,fixedPhase=null,slot=null,appearance='wizard') {
       wand.scale.setScalar(.23+.027*Math.cos(t*5.3)+.25*attack+.31*gestureStrength);
     }
   }
+  function panicPose(t){
+    const look=1.2*smooth(.02,.23,t)-2.4*smooth(.34,.6,t)+1.2*smooth(.72,.93,t)
+    const fear=1-smooth(.9,1.35,t)
+    bones.head.rotation.y+=look
+    bones.head.rotation.x-=fear*(.18+.05*Math.sin(38*t))
+    bones.body.rotation.y+=.31*look
+    bones.body.rotation.x+=.23*(1-fear)
+    if(bones.jaw)bones.jaw.rotation.x+=.5*fear
+    for(const {side,arm,fore} of limbs){
+      arm.rotation.z-=side*fear*(.44+.09*Math.cos(24*t))
+      fore.rotation.x-=.76*fear
+    }
+  }
+  function ascend(f){
+    bones.head.rotation.x-=.42*f
+    bones.body.rotation.x-=.09*f
+    for(const {side,arm,fore} of limbs){
+      arm.rotation.set(mix(arm.rotation.x,-.13,f),arm.rotation.y*(1-f),mix(arm.rotation.z,side*1.34,f))
+      fore.rotation.set(mix(fore.rotation.x,-.12,f),0,side*.09*f)
+    }
+  }
   function screamPose(progress){
     const stretch=smooth(.015,.23,progress)*(1-smooth(.66,1,progress))
     bones.head.rotation.x-=stretch*.63
@@ -1239,7 +1261,7 @@ function actor(id,fixedPhase=null,slot=null,appearance='wizard') {
     }
   }
   let currentLod=0;
-  function setProjection(focalPixels,view,cameraPosition){
+  function setProjection(focalPixels,view,cameraPosition,resolution=1){
     const at=root.position,worldHeight=scans[id].h*root.scale.y*body.scale.y;
     let depth=-(view[2]*at.x+view[6]*(at.y+worldHeight*.5)+view[10]*at.z+view[14]);
     if(depth<.001)depth=at.distanceTo(cameraPosition);
@@ -1248,7 +1270,10 @@ function actor(id,fixedPhase=null,slot=null,appearance='wizard') {
     // Blend out the response across the transition, then skip its texture tap.
     const relief=smooth(105,192,pixels);
     surface.normalScale.set(.76*relief,relief);
-    const next=pixels>(currentLod===0?173:201)?0:pixels>(currentLod===2?91:77)?1:2;
+    // Once adaptive resolution steps down, simplify distant silhouettes
+    // a little earlier. Keep the full rig and all nearby facial relief.
+    const detail=pixels/(1+Math.max(0,.92-resolution)*1.8);
+    const next=detail>(currentLod===0?173:201)?0:detail>(currentLod===2?91:77)?1:2;
     if(next===currentLod)return;
     currentLod=next;
     if(next===0){body.geometry=wardrobeGeometry;return;}
@@ -1302,7 +1327,7 @@ function actor(id,fixedPhase=null,slot=null,appearance='wizard') {
     }
   }
   update(0,0,0,0);
-  return {root,tip,focusAnchor,soles,update,speak,status,castPose,breachPose,screamPose,ride,setProjection:individual?setProjection:null,dispose:()=>{hair?.dispose();costume?.dispose();saddleRobe?.dispose();skeleton.dispose();surface.dispose();}};
+  return {root,tip,focusAnchor,soles,update,speak,status,castPose,breachPose,screamPose,panicPose,ascend,ride,setProjection:individual?setProjection:null,dispose:()=>{hair?.dispose();costume?.dispose();saddleRobe?.dispose();skeleton.dispose();surface.dispose();}};
 }
 export function createAster(){return actor(1,null,null,'aster');}
 export function createWizard(index,appearance='wizard'){return actor(index,null,null,appearance);}

@@ -19,6 +19,12 @@ In first person, player one uses the left half of the screen and player two uses
 
 In the standalone game, open **Settings → Controls** from the title or pause menu. Choose **Laptop**, **Laptop with mouse** or **XBox**. Select a gameplay action, then press a physical input or choose it on the diagram. Escape cancels capture. Choosing an occupied input exchanges the two actions. **Restore defaults** restores the displayed preset. The browser saves your layout in its local storage.
 
+For local co-op in Chrome, select **XBox**, then **Player 1** or **Player 2**. Use that player’s controller or the diagram to reassign a button. Each layout follows its player. In **Keyboard + Xbox**, the first connected controller uses Player 2’s layout. Online, each player edits only their own [personal controls](Online.md).
+
+With [God Mode](GodMode.md) enabled in the browser, hold **Y** to dictate and release to submit. Tap **Y** to cast. **D-pad up/down** changes the selected God Mode spell. **D-pad left/right** still cycles ordinary spells.
+
+In Adventure, the Xbox primary cast button also charges the pipe and throws a right punch. The focus button controls drift and left punches. Defensive and equipped spell buttons control wards and infusions. Menu navigation and the stick axes stay fixed.
+
 In the native Unreal project, open **Settings → Controls** from the title or pause menu. Left/right chooses a preset, up/down highlights an action, and Space/X begins capture. Enter/A applies the profile. Delete/Y restores that profile, and Escape/B cancels or returns. Native settings persist in the game’s user settings. Stick movement and stick look stay available alongside the selected keyboard preset.
 
 | Default action | Laptop | Laptop with mouse | Xbox 360 / Xbox One |
@@ -28,7 +34,7 @@ In the native Unreal project, open **Settings → Controls** from the title or p
 | Ward and equipped spell | Q and E | Right click for the ward. Click both buttons together for the equipped spell. | LB and RB |
 | Previous and next spell | T and Tab, all learned spells | Q and E | D-pad left and right |
 | Jump, sprint and interact | Space, Shift and F | Space, Shift and F | A, left-stick click and X |
-| Spellbook and pause | B and P, Escape to pause | Tab and P, Escape to pause | Y and Start on 360, Y and Menu on One |
+| Spellbook and pause | B and P, Escape to pause | Tab and P, Escape to pause | Use Guides for the Spellbook. Start / Menu pauses play. |
 
 **Audio.** N cycles the music level in both editions. The standalone game offers music and mute buttons in Settings and uses M for master mute. Native Unreal uses K or Xbox Back/View for master mute. The score’s percussion grows with nearby enemies and later waves. Music and effects can be checked independently by turning music off and listening for footsteps and spell sounds.
 

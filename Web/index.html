@@ -12,15 +12,34 @@
 <div id="selectionArt" role="img" hidden><img id="selectionLevel" alt=""><img id="selectionHero" alt="">
   <div id="selectionParty" hidden><div id="selectionPairFrame">
     <img id="selectionPair" alt="" decoding="async">
-    <div class="party-caption" id="selectionP1"><small>Player 1</small><strong></strong></div>
-    <div class="party-caption" id="selectionP2"><small>Player 2</small><strong></strong></div>
+    <div id="partyCaptions">
+      <div class="party-caption" id="selectionP1"><small></small><strong></strong></div>
+      <div class="party-caption" id="selectionP2"><small></small><strong></strong></div>
+      <div class="party-caption" id="selectionP3" hidden><small></small><strong></strong></div>
+      <div class="party-caption" id="selectionP4" hidden><small></small><strong></strong></div>
+    </div>
   </div></div>
 </div>
 <div id="vignette"></div>
 <div id="hurt"></div>
 <canvas id="hud"></canvas>
 <main id="menu"></main>
-<div id="loading" hidden><span>Entering the veil</span></div>
+<div id="loading" hidden>
+  <div class="loading-scene">
+    <div class="loading-emblem" aria-hidden="true">
+      <svg viewBox="0 0 100 100" fill="none" stroke="currentColor">
+        <circle cx="50" cy="50" r="35"/><circle cx="50" cy="50" r="40" stroke-dasharray="1 5.28"/>
+        <path d="M17 17L50 35L83 17L65 50L83 83L50 65L17 83L35 50Z"/>
+        <path d="M50 2L57 41L96 50L57 59L50 98L43 59L4 50L43 41Z"/>
+        <path fill="currentColor" d="M50 26L55 45L74 50L55 55L50 74L45 55L26 50L45 45Z"/>
+      </svg>
+    </div>
+    <h2 id="loading-title">Entering the veil</h2>
+    <progress id="loading-progress" aria-labelledby="loading-title" aria-describedby="loading-stage" max="100" value="0"></progress>
+    <div class="loading-status"><span id="loading-stage" role="status"></span><span id="loading-percent" aria-hidden="true"></span></div>
+  </div>
+</div>
+<div id="graphics-reset" role="alert" hidden>Graphics interrupted. Waiting for the 3D view to recover…</div>
 <script>/*GAME*/</script>
 </body>
 </html>

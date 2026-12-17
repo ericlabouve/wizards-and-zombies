@@ -1,5 +1,22 @@
 # Nightward — Endless Vigil
 
+Defend a ruined abbey, chase a necromancer through the clouds, or face the dragons of Mount Pyre. [Build and play](#build-and-play) solo, share a screen with a friend, or [host an online party](Docs/Online.md) for up to four players.
+
+![Nightward’s main menu with Endless Survival, Adventure and Online Party](Docs/Start.jpg)
+
+| God Mode at Vesper Abbey | Big Pappa arrives at Mount Pyre |
+| --- | --- |
+| ![Elara levitates inside a rainbow of light while listening for a spell](Docs/God-Mode.jpg) | ![Zombies scatter as the caldera erupts and the final dragon takes flight](Docs/Big-Pappa.gif) |
+| Hold **Y** on Xbox or **G** on a keyboard to dictate a spell. | The fifth dragon, **Big Daddy**, bursts through the summit after Big Mamma falls. |
+
+## Feature requests and God Mode
+
+Open **Feature Request** beside **Settings** to submit an idea. For voice summons, enable **Settings → God Mode** and hold **G** or Xbox **Y** during ground combat. Tap **Y** to cast and use **D-pad up/down** to cycle through your learned God Mode spells. Press **/** to type a summon or browse your saved spells. Run `npm run personal` and sign in with ChatGPT for new agent-authored designs. No OpenAI API key is used. God Mode defaults to GPT-6.3 Astra with Medium thinking. Offline play supports recall of saved designs. See the [pilot guide](Docs/GodMode.md) for offline export, the personal ChatGPT launcher, and multiplayer behavior.
+
+## Online play
+
+Open the hosted game in Chrome and select **Online party** for one shared match with up to four computers, each with its own view. Two independent solo or couch co-op games can run alongside that party. See [Online parties](Docs/Online.md) for joining, hosting, and verification.
+
 ## Build and play
 
 Install Git and Node.js 22 with npm. From a terminal, run
@@ -61,16 +78,16 @@ At **0 m** the countdown stops and attacks begin dealing damage. Keep the target
 Aster challenges you to three contests. Use **RT** on Xbox, or **F** or left click on the laptop. Enter or Y skips a cinematic. A missed contest repeats by itself, keeping earlier wins.
 
 1. **Hold and release.** Both players hold the trigger. Watch Aster’s flame. Release within 850 milliseconds after it goes out. Each wizard earns one to three tokens. An early release loses the round. Longer draws increase that wizard’s shot spread in the duel.
-2. **Rapid taps.** Tap once to ready up. The clock starts when everyone is ready. Beat Aster’s 20 taps in ten seconds by pressing and releasing the trigger repeatedly. Holding counts only once.
-3. **Smoke rings.** Tap to begin the puff. Steer left or right with the stick or A/D and move into the rings. Catch at least eight of sixteen to beat Aster. A chime and a brief vibration on supported controllers confirm each catch.
+2. **Rapid taps.** Tap once to ready up. The clock starts when everyone is ready. Beat Aster’s 60 taps in ten seconds by pressing and releasing the trigger repeatedly. Holding counts only once.
+3. **Smoke tunnel.** Tap to begin. Steer left or right with the stick or A/D to stay inside Aster’s twisting tunnel for a total of at least 16 of the 18 seconds. Watch the bends approaching. They get faster near the end. A chime and a brief vibration on supported controllers mark each second inside.
 
 For the last two contests, the top player wins all three tokens if they beat Aster. A tie between players awards three tokens to each. Both players advance together.
 
-**Pipe duel.** Move with WASD or the left stick. Hold the trigger to charge your pipe, then release to blow smoke at the nearest living foe. At two seconds your shot reaches full strength, movement is slower and incoming damage doubles. Release before incoming smoke hits. Hold **RB** or **E** as you release to spend a token on a smoke spell. Crown of Comets fires three converging puffs, Bloom of Glass fans out and the Hollow Sun launches a large smoke orb. **LB** or right click raises a ward for one token between draws.
+**Pipe duel.** Press the trigger or left mouse button when ready. Move with WASD or the left stick and aim with the mouse or right stick. Hold to charge your pipe, then release to blow smoke toward your aiming dot. Lead moving targets. At two seconds your shot reaches full strength, movement is slower and incoming damage doubles. Release before incoming smoke hits. Hold **RB** or **E** as you release to spend a token on a smoke spell. Crown of Comets fires three converging puffs, Bloom of Glass fans out and the Hollow Sun launches a large smoke orb. **LB** or right click raises a ward for one token between draws.
 
-Aster summons a brute every third volley. Dodge its red circle or fire at it when it gets close. After Aster’s first defeat he splits into three. Defeat Aster and both shadows. If everyone falls, press the trigger to retry the current fight with that phase’s starting tokens.
+Aster summons a brute every third volley. Dodge its red circle or fire at it when it gets close. After Aster’s first defeat he splits into three. They circle the arena and fire in quick succession. Each shadow can summon a zombie every other cast, up to one at a time. Defeat Aster and both shadows. If everyone falls, press the trigger to retry the current fight with that phase’s starting tokens.
 
-**Lefty & Righty.** Once the gloves come off, magic stops. Tap **LT** for a left punch and **RT** for a right punch. On a laptop use **F** and **J** or the left and right mouse buttons. Land 100 punches in 20 seconds solo or 15 seconds as a team. The first punch starts the clock. Each trigger pull counts once. If time expires, punch again to retry just this round. A knockout unlocks Beyond the Veil.
+**Lefty & Righty.** Once the gloves come off, magic stops. Tap **LT** for a left punch and **RT** for a right punch. On a laptop use **F** and **J** or the left and right mouse buttons. Race Aster to 300 punches. Your first punch starts the fight. Each trigger pull counts once, and teammates combine their hits. Aster lands one punch every 0.42 seconds. If he gets to 300 first, punch again to retry just this round. A knockout unlocks Beyond the Veil.
 
 ### Level 4 · Beyond the Veil (Chrome)
 
@@ -82,14 +99,14 @@ Clearing a level saves it locally. Return to **Adventure** and choose any level 
 
 ## Controls
 
-Open **Settings → Controls** from the main menu or pause screen. Choose **Laptop**, **Laptop with mouse** or **XBox** to see the physical input layout. On Laptop, press **Tab** to cycle through every learned spell, including your basic and defensive spells. Click the trackpad to cast the selection, or hold to repeat as mana and cooldown allow. T cycles backward and B opens the spellbook. Slide one finger on the trackpad to aim in first or third person. Secondary click focuses your aim. With **Laptop with mouse**, move the mouse to aim. Scroll forward once to focus and backward to return to normal aim. In third person, hold **LT** to lock onto a nearby enemy. Point the right stick toward your preferred target before pulling LT. Each player's colored ring follows their target as they move. If it dies, goes out of range or passes behind a wall, the wizard seeks another target. Release LT to aim freely. XBox covers both the 360 and One controllers. Its center buttons are Back/Start on 360 and View/Menu on One. Existing controller settings migrate to the shared layout.
+Open **Settings → Controls** from the main menu or pause screen. Choose **Laptop**, **Laptop with mouse** or **XBox** to see the physical input layout. On Laptop, press **Tab** to cycle through every learned spell, including your basic and defensive spells. Click the trackpad to cast the selection, or hold to repeat as mana and cooldown allow. T cycles backward and B opens the spellbook. Slide one finger on the trackpad to aim in first or third person. Secondary click focuses your aim. With **Laptop with mouse**, move the mouse to aim. Scroll forward once to focus and backward to return to normal aim. In Endless, **Settings → Endless auto aim** controls whether focus locks onto an enemy. **Default** enables it only for two local players sharing the overhead view. **Always on** enables it in every view, and **Always off** keeps focus manual. The choice is saved on this device. Adventure keeps third-person controller lock. When lock is enabled, hold **LT** to select a nearby enemy. Point the right stick toward your preferred target before pulling LT. Each player's colored ring follows their target as they move. If it dies, goes out of range or passes behind a wall, the wizard seeks another target. Release LT to aim freely. XBox covers both the 360 and One controllers. Its center buttons are Back/Start on 360 and View/Menu on One. Existing controller settings migrate to the shared layout.
 
 In the browser edition, select a bound action and press its new input. Assigning an occupied input swaps the two actions. The HUD follows the new binding and each preset remembers its changes. Escape cancels the assignment, and resetting restores the current preset. [View the laptop layout](Docs/Controls.jpg).
 
 | Action | Keyboard and mouse | Xbox controller |
 | --- | --- | --- |
 | Move and sprint | WASD, hold Shift | Left stick, hold left-stick click |
-| Look and focus aim | Move mouse, scroll forward to focus and backward to unfocus | Right stick, hold LT to focus in first person or lock on in third person |
+| Look and focus aim | Move mouse, scroll forward to focus and backward to unfocus | Right stick, hold LT to focus or lock on when enabled |
 | Basic spell | Left click, hold to repeat | Hold RT |
 | Defensive spell | Right click | LB |
 | Equipped special spell | Click left and right together | RB |
@@ -97,7 +114,8 @@ In the browser edition, select a bound action and press its new input. Assigning
 | Cast a particular spell | 1 through 9, then 0 | Equip it, then RB |
 | Jump | Space | A |
 | Interact, mount or dismount | F | X |
-| Spellbook | Tab | Y |
+| Spellbook | Tab | Guides → Spellbook |
+| God Mode | Hold G to dictate, / to type or recall | Hold Y to dictate, tap Y to cast, D-pad up/down to select |
 | Pause | Esc or P | Menu |
 
 Entering or resuming play captures the pointer for continuous turning. Press Esc to pause and release it. A paired controller becomes active when you press a button. In menus, move horizontally or vertically with the D-pad or left stick and press A to select. During gameplay, A jumps. In the browser edition, M toggles all sound, N changes music volume, and V toggles the frame-rate counter. The Controls menu also has music and mute buttons.
@@ -127,8 +145,9 @@ Hold the primary cast for repeated shots. Tap the defensive or special cast once
 ## Progression
 
 - Every new Endless Survival run and retry starts each player at level 1 with 0 XP and three starter spells. Adventure saves each wizard’s XP and spellbook separately on this device. Levels **2, 4, 6 and 8** each teach another spell. Leveling continues past level 9. Later even levels refill health and mana, and the three rare spells remain exclusive to the chest.
-- The first level costs 200 XP, or ten squad kills at 20 XP each. Each following level costs 25% more than the last before rounding to whole XP. Wave clears and boss victories also award XP.
-- Start with 100 health and 100 casting mana. At every odd level starting at **3**, both maxima grow by 10% and primary damage increases by half its original value. At levels **3, 5, 7, 9 and 11**, a primary cast deals 1.5×, 2×, 2.5×, 3× and 3.5× base damage respectively, before any chest or relic bonus. Healing and other spells keep their original strength. Every level refills both. Living players recover 2 health and 5 mana per second during play.
+- The first level costs 200 XP, or ten common zombie kills. Each following level costs 50% more before rounding to whole XP. Common zombies give 20 XP, fast zombies 30, brutes 40 and the Cursed Ent 4,000. Each human player earns the full reward. Between waves, health is restored and fallen teammates return. Wave completion gives no XP or shards.
+- Endless dragon victories give 250, 500, 1,000, 2,000 and 4,000 XP in order. After each victory, wizards still below the corresponding milestone receive enough extra XP to reach level **6, 10, 13, 17 or 19**. Big Mamma’s defeat guarantees at least level 17 for the final dragon fight. Players already above the milestone still receive the base reward.
+- Start with 100 health and 100 casting mana. At every odd level starting at **3**, both maxima grow by 20% and primary damage increases by half its original value. At levels **3, 5, 7, 9 and 11**, a primary cast deals 1.5×, 2×, 2.5×, 3× and 3.5× base damage respectively, before any chest or relic bonus. Healing and other spells keep their original strength. Every level refills both. Living players recover 2 health and 5 mana per second during play.
 - A basic spell costs 3 mana, the other two starter spells cost 10, learned level spells cost 15, and chest spells cost 22.
 - In Survival, monsters drop one blue orb for every shard they drop. Inside the Adventure dungeon, zombies, bone hounds and armored sentinels each have a 50% chance to drop one orb, regardless of their shard reward. Walk over an orb to restore 1 casting mana. Each player has their own pickups. Orbs stay on the ground at full mana and expire three minutes after dropping.
 - **Teal shards** are the currency for gates and the mystery chest. Opening a gate leaves XP intact. Five additional areas open on every map. Unlocking the two areas beside a connecting gate creates a shortcut. The cyan lines on the radar show sealed passages.
@@ -136,7 +155,7 @@ Hold the primary cast for repeated shots. Tap the defensive or special cast once
 - The ward altar restores the team and gives them shields. The ancient relic increases spell damage by 50 percentage points. Both rewards can be claimed once per run.
 - Finishing a wave gives nine seconds to regroup and restores the team. Brutes appear from wave three and runners from wave ten. Zombies walk at 1.0 m/s in waves 1–3, then move at 1.7, 2.65 and 3.75 m/s in the next three-wave groups. From wave 13 onward the fastest pursuit stays at 5.0 m/s. Heavy brutes move at 90% of those speeds. In co-op, if either human survives the wave, the fallen partner returns at full health. A player who falls during the break returns when the next wave begins. Adventure also revives fallen partners on encounter clears.
 
-Open **Guides → Shard guide** from the main menu or pause screen to see pickup amounts, the wave-clear bonus and each arena’s five gate prices. In the main menu, open **Guides → Spellbook** to try every spell, including unlearned spells. Select a wizard, then click a spell or press **A**. The preview starts in third person. Click the view button or press **X** on Xbox to switch to first person. The five zombies take normal first-wave damage and fall when defeated. The tally counts distinct targets. They reset automatically, or use **Replay** to restore them and repeat the cast immediately. Previews use the selected hand style and leave game settings and progression unchanged. The caption explains the selected spell’s category. The in-round book keeps the quick-reference layout and includes a category key. Face a zombie entrance and hold click or Interact (Xbox X) for 3.5 seconds to weave a glowing wall. You can cast at zombies before they climb over its sill.
+Open **Guides → Shard guide** from the main menu or pause screen to see pickup amounts and each arena’s gate prices. In the main menu, open **Guides → Spellbook** to try every spell, including unlearned spells. Select a wizard, then click a spell or press **A**. The preview starts in third person. Click the view button or press **X** on Xbox to switch to first person. The five zombies take normal first-wave damage and fall when defeated. The tally counts distinct targets. They reset automatically, or use **Replay** to restore them and repeat the cast immediately. Previews use the selected hand style and leave game settings and progression unchanged. The caption explains the selected spell’s category. The in-round book keeps the quick-reference layout and includes a category key. Face a zombie entrance and hold click or Interact (Xbox X) for 3.5 seconds to weave a glowing wall. You can cast at zombies before they climb over its sill.
 
 The 250-shard door in each Survival arena leads to an undead dragon that wakes three seconds after its room opens. After roaring, every guardian can walk out of its lair to pursue players through open gates. It escapes the first two defeats with a shower of shards, then returns in another room on the following wave. Each return raises its health and attack damage by 50%. On the third defeat, Big Mamma bursts through the summit of Mount Pyre or descends from the sky in the other arenas. Defeating her summons Big Daddy, who is 50% larger and stronger. Zombies flee his arrival and avoid his lair until he falls. The home screen tracks your best wave, furthest boss and best single-run boss count across the three arenas. [See the guardian encounter guide](Docs/Dragons.md).
 

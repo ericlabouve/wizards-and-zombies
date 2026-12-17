@@ -1,8 +1,18 @@
+import {firstCreation,invokeCreation} from '../Server/creation.mjs'
+import {godMode} from './godMode.js'
+import {poseSummoner,summoningHands,summonTrails} from './summonGesture.js'
+import {levelCelebration} from './levelUp.js'
+import {divineArt} from './godArt.js'
+import {showRequests} from './featureRequest.js'
 import * as T from 'three'
+import {warmLobby,stopWarming,lobbyProgress} from './partyAssets.js'
+import {hosted,reserveGame,joinRoom,sendFlight,flightSeat} from './online.js'
+import {MotionPreview} from './onlineMotion.js'
+import {GroundHistory} from './groundHistory.js'
 import {bookMarkup,openBook,categories} from './spellbook.js'
 import {progress} from './checkpoint.js'
 import {pursue} from './pursuit.js'
-import {voiceLine,stopVoice,asterVoice} from './storyVoices.js'
+import {voiceLine,stopVoice,asterVoice,prepareVoices} from './storyVoices.js'
 import {emberChapter} from './emberChapter.js'
 import {skyChapter} from './skyChapter.js'
 import {createControllerSeats} from './localControllers.js'
@@ -19,8 +29,10 @@ import {chambers,clues,caption,storyCamera} from './adventureStory.js'
 import {createDragon} from './dragon.js'
 import {createCentaur} from './centaur.js'
 import {createDragonLair} from './dragonLair.js'
-import {preview} from './selection.js'
+import {preview,warmPortraits} from './selection.js'
+import {loading} from './loading.js'
 import {dragonNames,guardianName} from './hud.js'
+import {arenaGraphics,consoleView,worldScale} from './graphics.js'
 import {Film,bakeReflections} from './film.js'
 import {createFrameBudget,shadowBudget} from './frameBudget.js'
 import {createGpuBudget} from './gpuBudget.js'
@@ -34,7 +46,7 @@ import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createSchoolMagic} from './schoolMagic.js'
 import {Effects,makeChest} from './effects.js'
 import {sound,wake,mute,soundscape,prepareAudio,prepareFlightAudio} from './audio.js'
-import {presets,actions,actionName,isPad,preset,keyboardId,padId,bindings,keyLabel,normalCode,usePreset,assign,resetPreset,actionFor} from './controls.js'
+import {presets,actions,actionName,isPad,preset,keyboardId,padId,bindings,keyLabel,normalCode,usePreset,useControlProfile,assign,resetPreset,actionFor} from './controls.js'
 import {controlsView} from './controlsView.js'
 import {changeMusic,musicName} from './score.js'
 import {abbeyMirrors} from './abbeyMirrors.js'
@@ -52,11 +64,11 @@ const core=new WebAssembly.Instance(gameModule).exports
 let bookPreview=null
 let screen='home',hero=0,map=0,focus=0,returnTo='home',spell=2,laptopSpell=0,data,session=0
 let flight=null,crossing=null,chapter=Math.min(4,progress.cleared+1)
-const partyIds=()=>localPlayers===2?[hero,secondHero]:[hero]
+const partyIds=()=>online?[hero,...online.ids.slice(1).map((id,i)=>i+1===online.seat?online.ids[0]:id)]:localPlayers===2?[hero,secondHero]:[hero]
 let guideHero=0,guideMap=0
 const sectionPages=['guides','settings','book','shards','help']
 const menuTrail=[]
-let renderer,camera,film,gpuBudget,reflections,scene,arena,effects,schoolMagic,castArt,animateChest,actors=[],sealMask=-1
+let renderer,camera,film,gpuBudget,reflections,scene,arena,effects,schoolMagic,castArt,animateChest,actors=[],panicCast=[],sealMask=-1
 let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
@@ -75,11 +87,11 @@ const frameBudget=createFrameBudget()
 let fps=0,resolution=1,showFPS=false,muted=false
 let pad=false,menuDirection='',nextMenuStep=0
 const buttons=[],pressedEdges=[],padMove=[0,0],padLook=[0,0]
-let pendingBind=null,bindStatus='',flags=0,pending=-1,queuedUntil=0,drag=false,wardClickAt=-1
+let controlSeat=0,pendingBind=null,bindStatus='',flags=0,pending=-1,queuedUntil=0,drag=false,wardClickAt=-1
 // A short overlap window lets either mouse button lead a two-button cast.
 const chordWindowMs=85
 let emberPresses=0,leftTaps=0,rightTaps=0
-let mousePress=null,flightSlot=-1,flightCycle=0,partnerCycle=0
+let mousePress=null,flightSpecial=false,flightSlot=-1,flightCycle=0,partnerCycle=0
 const keys=new Set(), direction=new T.Vector3(),projection=new T.Vector3(),lockPoint=new T.Vector3()
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mod=(a,n)=>(a+n)%n
@@ -106,6 +118,12 @@ function partyOptions(){
   return '<div class="actions">'+button('Players · '+localPlayers,'players')+(map===3?'':button('CPU allies · '+(cpuFill?'On':'Off'),'cpu-fill'))+'</div>'+
     (localPlayers===2?'<div class="actions">'+button(keyboardSeat?'Inputs · Keyboard + Xbox':'Inputs · Two Xbox controllers','seats')+'</div><p id="controller-seats">'+inputStatus()+'</p>':'')
 }
+const previewMotion=new MotionPreview()
+let motionEnabled=false
+try{motionEnabled=localStorage.nightwardMotion==='preview'}catch{}
+const aimModes=['Default','Always on','Always off']
+let autoAim=0
+try{autoAim=Math.max(0,aimModes.indexOf(localStorage.nightwardEndlessAim))}catch{}
 let firstPerson=false,illustratedHands=false,hands
 let partnerCamera,partnerHands,partnerCast,overhead,filmWidth=0,filmHeight=0
 const secondFrame=new Float32Array(2052)
@@ -166,11 +184,18 @@ function saveWizard(id,xp,chest){
   try{localStorage.setItem('nightwardWizard'+id,JSON.stringify(career))}catch{}
 }
 const button=(name,action,style='')=>'<button class="'+style+'" data-action="'+action+'">'+name+'</button>'
+function titleMenu(subtitle,actions,extra=''){
+  return '<div class="home"><div class="emblem"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="39" stroke-dasharray="1 5.126"/><path d="M50 0L57 40L90 50L57 58L50 100L43 58L10 50L43 40Z M24 24L50 35L76 24L65 50L76 76L50 65L24 76L35 50Z"/><path fill="currentColor" d="M50 31L55 46L67 50L55 54L50 69L45 54L33 50L45 46Z"/></svg></div><h1>Nightward</h1><div class="rule">'+subtitle+'</div>'+extra+'<nav>'+actions+'</nav></div>'
+}
+function modeButtons(host=true,party=false){
+  const choice=(name,action)=>'<button class="primary" data-action="'+action+'"'+(host?'':' disabled')+'>'+name+'</button>'
+  return choice('Endless survival',party?'survival':'choose')+choice('Adventure','adventure')
+}
 const back=()=>button('‹ Back','back')
 const primary=(name,action)=>button(name,action,'primary')
 function resetInput(){
   emberPresses=leftTaps=rightTaps=0
-  flightSlot=-1;flightCycle=partnerCycle=0
+  flightSpecial=false;flightSlot=-1;flightCycle=partnerCycle=0
   secondFlags=0;secondPending=-1;keys.clear();mousePress=null;drag=false;wardClickAt=-1;pending=-1;flags=0
 }
 function setFocus(i,seat=null){
@@ -184,14 +209,23 @@ function setFocus(i,seat=null){
   }
 }
 function moveMenuFocus(direction,seat=editingSeat){
-  if(bookPreview){
+  if(screen==='settings'&&(direction==='ArrowLeft'||direction==='ArrowRight')){
+    const action=menu.querySelector('.focus')?.dataset.action
+    if(action==='god-model'||action==='god-thinking'||action==='god-limit'){
+      god.cycle(action,direction==='ArrowLeft'?-1:1)
+      page(screen,focus)
+      return
+    }
+  }
+  if(bookPreview&&!bookPreview.lab){
     const current=menu.querySelector('.focus')?.dataset.action||''
     const right=direction==='ArrowRight',left=direction==='ArrowLeft',up=direction==='ArrowUp'
     const school=1+guideHero,spell=5+Number(menu.querySelector('.spell-entry[aria-pressed=true]').dataset.action.at(-1))
-    if(current.startsWith('book-cast'))return setFocus(right?15:left?school:up?focus===5?school:focus-1:focus===14?16:focus+1)
+    if(current.startsWith('book-cast'))return setFocus(right?16:left?school:up?focus===5?school:focus-1:focus===14?17:focus+1)
     if(current.startsWith('guide-hero'))return setFocus(left||right?1+mod(focus-1+(right?1:-1),4):up?0:spell)
     if(current==='back')return setFocus(right?15:up?14:school)
-    return setFocus(left?spell:focus===15?16:15)
+    if(current==='book-lab')return setFocus(left?0:right?16:up?14:school)
+    return setFocus(left?spell:focus===16?17:16)
   }
   const items=[...menu.querySelectorAll('button:not(:disabled):not([data-player="2"])')].map((button,index)=>{
     const bounds=button.getBoundingClientRect()
@@ -244,18 +278,26 @@ function updateWizardRow(){
     tile.setAttribute('aria-label',[heroes[id].name,...details].join(', '))
   }
 }
+function wizardRow(room){
+  const cards=heroes.map((h,id)=>{
+    const player=room?.players.find(p=>p.hero===id),mine=player?.id===online?.id
+    const status=player?(player.ready?'✓ ':'')+(mine?'You':escapeText(player.name)):'Open'
+    const state=room?' aria-pressed="'+mine+'" class="'+(mine?'selected':'')+'"'+(player?.ready&&!mine?' disabled':''):''
+    const markers=room?'':'<span class="seat-cursors" aria-hidden="true"><i>P1</i><i>P2</i></span>'
+    const caption=room?'<span class="wizard-owner" title="'+status+'">'+status+'</span>':'<span class="pick-mark" aria-hidden="true"></span>'
+    return '<button data-action="'+(room?'pick':'hero')+id+'" data-wizard="'+id+'" style="--tint:'+h.color+'"'+state+'>'+
+      markers+sigil(id)+'<strong>'+h.name+'</strong>'+caption+'</button>'
+  })
+  return '<div class="kicker">Choose your wizard</div><div class="chooser wizard-row" aria-label="Wizards">'+cards.join('')+'</div>'
+}
 function chooser(){
-  const row='<div class="chooser wizard-row" aria-label="Wizards">'+heroes.map((h,id)=>
-    '<button data-action="hero'+id+'" data-wizard="'+id+'" style="--tint:'+h.color+'">'+
-    '<span class="seat-cursors" aria-hidden="true"><i>P1</i><i>P2</i></span>'+
-    sigil(id)+'<strong>'+h.name+'</strong><span class="pick-mark" aria-hidden="true"></span></button>').join('')+'</div>'
   const labels=lobbyPicks.slice(0,localPlayers).map((id,i)=>{
     const text='Player '+(i+1)+' · '+(id<0?'Choose wizard':heroes[id].name)
     return localPlayers===1?'':'<button data-action="edit-seat-'+(i+1)+'" aria-pressed="'+(editingSeat===i)+'">'+text+'</button>'
   }).join('')
   const seats=labels?'<div class="seat-switch">'+labels+'</div>':''
   const conflict=lobbyMessage?'<p class="pick-help" role="alert">'+lobbyMessage+'</p>':''
-  return '<div class="kicker">Choose your wizard</div>'+row+seats+conflict
+  return wizardRow()+seats+conflict
 }
 function confirmWizard(seat,id){
   if(screen!=='choose'||seat>=localPlayers||!Number.isInteger(id)||id<0||id>3)return
@@ -278,10 +320,10 @@ const chapters=[
   ['The Last Draw','Challenge Aster at the summit. Win the contest, then survive his duel.'],
   ['Beyond the Veil','Follow Aster through the smoke. Gather the three echoes.']
 ]
-function chapterOptions(){
+function chapterOptions(chapter,locked){
   const row=chapters.map(([title],i)=>{
     const n=i+1,chosen=chapter===n,done=progress.has(n)
-    return '<button data-action="chapter'+n+'" aria-pressed="'+chosen+'" class="'+(chosen?'selected':'')+
+    return '<button data-action="chapter'+n+'" '+(locked?'disabled ':'')+'aria-pressed="'+chosen+'" class="'+(chosen?'selected':'')+
       '" style="--tint:#91ebff"><span>Level '+n+(done?' ✓':'')+'</span>'+title+'</button>'
   }).join('')
   const capacity=Math.round(core.startingCapacity(chapter))
@@ -290,20 +332,28 @@ function chapterOptions(){
     ' &nbsp; · &nbsp; '+capacity+' HP &nbsp; · &nbsp; '+capacity+' mana &nbsp; · &nbsp; '+core.primaryMultiplier(chapter)+
     '× attack</div><p>'+chapters[chapter-1][1]+'</p>'
 }
+function destinationOptions(map,chapter,locked=false){
+  if(map===3)return chapterOptions(chapter,locked)
+  const choices=maps.map((m,i)=>'<button style="--tint:'+m.color+'" class="'+(map===i?'selected':'')+
+    '" aria-pressed="'+(map===i)+'" data-action="map'+i+'"'+(locked?' disabled':'')+'>'+m.name+'</button>')
+  return '<div class="kicker section">Choose your ground</div><div class="chooser">'+choices.join('')+'</div><p>'+maps[map].description+'</p>'
+}
 function choosePanel(){
-  const mapChoice=map===3?chapterOptions():
-    '<div class="kicker section">Choose your ground</div><div class="chooser">'+maps.map((m,i)=>'<button style="--tint:'+m.color+'" class="'+(map===i?'selected':'')+'" data-action="map'+i+'">'+m.name+'</button>').join('')+'</div><p>'+maps[map].description+'</p>'
   const ready=picksReady()&&partyReady()
-  return '<section class="panel'+(localPlayers===2?' party-panel':'')+'">'+chooser()+mapChoice+partyOptions()+
+  return '<section class="panel'+(localPlayers===2?' party-panel':'')+'">'+chooser()+destinationOptions(map,chapter)+partyOptions()+
     '<div class="actions">'+back()+'<button class="primary" data-action="start"'+(ready?'':' disabled')+'>'+(map===3?'Begin level '+chapter:'Enter the fray')+'</button></div></section>'
 }
 function openSection(name,seat=0){
   const parent=screen==='play'?'pause':screen
-  if(parent==='home'||parent==='pause'){
+  if(parent==='home'||parent==='pause'||parent==='room'){
     menuTrail.length=0;returnTo=parent
     guideMap=map<3?map:0
   }
   menuTrail.push({parent,action:name})
+  if(name==='help'){
+    controlSeat=0
+    if(pad&&preset!==padId)usePreset(padId)
+  }
   if(name==='book'){bookSeat=seat;guideHero=returnTo==='pause'?(seat?secondHero:hero):0}
   page(name)
 }
@@ -317,7 +367,381 @@ function backFromSection(){
 function guideTabs(prefix,entries,selected){
   return '<div class="chooser">'+entries.map((item,i)=>'<button style="--tint:'+item.color+'" data-action="'+prefix+i+'" aria-pressed="'+(selected===i)+'" class="'+(selected===i?'selected':'')+'">'+item.name+'</button>').join('')+'</div>'
 }
+const crossingCue=11 // dialogue occupies cues 1–10
+let online=null,previousLocal,storyTicks=0,command=0,loaded=false,networkError=''
+const networkBadge=document.createElement('div')
+networkBadge.id='network';document.body.append(networkBadge)
+const escapeText=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+function updateDownloads(){
+  const box=get('lobby-download')
+  if(!box)return
+  const status=lobbyProgress()
+  box.hidden=!status
+  if(!status)return
+  const {done,total,failed,skipped}=status
+  const state=skipped?'skipped':done===total?'complete':done+failed===total?'failed':done?'loading':'waiting'
+  const label=skipped?'Assets will download at game start':state==='complete'?'Assets ready':
+    state==='failed'?'Some assets failed to download':'Downloading assets'
+  const percent=total?Math.floor(100*done/total):100
+  box.dataset.state=state
+  box.querySelector('label').textContent=label
+  box.querySelector('span').textContent=skipped?'':done+' / '+total+'  ·  '+percent+'%'
+  const bar=box.querySelector('progress')
+  bar.hidden=skipped
+  bar.max=total||1
+  bar.value=total?done:1
+}
+window.addEventListener('nightward-progress',updateDownloads)
+function prepareLobby(){
+  const n=online,r=n?.room
+  if(r?.phase!=='lobby')return
+  if(r.step==='choose')warmLobby(r.map,r.chapter,n.ids,illustratedHands?n.ids[n.seat]:-1)
+  else stopWarming()
+}
+const partyNotice=(hint='')=>'<p id="net-error" role="status">'+escapeText(networkError||online?.message||hint)+'</p>'
+let nameDraft='',returnAt=0,manageParty=false,kickTarget=null
+function partySeats(r,host,self){
+  const rows=Array.from({length:4},(_,i)=>{
+    const p=r.players[i],mine=p===self
+    const who=!p?'Open seat':p.name?escapeText(p.name):'Choosing a name…'
+    return '<li class="'+(mine?'mine':p?'joined':'vacant')+'"><span class="seat-number">'+(i+1)+'</span>'+
+      '<b>'+who+'</b><small>'+(mine?'You':'')+(p?.id===r.host?(mine?' · ':'')+'Host':'')+'</small>'+
+      (host&&p&&!mine?'<button class="kick" data-action="kick-'+p.id+'" aria-label="Kick '+(p.name?who:'seat '+(i+1))+'">Kick</button>':'')+'</li>'
+  })
+  return '<ol class="seats">'+rows.join('')+'</ol>'
+}
+function gatherPanel(r,host,self){
+  const count=r.players.length,complete=r.players.every(p=>p.name)
+  const hint=!complete?'Everyone must save a name before the party can continue.':host?'Lock in your party to choose a game mode.':'Waiting for '+r.players.find(p=>p.id===r.host).name+' to lock in the party.'
+  return '<section class="panel gathering"><div class="kicker">Online party <span>'+count+' / 4</span></div>'+
+    '<h2>Gather your party</h2><label for="party-name">Your name</label><div class="name-row">'+
+    '<input id="party-name" type="text" maxlength="20" spellcheck="false" autocomplete="off" enterkeyhint="done" placeholder="Enter a name" value="'+escapeText(nameDraft)+'">'+
+    button(self.name?'Update':'Save name','name')+'</div>'+partySeats(r,host,self)+partyNotice(hint)+
+    '<div class="actions">'+button('‹ Leave party','leave')+
+    (host?'<button class="primary" data-action="lock"'+(complete?'':' disabled')+'>Lock party · '+count+'</button>':'')+'</div></section>'
+}
+function onlinePanel(name){
+  const n=online,r=n?.room
+  if(!r)return '<section class="panel compact"><h2>Online party</h2>'+partyNotice('Joining the room…')+button('Back','back')+'</section>'
+  const host=n.id===r.host,self=r.players[n.seat]
+  if(name!=='room'){
+    const live=name==='pause'
+    const title=live?'Party menu':name==='victory'?'Beyond the veil':name==='lost'?'Aster slipped away':'The vigil ends'
+    return '<section class="panel compact"><div class="kicker">Online · '+r.players.length+' / 4</div><h2>'+title+'</h2>'+
+      (live?'<p>The match continues while this menu is open. Leaving ends the run for everyone.</p><p>'+n.stats+'</p><nav>'+primary('Resume','resume')+button('My controls','help')+
+        (host?button('End game for party','end'):'')+button('Leave party','leave')+'</nav>':'<p>Returning to mode selection…</p>')+'</section>'
+  }
+  const manage=host&&r.players.length>1?button('Manage party','manage-party'):''
+  if(manage&&kickTarget!==null){
+    const player=r.players.find(p=>p.id===kickTarget)
+    if(player&&player!==self){
+      const who=escapeText(player.name||'the player in seat '+(r.players.indexOf(player)+1))
+      return '<section class="panel compact"><div class="kicker">Online party</div><h2>Kick player?</h2>'+
+        '<p class="kick-question">Remove <strong>'+who+'</strong> from this party?</p><div class="actions">'+
+        button('Cancel','cancel-kick')+button('Kick player','confirm-kick','kick')+'</div></section>'
+    }
+  }
+  if(manage&&manageParty)return '<section class="panel gathering"><h2>Manage party</h2>'+
+    partySeats(r,host,self)+partyNotice()+'<div class="actions">'+back()+'</div></section>'
+  if(r.step==='gather')return gatherPanel(r,host,self)
+  if(r.step==='mode'){
+    const roster=r.players.map(p=>'<span>'+escapeText(p.name)+'</span>').join('')
+    const status=partyNotice(host?'':r.players.find(p=>p.id===r.host).name+' is choosing the game mode.')
+    return titleMenu('Online party',modeButtons(host,true)+button('Settings','settings')+
+      (host?button('‹ Party room','back'):'')+manage+button('Leave party','leave'),
+      '<div class="party-names">'+roster+'</div>'+status)
+  }
+  const count=r.players.filter(p=>p.ready).length,all=count===r.players.length
+  const ready=button(self.ready?'Unready':'Ready','ready',self.ready?'':'primary')
+  const launch=!host?'':all?primary(r.map===3?'Begin level '+r.chapter:'Enter the fray','start'):
+    button('Force start','force-start','force-start')
+  const hint=all?(host?'Everyone is ready.':'Waiting for '+r.players.find(p=>p.id===r.host).name+' to start.'):
+    host?'Force start takes everyone in with their current wizards.':''
+  return '<section class="panel online-setup"><div class="setup-status"><small>'+(r.map===3?'Adventure':'Endless survival')+
+    '</small>'+manage+'<span>'+count+' / '+r.players.length+' ready</span></div>'+wizardRow(r)+
+    destinationOptions(r.map,r.chapter,!host)+
+    '<div id="lobby-download" hidden><label for="lobby-progress" role="status"></label><span></span><progress id="lobby-progress"></progress></div>'+
+    partyNotice(hint)+'<div class="actions">'+
+    (host?back():button('Leave party','leave'))+button('My controls','help')+button('Settings','settings')+ready+launch+'</div></section>'
+}
+function showRoom(prev){
+  const room=online?.room,step=room?.step
+  if(!room||room.host!==online.id||room.players.length<2||prev&&prev.step!==step){
+    manageParty=false;kickTarget=null
+  }
+  if(kickTarget!==null&&!room.players.some(p=>p.id===kickTarget))kickTarget=null
+  const same=prev?.step===step&&prev?.phase==='lobby'&&screen==='room'
+  const lastAction=same?menu.querySelector('.focus')?.dataset.action:null
+  const input=get('party-name'),typing=input&&input===document.activeElement
+  const cursor=typing?[input.selectionStart,input.selectionEnd]:null
+  const saved=step==='gather'&&same&&prev.players.find(p=>p.id===online.id)?.name!==room.players[online.seat].name
+  if(step==='gather'&&(!same||saved))nameDraft=room.players[online.seat].name
+  page('room')
+  if(kickTarget!==null)return // Keep Cancel focused even when the roster changes.
+  const canStart=step==='choose'&&room.host===online.id&&room.players.every(p=>p.ready)
+  const desired=canStart?'start':step==='gather'&&room.players[online.seat].name&&room.host===online.id?'lock':
+    lastAction||(step==='choose'?'pick'+room.players[online.seat].hero:null)
+  const btns=[...menu.querySelectorAll('button:not(:disabled)')]
+  const index=btns.findIndex(b=>b.dataset.action===desired)
+  if(index>=0)setFocus(index)
+  const entry=get('party-name')
+  if(entry&&typing&&!saved){
+    entry.focus({preventScroll:true})
+    entry.setSelectionRange(...cursor)
+  }
+}
+const localCreations=new Map()
+let localArtSerial=0
+let divineView=null,wandTrails=null,levelView=null
+const god=godMode((seat,code,cost)=>{
+  if(code===37)sound('gather',hero,.8)
+  else if(code)sound('learn')
+  const custom=typeof code==='object'
+  if(online){
+    // Input echoes arrive after the button edge. Reserve each spend until
+    // that exact seat's next cast frame reaches the local simulation.
+    if(custom)online.pendingMana.push(cost)
+    online.send('summon',{run:online.room.run,scene:online.room.scene,...(custom?{design:code}:{code})})
+  }else if(custom){
+    const active=new Set([...data.subarray(3564,3568),...data.subarray(3648,3652)])
+    for(let i=0;i<data[8192];i++)active.add(data[8202+17*i])
+    // Both couch players can cast between snapshots. Keep the last two
+    // assignments alive even if neither has appeared in the frame yet.
+    for(const key of localCreations.keys())if(key<localArtSerial-1&&!active.has(key))localCreations.delete(key)
+    const key=++localArtSerial
+    localCreations.set(key,code)
+    invokeCreation(core,seat,firstCreation,code,key)
+  }else core.invoke(seat,code)
+},()=>online?.pendingMana.reduce((sum,cost)=>sum+cost,0)??0)
+function readSummon(typed=false){
+  if(!god.enabled)return
+  const active=screen==='play'&&!flight&&(!online||online.connected&&loaded&&!online.room.loadingScene)
+  god.update(active,data,keys.has(bindings(keyboardId).summon),buttons,localPlayers===2?secondButtons:null,typed)
+}
+function clearRun(){
+  if(online)online.history=null
+  previewMotion.reset()
+  stopWarming()
+  returnAt=0
+  ++session;loaded=false;command=storyTicks=0;release();resetInput()
+  get('loading').hidden=true;clearHUD();networkBadge.textContent=''
+}
+function leaveRoom(message=''){
+  manageParty=false;kickTarget=null
+  online?.close();online=null;clearRun()
+  useControlProfile()
+  ;({localPlayers,hero,map,chapter}=previousLocal)
+  menuTrail.length=0;returnTo='home'
+  networkError=message
+  if(message)showRoom()
+  else page('home')
+}
+function partyAction(action){
+  if(action==='online'){
+    previousLocal={localPlayers,hero,map,chapter}
+    networkError='';localPlayers=1
+    online=joinRoom(roomChanged,leaveRoom)
+    online.onRepair=lastBeat=>{
+      storyTicks=online.history.storyTicks
+      if(data[1870]!==lastBeat&&screen!=='loading')presentStoryBeat()
+    }
+    showRoom();return
+  }
+  const n=online,r=n?.room
+  if(r?.phase==='lobby'&&n.id===r.host){
+    if(kickTarget!==null){
+      const id=kickTarget
+      kickTarget=null
+      if(action==='confirm-kick'&&n.connected)n.send('kick',{id})
+      page('room')
+      return
+    }
+    if(action==='manage-party'||manageParty&&action==='back'){
+      manageParty=action==='manage-party'
+      page('room')
+      return
+    }
+    if(action.startsWith('kick-')){
+      const id=Number(action.slice(5))
+      if(id!==n.id&&r.players.some(p=>p.id===id)){kickTarget=id;page('room')}
+      return
+    }
+  }
+  if(action==='back'&&r?.phase==='lobby'&&r.step!=='gather'){
+    if(n.id===r.host)n.send('back')
+    return
+  }
+  if(action==='back'||action==='leave'||action==='home')return leaveRoom()
+  if(!r||!n.connected)return
+  if(action==='resume')page('play')
+  // Bind a click to what was on screen, even if another player advances first.
+  else if(action==='cross')command=32|(crossingCue<<10)
+  else if(action==='story-skip'||action==='story-next')command=(action==='story-next'?16:32)|(data[1870]<<10)
+  else if(action==='end')n.send('end',{run:r.run})
+  else if(action==='name'){
+    if(!nameDraft.trim()){
+      get('net-error').textContent='Enter your name to join the party.'
+      get('party-name').focus()
+      return
+    }
+    n.send('name',{name:nameDraft.trim()})
+  }
+  else if(action==='lock')n.send('lock',{count:r.players.length})
+  else if(action==='settings'||action==='help')openSection(action)
+  else if(action==='survival'||action==='adventure'){
+    const adventure=action==='adventure'
+    n.send('mode',{map:adventure?3:r.map===3?0:r.map,chapter:adventure&&r.map===3?r.chapter:1})
+  }
+  else if(action==='start')n.send('start')
+  else if(action==='force-start'&&n.id===r.host&&r.step==='choose')n.send('start',{force:true})
+  else if(action==='ready')n.send('ready',{ready:!r.players[n.seat].ready})
+  else if(action.startsWith('pick'))n.send('pick',{hero:+action.at(-1)})
+  else if(action.startsWith('map'))n.send('mode',{map:+action.at(-1),chapter:1})
+  else if(action.startsWith('chapter'))n.send('mode',{map:3,chapter:+action.at(-1)})
+}
+function roomChanged(prev){
+  const n=online,r=n.room
+  if(!r)return
+  if(loaded&&screen==='loading'&&r.phase!=='lobby')loading.ready(r)
+  if(r.phase==='lobby'){
+    useControlProfile(r.players[n.seat]?.name)
+    if(prev&&prev.phase!=='lobby')clearRun()
+    // Ready/roster updates must not steal a guest's controls or settings.
+    prepareLobby()
+    if(returnTo==='room'&&sectionPages.includes(screen)&&r.step!=='gather')return
+    if(prev===undefined&&get('net-error')){get('net-error').textContent=n.message;return}
+    showRoom(prev)
+  }else if(r.phase==='loading'){
+    if(prev?.run!==r.run){
+      manageParty=false;kickTarget=null
+      pendingBind=null;bindStatus=''
+      stopWarming(true)
+      hero=n.ids[n.seat];map=r.map;chapter=r.chapter
+      loaded=false;n.openAt=Infinity;n.firstLineAt=0;n.loadingScene=null;menu.innerHTML='';start()
+    }else if(loaded&&!r.players[n.seat].ready)n.send('loaded',{run:r.run})
+  }else if(r.phase==='play'&&screen==='loading'&&loaded){
+    if(n.loadingScene&&r.scene!==n.loadingScene.scene){
+      // The ready message may have been in flight when Wi-Fi dropped.
+      if(!r.loadingScene||!r.players[n.seat].ready)n.send('scene',{...n.loadingScene,loaded:true})
+    }else if(!r.loadingScene){
+      n.loadingScene=null
+      n.openAt=performance.now()+(flight?.cinematic?r.movieDelay:0)
+    }
+  }
+}
+function loadTogether(scene,frame){
+  const n=online
+  n.loadingScene={run:n.room.run,scene,tick:frame.getUint32(0,true)}
+  n.send('scene',n.loadingScene)
+  loaded=false
+  start(scene===1,scene!==1)
+}
+function playable(){
+  stopWarming()
+  loading.ready(online?.room)
+  if(online){
+    loaded=true
+    if(online.loadingScene)online.send('scene',{...online.loadingScene,loaded:true})
+    else online.send('loaded',{run:online.room.run})
+    return
+  }
+  last=performance.now();page('play')
+}
+function sharedMovie(){
+  return flight?flight.cinematic:screen==='story'||screen==='pursuit'||
+    (map===1&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])
+}
+function networkFrame(dt,time){
+  const n=online,r=n.room
+  if(!r||r.phase==='lobby')return
+  const missing=r.players.findIndex(p=>!p.online)
+  const text=!n.connected?'Reconnecting…':n.outOfSync?'Party out of sync · Restart the run':missing>=0&&r.phase==='play'?r.players[missing].name+' disconnected · Match continues':screen==='loading'?'':showFPS?n.stats:''
+  if(networkBadge.textContent!==text)networkBadge.textContent=text
+  if(!loaded||r.phase!=='play')return
+  if(screen==='loading'){
+    if(!n.connected||n.loadingScene||performance.now()<n.openAt)return
+    get('loading').hidden=true
+    last=time;page('play')
+  }
+  // The trigger tick began in gameplay, before sharedMovie() was true.
+  // Stage its first line on the same presentation clock as later lines.
+  if(n.firstLineAt){
+    if(performance.now()<n.firstLineAt)return
+    n.firstLineAt=0
+    presentStoryBeat()
+  }
+  if(['over','lost','victory'].includes(screen)){
+    n.queue.length=0
+    // Keep the result visible briefly. The host moves every screen together,
+    // including a client still in the pause menu or catching up after a drop.
+    if(!returnAt)returnAt=time+2400
+    if(n.id===r.host&&n.connected&&time>=returnAt){
+      n.send('finished',{run:r.run})
+      returnAt=time+2000
+    }
+    return
+  }
+  let follow=false
+  if(flight)sendFlight(n,screen==='play'?flightInput()[0]:{},command,flight.stage)
+  else if(screen==='play')follow=simulate(dt,time)
+  else n.input(0,0,yaw*32768/Math.PI,pitch,-1,command|(firstPerson?0:512))
+  command=0
+  // A bounded catch-up avoids a runaway rendering stall after a chapter load.
+  const now=performance.now()
+  for(let i=0;i<12&&n.queue.length;i++){
+    // Fast connections hold only cinematic ticks. Keep combat and movement
+    // responsive and process late or replayed ticks without any extra wait.
+    if(r.movieDelay&&sharedMovie()&&n.queue[0].received+r.movieDelay>now)break
+    const frame=n.queue.shift()
+    if(flight){
+      const result=flight.onlineStep(n.ids.map((_,j)=>flightSeat(frame,j,flight.stage)))
+      if(result==='won'){chapter=3;loadTogether(3,frame);return}
+      if(result==='veil')chapter=4
+      if(result==='complete'||result==='lost'){page(result==='complete'?'victory':'lost');return}
+    }else if(screen==='pursuit'){
+      const skip=n.ids.some((_,j)=>(frame.getUint16(12+j*10,true)&0x3c60)===(32|(crossingCue<<10)))
+      if(crossing.draw(1/30)||skip){loadTogether(2,frame);return}
+    }else{
+      const beat=data[1870]
+      storyTicks=n.history.step(frame)
+      if(frame.getInt8(11+10*n.seat)>=48)n.pendingMana.shift()
+      if(n.ids.length>1&&n.history.tick%150===0)n.check(n.history.tick,n.history.digest())
+      if(map===3&&meadowScene!==!!data[1980]){saveCareer();loadTogether(1,frame);return}
+      if(data[12]){
+        for(let j=0;j<data[12];j++)if(data[800+j*8]===15){
+          syncActors(0)
+          if(firstPerson)poseHands(follow)
+          break
+        }
+        events()
+      }
+      if(data[1870]!==beat||data[1871]){
+        storyTicks=0
+        if(timedStory())for(let j=4;j<actors.length;j++)if(actors[j])actors[j].root.visible=false
+        if(!beat&&data[1870]&&frame.received+r.movieDelay>now){
+          n.firstLineAt=frame.received+r.movieDelay
+          return
+        }
+        presentStoryBeat()
+      }
+      if(data[9]){saveCareer();updateEndlessRecord();sound('over');page('over');return}
+    }
+  }
+  if(flight)flight.draw(0,[],firstPerson,showFPS?fps:0)
+  else if(screen==='play'||screen==='pause')drawGround(dt,follow,false)
+}
+
+let releaseSlot=null
+function endLocalSession(){
+  releaseSlot?.()
+  releaseSlot=null
+}
+if(hosted)window.addEventListener('pagehide',()=>{
+  if(releaseSlot){endLocalSession();clearRun();page('home')}
+})
 function page(name,selected=0){
+  if(name!=='play'&&god.enabled)god.cancel()
+  if(releaseSlot&&['home','choose','over','lost','victory'].includes(name))endLocalSession()
   if(bookPreview){
     if(name==='book')return
     bookPreview.dispose();bookPreview=null
@@ -325,7 +749,14 @@ function page(name,selected=0){
   if(name==='choose'&&screen!=='choose')resetLobby()
   if((screen==='story'||screen==='pursuit')&&screen!==name)stopVoice()
   screen=name
-  preview(name==='choose',lobbyPicks[0],map===3&&chapter===2?4:map,localPlayers===2?lobbyPicks[1]:-1)
+  const room=name==='room'?online?.room:null
+  const warming=online?.room?.phase==='lobby'?online.room:null
+  const portraitCount=warming?warming.players.length:
+    name==='room'||name==='home'||name==='choose'||sectionPages.includes(name)&&returnTo==='home'?localPlayers:0
+  warmPortraits(portraitCount,warming?online.ids:lobbyPicks,warming?.step==='gather')
+  if(room?.step==='choose'&&!manageParty&&kickTarget===null){
+    preview(true,online.ids,room.map===3&&room.chapter===2?4:room.map,room.players)
+  }else preview(name==='choose',lobbyPicks.slice(0,localPlayers),map===3&&chapter===2?4:map)
   if(name!=='help'){pendingBind=null;bindStatus=''}
   resetInput()
   if(name==='play'){
@@ -342,22 +773,38 @@ function page(name,selected=0){
   const browsingPartner=name==='book'&&bookSeat===1&&localPlayers===2&&inGame
   const h=heroes[name==='book'?(inGame?(browsingPartner?secondHero:hero):guideHero):hero]||heroes[0]
   let html=''
-  if(name==='home'){
+  if(name==='room'||online&&['pause','lost','over','victory'].includes(name))html=onlinePanel(name)
+  else if(name==='unavailable'){
+    html='<section class="panel compact"><h2>Game unavailable</h2><p role="alert">'+escapeText(networkError)+'</p><nav>'+button('Main menu','home')+'</nav></section>'
+  }else if(name==='home'){
     clearHUD()
-    html='<div class="home"><div class="emblem"><svg viewBox="0 0 100 100" fill="none" stroke="currentColor"><circle cx="50" cy="50" r="32"/><circle cx="50" cy="50" r="39" stroke-dasharray="1 5.126"/><path d="M50 0L57 40L90 50L57 58L50 100L43 58L10 50L43 40Z M24 24L50 35L76 24L65 50L76 76L50 65L24 76L35 50Z"/><path fill="currentColor" d="M50 31L55 46L67 50L55 54L50 69L45 54L33 50L45 46Z"/></svg></div><h1>Nightward</h1><div class="rule">Endless Vigil</div><nav>'+primary('Endless survival','choose')+primary('Adventure','adventure')+button('Guides','guides')+button('Settings','settings')+'</nav></div><footer>'+endlessRecords()+'<span>'+presets[pad?padId:keyboardId]+'</span></footer>'
+    html=titleMenu('Endless Vigil',modeButtons()+(hosted?button('Online party','online'):'')+button('Guides','guides')+button('Settings','settings')+button('Feature Request','feature'))+
+      '<footer>'+endlessRecords()+'<span>'+(consoleView?'Xbox graphics · ':'')+presets[pad?padId:keyboardId]+'</span></footer>'
   }else if(name==='choose'){
     html=choosePanel()
   }else if(name==='guides'){
     html='<section class="panel compact"><h2>Guides</h2><nav>'+button('Spellbook','book')+button('Shard guide','shards')+'</nav><div class="actions">'+back()+'</div></section>'
   }else if(name==='settings'){
-    html='<section class="panel compact"><h2>Settings</h2><nav>'+perspective()+button('Controls','help')+button('Music · '+musicName(),'music')+button(muted?'Sound · Off':'Sound · On','mute')+(!inGame?button('Reset Adventure','reset-progress'):'')+'</nav><div class="actions">'+back()+'</div></section>'
+    const option=(title,value,action,changeable)=>'<button data-action="'+action+'" class="god-option"'+(changeable?'':' disabled')+'><span>'+title+'</span><b>'+escapeText(value)+'</b></button>'
+    const generation=god.enabled?'<div class="god-options">'+
+      option('Mana limit',god.limit,'god-limit',true)+
+      option('Model',god.model,'god-model',god.multipleModels)+
+      option('Thinking level',god.thinking,'god-thinking',god.multipleLevels)+
+      (god.hasPlan?'<div class="god-usage"><span>Using ChatGPT plan</span><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">Manage usage ↗</a></div>':'')+
+      '<small class="god-help">Hold '+keyLabel(bindings(keyboardId).summon,keyboardId)+' or '+keyLabel(bindings(padId).summon,padId)+' to speak. Tap '+keyLabel(bindings(padId).summon,padId)+' to cast. '+keyLabel(bindings(padId).godPrev,padId)+' / '+keyLabel(bindings(padId).godNext,padId)+' cycle your God Mode spells. Press / to type or recall. '+god.help+'</small></div>':''
+    html='<section class="panel compact settings"><h2>Settings</h2><nav>'+perspective()+
+      button('Endless auto aim · '+aimModes[autoAim],'auto-aim')+
+      (online&&firstPerson?button('Movement preview · '+(motionEnabled?'On':'Off'),'motion-preview'):'')+
+      button('God Mode · '+(god.enabled?'On':'Off')+' · Pilot','god-mode')+generation+
+      button('Controls','help')+button('Music · '+musicName(),'music')+button(muted?'Sound · Off':'Sound · On','mute')+
+      (!inGame&&!online?button('Reset Adventure','reset-progress'):'')+'</nav><div class="actions">'+back()+'</div></section>'
   }else if(name==='reset-progress'){
     html='<section class="panel compact"><h2>Reset Adventure?</h2><p>This clears completed levels, XP and unlocked spells for all four wizards on this device. Endless records and settings stay intact.</p><div class="actions">'+button('Cancel','cancel-reset')+button('Reset Adventure','confirm-reset')+'</div></section>'
   }else if(name==='shards'){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full. Wave clear grants 125 shards directly.</p>'+
+      '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>'+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
       '<p>The altar, relic and centaur are free to use once you reach them. Shards last for the current run. Casting uses a separate mana pool.</p>'+
@@ -365,7 +812,7 @@ function page(name,selected=0){
   }else if(name==='book'&&!inGame){
     menu.innerHTML=bookMarkup()
     menu.className='book-menu'
-    bookPreview=openBook(menu.querySelector('.codex'),gameModule,careers,illustratedHands,waitImages)
+    bookPreview=openBook(menu.querySelector('.codex'),gameModule,careers,illustratedHands,waitImages,god)
     setFocus(5)
     return
   }else if(name==='book'){
@@ -376,17 +823,18 @@ function page(name,selected=0){
     })
     html='<section class="panel wide"><h2>'+h.name+'’s spellbook</h2>'+'<div class="category-guide">'+Object.entries(categories).map(([key,value])=>'<span><b class="book-category" data-kind="'+key+'">'+key+'</b> '+value+'</span>').join('')+'</div><div class="grid">'+spells.join('')+'</div><div class="actions">'+back()+'<span class="tag">1–0 cast directly &nbsp; · &nbsp; '+keyLabel(bindings(pad?padId:keyboardId).next,pad?padId:keyboardId)+' to equip</span></div></section>'
   }else if(name==='help'){
-    html=controlsView({id:preset,bindings:bindings(preset),selected:pendingBind,status:bindStatus})
+    html=controlsView({id:preset,bindings:bindings(preset,controlSeat),selected:pendingBind,status:bindStatus,seat:controlSeat,player:online?.room.players[online.seat].name})
   }else if(name==='story'){
     clearHUD()
-    const line=caption(data[1870],h.name)
+    const line=caption(data[1870],heroes[online?.ids[0]??hero].name)
     voiceLine(line.speaker,line.line)
     html='<div class="story-sub"><h3>'+line.speaker+'</h3><p>'+line.line+'</p><div>'+button('Continue','story-next')+button('Skip scene','story-skip')+'</div></div>'
   }else if(name==='pursuit'){
     clearHUD()
     const line=localPlayers===2?'Take the other gate. We’ll cut him off at the summit.':'That’s the storm peak. I know a shorter way.'
-    voiceLine(h.name,line)
-    html='<div class="story-sub"><h3>'+h.name+'</h3><p>'+line+'</p>'+button('Skip scene','cross')+'<span class="tag"> · '+(progress.saved?'Level 1 saved':'Session only')+'</span></div>'
+    const speaker=heroes[online?.ids[0]??hero].name
+    voiceLine(speaker,line)
+    html='<div class="story-sub"><h3>'+speaker+'</h3><p>'+line+'</p>'+button('Skip scene','cross')+'<span class="tag"> · '+(progress.saved?'Level 1 saved':'Session only')+'</span></div>'
   }else if(name==='lost'){
     clearHUD()
     html='<section class="panel compact"><div class="kicker">Level 2 · Stormflight</div><h2>Aster slipped away</h2><p>'+(flight.race.reason==='timeout'?'Time ran out. Your unicorn accelerates automatically. Fire while locked on to close the gap.':'Your flight ended in the storm.')+'</p><nav>'+primary('Retry level 2','start')+button('Main menu','home')+'</nav></section>'
@@ -401,10 +849,17 @@ function page(name,selected=0){
     const paused=name==='pause'
     html='<section class="panel compact"><div class="kicker">'+selectedArena().name+'</div><h2>'+(paused?'Vigil paused':'The veil falls')+'</h2><p>'+(map===3?(meadowScene?meadow.name:chambers[data[1869]]):'Wave '+data[0])+' &nbsp; · &nbsp; '+data[4]+' slain &nbsp; · &nbsp; '+core.playerXP(0)+' XP</p><nav>'+(paused?primary('Resume','resume')+button('Guides','guides')+button('Settings','settings'):primary('Try again','start')+button('Change wizard','choose'))+button('Main menu','home')+'</nav></section>'
   }
-  menu.innerHTML=html;setFocus(selected);if(name==='choose')updateWizardRow()
+  menu.innerHTML=html
+  if(name==='room')updateDownloads()
+  setFocus(selected)
+  if(name==='choose')updateWizardRow()
 }
 const timedStory=()=>data[1875]===1||data[1875]===3
+// Gameplay places the local wizard first. Stage shared scenes in seat order.
+let storyCast
 function presentStoryBeat(){
+  if(online)syncActors(0)
+  storyCast=online?online.ids.map((_,i)=>actors[i===0?online.seat:i===online.seat?0:i]):actors
   if(partnerCamera){
     sizeFilm(false);overhead.enabled(false)
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()
@@ -421,20 +876,24 @@ function presentStoryBeat(){
   if(beat===10)sound('gate')
   if(!beat)yaw=Math.atan2(data[1851]-data[32],data[33]-data[1852])
   if(data[1871]){
-    aster.update(data,0);storyCamera(camera,aster,actors,10,2,arena.blocks,data)
+    aster.update(data,0);storyCamera(camera,aster,storyCast,10,2,arena.blocks,data)
     if(film)film.draw(scene,3);else renderer.render(scene,camera)
     startPursuit()
   }else page(beat?'story':'play')
 }
 function flightControls(){
-  const xbox=localPlayers===2?!keyboardSeat:pad
-  const keyboard='WASD fly  ·  Space drift  ·  '+(keyboardId==='mouse'
-    ?'Click cast  ·  RMB defend  ·  Both cast equipped  ·  Q/E cycle'
-    :'Click cast  ·  Q defend  ·  E cast equipped  ·  Tab cycle')
-  const controller='Left stick fly  ·  LT drift  ·  RT cast  ·  LB defend  ·  RB cast equipped  ·  D-pad ←/→ cycle'
-  return xbox?controller:localPlayers===2?keyboard+'   /   '+controller:keyboard
+  function hints(id,seat){
+    const layout=bindings(id,seat),key=a=>keyLabel(layout[a],id)
+    const pad=isPad(id)
+    const move=pad?'Left stick':['forward','left','back','right'].map(key).join('')
+    return move+' fly  ·  '+key(pad?'focus':'jump')+' drift  ·  '+key('primary')+' cast  ·  '+
+      key('ward')+' defend  ·  '+key('special')+' cast equipped  ·  '+key('prev')+'/'+key('next')+' cycle'
+  }
+  if(localPlayers===2)return hints(keyboardSeat?keyboardId:padId,0)+'   /   '+hints(padId,1)
+  return hints(pad?padId:keyboardId,0)
 }
 function ringFeedback(seat){
+  if(online&&seat!==online.seat)return
   const controller=localPlayers===1
     ?(!pad?null:controllerSeats.available[0])
     :keyboardSeat?(seat?controllerSeats.available[0]:null):controllerSeats.seats[seat]
@@ -446,49 +905,79 @@ function ringFeedback(seat){
     result?.catch(()=>{})
   }catch{}
 }
+// Preserve Adventure shortcuts only when they don't displace a custom key.
+function flightAction(code){
+  const action=actionFor(code,keyboardId)
+  if(action==='basic'||code==='KeyF'&&(!action||action==='use'))return 'primary'
+  if(code==='Mouse2'&&action==='focus'||code==='KeyJ'&&!action&&chapter===3)return 'ward'
+  return action
+}
 function flightKey(k){
-  // Fast keyboard and mouse taps may begin and end between animation frames.
+  if(k==='Enter'&&flight.cinematic){if(online)command=16;else flight.skip();return}
+  const action=flightAction(k)
+  if(action==='pause'){pause();return}
+  if(flight.cinematic)return
+  // Fast taps may begin and end between animation frames.
   if(chapter===3){
-    if(k==='Mouse0'||k==='KeyF'||k==='KeyZ')emberPresses++
-    if(k==='Mouse0'||k==='KeyF')leftTaps++
-    if(k==='Mouse2'||k==='KeyJ')rightTaps++
+    if(action==='primary'){emberPresses++;leftTaps++}
+    if(action==='ward'){
+      rightTaps++
+      if(online&&flight.stage==='duel')flightSlot=1
+    }
   }
-  if(k==='Enter'){flight.skip();return}
-  if(actionFor(k,keyboardId)==='pause'){pause();return}
-  if(flight.cinematic||chapter>=3)return
-  const mouse=keyboardId==='mouse'
-  if(k==='Tab'||k==='KeyT'||(mouse&&(k==='KeyQ'||k==='KeyE'))){
-    flightCycle=k==='KeyT'||k==='KeyQ'?-1:1
-  }else if(k.startsWith('Digit'))flightSlot=(Number(k[5])+9)%10
-  else if(k==='KeyF'||k==='KeyZ'||k==='Mouse0')flightSlot=0
-  else if(k==='KeyQ'||k==='Mouse2')flightSlot=1
-  else if(k==='KeyE'||k==='MouseBoth')flightSlot=flight.race.players[0].selected
+  if(chapter!==2)return
+  if(action==='prev'||action==='next')flightCycle=action==='prev'?-1:1
+  else if(k.startsWith('Digit'))flightSlot=(Number(k[5])+9)%10
+  else if(action==='primary')flightSlot=0
+  else if(action==='ward')flightSlot=1
+  else if(action==='special')flightSpecial=true
 }
 function flightInput(){
-  const key=code=>Number(keys.has(code))
-  const xbox=(move,b,cycle)=>({x:move[0],y:-move[1],left:b[6],right:b[7],drift:b[6],cast:b[7],guard:b[4],special:b[5],cycle})
-  const mouse=keyboardId==='mouse'
-  const keyboard={presses:emberPresses,leftTaps,rightTaps,x:key('KeyD')-key('KeyA'),y:key('KeyW')-key('KeyS'),
-    drift:key('Space'),cast:key('Mouse0')||key('KeyF')||key('KeyZ'),guard:(!mouse&&key('KeyQ'))||key('Mouse2'),
-    special:mouse&&chapter===2?key('MouseBoth'):key('KeyE'),cycle:flightCycle,slot:flightSlot}
-  const first=(localPlayers===2?keyboardSeat:!pad)?keyboard:xbox(padMove,buttons,flightCycle)
-  const inputs=localPlayers===2?[first,xbox(secondMove,secondButtons,partnerCycle)]:[first]
-  flightSlot=-1;flightCycle=partnerCycle=0
+  function xbox(move,b,cycle,seat){
+    const layout=bindings(padId,seat),index=a=>Number(layout[a].slice(3))
+    const cast=b[index('primary')],focus=b[index('focus')]
+    const input={x:move[0],y:-move[1],left:focus,right:cast,drift:focus,cast,guard:b[index('ward')],special:b[index('special')],cycle}
+    const look=seat?secondLook:padLook
+    if(chapter===3&&Math.hypot(...look)>.18)input.aim=Math.atan2(look[0],-look[1])
+    if(online){
+      // Track taps by action even when LT and RT have been reassigned.
+      input.leftTaps=Number(!!pressedEdges[index('focus')])
+      input.rightTaps=input.presses=Number(!!pressedEdges[index('primary')])
+      const ward=pressedEdges[index('ward')]
+      if(chapter===2)input.slot=ward?1:input.presses?0:-1
+      else if(chapter===3&&flight.stage==='duel'&&ward)input.slot=1
+    }
+    return input
+  }
+  let first
+  if(localPlayers===2?keyboardSeat:!pad){
+    const layout=bindings(keyboardId),held=a=>Number(keys.has(layout[a]))
+    const alias=(code,a)=>keys.has(code)&&flightAction(code)===a
+    first={presses:emberPresses,leftTaps,rightTaps,x:held('right')-held('left'),y:held('forward')-held('back'),
+      drift:held('jump'),cast:held('primary')||alias('KeyF','primary')||alias('KeyZ','primary'),
+      guard:held('ward')||alias('Mouse2','ward'),special:flightSpecial||held('special'),cycle:flightCycle,slot:flightSlot}
+    if(overheadMouse&&chapter===3)first.aim=flight.mouseAim(mousePoint)
+  }else first=xbox(padMove,buttons,flightCycle,0)
+  const inputs=localPlayers===2?[first,xbox(secondMove,secondButtons,partnerCycle,1)]:[first]
+  flightSpecial=false;flightSlot=-1;flightCycle=partnerCycle=0
   emberPresses=leftTaps=rightTaps=0
   return inputs
 }
 function startPursuit(){
+  if(online)online.history=null
   saveCareer()
   progress.complete(1);chapter=2
   overhead?.enabled(false)
   aster.root.visible=false;hands.root.visible=false
   if(partnerHands)partnerHands.root.visible=false
-  crossing=pursue(scene,actors,partyIds().map(id=>heroes[id]),camera)
+  crossing=pursue(scene,online?storyCast:actors,(online?.ids??partyIds()).map(id=>heroes[id]),camera)
   page('pursuit')
 }
 function act(action,seat=editingSeat){
-  if(!action||screen==='loading')return
+  if(!action||screen==='loading'||online&&['over','lost','victory'].includes(screen))return
   wake();sound('select')
+  if(action==='feature'){showRequests(hosted);return}
+  if(action==='online'||screen==='room'||(online&&!sectionPages.includes(screen)))return partyAction(action)
   if(action==='cross'){start(false,true);return}
   if(/^chapter[1-4]$/.test(action)){chapter=Number(action.at(-1));page('choose',focus);return}
   if(action==='confirm-reset'||action==='cancel-reset'){
@@ -499,6 +988,11 @@ function act(action,seat=editingSeat){
     page('settings');return
   }
   if(sectionPages.includes(action)){openSection(action);return}
+  if(action==='book-lab'){bookPreview.playground(true);setFocus(0);return}
+  if(bookPreview?.lab){
+    if(action==='back'||action==='lab-exit'){bookPreview.playground(false);setFocus(15);return}
+    if(action.startsWith('lab-')){bookPreview.lab.handle(action);return}
+  }
   if(bookPreview&&action.startsWith('guide-hero')){
     guideHero=Number(action.at(-1));bookPreview.select(guideHero);setFocus(guideHero+1);return
   }
@@ -535,18 +1029,33 @@ function act(action,seat=editingSeat){
   }
   if(action==='adventure'){clearHUD();release();map=3;chapter=Math.min(4,progress.cleared+1);page('choose');return}
   if(action.startsWith('preset-')){
+    if(action!=='preset-xbox')controlSeat=0
     usePreset(action.slice(7));pendingBind=null;bindStatus='';page('help',focus)
+  }else if(!online&&isPad(preset)&&/^control-seat-[01]$/.test(action)){
+    controlSeat=Number(action.at(-1));pendingBind=null;bindStatus='';page('help',focus)
   }else if(action.startsWith('bind-')&&Object.hasOwn(bindings(preset),action.slice(5))){
     pendingBind=action.slice(5);bindStatus='';page('help',focus)
   }else if(action==='cancel-bind'){pendingBind=null;bindStatus='';page('help',focus)}
-  else if(action==='reset-controls'){resetPreset();pendingBind=null;bindStatus='Default bindings restored.';page('help',focus)}
+  else if(action==='reset-controls'){resetPreset(controlSeat);pendingBind=null;bindStatus='Default bindings restored.';page('help',focus)}
   else if(action==='perspective'){
     firstPerson=!firstPerson
     try{localStorage.nightwardView=firstPerson?'first':'third'}catch{}
     if(!flight&&screen==='settings'&&returnTo==='pause'){core.setSharedCamera(Number(!firstPerson));schoolMagic?.view(firstPerson);render(0,false)}
     page(screen,focus)
+  }else if(action==='god-mode'){
+    god.toggle();page(screen,focus)
+  }else if(action==='god-model'||action==='god-thinking'||action==='god-limit'){
+    god.cycle(action);page(screen,focus)
+  }else if(action==='motion-preview'){
+    motionEnabled=!motionEnabled
+    try{localStorage.nightwardMotion=motionEnabled?'preview':'off'}catch{}
+    page(screen,focus)
+  }else if(action==='auto-aim'){
+    autoAim=(autoAim+1)%aimModes.length
+    try{localStorage.nightwardEndlessAim=aimModes[autoAim]}catch{}
+    page(screen,focus)
   }else if(action==='hand-style'){
-    illustratedHands=!illustratedHands
+    illustratedHands=!illustratedHands;prepareLobby()
     try{localStorage.nightwardHandStyleV2=illustratedHands?'illustrated':'modeled'}catch{}
     if(!flight&&scene&&screen==='settings'&&returnTo==='pause'){attachHands();render(0,false)}
     page(screen,focus)
@@ -559,7 +1068,7 @@ function act(action,seat=editingSeat){
     const target=[...menu.querySelectorAll('button:not(:disabled):not([data-player="2"])')].findIndex(b=>b.dataset.action===action)
     if(target>=0)setFocus(target)
   }
-  else if(action==='music'){changeMusic();page(screen,focus)}
+  else if(action==='music'){changeMusic();prepareLobby();page(screen,focus)}
   else if(action==='mute'){muted=mute();page(screen,focus)}
   else if(action==='resume')page('play')
   else if(action==='start'){
@@ -592,6 +1101,11 @@ menu.addEventListener('click',e=>{
     return
   }
   act(e.target.closest('button')?.dataset.action)
+})
+menu.addEventListener('focusin',e=>{
+  if(bookPreview?.lab&&e.target.matches('button')){
+    setFocus([...menu.querySelectorAll('button:not(:disabled)')].indexOf(e.target))
+  }
 })
 menu.addEventListener('pointermove',e=>{
   const el=e.target.closest('button')
@@ -634,7 +1148,7 @@ function queue(slot){
 function bindingInput(code){
   if(!pendingBind)return false
   if(code==='Escape'){act('cancel-bind');return true}
-  if(assign(pendingBind,code)){
+  if(assign(pendingBind,code,controlSeat)){
     bindStatus=actionName(pendingBind,preset)+' → '+keyLabel(normalCode(code),preset)
     pendingBind=null
   }else bindStatus='Choose a free gameplay input or swap with another action.'
@@ -644,7 +1158,7 @@ function trigger(action,device){
   if(flight){if(action==='pause')pause();return}
   switch(action){
   case 'pause':pause();break
-  case 'book':openSection('book');break
+  case 'book':if(!online)openSection('book');break
   case 'ward':queue(1);break
   case 'special':queue(spell);break
   case 'primary':queue(device==='laptop'?laptopSpell:0);break
@@ -655,34 +1169,60 @@ function trigger(action,device){
   case 'jump':flags|=1;break
   }
 }
+menu.addEventListener('input',e=>{
+  if(e.target.id==='party-name')nameDraft=e.target.value
+})
 window.addEventListener('keydown',e=>{
+  if(e.target.closest?.('dialog.idea'))return
+  if(bookPreview?.lab){
+    if(e.target.matches?.('textarea,select')){
+      if(e.key==='Escape')e.target.blur()
+      return
+    }
+    if(e.key==='Tab')return
+  }
+  if(e.target.id==='party-name'){
+    if(!e.isComposing&&e.key==='Enter'){e.preventDefault();if(!e.repeat)act('name')}
+    if(e.key==='Escape')e.target.blur()
+    return
+  }
   if(e.metaKey||e.ctrlKey||e.altKey)return
   const k=normalCode(e.code)
   if(['Tab','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(k))e.preventDefault()
   if(e.repeat||screen==='loading')return
   pad=false
   if(pendingBind){e.preventDefault();bindingInput(k);return}
-  if(k==='KeyN'){wake();changeMusic();if(screen==='play')notify('Music',musicName(),1.4);else page(screen,focus);return}
+  if(k==='KeyN'){wake();changeMusic();prepareLobby();if(screen==='play')notify('Music',musicName(),1.4);else page(screen,focus);return}
   if(k==='KeyM'){muted=mute();if(screen==='settings')page(screen,focus);return}
   if(k==='KeyV'){showFPS=!showFPS;return}
   const action=actionFor(k,keyboardId)
   if(screen!=='play'){
     if(bookPreview&&(k==='Enter'||k==='Space'))e.preventDefault()
-    if(bookPreview&&k.startsWith('Digit'))act('book-cast'+((Number(k[5])+9)%10))
+    if(bookPreview&&!bookPreview.lab&&k.startsWith('Digit'))act('book-cast'+((Number(k[5])+9)%10))
     else if(screen==='book'&&action==='book')act('back')
     else if(screen==='pause'&&action==='pause')act('resume')
     else menuInput(k)
     return
+  }
+  if(god.enabled&&!flight&&k==='Slash'){
+    e.preventDefault();keys.clear();readSummon(true);return
   }
   keys.add(k)
   if(k==='Escape'){pause();return}
   if(flight){flightKey(k);return}
   if(k.startsWith('Digit'))queue((Number(k[5])+9)%10)
   else trigger(action,keyboardId)
+  flushGroundPress(true)
 })
+// A resolved press can leave on the input event instead of waiting for
+// another GPU frame. Only the server echo advances the online simulation.
+function flushGroundPress(immediate=false){
+  if(online?.connected&&loaded&&online.room.phase==='play'&&screen==='play'&&!flight&&!online.firstLineAt&&(immediate||pending>=0||flags))
+    simulate(0,performance.now())
+}
 window.addEventListener('keyup',e=>{
   const code=normalCode(e.code)
-  keys.delete(code)
+  if(keys.delete(code))flushGroundPress(true)
 })
 menu.addEventListener('pointerdown',e=>{
   if(pendingBind&&!isPad(preset)&&!e.target.closest('button,[data-physical]')){
@@ -700,11 +1240,22 @@ function commitMousePress(){
   mousePress=null
   pressMouse(code,at)
 }
+function pointAtCanvas(e){
+  const r=canvas.getBoundingClientRect()
+  mousePoint.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height)
+  overheadMouse=true
+}
 canvas.addEventListener('mousedown',e=>{
   if(screen!=='play')return
+  if(flight?.trial)pointAtCanvas(e)
   pad=false;wake();if(!flight){capture();drag=true}
   const code='Mouse'+e.button
   const at=performance.now()
+  if(flight?.stage==='duel'&&keyboardId==='mouse'&&(e.buttons&3)===3&&bindings('mouse').special==='MouseBoth'){
+    // Keep charging until the primary button is released.
+    keys.add('MouseBoth')
+    return
+  }
   if(!flight?.trial&&keyboardId==='mouse'&&(e.button===0||e.button===2)&&actionFor('MouseBoth',keyboardId)){
     if((e.buttons&3)===3){
       mousePress=null
@@ -712,26 +1263,32 @@ canvas.addEventListener('mousedown',e=>{
       keys.delete('Mouse0')
       keys.delete('Mouse2')
       pressMouse('MouseBoth',at)
+      flushGroundPress()
     }else mousePress={code,at}
     return
   }
   pressMouse(code,at)
+  flushGroundPress()
 })
 window.addEventListener('mouseup',e=>{
   const code='Mouse'+e.button
   // A quick single click fires on release, without waiting out the window.
   if(mousePress?.code===code)commitMousePress()
   keys.delete(code)
-  if(e.button===0||e.button===2)keys.delete('MouseBoth')
+  if(e.button===0||e.button===2){
+    if(flight?.stage==='duel'&&keys.has('MouseBoth')&&bindings('mouse').primary===code)flightSpecial=true
+    keys.delete('MouseBoth')
+  }
   drag=e.buttons!==0
   if(e.button===0&&wardClickAt>=0){
     if(screen==='play'&&performance.now()-wardClickAt<250)trigger(actionFor('Mouse0',keyboardId),keyboardId)
     wardClickAt=-1
   }
+  flushGroundPress(true)
 })
 window.addEventListener('mousemove',e=>{
-  if(screen==='play'&&localPlayers===2&&!firstPerson){
-    if(e.target===canvas){const r=canvas.getBoundingClientRect();mousePoint.set(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height);overheadMouse=true}
+  if(screen==='play'&&(flight?.trial||localPlayers===2&&!firstPerson)){
+    if(e.target===canvas)pointAtCanvas(e)
     return
   }
   const tracking=document.pointerLockElement===canvas||drag||(keyboardId==='laptop'&&e.target===canvas)
@@ -754,10 +1311,15 @@ window.addEventListener('wheel',e=>{
   pad=false
   if(e.deltaY<0){
     keys.add('WheelFocus')
-    trigger(action,'mouse')
+    if(flight)flightKey('WheelFocus')
+    else trigger(action,'mouse')
   }else keys.delete('WheelFocus')
 },{passive:false})
-window.addEventListener('contextmenu',e=>e.preventDefault())
+// Xbox Edge exposes “Use game controls” through its native context menu.
+// Keep that path open on menus, including pause. Right-click still casts in play.
+window.addEventListener('contextmenu',e=>{
+  if(!consoleView||screen==='play'||pendingBind)e.preventDefault()
+})
 window.addEventListener('blur',pause)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&!pad)pause()})
@@ -773,19 +1335,18 @@ function buttonActive(button,i,wasHeld){
   return button.pressed||button.value>.35
 }
 function readPartner(controller){
-  const layout=bindings(padId),oldScreen=screen
+  const layout=bindings(padId,1),oldScreen=screen
   for(let i=0;i<Math.max(secondButtons.length,controller?.buttons.length||0);i++){
     const b=controller?.buttons[i],active=buttonActive(b,i,secondButtons[i]),edge=active&&!secondButtons[i]
     secondButtons[i]=active
     if(!edge)continue
-    const action=actionFor('Pad'+i,padId)
+    const action=actionFor('Pad'+i,padId,1)
     if(oldScreen==='choose'&&i===0){confirmWizard(1,lobbyCursors[1]);continue}
     if(oldScreen==='pause'&&action==='pause'){act('resume');continue}
-    if(oldScreen==='book'&&bookSeat===1&&(action==='book'||i===1)){act('resume');continue}
+    if(oldScreen==='book'&&bookSeat===1&&i===1){act('resume');continue}
     if(oldScreen!=='play')continue
     if(action==='pause'){pause();continue}
-    if(flight){if(i===14||i===15)partnerCycle=i===14?-1:1;continue}
-    if(action==='book'){openSection('book',1);continue}
+    if(flight){if(action==='prev'||action==='next')partnerCycle=action==='prev'?-1:1;continue}
     if(action==='next'||action==='prev'){
       let next=secondSpell
       for(let j=0;j<8;j++){next=2+mod(next-2+(action==='next'?1:-1),8);if(data[2405]&(1<<next))break}
@@ -829,7 +1390,12 @@ function readPad(){
     readPartner(keyboardSeat?controllerSeats.available[0]:seats[1])
     if(before!==screen)return
   }
-  const device=localPlayers===2&&keyboardSeat&&(playing||screen==='choose')?null:(localPlayers===1?controllerSeats.available[0]:seats[0])
+  const editingPartner=screen==='help'&&isPad(preset)&&controlSeat===1
+  const partnerPad=localPlayers===2&&keyboardSeat?controllerSeats.available[0]:seats[1]
+  const mainPad=localPlayers===2&&keyboardSeat&&(playing||screen==='choose')?null:(localPlayers===1?controllerSeats.available[0]:seats[0])
+  // A second pad can navigate its own controls. Never bind the other pad's
+  // button when the requested controller is absent.
+  const device=editingPartner&&(partnerPad||pendingBind)?partnerPad:mainPad
   if(!device){
     if(pad){pad=false;if(!(localPlayers===2&&keyboardSeat))pause()}
     buttons.length=pressedEdges.length=0
@@ -849,6 +1415,21 @@ function readPad(){
   }
   stick(device.axes[0],device.axes[1],padMove);stick(device.axes[2],device.axes[3],padLook)
   const moved=Math.max(Math.abs(padMove[0]),Math.abs(padMove[1]),Math.abs(padLook[0]),Math.abs(padLook[1]))
+  if(screen==='home'){
+    const dialog=document.querySelector('dialog.idea[open]')
+    if(dialog){
+      if(pressedEdges[1])dialog.close()
+      const fields=[...dialog.querySelectorAll('textarea,select,input,button')].filter(el=>el.offsetHeight)
+      const current=document.activeElement
+      if(pressedEdges[12]||pressedEdges[13])fields[mod(fields.indexOf(current)+(pressedEdges[12]?-1:1),fields.length)]?.focus()
+      if(current?.tagName==='SELECT'&&(pressedEdges[14]||pressedEdges[15])){
+        current.selectedIndex=mod(current.selectedIndex+(pressedEdges[14]?-1:1),current.length)
+        current.onchange()
+      }
+      if(pressedEdges[0])current?.click()
+      return
+    }
+  }
   if(!pad&&(held||moved>.12)){
     keys.delete('WheelFocus')
     pad=true;wake()
@@ -878,7 +1459,7 @@ function readPad(){
     const now=performance.now(),newPress=direction!==menuDirection
     if(bookPreview&&pressedEdges[2])act('book-view')
     else if(pressedEdges[0]||pressedEdges[9])menuInput('Enter',0)
-    else if(pressedEdges[1]||(screen==='book'&&pressedEdges[Number(bindings(padId).book.slice(3))]))menuInput('Escape')
+    else if(pressedEdges[1])menuInput('Escape')
     else if(direction&&(newPress||now>=nextMenuStep)){
       moveMenuFocus(direction,0)
       nextMenuStep=now+(newPress?390:145)
@@ -887,11 +1468,13 @@ function readPad(){
     return
   }
   if(firstPress<0)return
-  if(flight&&pressedEdges[3]&&flight.cinematic){flight.skip();return}
-  if(flight&&(pressedEdges[14]||pressedEdges[15]))flightCycle=pressedEdges[14]?-1:1
+  if(flight&&pressedEdges[3]&&flight.cinematic){if(online)command=16;else flight.skip();return}
   const layout=bindings(padId)
   for(const action in layout){
-    if(pressedEdges[Number(layout[action].slice(3))]){trigger(action,padId);if(screen!=='play')return}
+    if(!pressedEdges[Number(layout[action].slice(3))])continue
+    if(flight&&(action==='prev'||action==='next'))flightCycle=action==='prev'?-1:1
+    trigger(action,padId)
+    if(screen!=='play')return
   }
 }
 function attachHands(){
@@ -912,6 +1495,9 @@ function attachHands(){
   }
 }
 function release(){
+  god.cancel();levelView=null;divineView=null;localCreations.clear();localArtSerial=0
+  wandTrails?.dispose();wandTrails=null
+  storyCast=null
   stopVoice()
   crossing?.dispose();crossing=null
   flight?.dispose();flight=null
@@ -938,6 +1524,8 @@ function release(){
   castArt?.dispose();castArt=null
   animateChest?.dispose();animateChest=null
   actors.forEach(a=>{a?.dispose();if(a)scene.remove(a.root)})
+  for(const a of panicCast)a.dispose()
+  panicCast=[]
   actors=[];arena?.dispose();reflections?.dispose();reflections=null
   const resources=new Set()
   scene.traverse(o=>{
@@ -951,7 +1539,7 @@ function release(){
   resources.forEach(r=>r.dispose())
   scene.clear() // Detach the persistent camera from the retired arena.
   renderer.renderLists.dispose()
-  scene=arena=effects=null
+  lastShadow=scene=arena=effects=null
   get('hurt').style.opacity=0
 }
 function resize(){
@@ -959,7 +1547,7 @@ function resize(){
   if(!renderer)return
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
-  const pixelRatio=Math.min(1.6,devicePixelRatio,Math.sqrt(2350000/(innerWidth*innerHeight)))*resolution
+  const pixelRatio=worldScale(innerWidth,innerHeight,2350000,resolution)
   renderer.setDrawingBufferSize(innerWidth,innerHeight,pixelRatio)
   sizeFilm(false)
 }
@@ -970,8 +1558,21 @@ function sizeFilm(split){
   }
 }
 window.addEventListener('resize',resize)
+// A graphics reset can leave a working HUD above an empty canvas. Keep the
+// notice outside both canvases so it survives a graphics process restart.
+canvas.addEventListener('webglcontextlost',event=>{
+  event.preventDefault()
+  get('graphics-reset').hidden=false
+})
+canvas.addEventListener('webglcontextrestored',()=>{
+  get('graphics-reset').hidden=true
+  lastShadow=null
+  gpuBudget=consoleView?null:createGpuBudget(renderer)
+  resize()
+})
 let loadingImages=false
 const assetWaiters=[]
+T.DefaultLoadingManager.onProgress=loading.progress
 T.DefaultLoadingManager.onStart=()=>{loadingImages=true}
 T.DefaultLoadingManager.onLoad=()=>{
   loadingImages=false
@@ -990,54 +1591,84 @@ function getTutorialBindings(){
   }
 }
 function start(continueAdventure=false,carry=false){
-  preview(false,hero,map);release();resetInput();screen='loading';get('loading').hidden=false
+  warmPortraits(0)
+  preview(false);release();resetInput();screen='loading';get('loading').hidden=false
+  if(hosted&&!online&&!releaseSlot){
+    loading.check()
+    releaseSlot=reserveGame(()=>loadArena(continueAdventure,carry),message=>{
+      releaseSlot=null
+      clearRun()
+      menuTrail.length=0;returnTo='home'
+      networkError=message
+      page('unavailable')
+    })
+    return
+  }
+  loadArena(continueAdventure,carry)
+}
+function loadArena(continueAdventure,carry){
   const airborne=map===3&&chapter>=2&&!continueAdventure
   if(!pad&&!airborne)capture()
   const id=++session
-  get('loading').firstElementChild.textContent=airborne?(chapter===2?'Ascending to Storm Peak':chapter===3?'The Last Draw':'Beyond the Veil'):continueAdventure?'Entering the Flooded Vestibule':'Entering the veil'
+  loading.begin(airborne?(chapter===2?'Ascending to Storm Peak':chapter===3?'The Last Draw':'Beyond the Veil'):continueAdventure?'Entering the Flooded Vestibule':'Entering the veil')
   requestAnimationFrame(()=>requestAnimationFrame(async()=>{
     if(id!==session)return
-    let releasePreviews
+    let releasePreviews,stage='graphics'
     try{
       if(!renderer){
-        renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false})
+        const options=await arenaGraphics(canvas)
+        if(id!==session)return
+        renderer=new T.WebGLRenderer(options)
         renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1
         renderer.info.autoReset=false
-        gpuBudget=createGpuBudget(renderer)
-        renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
+        if(!consoleView)gpuBudget=createGpuBudget(renderer)
+        renderer.shadowMap.enabled=!consoleView;renderer.shadowMap.type=T.PCFSoftShadowMap
         camera=new T.PerspectiveCamera(61,1,.07,190)
-        if(renderer.extensions.has('EXT_color_buffer_float'))film=new Film(renderer,camera)
+        if(!consoleView&&renderer.extensions.has('EXT_color_buffer_float'))film=new Film(renderer,camera)
       }
+      stage='party setup'
       if(!continueAdventure&&!carry){
         secondYaw=0;secondPitch=-.12;secondSpell=2;secondNotice=null;secondNoticeTime=0;overheadMouse=false
-        core.beginRun(hero,map,Math.floor(Math.random()*4294967295))
-        let base=core.configureParty(localPlayers,Number(cpuFill),secondHero,Number(!firstPerson))
-        if(map===3&&chapter>1){
+        core.beginRun(online?.ids[0]??hero,map,online?.room.seed??Math.floor(Math.random()*4294967295))
+        const ids=online?.ids
+        let base=online?core.onlineParty(ids.length,ids[0],ids[1],ids[2],ids[3],online.seat,chapter):core.configureParty(localPlayers,Number(cpuFill),secondHero,Number(!firstPerson))
+        if(!online&&map===3&&chapter>1){
           // Direct starts and retries use the selected chapter. Seamless
           // transitions keep the current run, and never rewrite career XP.
           const xp=core.startingXP(chapter)
           if(localPlayers===2)core.restoreSecondProgress(xp,careers[secondHero].chest)
           base=core.restoreProgress(xp,careers[hero].chest)
         }
-        data=new Float32Array(core.memory.buffer,base,8192)
+        data=new Float32Array(core.memory.buffer,base,8193+17*252)
+        if(online&&!airborne)online.history=new GroundHistory(core,data,online.seat,online.ids.length,online.creations)
         spell=2;laptopSpell=0;resolution=1
       }
+      stage='scene setup'
+      const voices=map===3?prepareVoices():null
       if(airborne){
         meadowScene=false
         renderer.localClippingEnabled=false
         get('art').hidden=true;clearHUD();resize()
         scene=new T.Scene()
         prepareFlightAudio()
-        const ids=partyIds()
-        const profiles=ids.map((id,i)=>({spells:heroes[id].spells,learned:data[i?2405:5],
+        const ids=online?.ids??partyIds()
+        const profiles=online?ids.map((id,i)=>{
+          const p=2540+i*4,level=data[p]
+          return {spells:heroes[id].spells,learned:data[p+1],level,attack:core.primaryMultiplier(level),maxHp:data[p+2],maxMana:data[p+3]}
+        }):ids.map((id,i)=>({spells:heroes[id].spells,learned:data[i?2405:5],
           level:data[i?2432:1960],attack:core.primaryMultiplier(data[i?2432:1960]),maxHp:data[37+i*16],maxMana:data[i?2436:1964]}))
-        flight=chapter===2?skyChapter(scene,renderer,ids,flightControls,profiles)
-          :emberChapter(scene,renderer,ids,profiles,chapter===4,()=>localPlayers===2?keyboardSeat:!pad)
+        flight=chapter===2?skyChapter(scene,renderer,ids,flightControls,profiles,online?.seat,online?.room.players)
+          :emberChapter(scene,renderer,ids,profiles,chapter===4,()=>localPlayers===2?keyboardSeat:!pad,online?.seat,online?.room.seed,online?.room.players)
 
         if(flight.trial)flight.trial.onCatch=ringFeedback
-        await waitImages()
-        flight.draw(0,[],firstPerson)
-        last=performance.now();page('play')
+        stage='assets'
+        loading.assets(null,voices)
+        await Promise.all([waitImages(),voices])
+        if(id!==session)return
+        stage='first frame'
+        loading.frame()
+        flight.draw(0,[],firstPerson,0,!!online)
+        playable()
         return
       }
       meadowScene=map===3&&!!data[1980]
@@ -1059,7 +1690,7 @@ function start(continueAdventure=false,carry=false){
       }
       shadowBudget(scene,resolution)
       effects=new Effects(scene);schoolMagic=createSchoolMagic(scene);castArt=createCastArt(scene)
-      animateChest=meadowScene?null:makeChest(scene,arena.chest)
+      animateChest=meadowScene?null:makeChest(scene,arena.chest,ground(arena.chest.x,arena.chest.z))
       if(map===3&&!meadowScene){
         aster=createNecromancer(scene)
         mirrorBolts=createMirrorBolts(scene,heroes)
@@ -1074,6 +1705,18 @@ function start(continueAdventure=false,carry=false){
         if(map===2)guardians=forestGuardians(scene)
         realmMovie=realmScenes()
         dragonRig=createDragon(scene,map);dragonLair=createDragonLair(scene,map)
+        dragonRig.update(data,0)
+        dragonRig.mouth.getWorldPosition(dragonMouth)
+        dragonLair.update(data,0,dragonMouth)
+        if(map===1){
+          prepareMountainActor(dragonRig.root)
+          // A dedicated cast keeps this reaction visible even between waves.
+          for(let i=0;i<5;i++){
+            const a=createZombie(i%2,45+i)
+            prepareMountainActor(a.root)
+            a.root.visible=false;scene.add(a.root);panicCast.push(a)
+          }
+        }
         centaur=createCentaur();scene.add(centaur.root)
       }
       createContactShadows(scene,{actors,centaur,dragon:dragonRig,aster,data,arena})
@@ -1081,25 +1724,43 @@ function start(continueAdventure=false,carry=false){
       shake=opening=hitMark=0;pitch=-.12;boom=3.7;sealMask=-1;noticeTime=spellNoticeTime=0
       frameBudget.reset();gpuBudget?.reset()
       get('art').hidden=true
+      stage='characters'
       syncActors(.016)
-      releasePreviews=prepareUndead(scene,meadowScene?[0]:map===3?[0,1,2]:[1,2])
+      if(!consoleView)releasePreviews=prepareUndead(scene,meadowScene?[0]:map===3?[0,1,2]:[1,2])
       if(map===1)restoreRelief=pyreRelief(scene)
-      await animateChest?.ready
+      stage='audio'
       prepareAudio(map,meadowScene)
+      stage='assets'
+      loading.assets(animateChest?.ready,voices)
+      await Promise.all([animateChest?.ready,voices])
+      if(id!==session)return
       await waitImages()
-      reflections=bakeReflections(renderer,scene,arena.environmentTexture)
+      if(id!==session)return
+      stage='lighting'
+      loading.lighting()
+      if(!consoleView)reflections=bakeReflections(renderer,scene,arena.environmentTexture)
       // Three specializes materials for the active output color space and tone mapper.
       // Prepare the same linear HDR variants that the first scene draw will use.
-      const previousTarget=renderer.getRenderTarget()
-      try{
-        if(film)renderer.setRenderTarget(film.color)
-        if(dragonLair){
-          dragonLair.root.visible=true;centaur.root.visible=true
+      // compileAsync visits even hidden bosses, rigs and effects. On Edge,
+      // compile just the visible materials in the first draw under the loader.
+      if(!consoleView){
+        stage='shaders'
+        loading.shaders()
+        const previousTarget=renderer.getRenderTarget()
+        try{
+          if(film)renderer.setRenderTarget(film.color)
+          if(dragonLair){
+            dragonLair.root.visible=true;centaur.root.visible=true
+            await renderer.compileAsync(scene,camera)
+            if(id!==session)return
+            dragonLair.root.visible=false;centaur.root.visible=!!data[1970]
+          }
           await renderer.compileAsync(scene,camera)
-          dragonLair.root.visible=false;centaur.root.visible=!!data[1970]
-        }
-        await renderer.compileAsync(scene,camera)
-      }finally{renderer.setRenderTarget(previousTarget)}
+          if(id!==session)return
+        }finally{renderer.setRenderTarget(previousTarget)}
+      }
+      stage='first frame'
+      loading.frame()
       // Submit each dormant rig once outside the camera during the loading frame.
       // This uploads its geometry, bone texture and atlas before the encounter.
       for(const monster of spareMonsters.values()){
@@ -1109,6 +1770,15 @@ function start(continueAdventure=false,carry=false){
       events()
       if(meadowScene)notify('Starling Meadow','Follow the signposts to the old road',3.3)
       else if(continueAdventure)notify('The Flooded Vestibule','Find Aster beneath the city',3)
+      if(online&&aster&&firstPerson){
+        // First person normally hides this wizard until the first camera
+        // cut. Upload the body and its materials behind the loading screen.
+        const p=actors[0].root.position
+        camera.position.set(p.x,p.y+1.45,p.z+2.7)
+        camera.lookAt(p.x,p.y+1.25,p.z)
+        hands.root.visible=false
+        if(film)film.draw(scene,map);else renderer.render(scene,camera)
+      }
       render(.016,false)
       releasePreviews?.();releasePreviews=null
       for(const monster of spareMonsters.values()){
@@ -1116,13 +1786,18 @@ function start(continueAdventure=false,carry=false){
         monster.body.frustumCulled=true
       }
       await new Promise(requestAnimationFrame)
-      last=performance.now()
-      page('play')
+      if(id===session)playable()
     }catch(e){
+      if(id!==session)return
       console.error(e)
-      screen='error';menu.innerHTML='<section class="panel"><h2>Couldn’t start the arena</h2><p>Open this file in Chrome with graphics acceleration enabled.</p><p id="reason"></p>'+button('Main menu','home')+'</section>'
-      get('reason').textContent=e.message
-    }finally{releasePreviews?.();get('loading').hidden=true}
+      const reason=String(e?.message||e).slice(0,120)
+      const hint=stage==='graphics'?(consoleView?'Close other games and tabs, then reopen Edge.':'Check that WebGL 2 is enabled in your browser.'):'Try again.'
+      const detail='Could not load the arena during '+stage+' ('+reason+'). '+hint
+      if(online)return leaveRoom(detail)
+      endLocalSession()
+      screen='error';menu.innerHTML='<section class="panel"><h2>Couldn’t start the arena</h2><p id="reason"></p>'+button('Main menu','home')+'</section>'
+      get('reason').textContent=detail
+    }finally{releasePreviews?.();if(id===session&&!online)get('loading').hidden=true}
   }))
 }
 function syncActors(dt){
@@ -1157,7 +1832,9 @@ function syncActors(dt){
         a.body.frustumCulled=true;a.setSlot(i-4);a.newborn=true
       }else a=i<4?createWizard(type):type>=3?createAdventureMonster(scene,type,i-4):createZombie(type,i-4)
       actors[i]=a
-      a.type=type;scene.add(a.root)
+      a.type=type
+      if(map===1)prepareMountainActor(a.root)
+      scene.add(a.root)
     }
     const root=a.root
     a.fall=0;root.rotation.x=0
@@ -1172,11 +1849,14 @@ function syncActors(dt){
     if(data[p+4]<=0)root.position.y=.18
     if(i===0)a.castPose(heroes[hero].spells[data[27]].kind,data[28],data[29],data[27])
     if(i===1&&localPlayers===2)a.castPose(heroes[secondHero].spells[data[2427]].kind,data[2428],data[2429],data[2427])
-    const riding=i<localPlayers&&i===data[2451]&&data[1971]
-    a.update(data[10],data[p+10]>0||i>=4&&data[1995]?0:dt,riding?0:data[p+7],Math.min(1,data[p+8]*3),data[p+15],i===0&&!riding?data[7]:i===1&&localPlayers===2?data[2407]:0)
-    if(i<localPlayers){
+    const remote=online&&i>0&&i<data[2438],pose=2500+8*i
+    if(remote)a.castPose(heroes[type].spells[data[pose+2]].kind,data[pose+3],data[pose+4],data[pose+2])
+    if(i<4)poseSummoner(a,data,i)
+    const riding=(remote||i<localPlayers)&&i===data[2451]&&data[1971]
+    a.update(data[10],data[p+10]>0||i>=4&&data[1995]?0:dt,riding?0:data[p+7],Math.min(1,data[p+8]*3),data[p+15],i===0&&!riding?data[7]:remote?data[pose]:i===1&&localPlayers===2?data[2407]:0)
+    if(remote||i<localPlayers){
       a.ride(riding?centaur.saddleY:0,centaur?.root.rotation.y||0,facing)
-      a.root.position.y+=data[i===0?7:2407]
+      a.root.position.y+=data[remote?pose:i===0?7:2407]
     }
     if(i>=4 && map!==3 && data[p+4]>0){
       const e=2200+4*(i-4),phase=data[e];
@@ -1191,12 +1871,17 @@ function syncActors(dt){
     if(i>=4&&(data[p+10]>0||data[p+11]>0)&&Math.random()<dt*4)
       effects.sparks(data[p],1.4,data[p+1],data[p+10]>0?0x88eeff:0xd666ff,2)
   }
+  if(!wandTrails)wandTrails=summonTrails(scene,ground)
+  if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
+  divineView(data,actors)
   if(sealMask!==data[24]){sealMask=data[24];arena.setGates(sealMask)}
 }
 function notify(title,subtitle,seconds=2.6){
   notice=[title,subtitle];noticeTime=seconds
 }
 function events(){
+  // A dragon milestone can unlock several levels and spells in one frame.
+  let playedLevelCue=false
   for(let i=0;i<data[12];i++){
     const p=800+8*i
     const type=data[p],who=data[p+1],x=data[p+2],z=data[p+3],tx=data[p+4],tz=data[p+5],size=data[p+6],id=data[p+7]
@@ -1224,19 +1909,21 @@ function events(){
       if(who===1&&partnerCamera&&firstPerson&&(data[1971]&&data[2451]===1||data[2407]>0)&&data[2408]<0)
         mountedSightPoint(end,Math.hypot(tx-x,tz-z),partnerCamera)
       if(who>=0)(firstPerson&&who===0?hands:firstPerson&&who===1&&partnerHands?partnerHands:actors[who]).tip.getWorldPosition(origin)
-      const hit=who<0||(data[who===1&&partnerCamera?2408:8]>=0&&size===1)
-      if(id&&who<localPlayers){
+      // Target slots follow the local renderer's seat order, just like who.
+      const target=online?2532+who:who===1&&partnerCamera?2408:8
+      const hit=who<0||(data[target]>=0&&size===1)
+      if(id&&who<(online?data[2438]:localPlayers)){
         if(hit)effects.sparks(end.x,end.y-.07,end.z,heroes[school].color,7)
         break
       }
       effects.ray(origin,end,color,.022*size,school)
       if(size===3)effects.fan(origin,end,color,.024,school)
-      if(hit||who>0)effects.sparks(end.x,end.y-.07,end.z,color,who===0?10:4)
-      if(who<=0||who===1&&partnerCamera)effects.spellCast(heroes[school].spells[id].kind,school,origin,end,color,size,hit)
+      if(hit||!online&&who>0)effects.sparks(end.x,end.y-.07,end.z,color,who===0?10:4)
+      if(online||who<=0||who===1&&partnerCamera)effects.spellCast(heroes[school].spells[id].kind,school,origin,end,color,size,hit)
       break
     }
     case 1:case 10:
-      if(id&&who>=0&&who<localPlayers){
+      if(id&&who>=0&&who<(online?data[2438]:localPlayers)){
         const kind=heroes[school].spells[id].kind
         if(kind==='sentry'){
           effects.spellArea('burst',school,x,z,size,color)
@@ -1254,25 +1941,29 @@ function events(){
     case 2:effects.sparks(x,1,z,0xabff71,13);sound('fall');break
     case 3:if(!who){shake=.1;sound('hurt')}break
     case 4:
+      if(online&&who>0)break
       if(who===1&&localPlayers===2){
         secondSpell=id;secondNotice=heroes[secondHero].spells[id];secondNoticeTime=3.9
         notify('Player 2 · '+secondNotice.name,'New spell learned',3.6)
-        if(id>=7)opening=1
-        sound(id>=7?'chest':'learn');break
+        if(id>=7){opening=1;sound('chest')}
+        break
       }
       spell=id;showSpell(id)
       if(id>=7)notify('Rare spell  ·  '+heroes[hero].spells[id].name,heroes[hero].spells[id].description,3.6)
       else notify('Level '+data[1960]+'  ·  '+heroes[hero].spells[id].name+' learned','Health and mana restored',3.6)
-      if(id>=7)opening=1
-      sound(id>=7?'chest':'learn');break
+      if(id>=7){opening=1;sound('chest')}
+      break
     case 5:notify('Wave '+size,size===1?'Survive together  ·  Earn shards to open the seals':'The dead return');sound('round');break
     case 6:if(id<0){mirrors?.cross(x,z,tx,tz);effects.sparks(tx,1,tz,0x9efaff,18)}else effects.ray(origin,end,color,.09);sound('blink');break
     case 7:
       effects.circle(x,z,color,1.2);sound('revive')
-      if(id===1)notify('Player '+(who+1)+' revived','Full health restored')
+      if(id===1){
+        const seat=online?(who===0?online.seat:who===online.seat?0:who):who
+        notify((online?.room.players[seat]?.name||'Player '+(seat+1))+' revived','Full health restored')
+      }
       break
-    case 8:opening=1;notify('Arcane power','Spell damage  +'+Math.round((size-1)*100)+'%');sound('chest');break
-    case 9:if(id&&who>=0&&who<localPlayers)break;effects.runes.add(x,z,size,color,Math.max(.65,heroes[school].spells[id].duration),school);effects.circle(x,z,color,size);break
+    case 8:if(online&&who>0)break;opening=1;notify('Arcane power','Spell damage  +'+Math.round((size-1)*100)+'%');sound('chest');break
+    case 9:if(id&&who>=0&&who<(online?data[2438]:localPlayers))break;effects.runes.add(x,z,size,color,Math.max(.65,heroes[school].spells[id].duration),school);effects.circle(x,z,color,size);break
     case 11:{
       const gates=maps[map].gates,other=map===0?[0,0,5,4,3,2][id]:0
       const hint=other&&(data[24]&(1<<(other-1)))?'Walk through the mirror to '+gates[other-1].name:'New routes and spawn points'
@@ -1285,11 +1976,17 @@ function events(){
     case 25:sound('cast',3,.4,['pierce','nova','vortex'][id]);break
     case 26:sound('learn');break
     case 28:{
-      const reward=id%2?'Primary damage ×'+size+'  ·  Max HP and mana +10%  ·  ':
+      levelView??=levelCelebration(scene,ground)
+      levelView.start(who,id)
+      if(online&&who>0)break
+      const reward=id%2?'Primary damage ×'+size+'  ·  Max HP and mana +20%  ·  ':
         id<=8?heroes[school].spells[2+id/2].name+' learned  ·  ':''
-      notify((localPlayers===2?'Player '+(who+1)+' · ':'')+'Level '+id,reward+'Health and mana restored',3.8);sound('learn');break
+      notify((localPlayers===2?'Player '+(who+1)+' · ':'')+'Level '+id,reward+'Health and mana restored',3.8)
+      if(!playedLevelCue){sound('learn');playedLevelCue=true}
+      break
     }
     case 29:
+      if(online&&who>0)break
       notify(id?'The Rowan Guide':'Dismounted',id?'Ride through zombies to knock them back':'Your guide waits here',2.7)
       sound(id?'mount':'dismount');break
     case 30:notify(meadow.gates[id-1].name,'The path is open',2.7);sound('gate');break
@@ -1311,19 +2008,24 @@ function events(){
       sound('hordeScream',map);break
     case 37:if(map===1){sound('eruption',data[1990]);break}
       notify(data[1990]===5?'Big Daddy swoops in':'Big Mamma descends','Watch the sky',size);sound('motherArrival',map);break
-    case 38:sound('dragonClaw',map,size,data[1990]===5?'father':'mother');break
+    case 41:{
+      const distance=Math.hypot(x-data[32],z-data[33])
+      if(distance<14){sound('boom');shake=Math.max(shake,.19*(1-distance/14))}
+      break
+    }
+    case 38:if(data[1850]===14)notify('Tail whip','Get clear of the ring',1);sound('dragonClaw',map,size,data[1990]===5?'father':'mother');break
     case 39:sound('motherLanded',map,size,data[1990]===5?'father':'mother');shake=Math.max(shake,data[1990]===5?.48:.37);break
-    case 14:sound('gather',who===1&&localPlayers===2?secondHero:hero,size);break
-    case 40:schoolMagic.event(data,p,null,firstPerson);break
+    case 14:sound('gather',school,size);break
+    case 40:schoolMagic.event(data,p,null,firstPerson&&(!online||!who));break
     case 15:{
       if(id){
-        const model=firstPerson?(who===0?hands:partnerHands):actors[who]
+        const model=firstPerson&&(!online||!who)?(who===0?hands:partnerHands):actors[who]
         model?.tip.getWorldPosition(origin)
-        schoolMagic.event(data,p,origin,firstPerson)
+        schoolMagic.event(data,p,origin,firstPerson&&(!online||!who))
       }
       sound('cast',school,size,heroes[school].spells[id].kind);break
     }
-    case 13:if(hitMark<=.06)sound('contact');hitMark=.16;break
+    case 13:if(online&&who>0)break;if(hitMark<=.06)sound('contact');hitMark=.16;break
     case 12:notify(id===6?'Altar of shelter':'Ancient relic',id===6?'Party restored  ·  100 shield for two minutes':'Spell damage  +50%');sound('learn');break
     }
   }
@@ -1339,7 +2041,10 @@ function simulate(dt,time){
   yaw+=(held('lookRight')-held('lookLeft')+padLook[0])*(focus?1.54:2.86)*dt
   pitch=clamp(pitch+(held('lookUp')-held('lookDown')-padLook[1])*dt*(focus?.92:1.77),-.72,.5)
   const x=held('right')-held('left')+padMove[0],z=held('forward')-held('back')-padMove[1]
-  const overhead=localPlayers===2&&!firstPerson
+  const overhead=!online&&localPlayers===2&&!firstPerson
+  // Bit 256 inverts the camera default without changing the input packet.
+  const overrideAim=map!==3&&autoAim!==0&&(autoAim===1)!==overhead
+  const overrideFocus=map===3?!padHeld('focus'):overrideAim
   if(overhead){
     if(Math.hypot(...padLook)>.18){yaw=Math.atan2(padLook[0],-padLook[1]);overheadMouse=false}
     else if(overheadMouse){mouseRay.setFromCamera(mousePoint,camera);if(mouseRay.ray.intersectPlane(aimFloor,aimPosition))yaw=Math.atan2(aimPosition.x-data[32],data[33]-aimPosition.z)}
@@ -1349,7 +2054,8 @@ function simulate(dt,time){
   const s=Math.sin(yaw),c=Math.cos(yaw),mx=overhead?x:c*x+s*z,mz=overhead?-z:s*x-c*z
   let p2x=0,p2z=0,p2slot=-1,p2action=0
   if(localPlayers===2){
-    const held2=a=>secondButtons[Number(controller[a].slice(3))]
+    const partner=bindings(padId,1)
+    const held2=a=>secondButtons[Number(partner[a].slice(3))]
     const [x,z]=secondMove,[lookX,lookZ]=secondLook
     if(overhead){
       if(Math.hypot(lookX,lookZ)>.18)secondYaw=Math.atan2(lookX,-lookZ)
@@ -1362,7 +2068,7 @@ function simulate(dt,time){
       p2z=Math.sin(secondYaw)*x+Math.cos(secondYaw)*z
     }
     p2slot=secondPending>=0?secondPending:held2('primary')?0:-1
-    p2action=(map!==3&&data[2442]>=0?secondFlags&~2:secondFlags)|(secondFocus?4:0)|(held2('sprint')?8:0)|(held2('use')?128:0)
+    p2action=(map!==3&&data[2442]>=0?secondFlags&~2:secondFlags)|(secondFocus?(overrideAim?260:4):0)|(held2('sprint')?8:0)|(held2('use')?128:0)
     secondFlags=0;secondPending=-1;secondNoticeTime=Math.max(0,secondNoticeTime-dt)
   }
   if(time>queuedUntil)pending=-1
@@ -1370,17 +2076,23 @@ function simulate(dt,time){
   const basic=padHeld('primary')||alternateCast==='basic'||alternateCast==='primary'
   const wardHeld=map!==3&&(held('use')||padHeld('use')||wardClickAt>=0)
   const slot=pending>=0?pending:basic?0:held('primary')&&!(wardClickAt>=0&&keyboard.primary==='Mouse0')?(keyboardId==='laptop'?laptopSpell:0):-1
-  // Bit 256 keeps mouse and trackpad focus manual, including across substeps.
-  let action=(focus&&!padHeld('focus')?256:0)|(map!==3&&data[2051]>=0?flags&~2:flags)|(wardHeld?128:0)|(focus?4:0)|(padHeld('sprint')||held('sprint')?8:0)
+  let action=(focus&&overrideFocus?256:0)|(map!==3&&data[2051]>=0?flags&~2:flags)|(wardHeld?128:0)|(focus?4:0)|(padHeld('sprint')||held('sprint')?8:0)
   if(action&2&&data[25]>=0&&(data[25]<=5||data[25]===13)&&map!==3){
     const cost=data[25]===0?400:maps[map].gates[data[25]===13?5:data[25]-1].cost
     if(data[2]<cost)notify('Need '+(cost-data[2])+' more shards','Collect teal shards or finish a wave',1.5)
   }
   flags=0
+  if(online){
+    // A delayed Use press must still refer to the prompt the player saw.
+    if(action&2)action|=(data[25]<0?15:data[25]+1)<<10
+    online.input(mx,mz,yaw*32768/Math.PI,pitch,slot,action|(firstPerson?0:512),slot>=0&&pending<0)
+    pending=-1
+    return focus
+  }
   const steps=Math.ceil(dt/.025)
   for(let i=0;i<steps;i++){
     const chosen=i===0?slot:-1
-    if(localPlayers===2){core.secondInput(dt/steps,p2x,p2z,Math.sin(secondYaw),-Math.cos(secondYaw),secondPitch,i===0?p2slot:-1,p2action);p2action&=140}
+    if(localPlayers===2){core.secondInput(dt/steps,p2x,p2z,Math.sin(secondYaw),-Math.cos(secondYaw),secondPitch,i===0?p2slot:-1,p2action);p2action&=396}
     if(data[1971]&&data[2451]===0){
       const ray=gameplayRay(focus,dt,firstPerson)
       core.advance(dt/steps,mx,mz,s,-c,pitch,chosen,action|64,
@@ -1400,19 +2112,30 @@ function simulate(dt,time){
     }
     if(data[9]||data[1870]||data[1871])break
   }
-  if(!firstPerson && data[2452] && !overhead){
-    const turn=Math.atan2(data[34],-data[35])-yaw
+  drawGround(dt,focus,overhead)
+}
+function drawGround(dt,focus,overhead){
+  for(let seat=0;!overhead&&seat<localPlayers;seat++){
+    if(!data[2452+seat])continue
+    const at=32+16*seat
+    const turn=Math.atan2(data[at+2],-data[at+3])-(seat?secondYaw:yaw)
     const follow=1-Math.exp(-dt*12)
-    yaw+=Math.atan2(Math.sin(turn),Math.cos(turn))*follow
-    const id=data[8],boss=id===44,p=id>44?3110+(id-45)*20:boss?1851:96+16*id
+    const delta=Math.atan2(Math.sin(turn),Math.cos(turn))*follow
+    if(seat)secondYaw+=delta
+    else yaw+=delta
+    const id=data[seat?2408:8],boss=id===44,p=id>44?3110+(id-45)*20:boss?1851:96+16*id
     const y=id>44?keeperPoint(castTarget,id).y:boss?(map===3?(data[1875]===2?2.9:1.45):2.45*data[1992]):data[2202+4*id]+(data[p+6]===2?1.85:1.22)
-    const range=Math.hypot(data[p]-data[32],data[p+1]-data[33])
-    const height=2+data[7]+(data[1971]?.48:0)
-    pitch+=(clamp(Math.atan2(y-height+ground(data[p],data[p+1])-ground(data[32],data[33]),range+2.08),-.55,.45)-pitch)*follow
+    const range=Math.hypot(data[p]-data[at],data[p+1]-data[at+1])
+    const height=(firstPerson?1.64:2)+data[seat?2407:7]+(data[1971]&&data[2451]===seat?.48:0)
+    const elevation=y-height+ground(data[p],data[p+1])-ground(data[at],data[at+1])
+    const desired=clamp(Math.atan2(elevation,range+(firstPerson?0:2.08)),-.55,.45)
+    if(seat)secondPitch+=(desired-secondPitch)*follow
+    else pitch+=(desired-pitch)*follow
   }
   saveCareer()
   updateEndlessRecord()
-  syncActors(dt);render(dt,focus)
+  const still=data[2438]===1&&data[3505]>0
+  syncActors(still?0:dt);render(still?0:dt,focus)
   if(data[1870]){
     if(timedStory())for(let i=4;i<actors.length;i++)if(actors[i])actors[i].root.visible=false
     presentStoryBeat();return
@@ -1456,7 +2179,7 @@ function poseHands(focus){
   const view=gameplayRay(focus,0,true)
   placeCamera(view)
   camera.rotation.set(pitch,-view.heading,0,'YXZ')
-  hands.update(camera,data[10],data[39],focus,data)
+  hands.update(camera,data[10],data[39],focus,summoningHands(data,data,0))
   if(partnerCamera){
     partnerFrame(data,secondFrame)
     const riding=!!data[1971]&&data[2451]===1
@@ -1466,7 +2189,7 @@ function poseHands(focus){
     const bob=riding?centaur.bob*.46:Math.sin(data[10]*10)*.018*data[55]
     partnerCamera.position.set(data[48]+c*lean,1.64+data[2407]+(riding?.66:0)+bob,data[49]+s*lean)
     partnerCamera.rotation.set(secondPitch,-secondYaw,0,'YXZ')
-    partnerHands.update(partnerCamera,data[10],data[55],secondFocus,secondFrame)
+    partnerHands.update(partnerCamera,data[10],data[55],secondFocus,summoningHands(secondFrame,data,1))
   }
 }
 const castOrigin=new T.Vector3(),castFocus=new T.Vector3(),castTarget=new T.Vector3()
@@ -1497,6 +2220,28 @@ function showCasting(dt){
   castArt.update({time:data[10],dt,stage,phase:data[29],kind:heroes[hero].spells[data[27]].kind,
     hero,slot:data[27],origin:castOrigin,focus:castFocus,target:castTarget,firstPerson})
 }
+// The Pyre shader raises vertices after Three tests the flat mesh bounds.
+// Cull each complete rig at its rendered height, including both split views.
+const mountainViews=[new T.Frustum(),new T.Frustum()],mountainMatrix=new T.Matrix4()
+const mountainBounds=new T.Sphere(),mountainHidden=[]
+function prepareMountainActor(root){
+  root.traverse(o=>{if(o.isMesh)o.frustumCulled=false})
+}
+function mountainView(view,eye){
+  eye.updateMatrixWorld()
+  view.setFromProjectionMatrix(mountainMatrix.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse))
+}
+function cullMountainActor(root,radius,dual){
+  if(!root?.visible)return
+  const pos=root.position
+  mountainBounds.center.copy(pos)
+  mountainBounds.center.y+=pyreHeight(pos.x,pos.z)+1
+  mountainBounds.radius=radius
+  if(mountainViews[0].intersectsSphere(mountainBounds)||dual&&mountainViews[1].intersectsSphere(mountainBounds))return
+  root.visible=false
+  mountainHidden.push(root)
+}
+let lastShadow,shadowSize,shadowTime
 function render(dt,focus){
   if(aster){
     aster.speak(asterVoice());aster.update(data,dt);mirrorBolts.update(data)
@@ -1509,6 +2254,8 @@ function render(dt,focus){
     dragonLair.update(data,dt,dragonMouth)
   }
   const duo=Boolean(partnerCamera),split=duo&&firstPerson,shared=duo&&!firstPerson
+  const reveal=data[3505]>0&&!duo
+  const eyes=firstPerson&&!reveal
   sceneLens.aspect=innerWidth/innerHeight
   const movie=realmMovie?.(map,data,sceneLens,notify)
   sizeFilm(split&&!movie)
@@ -1528,7 +2275,7 @@ function render(dt,focus){
       partnerCamera.fov+=((secondFocus?48:61)-partnerCamera.fov)*(dt?Math.min(1,dt*12):1)
       partnerCamera.updateProjectionMatrix()
     }
-    if(firstPerson)poseHands(focus)
+    if(eyes)poseHands(focus)
     else{
       const view=gameplayRay(focus,dt,false)
       boom=view.boom;placeCamera(view);visibleBody=view.ratio>.29
@@ -1542,10 +2289,10 @@ function render(dt,focus){
     const a=actors[i]
     if(!a?.root.visible||!a.setProjection)continue
     const eye=split&&a.root.position.distanceToSquared(partnerCamera.position)<a.root.position.distanceToSquared(camera.position)?partnerCamera:camera
-    a.setProjection(focalPixels,eye.matrixWorldInverse.elements,eye.position)
+    a.setProjection(focalPixels,eye.matrixWorldInverse.elements,eye.position,resolution)
   }
-  actors[0].root.visible=!firstPerson&&visibleBody
-  hands.root.visible=firstPerson
+  actors[0].root.visible=!eyes&&visibleBody
+  hands.root.visible=eyes
   if(partnerHands)partnerHands.root.visible=false
   schoolMagic.update(dt,data)
   showCasting(dt)
@@ -1571,22 +2318,70 @@ function render(dt,focus){
   }
   shake=Math.max(0,shake-dt*.5);opening=Math.max(0,opening-dt*.76)
   animateChest?.(data[10],Math.min(1,opening*3))
-  arena.update(data[10],dt);effects.update(dt,data,heroes[hero].color,canvas.height)
+  arena.update(data[10],dt);effects.update(dt,data,heroes[hero].color,canvas.height,map===1&&movie)
   mirrors?.update(data,dt);guardians?.update(data,dt)
   arena.erupt?.(data,dt)
+  if(panicCast.length){
+    const panic=data[1850]===11&&data[1990]===4
+    if(panic){
+      for(const actor of actors)if(actor)actor.root.visible=false
+      dragonRig.root.visible=false
+    }
+    for(let i=0;i<panicCast.length;i++){
+      const a=panicCast[i]
+      a.root.visible=panic
+      if(!panic)continue
+      const t=data[1857]*2.15-.04*i,side=i<2?-1:1,run=Math.max(0,t-1.12)
+      const angle=side*(Math.PI-.42)
+      a.root.position.set((i-2)*1.03+Math.sin(angle)*run*6.3,0,(i%2?.3:1.25)-Math.abs(i-2)*.31+Math.cos(angle)*run*6.3)
+      a.root.rotation.y=angle*T.MathUtils.smoothstep(t,.89,1.23)
+      a.update(data[10]+t*.8,dt,run>0?1:0,0,0,0);a.panicPose(t)
+    }
+  }
   if(movie){
     hands.root.visible=false
     if(partnerHands)partnerHands.root.visible=false
-    for(let i=0;i<data[2439];i++)actors[i].root.visible=map!==2&&data[36+i*16]>0
+    for(let i=0;i<data[2439];i++)actors[i].root.visible=map!==2&&!panicCast[0]?.root.visible&&data[36+i*16]>0
   }
   const rise=movie?0:shared?Math.max(ground(data[32],data[33]),ground(data[48],data[49])):ground(data[32],data[33])
   const secondRise=split&&!movie?ground(data[48],data[49]):0
+  const preview=online&&motionEnabled&&eyes&&!movie&&!focus&&screen==='play'
+  const eyeX=camera.position.x,eyeZ=camera.position.z
+  if(preview){
+    previewMotion.update(online,data,dt,core.canLean)
+    camera.position.x+=previewMotion.dx;camera.position.z+=previewMotion.dz
+  }else previewMotion.reset()
   camera.position.y+=rise
   if(split)partnerCamera.position.y+=secondRise
+  if(!split||movie){
+    for(let i=0;i<4;i++){
+      const pov=i===0&&eyes&&!movie
+      wandTrails?.show(data,i,pov?hands:actors[i],pov)
+    }
+  }
+  levelView?.update(actors,dt,movie,eyes,split)
   get('hurt').style.opacity=duo?0:Math.min(1,data[41]*2.6)
   renderer.info.reset()
+  // Reuse the fixed directional light map briefly under GPU pressure.
+  // Refresh immediately on a resize, split view, camera cut or scene change.
+  const shadows=renderer.shadowMap
+  const reuse=resolution<=.85&&!movie&&!duo&&screen==='play'&&lastShadow===scene&&
+    shadowSize===resolution&&Math.abs(data[10]-shadowTime)<.048
+  if(reuse)shadows.autoUpdate=false
+  else{
+    lastShadow=movie||duo?null:scene
+    shadowTime=data[10]
+    shadowSize=resolution
+  }
   if(screen==='play')gpuBudget?.begin()
   try{
+    if(map===1){
+      const dual=split&&!movie
+      mountainView(mountainViews[0],movie?sceneLens:camera)
+      if(dual)mountainView(mountainViews[1],partnerCamera)
+      for(const actor of actors)if(actor)cullMountainActor(actor.root,3.5*Math.max(1,actor.root.scale.y),dual)
+      cullMountainActor(dragonRig.root,13*(data[1992]||1),dual)
+    }
     if(movie){
       if(film)film.draw(scene,map,sceneLens)
       else renderer.render(scene,sceneLens)
@@ -1594,14 +2389,22 @@ function render(dt,focus){
       renderSplit(renderer,film,scene,meadowScene?4:map,viewportCameras,i=>{
         actors[0].root.visible=i!==0;actors[1].root.visible=i!==1
         hands.root.visible=i===0;partnerHands.root.visible=i===1
+        wandTrails?.show(data,0,i===0?hands:actors[0],i===0)
+        wandTrails?.show(data,1,i===1?partnerHands:actors[1],i===1)
       })
       actors[0].root.visible=false;actors[1].root.visible=true
       hands.root.visible=true;partnerHands.root.visible=false
     }else if(film)film.draw(scene,meadowScene?4:map)
     else renderer.render(scene,camera)
   }finally{
+    for(const root of mountainHidden)root.visible=true
+    mountainHidden.length=0
+    if(reuse)shadows.autoUpdate=true
     gpuBudget?.end()
     camera.position.y-=rise
+    // Keep the rendered matrix for HUD projection, including terrain rise.
+    // The next gameplay camera update starts from the confirmed position.
+    if(preview){camera.position.x=eyeX;camera.position.z=eyeZ}
     if(split)partnerCamera.position.y-=secondRise
   }
   if(movie){clearHUD();get('hurt').style.opacity=0;noticeTime=0;return}
@@ -1619,18 +2422,20 @@ function render(dt,focus){
   if(duo){
     drawCoopHUD(data,secondFrame,map,[keyboardSeat&&keyboardId==='laptop'?laptopSpell:spell,secondSpell],
       split,camera,projection,notice,noticeTime,showFPS?fps:0,[keyboardSeat?keyboardId:padId,padId],
-      [{spell:spellNotice,time:spellNoticeTime},{spell:secondNotice,time:secondNoticeTime}]);return
-  }
-  drawHUD(data,hero,map,yaw,spell,laptopSpell,pad,noticeTime>0?notice:null,point,showFPS?fps:0,hitMark,noticeTime,spellNotice,spellNoticeTime,data[2452]?lockPoint:null)
+      [{spell:spellNotice,time:spellNoticeTime},{spell:secondNotice,time:secondNoticeTime}])
+  }else drawHUD(data,hero,map,yaw,spell,laptopSpell,pad,noticeTime>0?notice:null,point,showFPS?fps:0,hitMark,noticeTime,spellNotice,spellNoticeTime,data[2452]?lockPoint:null,online?{camera,project:projection,players:online.room.players,seat:online.seat}:undefined)
+  levelView?.banners(camera,eyes,split)
 }
 let last=performance.now()
 function frame(time){
   const elapsed=(time-last)/1000
   last=time
   readPad()
+  readSummon()
   if(mousePress&&time-mousePress.at>=chordWindowMs)commitMousePress()
-  if(screen==='play'){
-    const dt=clamp(elapsed,.001,.075)
+  const dt=clamp(elapsed,.001,.075)
+  if(online)networkFrame(dt,time)
+  if(screen==='play'&&!online){
     if(flight){
       const result=flight.draw(dt,flightInput(),firstPerson,showFPS?fps:0)
       if(result==='won'){chapter=3;start(false,true)}
@@ -1638,6 +2443,8 @@ function frame(time){
       if(result==='complete')page('victory')
       if(result==='lost')page('lost')
     }else simulate(dt,time)
+  }
+  if(screen==='play'){
     const measured=frameBudget.sample(elapsed,resolution,gpuBudget?.pressure)
     if(measured&&scene){
       fps=measured.fps
@@ -1649,31 +2456,31 @@ function frame(time){
   const storyDt=Math.min(.08,elapsed)
   if(bookPreview&&!document.hidden)bookPreview.update(storyDt)
   if(screen==='story'||screen==='pursuit')schoolMagic?.clear()
-  if(screen==='story'&&timedStory()){
+  if(!online&&screen==='story'&&timedStory()){
     const beat=data[1870]
     core.advance(storyDt,0,0,0,0,0,-1,0)
     if(data[12])events()
     if(beat!==data[1870])presentStoryBeat()
   }
   if(screen==='story'){
-    const dt=storyDt;storyTime+=dt
+    const dt=storyDt;storyTime=online?storyTicks/30:storyTime+dt
     arena.update(data[10]+storyTime,dt);aster.speak(asterVoice());aster.update(data,dt)
     castArt.update({stage:0});mirrorBolts.update(data)
     effects.update(dt,data,heroes[hero].color,canvas.height)
     effects.shield.mesh.visible=false
-    actors[0].root.visible=true
-    actors[0].update(data[10]+storyTime,dt,0,0,0)
+    storyCast[0].root.visible=true
+    storyCast[0].update(data[10]+storyTime,dt,0,0,0)
     hands.root.visible=false
-    storyCamera(camera,aster,actors,data[1870],storyTime,arena.blocks,data)
+    storyCamera(camera,aster,storyCast,data[1870],storyTime,arena.blocks,data)
     if(film)film.draw(scene,3);else renderer.render(scene,camera)
-    if(!timedStory()&&storyTime>=7.5)act('story-next')
+    if(!online&&!timedStory()&&storyTime>=7.5)act('story-next')
   }
   if(screen==='pursuit'){
-    const done=crossing.draw(storyDt)
+    const done=!online&&crossing.draw(storyDt)
     if(film)film.draw(scene,3);else renderer.render(scene,camera)
     if(done)start(false,true)
   }
-  soundscape(screen,map,data,yaw,session,flight?.race)
+  soundscape(screen,map,data,yaw,session,flight?.race,!!online)
   requestAnimationFrame(frame)
 }
 sizeHUD()
@@ -1681,4 +2488,10 @@ if(location.hash==='#sky'){map=3;chapter=2}
 if(location.hash==='#adventure')map=3
 if(location.hash==='#coop')localPlayers=2
 page(['#choose','#adventure','#coop','#sky'].includes(location.hash)?'choose':'home')
+if(location.hash==='#god-mode'){
+  openSection('guides')
+  openSection('book')
+  bookPreview.playground(true)
+  setFocus(0)
+}
 requestAnimationFrame(frame)

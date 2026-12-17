@@ -20,13 +20,52 @@ export function changeMusic(){
   mode=(mode+2)%3
   try{localStorage.setItem('nightwardMusic',String(mode))}catch{}
 }
-export function prepareScore(ctx,map){
-  if(!buffers[map]){
-    const bytes=embeddedBytes(library[map])
-    const bed=ctx.createBuffer(1,bytes.length,24000),drums=ctx.createBuffer(1,bytes.length,24000)
-    unpackStems(bytes,bed.getChannelData(0),drums.getChannelData(0))
-    buffers[map]=[bed,drums]
+// Only hosted pages have /music/ links. Local files and older bundles keep
+// their embedded bytes and the original synchronous playback path.
+const inline='data:audio/x-nightward-score;base64,'
+const pending=new Map(),retryAt=[]
+async function loadScore(map,url,priority){
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),90000)
+  try{
+    const response=await fetch(url,{mode:'same-origin',priority,signal:controller.signal})
+    if(!response.ok||response.headers.get('content-type')!=='audio/x-nightward-score')throw Error('Score unavailable')
+    const data=await response.arrayBuffer()
+    if(!data.byteLength)throw Error('Empty score')
+    // A late response must never start playback in a different scene.
+    library[map]=new Uint8Array(data)
+    return true
+  }catch{
+    retryAt[map]=performance.now()+5000
+    return false
+  }finally{
+    clearTimeout(timeout)
   }
+}
+export function fetchScore(map,priority='low'){
+  const src=library[map]
+  if(!mode)return false
+  if(typeof src!=='string'||!src.startsWith('/music/'))return true
+  // Audio startup and repeated lobby selections can share a single transfer.
+  if(pending.has(map))return pending.get(map)
+  if(performance.now()<(retryAt[map]??0))return false
+  const request=loadScore(map,src,priority).finally(()=>pending.delete(map))
+  pending.set(map,request)
+  return request
+}
+export function prepareScore(ctx,map,background=false){
+  if(buffers[map])return true
+  const src=library[map]
+  if(typeof src==='string'&&src.startsWith('/music/')){
+    fetchScore(map,background?'low':'auto')
+    return false
+  }
+  const bytes=embeddedBytes(typeof src==='string'&&src.startsWith(inline)?src.slice(inline.length):src)
+  const bed=ctx.createBuffer(1,bytes.length,24000),drums=ctx.createBuffer(1,bytes.length,24000)
+  unpackStems(bytes,bed.getChannelData(0),drums.getChannelData(0))
+  buffers[map]=[bed,drums]
+  library[map]=null
+  return true
 }
 function fade(group,time,seconds){
   if(!group)return
@@ -44,7 +83,6 @@ function fade(group,time,seconds){
   }
 }
 function play(ctx,bus,map){
-  prepareScore(ctx,map)
   const time=ctx.currentTime
   // A second transition can occur while the previous realm is still fading.
   fade(retiring,time,.022)
@@ -65,9 +103,11 @@ function play(ctx,bus,map){
   voice=group
 }
 export function scoreFrame(ctx,bus,map,playing,paused,intensity){
-  if(!voice||voice.map!==map)play(ctx,bus,map)
+  // Leave the previous loop playing until both new stems can start together.
+  if((!voice||voice.map!==map)&&prepareScore(ctx,map))play(ctx,bus,map)
+  if(!voice)return
   const volume=[0,.40,.78][mode]*(paused?.35:playing?1:.80)
-  const levels=[volume,map===menuTrack?volume*.55:playing&&!paused?volume*(.40+.47*intensity):0]
+  const levels=[volume,voice.map===menuTrack?volume*.55:playing&&!paused?volume*(.40+.47*intensity):0]
   voice.lanes.forEach((lane,i)=>{
     if(lane.target===levels[i])return
     lane.target=levels[i]

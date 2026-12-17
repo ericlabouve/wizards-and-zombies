@@ -2,7 +2,7 @@
 
 namespace VigilMenu {
 enum class Item { None, Survival, Adventure, Guides, Settings, Wizard, Players, Fill, Inputs, Map,
-                  View, Hands, Music, Controls, Shards, Begin, Resume, Book, Home, Back, Replay, ResetStory, Cancel, PreviewSpell, PreviewWizard };
+                  View, Hands, Aim, Music, Controls, Shards, Begin, Resume, Book, Home, Back, Replay, ResetStory, Cancel, PreviewSpell, PreviewWizard };
 enum class Page { Home, Selection, Guides, Settings, Pause, Result, MainSettings, ConfirmReset, Chapters };
 
 inline const Item* Items(Page page,bool adventure,bool duo=false){
@@ -15,8 +15,8 @@ inline const Item* Items(Page page,bool adventure,bool duo=false){
     static constexpr I chapters[]={I::Wizard,I::Map,I::Players,I::Begin,I::Back,I::None};
     static constexpr I chaptersDuo[]={I::Wizard,I::Map,I::Players,I::Inputs,I::Begin,I::Back,I::None};
     static constexpr I guides[]={I::Book,I::Shards,I::Back,I::None};
-    static constexpr I settings[]={I::View,I::Hands,I::Controls,I::Music,I::Back,I::None};
-    static constexpr I mainSettings[]={I::View,I::Hands,I::Controls,I::Music,I::ResetStory,I::Back,I::None};
+    static constexpr I settings[]={I::View,I::Hands,I::Aim,I::Controls,I::Music,I::Back,I::None};
+    static constexpr I mainSettings[]={I::View,I::Hands,I::Aim,I::Controls,I::Music,I::ResetStory,I::Back,I::None};
     static constexpr I confirm[]={I::Cancel,I::ResetStory,I::None};
     static constexpr I pause[]={I::Resume,I::Guides,I::Settings,I::Home,I::None};
     static constexpr I result[]={I::Replay,I::Home,I::None};

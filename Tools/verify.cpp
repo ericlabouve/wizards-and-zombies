@@ -43,12 +43,12 @@ int main(){
         g.start(hero,m,10);
         assert(g.opened==0 && g.learned==7 && g.living==6 && g.wave==1);
         assert(g.dragon.round==1 && g.arena().seals[g.dragon.room].cost==250);
-        for(int i=0;i<151;i++){
+        for(int i=0;i<322;i++){
             auto& e=g.dead[0];
             if(e.hp<=0)g.addDead({0,1},0);
             g.damage(e,10000,true);
         }
-        assert(g.learned==127 && g.characterLevel==8 && g.xp==3020 && g.mana==0);
+        assert(g.learned==127 && g.characterLevel==8 && g.xp==6440 && g.mana==0);
         // Fund this purchase test independently of the floor collection tests.
         g.mana=1600;
         for(const auto& gate:g.arena().seals)g.mana+=gate.cost;

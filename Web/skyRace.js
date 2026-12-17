@@ -16,7 +16,7 @@ function altitude(s){
   return 15*sin(s/146)+4*sin(s/102)+2*sin(s/62)
 }
 
-// Profiles come from the two Adventure seats. Defaults keep the course
+// Profiles come from the Adventure seats. Defaults keep the course
 // preview and standalone simulation independent of browser assets.
 const starter=[
   {name:'Star Needle',kind:'bolt',power:39,cooldown:.36},
@@ -32,7 +32,7 @@ function rider(x,{spells=starter,learned=7,level=1,attack=1+.5*Math.floor((level
 }
 
 export function skyRace(count=1,asterHP=2760,profiles=[]){
-  const players=count===2?[rider(-2.25,profiles[0]),rider(2.25,profiles[1])]:[rider(0,profiles[0])]
+  const players=Array.from({length:count},(_,i)=>rider((i-(count-1)*.5)*4.5,profiles[i]))
   const target={x:0,y:3,d:65,hp:asterHP,maxHp:asterHP,hit:0,slow:0,penalty:0,curse:0,amp:1}
   const clouds=[],bolts=[],shots=[],pulses=[]
   const race={players,target,clouds,bolts,shots,phase:'race',reason:'',time:0,limit,startGap,closing:0,

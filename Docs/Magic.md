@@ -1,6 +1,6 @@
 # Nightward field guide
 
-Each wizard starts with an attack, a defensive spell and a way to control a crowd. Each spell has its own cooldown. The fourth through seventh spells unlock at levels **2, 4, 6 and 8**. Every Endless Survival run starts both players at level 1 with the three starter spells. Adventure saves each wizard’s XP and learned spells between runs. Leveling continues beyond level 9. Every odd level from level 3 onward adds 50% of the original primary spell damage and increases maximum health and mana by 10%.
+Each wizard starts with an attack, a defensive spell and a way to control a crowd. Each spell has its own cooldown. The fourth through seventh spells unlock at levels **2, 4, 6 and 8**. Every Endless Survival run starts both players at level 1 with the three starter spells. Adventure saves each wizard’s XP and learned spells between runs. Leveling continues beyond level 9. Every odd level from level 3 onward adds 50% of the original primary spell damage and increases maximum health and mana by 20%.
 
 Spend **mana shards** to open gates or draw from the mystery chest. Your XP total stays intact when you spend shards. Each **400-shard** draw grants one of the remaining three chest-exclusive spells at random. Once you have all three, another draw adds 15 percentage points to your damage multiplier.
 

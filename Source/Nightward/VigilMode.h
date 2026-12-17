@@ -69,6 +69,7 @@ public:
     TObjectPtr<UTexture2D> GripArt[4];
     bool bFirstPerson=false;
     bool bIllustratedHands=false;
+    int32 EndlessAim=0;
     bool bAdventureMode=false;
     int32 LocalPlayers=1,PartnerWizard=1,PartnerSpell=2;
     bool bFillParty=true,bKeyboardSeat=false;
@@ -96,6 +97,8 @@ public:
     bool bAudioMuted=false;
     FString Notice;
     float NoticeTime = 0;
+    struct LevelBurst { int From=0,To=0; float Age=3; };
+    LevelBurst LevelBursts[2];
     int32 SpellNoticeSlot=0;
     float SpellNoticeTime=0;
 private:

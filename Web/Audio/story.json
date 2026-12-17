@@ -46,196 +46,192 @@
         324712,
         36232
       ],
-      "Ten seconds. Tap faster than me. Beat twenty puffs!": [
+      "Ten seconds. Tap faster than me. Beat sixty puffs!": [
         360944,
-        44079
+        44561
       ],
-      "Move through the smoke rings. Catch eight to beat me!": [
-        405023,
-        39693
+      "Stay inside my smoke tunnel. The turns get faster!": [
+        405505,
+        42957
       ],
       "One soul. Three bodies!": [
-        444716,
+        448462,
         22675
       ],
-      "Hold to charge. Release to fire. I’ll strike while you draw!": [
-        467391,
-        46311
-      ],
       "Wait! Spare my life. One last contest, by the old college rules.": [
-        513702,
+        471137,
         56379
       ],
       "A wizard’s pipe. Hold the spell longer than I do, then let go before it turns on you.": [
-        570081,
+        527516,
         64439
       ],
       "I found it under the rowan at Starling College. My golden years.": [
-        634520,
+        591955,
         52017
       ],
       "One puff, and I could see the shape of every spell.": [
-        686537,
+        643972,
         38029
       ],
       "First came the Crown of Comets.": [
-        724566,
+        682001,
         27709
       ],
       "Then the Bloom of Glass.": [
-        752275,
+        709710,
         23227
       ],
       "And the one they expelled me for. The Hollow Sun.": [
-        775502,
+        732937,
         34230
       ],
       "You won. I promised you a contest. I never promised to fight fair.": [
-        809732,
+        767167,
         51953
       ],
       "I may be out of magic. But let me introduce you to Lefty and Righty!": [
-        861685,
+        819120,
         52191
       ],
       "You can’t catch smoke. I’ll see you beyond the veil.": [
-        913876,
+        871311,
         36406
       ]
     },
     "Elara": {
       "Come home, Aster. Let them rest. You can still stop this.": [
-        950282,
+        907717,
         35593
       ],
       "Aster? No pulse.": [
-        985875,
+        943310,
         15888
       ],
       "Take the other gate. We’ll cut him off at the summit.": [
-        1001763,
+        959198,
         31090
       ],
       "That’s the storm peak. I know a shorter way.": [
-        1032853,
+        990288,
         26591
       ],
       "The white herd knows the way. Fly!": [
-        1059444,
+        1016879,
         25321
       ],
       "No more gates, Aster. It’s over.": [
-        1084765,
+        1042200,
         24166
       ],
       "We lost his trail. Back to the summit!": [
-        1108931,
+        1066366,
         25008
       ],
       "The storm’s too strong. Fall back!": [
-        1133939,
+        1091374,
         23841
       ]
     },
     "Orren": {
       "Come home, Aster. Let them rest. You can still stop this.": [
-        1157780,
+        1115215,
         40823
       ],
       "Aster? No pulse.": [
-        1198603,
+        1156038,
         15708
       ],
       "Take the other gate. We’ll cut him off at the summit.": [
-        1214311,
+        1171746,
         34257
       ],
       "That’s the storm peak. I know a shorter way.": [
-        1248568,
+        1206003,
         31370
       ],
       "The white herd knows the way. Fly!": [
-        1279938,
+        1237373,
         26991
       ],
       "No more gates, Aster. It’s over.": [
-        1306929,
+        1264364,
         25529
       ],
       "We lost his trail. Back to the summit!": [
-        1332458,
+        1289893,
         27729
       ],
       "The storm’s too strong. Fall back!": [
-        1360187,
+        1317622,
         25620
       ]
     },
     "Ivara": {
       "Come home, Aster. Let them rest. You can still stop this.": [
-        1385807,
+        1343242,
         39964
       ],
       "Aster? No pulse.": [
-        1425771,
+        1383206,
         15685
       ],
       "Take the other gate. We’ll cut him off at the summit.": [
-        1441456,
+        1398891,
         32168
       ],
       "That’s the storm peak. I know a shorter way.": [
-        1473624,
+        1431059,
         27849
       ],
       "The white herd knows the way. Fly!": [
-        1501473,
+        1458908,
         25270
       ],
       "No more gates, Aster. It’s over.": [
-        1526743,
+        1484178,
         23205
       ],
       "We lost his trail. Back to the summit!": [
-        1549948,
+        1507383,
         25415
       ],
       "The storm’s too strong. Fall back!": [
-        1575363,
+        1532798,
         23705
       ]
     },
     "Sable": {
       "Come home, Aster. Let them rest. You can still stop this.": [
-        1599068,
+        1556503,
         42298
       ],
       "Aster? No pulse.": [
-        1641366,
+        1598801,
         17004
       ],
       "Take the other gate. We’ll cut him off at the summit.": [
-        1658370,
+        1615805,
         32196
       ],
       "That’s the storm peak. I know a shorter way.": [
-        1690566,
+        1648001,
         29513
       ],
       "The white herd knows the way. Fly!": [
-        1720079,
+        1677514,
         26476
       ],
       "No more gates, Aster. It’s over.": [
-        1746555,
+        1703990,
         24285
       ],
       "We lost his trail. Back to the summit!": [
-        1770840,
+        1728275,
         26941
       ],
       "The storm’s too strong. Fall back!": [
-        1797781,
+        1755216,
         24791
       ]
     }

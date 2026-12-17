@@ -3,7 +3,7 @@ import {createZombie} from './actors.js'
 
 const smooth=T.MathUtils.smoothstep
 function summoned(scene,slot){
-  const root=new T.Group(),body=createZombie(2,slot+15)
+  const root=new T.Group(),body=createZombie(slot<2?2:0,slot+15)
   root.visible=false;scene.add(root);root.add(body.root)
   const markers=new T.Group()
   root.add(markers)
@@ -22,7 +22,7 @@ function summoned(scene,slot){
     const rise=smooth(b.age,0,.78),sink=smooth(b.death,0,.55)
     const actor=body.root
     actor.position.set(b.x,-3.56*(1-rise)-1.45*sink,b.z)
-    actor.scale.setScalar(1.86)
+    actor.scale.setScalar(b.common?1.08:1.86)
     actor.rotation.set(-sink*1.37,b.yaw,0,'YXZ')
     body.status(0,0,b.hit)
     body.update(t,dt,b.moving,Math.min(1,b.swing*2),1.55)
@@ -31,7 +31,7 @@ function summoned(scene,slot){
 
     shadow.position.set(b.x,.026,b.z)
     shadow.material.opacity=(.28+.52*(1-rise))*(1-sink)
-    shadow.scale.setScalar(1.06-.32*rise)
+    shadow.scale.setScalar((b.common?.69:1)*(1.06-.32*rise))
     halo.visible=rune.visible=b.age<1.35||b.death>0
     if(halo.visible){
       const opacity=1-smooth(b.age,.63,1.35)+Math.sin(Math.PI*sink)
@@ -64,9 +64,8 @@ function summoned(scene,slot){
 }
 
 export function emberBrutes(scene){
-  // Each summon lives less than two cast cycles. Keep its skinned rig warm
-  // across retries instead of allocating new skeletons mid-fight.
-  const pool=[summoned(scene,0),summoned(scene,1)]
+  // Two heavy summons plus one ordinary zombie per clone.
+  const pool=Array.from({length:4},(_,slot)=>summoned(scene,slot))
   return {
     update(game,t,dt){
       for(const a of pool)a.root.visible=false

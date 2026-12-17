@@ -1,0 +1,197 @@
+// Run after npm run build. Four independent instances of the browser's WASM
+// core, no WebGL or network required. No cheats, scene fixtures or state writes.
+import {build} from 'esbuild'
+import {readFileSync} from 'node:fs'
+import assert from 'node:assert/strict'
+import {packFrame, unpackFrame, WIRE} from '../Server/wire.mjs'
+
+// Online reads the server build tag at import time. Node has no page metadata.
+const js = await build({banner:{js:'const document={querySelector:()=>null}'},entryPoints:['Web/groundHistory.js'], format:'esm', bundle:true, write:false})
+const {GroundHistory} = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'))
+const wasm = await WebAssembly.compile(readFileSync('.web-build/game.wasm'))
+const heroes = [3,2,0,1]
+function player(map, seat, seed) {
+  const core = new WebAssembly.Instance(wasm).exports
+  core.beginRun(heroes[0], map, seed)
+  const ptr = core.onlineParty(4, ...heroes, seat, 1)
+  const d = new Float32Array(core.memory.buffer, ptr, 8192)
+  return {core,d,history:new GroundHistory(core,d,seat,4),seat,waypoint:0,duelTicks:0,simMs:0}
+}
+
+// Walk through every door of the meadow and the dungeon in order. A sealed
+// door blocks movement until the party clears the room and a Use succeeds.
+const meadow = [[-14,18],[-14,11],[-11,0],[-11,-12],[0,-12],[13,-12],[13,0],[13,10],[15,17]]
+const cave = [[0,15],[-7.5,15],[-15,15],[-15,0],[-15,-15],[-7.5,-15],[0,-15],[0,-7],[7.5,-7],[17,-7],[17,0],[17,11]]
+function input(frame, tick, map, client) {
+  const {d,seat} = client, x = d[32], z = d[33]
+  let mx, mz
+  if (map === 3) {
+    const route = d[1980] ? meadow : cave
+    if (client.outside !== d[1980]) {
+      client.waypoint = 0
+      client.outside = d[1980]
+    }
+    const [tx,tz] = route[client.waypoint]
+    const dist = Math.hypot(tx-x,tz-z)
+    if (dist < .33 && client.waypoint+1 < route.length) client.waypoint++
+    mx = (tx-x)/Math.max(1,dist)
+    mz = (tz-z)/Math.max(1,dist)
+  } else {
+    const phase = tick*.023 + seat*Math.PI/2
+    mx = .4*Math.cos(phase)
+    mz = .4*Math.sin(phase)
+  }
+  let best = Infinity, yaw = tick*90+seat*10000
+  function aim(i) {
+    const dx = d[i]-x, dz = d[i+1]-z, dist = dx*dx+dz*dz
+    if (dist < best) {
+      best = dist
+      yaw = Math.atan2(dx,-dz)*32768/Math.PI
+    }
+  }
+  for (let i=96; i<800; i+=16) if (d[i+4]>0) aim(i)
+  if (d[1850]>=2 && d[1850]<=6) aim(1851)
+  // Alternate first-person manual aiming and third-person auto lock.
+  let flags = 4 | ((Math.floor(tick/300)+seat)%2 ? 512 : 0)
+  let slot = tick%240<12 ? 1 : tick%175<10 ? 2 : tick%320<20 && (d[5]&8) ? 3 : 0
+  if (tick%123===seat) flags |= 1
+  if (d[25]>=0 && tick%10===seat) flags |= 2 | ((d[25]+1)<<10)
+  // Pause fire just long enough for Aster to prepare his first mirror.
+  if (map===3 && d[1850]>=2 && !d[1870] && client.duelTicks++<180) slot = -1
+  if (d[1870]) {
+    flags = 0
+    slot = -1
+    // Two seats press Next on the same tick. A late Skip from the old
+    // line, or a different chapter, must not advance the following line.
+    if (d[1870]===1 && client.history.storyTicks===12 && seat>=2) flags = 16 | (1<<10)
+    if (d[1870]===2 && client.history.storyTicks===2) flags = 32 | ((seat===1 ? 11 : 1)<<10)
+  }
+  const p = 4+seat*10
+  frame.setInt8(p+2,Math.round(mx*127))
+  frame.setInt8(p+3,Math.round(mz*127))
+  frame.setInt16(p+4,yaw,true)
+  frame.setInt8(p+6,-10)
+  frame.setInt8(p+7,slot)
+  frame.setUint16(p+8,flags,true)
+}
+
+function advance(client, raw, tick) {
+  const {core,d,seat,history} = client, beat = d[1870]
+  let frame = raw
+  if (seat) {
+    // One client consumes raw frames. The others decode the first two
+    // codecs and the current codec with full baselines on reconnect.
+    const version = seat===3 ? WIRE : seat
+    if (seat===3 && tick%137===0) {
+      client.previousRaw = client.prev = undefined
+      core.setSharedCamera(tick&1) // extra snapshot from a local settings change
+    }
+    const rawBytes = new Uint8Array(raw.buffer)
+    const bytes = packFrame(rawBytes,client.previousRaw,version)
+    client.previousRaw = rawBytes
+    client.prev = unpackFrame(bytes,client.prev,tick,4,version)
+    for (let i=0;i<rawBytes.length;i++) if (client.prev[i]!==rawBytes[i])
+      assert.fail('Wire '+version+' decoded tick '+tick+' byte '+i+' incorrectly')
+    frame = new DataView(client.prev.buffer)
+  }
+  const elapsed = history.storyTicks
+  const start = performance.now()
+  history.step(frame)
+  client.simMs += performance.now()-start
+  if (beat===2 && d[1870]!==beat) assert.equal(elapsed+1,225,'Stale skip advanced a new scene')
+}
+
+// Compare exact values each tick. Only the local HUD, seat transposition
+// and private loot masks should differ. Empty rows can contain stale data.
+const playerEvents = new Set([0,1,3,4,6,7,8,9,10,11,12,13,14,15,19,27,28,29,30,33,40])
+function compare(ref, {d,seat}, map, tick) {
+  const swap = i => i===0 ? seat : i===seat ? 0 : i
+  function check(a,n,b=a) {
+    for (let j=0;j<n;j++) if (ref[a+j]!==d[b+j])
+      assert.fail('Map '+map+' tick '+tick+' seat '+seat+' snapshot '+(b+j)+' expected '+ref[a+j]+', got '+d[b+j])
+  }
+  for (const i of [0,1,4,6,9,10,12,24,26,2048,2438,2439,4096]) check(i,1)
+  check(96,704) // all 44 enemies including position, health, aim, stun and movement
+  check(1850,17)
+  assert.equal(swap(d[1867]),ref[1867])
+  check(1868,12)
+  check(1952,5)
+  check(1970,7)
+  check(1980,5)
+  check(1990,8)
+  check(2000,36)
+  check(2056,8*d[2048])
+  check(2200,44*4)
+  check(2540,16)
+  check(3100,90)
+  if (d[1971]) assert.equal(swap(d[2451]),ref[2451])
+  for (let i=0;i<4;i++) {
+    check(32+16*i,16,32+16*swap(i))
+    check(2500+8*i,8,2500+8*swap(i))
+    check(2532+i,1,2532+swap(i))
+  }
+  for (let i=800;i<800+8*d[12];i+=8) {
+    check(i,1)
+    assert.equal(playerEvents.has(d[i]) ? swap(d[i+1]) : d[i+1],ref[i+1],'Event owner')
+    check(i+2,6)
+  }
+  for (let i=0;i<d[1879];i++) {
+    const p = i<8 ? 1880+9*i : 2560+9*(i-8)
+    check(p,7)
+    assert.equal(swap(d[p+7]),ref[p+7],'Mirror owner')
+    check(p+8,1)
+  }
+  check(3300,ref[3300]?61:1)
+  for (let i=0;i<d[4096];i++) check(4098+i*3,2)
+}
+
+function verify(map,seed) {
+  const clients = heroes.map((_,i)=>player(map,i,seed)), d = clients[0].d
+  let ticks = 0, reflections = 0, peakLiving = 0
+  const scenes = new Set(), casts = [0,0,0,0]
+  const start = performance.now()
+  while (ticks<24000 && !d[1871] && !d[9]) {
+    const frame = new DataView(new ArrayBuffer(44))
+    frame.setUint32(0,++ticks,true)
+    for (const c of clients) input(frame,ticks-1,map,c)
+    for (const c of clients) {
+      advance(c,frame,ticks)
+      if (c.seat) compare(d,c,map,ticks)
+    }
+    if (ticks%150===0 || d[1871]) {
+      const digest = clients[0].history.digest()
+      for (const {history} of clients) assert.equal(history.digest(),digest,'Seat-dependent digest at '+ticks)
+      // Re-run through the meadow/dungeon boundary, timed speech, and escape.
+      if (map===3) assert.ok(clients[3].history.repair(ticks,digest))
+    }
+    for (let i=800;i<800+d[12]*8;i+=8) {
+      if (d[i]===15) casts[d[i+1]]++
+      if (d[i]===27) reflections++
+    }
+    let living = 0
+    for (let p=100;p<800;p+=16) if (d[p]>0) living++
+    peakLiving = Math.max(peakLiving,living)
+    if (d[1870]) scenes.add(d[1870])
+  }
+  const wallMs = Math.round(performance.now()-start)
+  const simMs = clients.reduce((total,c)=>total+c.simMs,0)
+  console.log({map,seed,ticks,wave:d[0],kills:d[4],peakLiving,casts,reflections,scenes:[...scenes],
+    wallMs,simMs:Math.round(simMs),clientTicksPerSecond:Math.round(4000*ticks/simMs)})
+  assert.ok(casts.every(n=>n>40))
+  if (map===3) {
+    assert.deepEqual([...scenes],[1,2,3,4,5,6,7,8,9,10])
+    assert.ok(reflections>0)
+    assert.equal(d[1871],1,'Adventure did not reach portal victory')
+  } else {
+    assert.ok(d[0]>=10 && d[4]>=300,'Insufficient wave progression')
+  }
+  return peakLiving
+}
+for(const map of [0,1,2,3]){
+  let peak=verify(map,0x71ca928c)
+  if(map===3)continue
+  // Fast kills can keep a wave below the concurrency target. Exercise
+  // another spawn pattern with the same sync and progression assertions.
+  if(peak<25)peak=Math.max(peak,verify(map,0x71ca928d))
+  assert.ok(peak>=25,'Insufficient horde load')
+}

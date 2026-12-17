@@ -1,6 +1,7 @@
 import {existsSync,readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {build} from 'esbuild'
+import {createHash} from 'node:crypto'
 
 const read=p=>readFileSync(p,'utf8')
 const heroes=JSON.parse(read('Web/magic.json'))
@@ -60,11 +61,23 @@ const brew='/opt/homebrew/opt/llvm/bin/clang++'
 const cxx=process.env.WASM_CXX||(process.platform==='darwin'&&existsSync(brew)?brew:local?zig:'clang++')
 const ld=process.env.WASM_LD||(local?zig:'wasm-ld')
 run(cxx,[...(cxx===zig?['clang']:[]),'-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','Web/bridge.cpp','-o','.web-build/game.o'])
-run(ld,[...(ld===zig?['wasm-ld']:[]),'--no-entry','-z','stack-size=262144','--export=beginRun','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export-memory','--strip-all','.web-build/game.o','-o','.web-build/game.wasm'])
+run(ld,[...(ld===zig?['wasm-ld']:[]),'--no-entry','-z','stack-size=262144','--export=onlineParty','--export=onlineInput','--export=godLevel','--export=beginCreation','--export=creationStep','--export=invoke','--export=onlineTick','--export=canLean','--export=beginRun','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export-memory','--strip-all','.web-build/game.o','-o','.web-build/game.wasm'])
 if(process.argv.includes('--core'))process.exit()
 const b64=p=>readFileSync(p).toString('base64')
-const js=await build({entryPoints:['Web/game.js'],bundle:true,write:false,minify:true,loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.glb':'base64','.adpcm':'base64','.pcm':'base64'},target:'es2020',define:{WASM_BYTES:q(b64('.web-build/game.wasm'))}})
+// Embed every asset for offline play. Tag only the imports whose browser
+// loaders also support private, on-demand resources on the game server.
+const hostedAssets={name:'nightward-assets',setup(builder){
+  const tag=(filter,type)=>builder.onLoad({filter},({path})=>({
+    contents:'data:'+type+';base64,'+b64(path),loader:'text'
+  }))
+  tag(/[\\/](vesper|cinder|moonwell|reliquary|starling|broodmother|stormflight|tempest)\.adpcm$/,'audio/x-nightward-score')
+  tag(/[\\/]story\.adpcm$/,'audio/x-nightward-voices')
+  tag(/[\\/]reliquary\.glb$/,'model/gltf-binary')
+}}
+const js=await build({plugins:[hostedAssets],entryPoints:['Web/game.js'],bundle:true,write:false,minify:true,loader:{'.jpg':'dataurl','.png':'dataurl','.webp':'dataurl','.glb':'base64','.adpcm':'base64','.pcm':'base64'},target:'es2020',define:{WASM_BYTES:q(b64('.web-build/game.wasm'))}})
 const css=(read('Web/game.css')+'\n'+read('Web/controls.css')).replace(/url\((?!#)(.*?)\)/g,(_,p)=>'url(data:'+(p.endsWith('woff2')?'font/woff2':'image/jpeg')+';base64,'+b64(p)+')')
-const html=read('Web/index.html').replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
+// The ordered-input protocol requires the same simulation in every tab.
+const revision=createHash('sha256').update(js.outputFiles[0].contents).digest('hex').slice(0,20)
+const html=read('Web/index.html').replace('<head>','<head><meta name="nightward-build" content="'+revision+'">').replace('/*STYLE*/',()=>css).replace('/*GAME*/',()=>js.outputFiles[0].text.replace(/<\/script/gi,'<\\/script'))
 const licenses=['three/LICENSE','@fontsource/cinzel/LICENSE','@fontsource/barlow/LICENSE'].map(p=>read('node_modules/'+p)).join('\n')
 writeFileSync('Play Nightward.html',html+'\n<!--\n'+licenses.replaceAll('--','—')+'\n-->')

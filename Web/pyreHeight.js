@@ -41,7 +41,7 @@ export function pyreRelief(scene){
     m.needsUpdate=true
   }
   function bind(node){
-    if(node.isCamera)return
+    if(node.isCamera||node.userData.levelOnSlope)return
     if(node.material){
       if(Array.isArray(node.material))node.material.forEach(bend)
       else bend(node.material)

@@ -47,7 +47,17 @@ export function realmScenes(){
       const strength=.025+.08*pull+.21*Math.sin(Math.PI*smoothstep(t,2.46,3.43))+.09*land
       const arc=t*.225-.7,r=(daddy?17:14)-6*pull+(daddy?17:12)*burst-3*land
       eye.set(Math.sin(arc)*r+quake(t,strength),6+(daddy?10:6)*(1-pull)+2.3+(daddy?burst:smoothstep(t,2.32,2.96))*5.4+quake(t+.4,strength),-2+Math.cos(arc)*r)
-      aim.set(0,6.4+(daddy?12.5:8.6)*burst-(daddy?7:5)*land,-2)
+      aim.set(0,6.4+(daddy?12.5:8.6)*burst-(daddy?7:5)*land,daddy?-2+7*land:-2)
+      if(daddy&&erupt){
+        // Crane high enough to clear the southern gateway before crossing it.
+        eye.y+=7.8*(1-land*.6)
+        aim.y+=3.7*(1-burst)
+      }
+      if(daddy&&!erupt){
+        const retreat=smoothstep(p,.43,1)
+        eye.set(quake(t,.022)-1.8*retreat,7.34+2.8*retreat,5.15+3*retreat)
+        aim.set(0,7.19+quake(t,.019),.72-4.2*retreat)
+      }
     }else return
     camera.fov=map===2&&phase===2?59:53
     camera.position.copy(eye);camera.lookAt(aim)

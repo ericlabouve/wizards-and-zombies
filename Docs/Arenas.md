@@ -21,7 +21,7 @@ A gate opens when you own both areas beside it. Approach from either side to buy
 
 Walk over floating teal shards to collect them. A common zombie drops 0 or 1 and a brute drops 4 or 5, with equal odds. Each of the first three dragon defeats drops 10–12 shards. Big Mamma drops 50–60 and Big Daddy drops 75–90. Each monster drops one floating mana orb for every shard it drops. Walk over an orb to restore 1 mana. At full mana, you can still collect shards and leave the orbs for later. Each player has their own pickups, even when a companion lands the killing blow. Both types expire after three minutes.
 
-Each cleared wave pays another 125 shards directly. Each chest draw costs 400. It teaches a missing chest spell until you know all three and then adds 15% of base spell damage per draw for the run. Each area unlock is a one-time purchase. Opening all six areas of Mount Pyre costs 700 shards. The five areas in each other arena cost 600 shards. Using the altar, taking the relic and mounting or dismounting the centaur are free.
+Clearing a wave restores health and revives fallen teammates without awarding XP or shards. Each chest draw costs 400. It teaches a missing chest spell until you know all three and then adds 15% of base spell damage per draw for the run. Each area unlock is a one-time purchase. Opening all six areas of Mount Pyre costs 700 shards. The five areas in each other arena cost 600 shards. Using the altar, taking the relic and mounting or dismounting the centaur are free.
 
 The dragon starts behind the 250-shard seal. After each of its first two defeats, it returns the following wave in a different room, preferring a locked one.
 
@@ -31,7 +31,7 @@ The chest stands near the starting formation. A cyan altar in Basalt Rise on Mou
 
 **Vesper Abbey.** Unlock both West Crypt and East Chapel to light their paired mirrors. Bell Court and Sanctum form a second pair. Walk or ride through the swirling glass to cross instantly.
 
-**Mount Pyre.** Five doors lead to the Caldera. After the third dragon defeat, Big Mamma erupts through the central vent. When she falls, the party flees through open gates as Big Daddy rises out of the mountain.
+**Mount Pyre.** Five doors lead to the Caldera. After the third dragon defeat, Big Mamma erupts through the central vent. When she falls, the party flees through open gates as Big Daddy bursts through the summit. The collapsed crater stays impassable. While he lives, the volcano throws boulders. Step outside the orange circles before the inner rings reach the edges to avoid 22 damage and knockback.
 
 **Cursed Elvin Forest.** Three wandering tree guardians strike nearby undead. On your first hit, a guardian raises a wall of stone and flowers. Stop attacking to stay on friendly terms. If you defeat all three, return to Briar Hollow. Vines protect the sapling for five minutes before the Cursed Ent tears free. Watch for reaching roots and dodge the slam. The boss drops 55 shards for each player.
 

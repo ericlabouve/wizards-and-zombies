@@ -4,8 +4,8 @@ import {createCollegeArt,createInventions} from './collegeArt.js'
 import {emberBrutes} from './emberBrutes.js'
 import {emberActor} from './emberActors.js'
 import {emberSmoke,enemyColors} from './emberSmoke.js'
-import {trial} from './embersTrial.js'
-import {emberHud} from './emberHud.js'
+import {trial,trialRandom,punchGoal,tunnelGoal} from './embersTrial.js'
+import {emberHud,partyKey} from './emberHud.js'
 import {voiceLine,stopVoice,asterVoice} from './storyVoices.js'
 import {progress} from './checkpoint.js'
 import {sound} from './audio.js'
@@ -64,8 +64,9 @@ function scenery(scene,colors){
   return {diary,portal,marks,wards,warn,traces,flares}
 }
 
-export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
-  const game=trial(profiles,epilogue),camera=new T.PerspectiveCamera(50,1,.05,220)
+export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard,onlineSeat=-1,seed,roster){
+  const online=onlineSeat>=0
+  const game=trial(profiles,epilogue,online?trialRandom(seed):undefined),camera=new T.PerspectiveCamera(50,1,.05,220)
   const hill=createCollegeArt(scene,true),campus=createCollegeArt(scene),visions=createInventions(scene)
   const aster=emberActor(scene,4),party=ids.map(id=>emberActor(scene,id))
   const inventions=party.map(()=>createInventions(scene))
@@ -82,9 +83,18 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
   const contacts=party.map(()=>new T.Vector3()),drop=new T.Object3D()
   const light=new T.PointLight(0xff8a32,0,3.5)
   scene.add(light)
-  const duo=ids.length===2
+  const team=ids.length>1,extra=Math.max(0,ids.length-2)
+  const flank=(i,gap)=>gap*(i%2?1:-1)*(1+Math.floor(i/2))
+  const center=i=>i-(ids.length-1)*.5
   const aim=new T.Vector3(),flame={x:0,y:0}
-  let previous=''
+  const ray=new T.Raycaster(),chestHeight=new T.Plane(new T.Vector3(0,1,0),-1.15)
+  function mouseAim(cursor){
+    if(!['duelReady','duel','fallen'].includes(game.stage))return
+    const p=game.players[online?onlineSeat:0]
+    ray.setFromCamera(cursor,camera)
+    if(ray.ray.intersectPlane(chestHeight,aim))return Math.atan2(aim.x-p.x,p.z-aim.z)
+  }
+  let previous=online?game.stage:'',lastDraw=0
   function shot(x,y,z,tx,ty,tz,fov=44){
     camera.position.set(x,y,z);camera.lookAt(tx,ty,tz)
     camera.aspect=innerWidth/innerHeight
@@ -96,7 +106,7 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
   }
   function arena(t,dt,trail,smoke){
     const {players,boss,age,enemies}=game
-    shot(0,15,9.9,0,0,1.23,54)
+    shot(0,15,9.9,0,0,online&&!trail?2.55:1.23,54)
     if(smoke){
       // The fighters finish at arm's length. Isolate Aster for his last line.
       const recovery=ease(age,0,1.42)
@@ -111,7 +121,7 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
       const actor=foes[k],target=e.aim[0]||players[k%players.length]
       const turn=Math.atan2(target.x-e.x,target.z-e.z)
       const lift=.27+.73*ease(e.charge,0,.22)
-      actor.pose(t,dt,e.x,e.z,turn,.37,e.puff,lift,e.charge)
+      actor.pose(t,dt,e.x,e.z,turn,e.moving,e.puff,lift,e.charge)
       vapor.sigil(e,k)
       vapor.channel(actor,k,e.charge,e.puff,true)
       const flash=fx.flares[players.length+k]
@@ -134,8 +144,9 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
         form.root.scale.setScalar(.51)
         form.update(t,(p.next+2)%3,1-p.burst/1.38)
       }
-      const actor=party[i],target=p.bruteTarget||enemies[p.target]||boss
-      const direction=trail?PI:Math.atan2(target.x-p.x,target.z-p.z)
+      const actor=party[i]
+      const direction=trail?PI:PI-p.aim
+      if(!trail&&p.hp&&(!online||i===onlineSeat))vapor.reticle(p,i)
       const usingPipe=!trail&&p.hp>0
       const lift=usingPipe?.28+.72*ease(p.charge,0,.13):-1
       actor.pose(t,dt,p.x,p.z,direction,p.moving,p.puff,lift,p.charge)
@@ -171,9 +182,9 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
     const power=vapor.atom(age,z)
     illuminate(-.78*(1-spread),1.64,z+1.03,power,flash>.4?0xffeac7:violet)
   }
-  function ringFlight(t,dt){
+  function tunnelFlight(t,dt){
     const {age,players}=game
-    const pulse=age<16?1-ease(age%1,0,.4):0
+    const pulse=.58+.14*cos(age*7)
     aster.pose(t,dt,0,-6.65,.09*sin(t),0,pulse,.84-.36*pulse,.79)
     vapor.channel(aster,0,.68,pulse,true)
     for(const [i,p] of players.entries()){
@@ -183,13 +194,13 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
       const m=fx.marks[i]
       m.visible=true;m.position.set(p.x,.065,p.z)
     }
-    vapor.gates(game)
+    vapor.tunnel(game,aster.lip)
     shot(0,10.7,12.75,0,.8,.05,49)
   }
   function contest(t,dt){
     const {stage,age,players,delay,boss}=game
     const draw=stage==='draw',taps=stage==='taps',inhale=stage==='inhale'
-    const x=duo?0:.81
+    const x=team?0:.81
     const pulse=taps?boss.puff:0
     const lift=draw?1-ease(age-delay,0,.45):inhale?ease(age,0,.4):taps?1-.44*pulse:stage==='ready'?.32:0
     const heat=draw&&age<delay||inhale?1:taps?.35+.65*pulse:0
@@ -197,12 +208,12 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
     if(heat)illuminate(x,1.83,.51,.91+.19*sin(21*t))
     if(taps)vapor.channel(aster,0,0,pulse,true)
     party.forEach((a,i)=>{
-      const p=players[i],side=i?1:-1,hold=draw&&!p.released||stage==='ready'&&p.held||inhale
+      const p=players[i],side=i%2?1:-1,hold=draw&&!p.released||stage==='ready'&&p.held||inhale
       const up=taps?1-.44*p.puff:hold?1:.34
-      a.pose(t,dt,side*(duo?1.5:.81),.23,-side*.42,0,taps?.17*p.puff:0,up,hold?.96:taps?.35+.65*p.puff:0)
+      a.pose(t,dt,team?flank(i,1.5):-.81,.23,-side*.42,0,taps?.17*p.puff:0,up,hold?.96:taps?.35+.65*p.puff:0)
       if(taps)vapor.channel(a,i,0,p.puff)
     })
-    shot(.08,1.59,duo?4.7:3.96,0,1.39,0,42)
+    shot(.08,1.59,team?4.7+Math.min(1,extra)*2.1:3.96,0,1.39,0,42)
   }
   function bout(t,dt){
     const {age,stage,players,boss}=game
@@ -214,9 +225,9 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
         shot(.57-.19*age,1.71-.09*reveal,2.43+2.45*reveal,0,1.56-.56*reveal,0,38)
         illuminate(-.9,2.12,1.35,1.34,0xffc887)
       }else{
-        party.forEach((a,i)=>a.box(t,dt,duo?(i?.7:-.7):0,0,0,game,i))
+        party.forEach((a,i)=>a.box(t,dt,center(i)*1.4,0,0,game,i))
         const push=ease(age,5.84,6.8)
-        shot(-.16+.19*push,1.55,4.84-1.52*push,0,.99+.41*push,0,39)
+        shot(-.16+.19*push,1.55,4.84-1.52*push+extra*.96,0,.99+.41*push,0,39)
         illuminate(.45,2.16,1.3,1.1,0xffdcba)
       }
       return
@@ -224,7 +235,9 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
     const ko=stage==='knockout'?ease(age,.08,.72):0
     const impact=stage==='knockout'?1-ease(age,0,.32):0
     // A small turn keeps both fighters in front of Aster when he counters.
-    aster.box(t,dt,0,0,duo?(boss.target?.24:-.24):0,game,-1)
+    const target=players[boss.target]
+    const yaw=extra?Math.atan2(target.x,target.z)*.68:team?(boss.target?.24:-.24):0
+    aster.box(t,dt,0,0,yaw,game,-1)
     party.forEach((a,i)=>{
       const p=players[i]
       a.box(t,dt,p.x,p.z,Math.atan2(-p.x,-p.z),game,i)
@@ -248,7 +261,7 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
     drops.count=count
     if(count){drops.visible=true;drops.instanceMatrix.needsUpdate=true}
     const bump=.036*impact*sin(t*81)
-    if(duo)shot(.15*sin(.67*t),2.41+bump+1.33*ko,3.54+.48*ko,0,1.41-.88*ko,.33-1.11*ko,41)
+    if(team)shot(.15*sin(.67*t),2.41+bump+1.33*ko+extra*.5,3.54+.48*ko+extra*.3,0,1.41-.88*ko,.33-1.11*ko,41)
     else shot(2.85+1.37*ko,1.79+bump+.68*ko,1.31+.16*sin(.65*t),0,1.4-.64*ko,.43-1.1*ko,38+4*ko)
     illuminate(-.25,2.58,1.15,1.15+.42*boss.hit,0xffd4a9)
   }
@@ -274,7 +287,7 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
       if(plea)aster.body.rotation.x+=.43*(1-r)
       if(terms)illuminate(.45,1.67,-.35,.65)
       if(plea){
-        party.forEach((a,i)=>a.pose(t,dt,i?1.1:-1.1,1.5,PI+(i?.3:-.3)))
+        party.forEach((a,i)=>a.pose(t,dt,flank(i,1.1),1.5,PI+(i%2?.3:-.3)))
         shot(-.35,1.49,4.7-2.8*r,0,1.26+.17*r,-1,36)
       }else shot(.98-.16*age,1.7,1.43-.07*age,0,1.48,-.93,34)
     }else if(stage==='college'){
@@ -299,56 +312,82 @@ export function emberChapter(scene,renderer,ids,profiles,epilogue,keyboard){
       fx.portal.scale.setScalar(1-.999*ease(age,3.9,4.8))
       fx.portal.rotation.z=t*2
       illuminate(.1,1,-4,6*(1-vanish),violet)
-      party.forEach((a,i)=>a.pose(t,dt,i?1.25:-1.25,3.7,PI))
+      party.forEach((a,i)=>a.pose(t,dt,flank(i,1.25),3.7,PI))
       shot(.25,2.14,7.1-.31*age,0,1,-3.3)
-    }else if(next||['duel','fallen','smoke'].includes(stage)){
+    }else if(next||['duelReady','duel','fallen','smoke'].includes(stage)){
       arena(t,dt,next,stage==='smoke')
     }else if(stage==='gloves'||stage.startsWith('boxing')||stage==='knockout')bout(t,dt)
     else if(stage==='split')split(t,dt)
-    else if(stage==='rings')ringFlight(t,dt)
+    else if(stage==='tunnel')tunnelFlight(t,dt)
     else contest(t,dt)
     vapor.end()
   }
+  function transition(){
+    if(previous===game.stage)return ''
+    previous=game.stage
+    if(previous==='smoke')progress.complete(3)
+    if(previous==='escape'||(!online&&previous==='trail'))return 'veil'
+    if(previous==='end'){progress.complete(4);return 'complete'}
+    return ''
+  }
+  // Catch-up can deliver several ticks and up to four identical sounds at
+  // once. Keep one of each cue per draw, including each wizard's own cast.
+  const effects=new Set()
+  function onlineStep(inputs){
+    if(inputs.some(a=>a?.skip))game.skip()
+    game.step(1/30,inputs)
+    for(const ev of game.events)effects.add(ev)
+    game.events.length=0
+    return transition()
+  }
   // A shared shot keeps the timing cue and every dodge target visible.
-  function draw(dt,inputs,_firstPerson,fps){
-    game.step(dt,inputs)
-    voiceLine('Aster',game.voice)
+  let lastWidth,lastHeight,lastFPS,lastKeyboard
+  function draw(dt,inputs,_firstPerson,fps,warming=false){
+    const keys=keyboard()
+    if(online){
+      dt=game.clock-lastDraw
+      // Only speaking actors animate between ticks, driven by audio time.
+      const {width,height}=renderer.domElement
+      if(!dt&&!game.voice&&lastWidth===width&&lastHeight===height&&lastFPS===fps&&lastKeyboard===keys)return ''
+      lastDraw=game.clock;lastWidth=width;lastHeight=height;lastFPS=fps;lastKeyboard=keys
+    }else game.step(dt,inputs)
+    if(!warming)voiceLine('Aster',game.voice)
     aster.speak(asterVoice())
-    for(const ev of game.events){
+    const sounds=online?effects:game.events
+    for(const ev of sounds){
       if(ev.startsWith('cast'))sound('cast',ids[+ev.at(-1)])
       else sound(ev,3)
     }
-    game.events.length=0
+    if(online)effects.clear()
+    else game.events.length=0
     stageScene(game.clock,dt)
     renderer.info.reset();renderer.render(scene,camera)
-    game.flame=null
-    if(game.round===0&&(game.stage==='ready'||game.stage==='draw')){
+    if(warming){lastWidth=0;return ''}
+    const signal=game.round===0&&(game.stage==='ready'||game.stage==='draw')
+    if(signal){
       aim.copy(aster.bowl)
       aim.y+=.094
       aim.project(camera)
       flame.x=(1+aim.x)*.5*innerWidth
       flame.y=(1-aim.y)*.5*innerHeight
-      game.flame=flame
     }
-    emberHud(game,ids,keyboard(),fps)
-    if(previous!==game.stage){
-      previous=game.stage
-      if(previous==='smoke')progress.complete(3)
-      if(previous==='escape'||previous==='trail'){
-        return 'veil'
-      }
-      if(previous==='end'){progress.complete(4);return 'complete'}
-    }
+    emberHud(game,ids,keys,fps,signal?flame:null,onlineSeat,camera,party,roster)
+    return online?'':transition()
   }
-  return {trial:game,race:game,get stage(){return game.stage},get cinematic(){return !!game.cue||game.stage==='escape'||game.stage==='split'},
-    controls:()=>['trail','escape'].includes(game.stage)?'Move with WASD or the left stick. Find all three echoes.':
-      game.stage==='gloves'||game.stage.startsWith('boxing')||game.stage==='knockout'?
-      'Punch with LT and RT, F and J, or the left and right mouse buttons. Land 100 punches in '+game.punchLimit+' seconds. The first punch starts the clock. Both players contribute.':
-      ['briefing','duel','fallen','smoke','split'].includes(game.stage)?'Move with WASD or the left stick. Hold RT or click to charge and release to fire. Hold RB or E on release to infuse a shot. Use LB or right click for a ward while not charging. Either costs one token.':
-      game.round===2?'Press RT, click or F to inhale. Move with A and D or the left stick to catch at least eight smoke rings.':
-      game.round===1?'Tap RT, click or F as often as possible. Beat Aster’s 20 puffs in ten seconds.':
-      'Hold RT, click or F. Release just after the flame on Aster’s pipe goes out. A quick release earns extra tokens.',
-    skip:game.skip,draw,dispose(){
+  return {trial:game,race:game,mouseAim,get stage(){return game.stage},get cinematic(){return !!game.cue||game.stage==='escape'||game.stage==='split'},
+    controls(){
+      const keys=action=>partyKey(keyboard(),!online&&party.length===2,action)
+      if(['trail','escape'].includes(game.stage))return 'Move with '+keys('move')+'. Find all three echoes.'
+      if(game.stage==='gloves'||game.stage.startsWith('boxing')||game.stage==='knockout')
+        return 'Left punch · '+keys('punchLeft')+'. Right punch · '+keys('punchRight')+'. Beat Aster to '+punchGoal+' punches. All players contribute.'
+      const cast=keys('primary')
+      if(['duelReady','duel','fallen','smoke','split'].includes(game.stage))
+        return 'Move with '+keys('move')+'. Aim with the mouse or right stick. Hold '+cast+' to charge and release to fire. Hold '+keys('special')+' on release to infuse a shot. Use '+keys('ward')+' for a ward while not charging. Either costs one token.'
+      if(game.round===2)return 'Press '+cast+' to inhale. Use '+keys('steer')+' to stay inside the tunnel for '+tunnelGoal+' of 18 seconds.'
+      if(game.round===1)return 'Tap '+cast+' as often as possible. Beat Aster’s 60 puffs in ten seconds.'
+      return 'Hold '+cast+'. Release just after the flame on Aster’s pipe goes out. A quick release earns extra tokens.'
+    },
+    skip:game.skip,draw,onlineStep,dispose(){
       drops.removeFromParent();drops.geometry.dispose();drops.material.dispose();drops.dispose()
       stopVoice();brutes.dispose();vapor.dispose();foes.forEach(a=>a.dispose());party.forEach(a=>a.dispose());visions.dispose();inventions.forEach(v=>v.dispose());campus.dispose();hill.dispose()
     }}

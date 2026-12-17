@@ -17,7 +17,7 @@
         float radii[MaxDead];
         int count=0;
         for(const auto& enemy:dead){
-            if(enemy.hp<=0||enemy.entrySlot||enemy.stun>.35f)continue;
+            if(enemy.hp<=0||enemy.pact||enemy.entrySlot||enemy.stun>.35f)continue;
             const float safe=(enemy.type==2?3.5f:2.9f)+low(1.25f,enemy.speed*.25f)+(a.hp<45?.85f:0);
             const V d=enemy.p-a.p;
             if(d.dot(d)>(safe+1.5f)*(safe+1.5f)||!clear(a.p,enemy.p))continue;

@@ -3,9 +3,12 @@
         V p, dir, aim, lair;
         int state, volley, room, round, returnWave, lootCount, lootLanded;
         float hp, maxHp, phase, range, hurt, breathLength;
-        float elapsed, duration, pulse, poise, hex, amp, staggerGrace;
+        float elapsed, duration, biteTimer, poise, hex, amp, staggerGrace;
         float scale, power, height, clawRest, walked, walkSpeed;
-        V waypoint, routeGoal;
+        V waypoint, routeGoal, origin, landing, bank;
+        float passRest;
+        int passes, swipes;
+        bool passAfterFlame;
         int routeMask;
     } dragon;
     struct DragonSite {V nest,portal;};
@@ -70,9 +73,8 @@
         return !adventure&&((dragon.state==11&&dragon.round==4)||(dragon.state==12&&dragon.round==5));
     }
     bool hordeFrozen()const{return !adventure&&(dragon.state==11||dragon.state==12)&&!hordeFleeing();}
-    bool fearLair()const{return hordeFleeing()||(!adventure&&dragon.round==5&&dragon.hp>0);}
-    // Keep the summoning portal at its original nest. Big Daddy's
-    // presence, on the other hand, frightens the room he currently occupies.
+    bool fearLair()const{return hordeFleeing();}
+    V panicOrigin()const{return map==1?ventCenter:dragon.p;}
     int dragonRegion(V p)const{
         for(int i=0;i<arena().roomCount;i++){
             const auto& r=arena().regions[i];
@@ -80,8 +82,8 @@
         }
         return -1;
     }
-    bool fearedRoom(V p)const{return dragonRegion(p)==dragonRegion(dragon.p);}
-    bool dragonTarget()const{return (dragon.state>=3&&dragon.state<=6)||(!adventure&&dragon.state==13);}
+    bool fearedRoom(V p)const{return dragonRegion(p)==dragonRegion(panicOrigin());}
+    bool dragonTarget()const{return (dragon.state>=3&&dragon.state<=6)||(!adventure&&(dragon.state==13||dragon.state==14));}
     static constexpr float TakeoffSeconds=2.8f;
     float departureHeight(float t)const{
         const float u=clamp(t/TakeoffSeconds,0,1);
@@ -112,7 +114,7 @@
         return true;
     }
     V targetPoint(int id)const{return id>MaxDead?trees[id-FirstKeeper].p:id==MaxDead?dragon.p:dead[id].p;}
-    bool targetAlive(int id)const{return id>MaxDead?treeTarget(id):id==MaxDead?dragonTarget():id>=0&&dead[id].hp>0;}
+    bool targetAlive(int id)const{return id>MaxDead?treeTarget(id):id==MaxDead?dragonTarget():id>=0&&dead[id].hp>0&&!dead[id].pact;}
     void dragonPhase(int state,float duration){
         dragon.state=state;dragon.elapsed=dragon.phase=dragon.walkSpeed=0;dragon.duration=duration;
     }
@@ -139,6 +141,20 @@
             dropShards(dragonLootSpot(offset),count,true);
         }
     }
+    // Boss milestones keep the last two God Mode tiers reachable in a
+    // typical 15-wave dragon run despite geometric XP costs. Apply the
+    // normal reward first, then only the shortfall to each wizard's floor.
+    void grantDragonVictoryXP(){
+        constexpr int levels[]={6,10,13,17,19};
+        const int stage=dragon.round-1;
+        if(stage<0||stage>=5)return;
+        const int reward=250<<stage;
+        const int minimum=totalXPForLevel(levels[stage]);
+        for(int who=0;who<localPlayers;who++){
+            const int gap=minimum-player(who).xp;
+            grantPlayerXP(gap>reward?gap:reward,who);
+        }
+    }
     void damageDragon(float base,bool personal,int owner=0,int slot=-1){
         if(!dragonTarget()||reflectSpell(owner,slot,base))return;
         const float amount=base*(personal?player(owner).powerScale:1)*(dragon.hex>0?dragon.amp:1);
@@ -147,7 +163,7 @@
         if(personal||eventCount<MaxEvents/3)emit(DragonHit,owner,dragon.p,{},amount,map);
         if(dragon.hp>0)return;
         if(adventure&&duelPhase==0){beginPotion();return;}
-        grantXP(240);
+        if(adventure)grantXP(240);else grantDragonVictoryXP();
         for(int i=0;i<localPlayers;i++)if(player(i).target==MaxDead)player(i).target=-1;
         if(adventure){for(int i=0;i<localPlayers;i++)player(i).mana+=650;beginEscape();return;}
         dragon.lootCount=dragon.round==5?75+int(lootRoll(16)):
@@ -198,7 +214,7 @@
     void startInhale(){
         dragon.aim=dragon.dir;dragon.breathLength=fireLength(dragon.p+dragon.aim*(2.2f*dragon.scale),dragon.aim);
         constexpr float cue[]={1.5f,1.05f,1.3f};
-        dragonPhase(4,cue[map]);emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
+        dragonPhase(4,dragon.round==5?.8f:cue[map]);emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
     }
     // The party paths hug obstacles at wizard shoulder width. A dragon
     // needs wider turns, even when the rider it follows cuts a corner.
@@ -310,10 +326,40 @@
             for(auto& e:dead)if(e.hp>0)fleeDragon(e,dt);
         }
     }
+    // Fly a curved pass to a clear flank. Sample the full arc so a sweep
+    // can't cut across a sealed door or land in the broken caldera.
+    bool launchPass(V goal){
+        V from=dragon.p, forward=(goal-from).unit(), side={-forward.z,forward.x};
+        for(int i=0;i<6;i++){
+            const float sign=((dragon.passes+i)%2)?-1.f:1.f;
+            V end=i<4?goal+side*(sign*(i<2?8.8f:4.3f)):dragonWaypoint(goal,4);
+            end=rimSafe(end,1.4f);
+            const float length=(end-from).length();
+            if(length<2.5f||!inBounds(end)||!accessible(end))continue;
+            const V bow=side*(i<4?sign*3.5f:0);
+            V prev=from;
+            bool ok=true;
+            for(int j=1;j<=10;j++){
+                const float t=j*.1f;
+                const V next=from+(end-from)*t+bow*(4*t*(1-t));
+                if(!inBounds(next)||!clear(prev,next,.8f)){ok=false;break;}
+                prev=next;
+            }
+            if(!ok)continue;
+            dragon.origin=from;dragon.landing=end;dragon.bank=bow;
+            dragon.passAfterFlame=false;dragon.passes++;dragon.passRest=4.6f;
+            dragonPhase(15,clamp(length/18,.72f,2.f));
+            return true;
+        }
+        dragon.passRest=.65f;
+        return false;
+    }
     void advanceDragon(float dt){
+        dragon.passRest=decay(dragon.passRest,dt);
         if(dragon.state==0||dragon.state==8||dragon.state==10)return;
         dragon.hurt=decay(dragon.hurt,dt);dragon.hex=decay(dragon.hex,dt);
         dragon.staggerGrace=decay(dragon.staggerGrace,dt);
+        const float remaining=dragon.duration-dragon.elapsed;
         dragon.elapsed+=dt;dragon.phase=clamp(dragon.elapsed/dragon.duration,0,1);
         if(dragon.state==1){if(dragon.phase>=1)wakeDragon();return;}
         if(dragon.state==9){
@@ -337,6 +383,7 @@
                 if(next==5)faceHuman();
                 if(map==1){
                     dragon.dir=dragon.aim={0,1};
+                    if(next==5)collapseSummit();
                     dragonPhase(12,3.6f);dragon.height=-6.f*dragon.scale;
                 }else{dragonPhase(12,3.f);dragon.height=42;}
                 emit(MotherArrival,0,dragon.p,{},dragon.duration,map);
@@ -347,12 +394,32 @@
             if(map==1){
                 const float rise=clamp((dragon.phase-.11f)/.32f,0,1);
                 const float fall=clamp((dragon.phase-.43f)/.57f,0,1);
+                if(dragon.round==5)dragon.p.z=-2.f+7.6f*fall*fall*(3-2*fall);
                 dragon.height=dragon.scale*(-6.f+8.6f*rise*rise*(3-2*rise)-2.6f*fall*fall);
             }else{const float u=1-dragon.phase;dragon.height=42*u*u;}
             if(dragon.phase>=1){
                 emit(MotherLanded,0,dragon.p,{},1,map);
                 wakeDragon();
             }
+            return;
+        }
+        if(dragon.state==15){
+            const float t=dragon.phase,arc=4*t*(1-t);
+            dragon.p=dragon.origin+(dragon.landing-dragon.origin)*t+dragon.bank*arc;
+            dragon.height=arc*5.2f;
+            dragon.dir=(dragon.landing-dragon.origin+dragon.bank*(4-8*t)).unit();
+            if(t>.66f)dragon.dir=(dragon.dir*(1-t)+(party[closestHuman(dragon.p)].p-dragon.p).unit()*(t-.66f)).unit();
+            if(t>=1){dragon.p=dragon.landing;faceHuman();dragonPhase(3,.16f);}
+            return;
+        }
+        if(dragon.state==14){
+            if(!dragon.volley&&dragon.phase>=.58f){
+                dragon.volley=1;
+                for(int i=0;i<partySize();i++)
+                    if((party[i].p-dragon.p).length()<=8.5f&&clear(dragon.p,party[i].p,.04f))
+                        knockAway(i,dragon.p,9.f*dragon.power,3.6f);
+            }
+            if(dragon.phase>=1){dragon.clawRest=.4f;dragonPhase(3,.28f);}
             return;
         }
         if(dragon.state==13){
@@ -365,7 +432,7 @@
                         wound(i,dragon.p,14.f*dragon.power);
                 }
             }
-            if(dragon.phase>=1){dragon.clawRest=2.25f/dragonPace();dragonPhase(3,.48f/dragonPace());}
+            if(dragon.phase>=1){dragon.clawRest=dragon.round==5?.3f:2.25f;dragonPhase(3,.48f/dragonPace());}
             return;
         }
         if(dragon.state==3){
@@ -374,32 +441,42 @@
             if(dist>.01f)dragon.dir=to*(1/dist);
             const bool visible=clear(dragon.p,party[prey].p);
             dragon.clawRest=decay(dragon.clawRest,dt);
-            if(dragon.round>=4&&dragon.phase>=1&&visible&&dist<4.55f*dragonPace()&&dragon.clawRest<=0){
-                dragon.aim=dragon.dir;dragon.volley=0;dragonPhase(13,1.15f);
+            const bool father=dragon.round==5;
+            if(father&&dragon.phase>=1&&dragon.passRest<=0&&(dist>dragon.range+1.75f||!visible||dragon.swipes>=2||dragon.passAfterFlame)&&launchPass(party[prey].p))return;
+            if(dragon.round>=4&&dragon.phase>=1&&visible&&dist<(father?6.4f:4.55f*dragonPace())&&dragon.clawRest<=0){
+                const bool whip=father&&(dragon.swipes++%2==1);
+                dragon.aim=dragon.dir;dragon.volley=0;dragonPhase(whip?14:13,whip?1.32f:father?.88f:1.15f);
                 emit(DragonClaw,0,dragon.p,dragon.aim,dragon.duration,map);
                 return;
             }
             if(dragon.phase>=1&&dist<dragon.range+1.75f&&visible){startInhale();return;}
             dragon.walkSpeed=0;
-            const float stop=dragon.round>=4?3.6f*dragonPace():3.25f;
+            const float stop=father&&dist>6.4f&&visible?6.65f:dragon.round>=4?3.6f*dragonPace():3.25f;
             if((!visible||dist>stop)&&dt>0){
                 const V path=dragonWaypoint(party[prey].p,stop)-dragon.p;
-                const float speed=(!visible||dist>dragon.range+1.5f?2.8f:1.45f)*dragonPace();
+                const float speed=father?(visible&&dist<dragon.range?4.f:9.f):(!visible||dist>dragon.range+1.5f?2.8f:1.45f)*dragonPace();
                 const float stride=low(path.length(),dt*speed);
                 if(stride>.0001f){
                     dragon.dir=path.unit();
-                    dragon.p=dragon.p+dragon.dir*stride;
+                    if(craterOpen)dragon.dir=aroundVent(dragon.p,dragon.p+path);
+                    const V next=rimSafe(dragon.p+dragon.dir*stride,1.f);
+                    if(clear(dragon.p,next,.45f))dragon.p=next;
                     dragon.walkSpeed=stride/dt;dragon.walked+=stride;
                 }
             }
             return;
         }
         if(dragon.state==5){
-            dragon.pulse-=dt;
-            if(dragon.pulse<=0){
-                dragon.pulse+=.48f;
-                for(int i=0;i<4;i++)if(party[i].hp>0&&inFire(party[i].p))
-                    wound(i,dragon.p,(map==1?20.f:14.f)*dragon.power);
+            // Charge only time inside the cone, including a partial final step.
+            const float exposure=low(dt,remaining);
+            const float damagePerSecond=(map==1?20.f:14.f)*dragon.power;
+            if(exposure>0)for(int i=0;i<partySize();i++){
+                if(party[i].hp>0&&inFire(party[i].p))
+                    wound(i,dragon.p,damagePerSecond*exposure,true);
+            }
+            dragon.biteTimer-=dt;
+            if(dragon.biteTimer<=0){
+                dragon.biteTimer+=.48f;
                 // A wizard standing directly beneath the jaw can still be bitten.
                 for(int i=0;i<localPlayers;i++)if((party[i].p-dragon.p).length()<2.05f*dragonPace()&&clear(dragon.p,party[i].p))wound(i,dragon.p,12*dragon.power);
             }
@@ -407,18 +484,18 @@
         if(dragon.phase<1)return;
         if(dragon.state==4){
             constexpr float flame[]={2.1f,1.15f,1.5f};
-            dragon.pulse=0;dragonPhase(5,flame[map]);emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
+            dragon.biteTimer=0;dragonPhase(5,flame[map]);emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==7){
             if(dragon.round==3||dragon.round==4){
                 dragonPhase(11,2.15f);
-                if(map==1&&dragon.round==4)dragon.p=dragonSites[1][1].nest;
                 for(auto& enemy:dead){enemy.moving=0;enemy.casting=0;}
                 emit(HordeScream,0,dragon.p,{},dragon.duration,map);
             }else dragonPhase(8,1);
         }
         else{
             float rest=dragon.state==2?.32f:map==1?2.3f:3.2f;
-            if(map==2&&dragon.state==5&&dragon.hp<dragon.maxHp*.5f&&!(dragon.volley++%2))rest=.55f;
+            if(dragon.round==5&&dragon.state==5){rest=.7f;dragon.passAfterFlame=true;}
+            else if(map==2&&dragon.state==5&&dragon.hp<dragon.maxHp*.5f&&!(dragon.volley++%2))rest=.55f;
             dragonPhase(3,rest/dragonPace());
         }
     }

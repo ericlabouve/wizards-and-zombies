@@ -445,6 +445,9 @@ export function createDragonLair(scene,map){
   const id=typeof map==='number'?map:mapNames.indexOf(typeof map==='string'?map:map?.name)
   const index=clamp(id|0,0,2),palette=fireColors[index]
   const root=new T.Group();root.name='Dragon encounter environment';root.visible=false;scene.add(root)
+  const sweep=new T.Mesh(new T.RingGeometry(8.15,8.5,96).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:0xff732d,side:T.DoubleSide}))
+  sweep.frustumCulled=false;root.add(sweep)
   const treasure=scenery(index);root.add(treasure.root)
   const vec=()=>({value:new T.Vector3()})
   const u={muzzle:vec(),base:vec(),axis:vec(),shelter:vec(),body:vec(),markBase:vec(),markAxis:vec(),
@@ -468,7 +471,8 @@ export function createDragonLair(scene,map){
     s.center.addVectors(a,b).multiplyScalar(.5);s.radius=.5*a.distanceTo(b)+r
   }
   function update(data,dt,mouthWorldVector){
-    const state=data[1850]|0
+    // Pose the sleeping dragon even before the gate starts its wake timer.
+    const state=data[1850]===0&&data[1990]>0?1:data[1850]|0
     root.visible=state>0 && state!==10
     if(!root.visible){
       practical.intensity=0
@@ -483,6 +487,10 @@ export function createDragonLair(scene,map){
       treasure.root.rotation.y=Math.atan2(data[1853]||0,data[1854]||1);lairPlaced=true
     }
     treasure.root.position.copy(shelter)
+    treasure.root.visible=!(index===1&&data[3300])
+    sweep.visible=state===14
+    sweep.position.copy(body);sweep.position.y=.11
+    sweep.material.opacity=.62+.38*Math.cos(phase*29)
     axis.set(data[1860]||0,0,data[1861]||0)
     if(axis.lengthSq()<.01)axis.set(data[1853]||0,0,data[1854]||1)
     axis.normalize()
@@ -540,7 +548,14 @@ export function createDragonLair(scene,map){
     }else{
       practical.position.copy(shelter);practical.position.y=1.16
       practical.intensity=(index===1?4.2:1.7)+breath*.55+(state===2?phase*1.8:0)
-      if(index===2)practical.color.setHex(0xb1c59b)
+      // Rake light across folded wings, especially in the shadow of the forest arch.
+      if(state===1||state===2){
+        const sleep=state===1?1:1-phase
+        practical.position.addScaledVector(axis,2.6*sleep)
+        practical.position.y+=1.76*sleep
+        practical.intensity+=sleep*(index===2?18:7)
+      }
+      if(index===2)practical.color.setHex(0xb1e5ad)
       if(index===0)practical.color.setHex(0xefbd78)
     }
     if(!nearby)practical.intensity=0
@@ -548,7 +563,7 @@ export function createDragonLair(scene,map){
   }
   function dispose(){
     scene.remove(root,practical);treasure.dispose()
-    for(const obj of [stream,lane,particles]){obj.geometry.dispose();obj.material.dispose()}
+    for(const obj of [stream,lane,particles,sweep]){obj.geometry.dispose();obj.material.dispose()}
     u.flow.value.dispose();practical.dispose();root.clear()
   }
   return {root,update,dispose}

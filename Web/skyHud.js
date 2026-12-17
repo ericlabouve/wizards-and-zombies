@@ -66,12 +66,12 @@ function riderPanel(r,i,hero,x,y,controls){
     text(p.notice,x,y-16,16,color,'Barlow','center',276)
   }
 }
-function flightTip(r,c,v,warning){
+function flightTip(r,c,v,warning,seat){
   let title='',hint=''
   if(warning){
     title=warning
   }else if(r.phase==='race'){
-    const rail=r.players.some(p=>p.hp&&Math.abs(p.x)>8.2)
+    const rail=r.players.some((p,i)=>(seat<0||seat===i)&&p.hp&&Math.abs(p.x)>8.2)
     if(rail){
       title='Steer away from the rail'
       hint='Flying near the edge costs speed'
@@ -95,7 +95,8 @@ function flightTip(r,c,v,warning){
     if(hint)text(hint,c,v-40,15,white,'Barlow','center',280)
   }
 }
-export function skyHud(r,ids,controls,cinema,caption,fade,fps,split,warning,saved,cameras,party){
+export function skyHud(r,ids,controls,cinema,caption,fade,fps,split,warning,saved,cameras,party,onlineSeat=-1,watched=-1,first=false,roster){
+  const online=onlineSeat>=0
   const g=ctx,w=innerWidth,h=innerHeight,k=Math.min(1.35,w/1170,h/720)
   g.clearRect(0,0,w,h);g.save()
   const v=h/k,u=w/k,c=u/2
@@ -129,7 +130,7 @@ export function skyHud(r,ids,controls,cinema,caption,fade,fps,split,warning,save
     }
     for(const [i,p] of r.players.entries()){
       const hero=heroes[ids[i]],color=hero.color
-      if(p.hit>0){
+      if(p.hit>0&&(!online||watched===i)){
         const amount=Math.min(.4,p.hit*.62)
         const min=split?c*i:0,width=split?c:u
         const vignette=g.createRadialGradient(min+width*.5,v*.5,v*.29,min+width*.5,v*.5,Math.hypot(width,v)*.5)
@@ -146,15 +147,28 @@ export function skyHud(r,ids,controls,cinema,caption,fade,fps,split,warning,save
           text(tag.x>0?'››':'‹‹',tx,ty+7,26,gold)
         }
       }
-      if(!split&&ids.length>1&&p.hp>0){
+      if(!split&&ids.length>1&&p.hp>0&&(!online||!first||i!==watched)){
         tag.copy(party[i].root.position);tag.y+=3.5;tag.x+=p.bank*1.2;tag.project(cameras[0])
         const tx=c*(1+tag.x),ty=v*.5*(1-tag.y)
-        box(tx-16,ty-16,32,21,ink)
-        text('P'+(i+1),tx,ty,14,color)
+        if(tag.z>-1&&tag.z<1&&ty>22&&ty<v-160&&tx>=0&&tx<=u){
+          const name=roster?.[i].name||'P'+(i+1)
+          ctx.font='600 14px Barlow'
+          const width=Math.max(32,Math.ceil(ctx.measureText(name).width)+16)
+          const x=Math.max(width/2,Math.min(u-width/2,tx))
+          box(x-width/2,ty-16,width,21,ink)
+          text(name,x,ty,14,color)
+        }
       }
-      riderPanel(r,i,hero,i?u-223:223,v-158,inputs[i]||inputs[0])
+      if(!online||i===onlineSeat)riderPanel(r,i,hero,!online&&i?u-223:223,v-158,online?inputs[0]:inputs[i]||inputs[0])
+      else{
+        const x=u-145,y=v-57-(i<onlineSeat?i:i-1)*47
+        ribbon(x,y,230,42)
+        text(roster?.[i].name||'P'+(i+1)+'   '+hero.name,x-102,y+21,16,color,'Barlow','left',126)
+        text(!p.hp?'Down':watched===i?'Watching':Math.ceil(p.hp)+' HP',x+102,y+21,15,white,'Barlow','right')
+        meter(x-102,y+28,204,p.hp/p.maxHp,p.hit?white:color)
+      }
     }
-    flightTip(r,c,v,warning)
+    flightTip(r,c,v,warning,online?watched:-1)
   }
   if(fps)text(fps+' fps',22,32,16,white,'Barlow','left')
   if(fade>0){g.globalAlpha=Math.min(1,fade);box(0,0,u,v,'#d9f6ff')}

@@ -16,10 +16,20 @@ try{
     await click('choose');await click('map'+map);await click('hero0');await click('start')
     await page.waitForFunction(()=>inspectGame().screen==='play')
     assert.equal(await page.evaluate(()=>inspectGame().illustratedHands),false)
-    await page.evaluate(()=>visitLairDoor())
+    await page.evaluate(()=>{visitLairDoor();lairDraws()})
     await page.waitForFunction(()=>visibleDrops().join()==='5,5',null,{timeout:4000})
     await page.waitForTimeout(850)
     await page.screenshot({path:'.web-build/lair-door-'+map+'.jpg',quality:94})
+    assert.equal(await page.evaluate(()=>dragonProbe().state),0)
+    assert(await page.evaluate(()=>lairDraws.dragon>0),'The locked lair should draw a sleeping dragon')
+    if(map===1){
+      const switchView=async()=>{
+        await page.keyboard.press('p');await click('settings');await click('perspective');await click('back');await click('resume')
+      }
+      await switchView()
+      await page.waitForFunction(()=>lairDraws.wizard>0,null,{timeout:4000})
+      await switchView()
+    }
     // A full bar leaves the mana behind. Each cast can use only the
     // number of orbs needed, even if the shard mask is already empty.
     assert.deepEqual(await page.evaluate(()=>checkOrbs(0)),[255,100,1,31<<12])

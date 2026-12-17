@@ -81,7 +81,7 @@ try{
   await page.waitForSelector('#book-scene[data-cast=idle]')
   await click('book-replay');await waitCast()
   await press(1)
-  assert.equal(await page.locator('h2').innerText(),'Guides')
+  assert.equal(await page.locator('#menu h2').innerText(),'Guides')
   assert.deepEqual(await page.evaluate(()=>[localStorage.nightwardView,localStorage.nightwardWizard0]),['first','{"xp":200,"chest":512}'])
   await page.evaluate(()=>localStorage.nightwardHandStyleV2='illustrated')
   await page.reload()

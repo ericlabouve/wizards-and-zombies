@@ -212,12 +212,14 @@ function lavaFloor(scene,uniforms,base,relief){
   const material=new T.MeshStandardMaterial({map:base,normalMap:relief,roughness:.88,normalScale:new T.Vector2(.95,.95)})
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
-    shader.vertexShader='varying vec2 pyreXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.vertexShader='uniform float collapse; varying vec2 pyreXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
-      pyreXZ=position.xz;`)
+      pyreXZ=position.xz;
+      float lip=length(pyreXZ+vec2(0.,2.));
+      transformed.y+=collapse*(.72*exp(-4.*(lip-4.88)*(lip-4.88))-3.1*(1.-smoothstep(3.2,5.04,lip)));`)
     shader.fragmentShader=`
       uniform sampler2D ash,veins;
-      uniform float pyreTime,eruption;
+      uniform float pyreTime,eruption,collapse;
       varying vec2 pyreXZ;
     `+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
@@ -236,7 +238,8 @@ function lavaFloor(scene,uniforms,base,relief){
       float magma=texture2D(ash,pyreXZ*.15+vec2(.0,pyreTime*.056)).r;
       // The central vent breaks through the crust as the warning builds.
       // It contracts and darkens as the dragon lands.
-      float vent=.8+2.7*smoothstep(.0,1.48,eruption);
+      float vent=mix(.8+2.7*smoothstep(.0,1.48,eruption),3.88,collapse);
+      diffuseColor.rgb*=1.-.78*collapse*(1.-smoothstep(4.5,5.6,rim));
       float edge=rim-vent+.43*(grain-.5)+.52*(magma-.5);
       float pool=1.-smoothstep(-.24,.22,edge);
       float upwelling=sin(rim*7.-pyreTime*5.+magma*7.+macro*3.);
@@ -251,7 +254,7 @@ function lavaFloor(scene,uniforms,base,relief){
       totalEmissiveRadiance+=vec3(.55,.052,.004)*fissure*(.4+grain*1.6)+vec3(3.,.57,.014)*blast*(.055+fissure);
     `)
   }
-  const floor=new T.Mesh(new T.PlaneGeometry(80,80,100,100).rotateX(-Math.PI/2),material)
+  const floor=new T.Mesh(new T.PlaneGeometry(80,80,160,160).rotateX(-Math.PI/2),material)
   floor.receiveShadow=true
   scene.add(floor)
 }
@@ -313,7 +316,7 @@ function spillways(scene,uniforms,part,glow,flame){
 
 
 export function mountPyre(scene,map,{part,local,beam,glow,flame},rand,base,relief){
-  const uniforms={pyreTime:{value:0},ash:{value:noiseField(rand)},veins:{value:fractures(rand)},eruption:{value:0}}
+  const uniforms={collapse:{value:0},pyreTime:{value:0},ash:{value:noiseField(rand)},veins:{value:fractures(rand)},eruption:{value:0}}
   const panorama=ashSky(scene,uniforms)
   ridges(scene,uniforms,rand)
   lavaFloor(scene,uniforms,base,relief)

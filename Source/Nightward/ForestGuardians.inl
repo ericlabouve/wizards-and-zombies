@@ -80,7 +80,7 @@
         }
         if(id==FirstKeeper+3){
             grovePhase=Stilled;groveTime=0;
-            grantXP(240);
+            grantXP(4000);
             // Five full piles, inside the final battle site and clear of walls.
             for(int n=0;n<5;n++){
                 const V end=k.p+bearings[n*2]*1.6f;
@@ -109,7 +109,7 @@
                     wound(i,k.p,boss?63.f:24.f);
             }
         }
-        if(!boss)for(auto& e:dead)if(e.hp>0&&!e.entrySlot){
+        if(!boss)for(auto& e:dead)if(e.hp>0&&!e.pact&&!e.entrySlot){
             const V d=e.p-k.p;
             if(d.dot(d)<9.f&&d.dot(k.dir)>-.4f&&clear(k.p,e.p)){
                 damage(e,150+wave*12.f,false,-1);
@@ -149,7 +149,7 @@
             }
         }else{
             if(!boss&&k.rest<=0){
-                for(const auto& e:dead)if(e.hp>0&&!e.entrySlot){
+                for(const auto& e:dead)if(e.hp>0&&!e.pact&&!e.entrySlot){
                     const V d=e.p-k.p;
                     if(d.dot(d)<6.76f&&clear(k.p,e.p)){
                         if(d.dot(d)>.01f)k.dir=d.unit();

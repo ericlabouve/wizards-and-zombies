@@ -1,12 +1,28 @@
 import score from './Audio/story.adpcm'
 import {rate,table} from './Audio/story.json'
-import {embeddedBytes} from './embeddedBytes.js'
+import {embeddedBytes,fetchAsset} from './embeddedBytes.js'
 import {unpackStems} from './scoreCodec.mjs'
 
 // Captions are the cue sheet. No model, speech service or installed voices
 // are required on the player's machine.
 let audio,bus,duck,room,bank,voiceEnvelope
 let current,source,buffer,started=0,offset=0,paused=false,finished=false
+
+const hosted=score.startsWith('/voices/')
+let preparing
+// A failed request leaves captions and their durations intact. Retry on
+// the next load, never halfway through the current line.
+export async function prepareVoices(){
+  if(!hosted||bank)return true
+  preparing??=fetchAsset(score,'audio/x-nightward-voices').then(bytes=>{
+    for(const lines of Object.values(table))for(const [offset,count] of Object.values(lines)){
+      if(offset+count>bytes.length)throw Error('Incomplete dialogue')
+    }
+    bank=bytes
+    return true
+  }).catch(()=>false).finally(()=>{preparing=null})
+  return preparing
+}
 
 export function voiceLength(speaker,line){
   const entry=table[speaker]?.[line]
@@ -82,7 +98,7 @@ export function voiceLine(speaker,line){
   const entry=table[speaker]?.[line]
   if(current===entry||(!entry&&!current))return
   stopVoice()
-  if(!entry)return
+  if(!entry||(hosted&&!bank))return
   current=entry;activeAster=speaker==='Aster'
   // Aster carries a longer room return. Keep the lead voice clear in
   // flight, when both the score and the neighbouring gusts peak.

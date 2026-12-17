@@ -4,7 +4,7 @@ const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&
 const groups={
   motion:['forward','left','back','right','jump','sprint'],
   aim:['lookUp','lookLeft','lookDown','lookRight','focus'],
-  magic:['primary','ward','special','prev','next'],
+  magic:['primary','ward','special','prev','next','summon','godPrev','godNext'],
   utility:['use','book','pause']
 }
 const groupNames={motion:'Movement',aim:'Aim',magic:'Spells',utility:'Utility'}
@@ -111,7 +111,7 @@ const linked=Object.keys(actions).map(a=>{
       '.ctl-panel:has('+source+':hover) '+row+'{border-color:#fff0b9;background:#b799582c}'
   }).join('')
 
-export function controlsView({id,bindings,selected,status}){
+export function controlsView({id,bindings,selected,status,seat=0,player=''}){
   const pad=isPad(id),mouse=id==='mouse',map=Object.fromEntries(Object.entries(bindings).map(([a,k])=>[k,a]))
   const alternateCast=!pad&&bindings.primary==='Mouse0'&&!map.KeyZ
   if(alternateCast)map.KeyZ='primary'
@@ -120,14 +120,17 @@ export function controlsView({id,bindings,selected,status}){
   const pointer=mouse?[['Mouse','Look']]:[['Trackpad','Slide one finger to aim']]
   if(mouse&&bindings.focus==='WheelFocus')pointer.push(['Wheel ↑','Focus'],['Wheel ↓','Unfocus'])
   const fixed=pad?[['Left stick','Move'],['Right stick','Look']]:[['1–0','Cast spell slot'],['Esc','Pause'],['V','Frame rate'],['M','Mute'],['N','Music'],...pointer,...(alternateCast?[['Z',mouse?'Alternate cast':'Quick basic spell']]:[]),...(alternateFocus?[['C','Alternate focus']]:[])]
-  const prompt=selected?'Assign '+actionName(selected,id)+' · '+(pad?'Press a controller button or choose a diagram input.':mouse?'Press a key, scroll, or choose a diagram input. Select L + R for both buttons.':'Press a key, click the trackpad in this area, or choose a diagram input.'):'Choose an action or a highlighted input to change its binding.'
-  return '<style>'+linked+'</style><section class="ctl-panel" aria-labelledby="ctl-title"><header class="ctl-head"><h2 id="ctl-title">Controls</h2>'+button('back','‹ Back','class="ctl-back"')+'</header>'+
-    '<nav class="ctl-presets" aria-label="Control preset">'+Object.entries(presets).map(([k,label] )=>button('preset-'+k,escape(label),'aria-pressed="'+(k===id)+'"')).join('')+'</nav>'+
+  const owner=player||'Player '+(seat+1)
+  const selector=pad&&!player?'<div class="ctl-seats" role="group" aria-label="Xbox player">'+
+    [0,1].map(i=>button('control-seat-'+i,'Player '+(i+1),'aria-pressed="'+(seat===i)+'"')).join('')+'</div>':''
+  const prompt=selected?'Assign '+actionName(selected,id)+' · '+(pad?'Press a button on '+owner+'’s controller or choose one on the diagram.':mouse?'Press a key, scroll, or choose a diagram input. Select L + R for both buttons.':'Press a key, click the trackpad in this area, or choose a diagram input.'):'Choose an action or a highlighted input to change its binding.'
+  return '<style>'+linked+'</style><section class="ctl-panel" aria-labelledby="ctl-title"><header class="ctl-head"><h2 id="ctl-title">Controls'+(player||pad?' · '+escape(owner):'')+'</h2>'+button('back','‹ Back','class="ctl-back"')+'</header>'+
+    '<nav class="ctl-presets" aria-label="Control preset">'+Object.entries(presets).map(([k,label] )=>button('preset-'+k,escape(label),'aria-pressed="'+(k===id)+'"')).join('')+selector+'</nav>'+
     '<div class="ctl-layout"><div class="ctl-device"><div class="ctl-diagram'+(mouse?' with-mouse':'')+'">'+(pad?controller(id,map,selected):keyboard(map,selected,mouse))+'</div>'+
     '<div class="ctl-colors">'+Object.entries(groupNames).map(([g,n])=>'<span class="'+g+'">'+n+'</span>').join('')+'</div>'+
     '<div class="ctl-fixed">'+fixed.map(([k,v])=>'<span><kbd>'+k+'</kbd>'+v+'</span>').join('')+'</div></div>'+
     '<div class="ctl-remap">'+bindingList(bindings,selected,id)+'</div></div>'+
     '<div class="ctl-message'+(selected?' waiting':'')+'" role="status" aria-live="polite" aria-atomic="true"><div><strong>'+escape(prompt)+'</strong>'+(status?' <span>'+escape(status)+'</span>':'')+'</div>'+
     (selected?button('cancel-bind','Cancel'):'')+'</div>'+
-    '<div class="ctl-tools">'+button('reset-controls','Restore defaults')+'</div></section>'
+    '<div class="ctl-tools"><span>'+(player?'Saved for '+escape(player)+' in this browser.':pad?'Saved for '+owner+' on this device.':'Saved on this device.')+'</span>'+button('reset-controls','Restore defaults')+'</div></section>'
 }

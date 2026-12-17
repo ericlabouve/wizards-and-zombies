@@ -557,14 +557,14 @@ function courtyard(scene, theme, blocks, index) {
 function sigilCurtain(scene, gate, row, capacity, dragon=-1) {
   const ctx = makeCanvas(1024);
   ctx.canvas.height = 656;
-  const color = dragon<0 ? ['#a6cec9', '#b0a9cf', '#a1bcc8', '#b8c7bf', '#c5b395', '#ffbb77'][row]
+  const color = maps[1].gates.includes(gate)&&dragon<0 ? '#ffdc88' : dragon<0 ? ['#a6cec9', '#b0a9cf', '#a1bcc8', '#b8c7bf', '#c5b395', '#ffbb77'][row]
     : ['#ffd072','#ff7335','#84ffad'][dragon];
   const pyre=maps[1].gates.includes(gate);
   if(pyre){
     const veil=ctx.createLinearGradient(0,0,0,656);
     veil.addColorStop(0,'#3e17247e');
-    veil.addColorStop(.34,'#38172c8c');
-    veil.addColorStop(.68,'#471e2390');
+    veil.addColorStop(.34,dragon>=0?'#38172c18':'#54203bc2');
+    veil.addColorStop(.68,dragon>=0?'#471e2330':'#812b20c9');
     veil.addColorStop(1,'#db490ab0');
     ctx.fillStyle=veil;ctx.fillRect(0,0,1024,656);
     ctx.fillStyle='#ffb759';
@@ -579,7 +579,8 @@ function sigilCurtain(scene, gate, row, capacity, dragon=-1) {
   }
   ctx.fillStyle = fringe;
   ctx.fillRect(0, 0, 1024, 656);
-  ctx.translate(512, 330);
+  ctx.translate(512,dragon>=0?505:330);
+  if(dragon>=0)ctx.scale(.73,.73);
   ctx.strokeStyle = color;
   ctx.shadowColor = color;
   ctx.shadowBlur = 6;
@@ -648,7 +649,21 @@ function sigilCurtain(scene, gate, row, capacity, dragon=-1) {
     map: texture, side: THREE.DoubleSide, transparent: true, depthWrite: false,
     toneMapped: false, forceSinglePass: true
   });
-  const plane = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 3.2), fabric, capacity);
+  // A travelling glint outlines the entire sealed passage, including the
+  // transparent section that lets players spot the sleeping guardian.
+  fabric.userData.sealTime={value:0};
+  if(pyre)fabric.onBeforeCompile=shader=>{
+    shader.uniforms.sealTime=fabric.userData.sealTime;
+    shader.fragmentShader='uniform float sealTime;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec2 p=vMapUv-.5;
+      float crest=fract(vMapUv.y+.03*sin(18.*p.x+sealTime*2.)-.26*sealTime);
+      float glow=pow(1.-crest,16.)+.34*pow(.5+.5*cos(75.4*p.x),24.);
+      diffuseColor.rgb+=vec3(1.,.43,.09)*glow;
+      diffuseColor.a=max(diffuseColor.a,.53*glow);
+    `);
+  };
+  const plane = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 3.2,pyre?16:1), fabric, capacity);
   plane.frustumCulled = false;
   plane.renderOrder = 1;
   scene.add(plane);
@@ -1296,7 +1311,7 @@ export function buildArena(scene, index, interior, snapshot) {
       sealBreak.update(time);
       fireTime(time);
       practicals.forEach(({source,power},i)=>{source.intensity=(i===0&&pyre?power+pyre.flare():power)*(.97+.02*Math.sin(time*3.4+i)+.01*Math.sin(time*8.5));});
-      curtains.forEach((plane, i) => {plane.material.opacity = 0.97 + Math.sin(time * 2.4 + i) * 0.03;});
+      curtains.forEach((plane, i) => {plane.material.userData.sealTime.value=time;plane.material.opacity = 0.97 + Math.sin(time * 2.4 + i) * 0.03;});
       treasures.forEach((object, i) => {
         object.position.y = 1.53 + 0.046 * Math.sin(time * 1.8 + i);
         object.rotation.y = time * 0.82 + i;

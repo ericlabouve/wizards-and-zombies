@@ -18,8 +18,8 @@ int main(){
     using I=Item;using P=Page;
     page(P::Home,false,false,{I::Survival,I::Adventure,I::Guides,I::Settings});
     page(P::Guides,false,false,{I::Book,I::Shards,I::Back});
-    page(P::Settings,false,false,{I::View,I::Hands,I::Controls,I::Music,I::Back});
-    page(P::MainSettings,false,false,{I::View,I::Hands,I::Controls,I::Music,I::ResetStory,I::Back});
+    page(P::Settings,false,false,{I::View,I::Hands,I::Aim,I::Controls,I::Music,I::Back});
+    page(P::MainSettings,false,false,{I::View,I::Hands,I::Aim,I::Controls,I::Music,I::ResetStory,I::Back});
     page(P::ConfirmReset,false,false,{I::Cancel,I::ResetStory});
     page(P::Chapters,true,false,{I::Wizard,I::Map,I::Players,I::Begin,I::Back});
     page(P::Chapters,true,true,{I::Wizard,I::Map,I::Players,I::Inputs,I::Begin,I::Back});

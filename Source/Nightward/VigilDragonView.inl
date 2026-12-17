@@ -308,7 +308,7 @@ void DrawDragon(const Night::Simulation& Game,float Dt)
     DragonState=D.state;
     if(!DragonRoot) BuildDragon(Game);
     DisplayAirShards(Game);
-    if(!D.state || D.state==10)
+    if((!D.state&&!D.round) || D.state==10)
     {
         if(Entered) { DragonRoot->SetVisibility(false,true);LairMesh->SetVisibility(false);DragonLamp->SetVisibility(false); }
         return;
@@ -322,7 +322,7 @@ void DrawDragon(const Night::Simulation& Game,float Dt)
         if(D.round==5)CrownPatriarch();
     }
     const float P=FMath::Clamp(D.phase,0.f,1.f);
-    const float Rise=D.state==1?0.f:D.state==2?Ease(P):1.f;
+    const float Rise=D.state<=1?0.f:D.state==2?Ease(P):1.f;
     const float Roar=D.state==2?Ease(P/.25f)*(1.f-Ease((P-.71f)/.29f)):0.f;
     const float Draw=D.state==4?Ease(P):D.state==5?1.f:0.f;
     const float Death=D.state==7?Ease(P):(D.state==8||D.state==11)?1.f:0.f;
@@ -334,16 +334,17 @@ void DrawDragon(const Night::Simulation& Game,float Dt)
     DragonMotion=(D.state==3||D.state==4||D.state==13)?
         FMath::Clamp(DragonMotion+Dt*(Walking?7.f:-8.f),0.f,1.f):0.f;
     const float Gait=FMath::Sin(2*PI*Stride)*DragonMotion;
-    const float Breath=FMath::Sin(Game.age*(D.state==1?.72f:1.34f))*(1-Death);
+    const float Breath=FMath::Sin(Game.age*(D.state<=1?.72f:1.34f))*(1-Death);
     const auto Facing=(D.state==4||D.state==5||D.state==13)?D.aim:D.dir;
     const float TargetYaw=FMath::RadiansToDegrees(FMath::Atan2(-Facing.x,Facing.z));
     const auto Prey=Game.party[Game.closestHuman(D.p)].p-D.p;
     const float PreyYaw=FMath::RadiansToDegrees(FMath::Atan2(-Prey.x,Prey.z));
     const float Track=D.state==3?FMath::Clamp(FMath::FindDeltaAngleDegrees(TargetYaw,PreyYaw),-28.f,28.f):0.f;
     DragonTrack+=(Track-DragonTrack)*(1-FMath::Exp(-4.3f*Dt));
-    if(D.state==1 || D.state==12)LandingYaw=TargetYaw;
+    if(D.state<=1 || D.state==12)LandingYaw=TargetYaw;
     float Yaw=D.state==2?LandingYaw+FMath::FindDeltaAngleDegrees(LandingYaw,TargetYaw)*Ease(P/.72f):TargetYaw;
-    const bool Swoop=D.state==12 && D.round==5;
+    if(D.state==14)Yaw-=360.f*Ease((P-.35f)/.47f);
+    const bool Swoop=D.state==12 && D.round==5 && Game.map!=1;
     FVector Approach=FVector::ZeroVector;
     if(Swoop){
         const float U=1-P,Back=36*U*U,SideOffset=40*P*U*U*U;
@@ -386,9 +387,9 @@ void DrawDragon(const Night::Simulation& Game,float Dt)
             Rot=FRotator((Lower?-17.f:8.f)*(1-Rise)+(Lower?-19.f:11.f)*Death,
                          Side*Death*17,Side*(3*(1-Rise)+Stun*4+Death*15));
         }
-        if(D.state==9||D.state==12){
+        if(D.state==9||D.state==12||D.state==15){
             const bool Rising=D.state==9;
-            const float Air=Rising?Ease(P/.18f):1.f-Ease((P-.79f)/.21f);
+            const float Air=D.state==15?FMath::Sin(PI*P):Rising?Ease(P/.18f):1.f-Ease((P-.79f)/.21f);
             const float Beat=P*(Rising?3.15f:Swoop?2.5f:3.55f)*2*PI;
             if(N.StartsWith(TEXT("wing"))){
                 Rot.Roll=-Side*(14.9f+40.1f*FMath::Cos(Beat))*Air;

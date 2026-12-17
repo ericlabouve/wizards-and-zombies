@@ -149,7 +149,7 @@ static void eruption(int round,int hz){
         }
         if(round==3)assert((enemy.p-from).length()==0);
         if(d.state==12){
-            assert(d.room==summit&&d.round==round+1&&(d.p-vent).length()==0);
+            assert(d.room==summit&&d.round==round+1&&(d.p-vent).length()<=(round==3?0.f:7.61f));
             if(d.elapsed==0)assert(d.height==-6*d.scale);
             peak=high(peak,d.height);
             for(const auto& a:g.party)assert((a.p-vent).length()>=9.49f&&g.clear(a.p,a.p,.41f));
@@ -179,6 +179,8 @@ static void evacuation(){
             if(g.dragonRegion(start)!=summit||!g.clear(start,start,.41f))continue;
             g.party[0].p=start;
             g.party[1].p=g.clear(start,start,g.MountedRadius)?start:vent;
+            g.craterOpen=false;g.nextBoulder=0;for(auto& rock:g.boulders)rock={};
+            g.party[2].p=remote;g.party[3].p=downed;
             g.placeDragon(4,summit);
             g.dragonPhase(11,2.15f);
             for(int frame=0;frame<180&&g.volcanoMovie();frame++)
@@ -190,11 +192,52 @@ static void evacuation(){
                 assert(g.dragonRegion(p)!=summit&&g.accessible(p)&&g.clear(p,p,i?.63f:.40f));
                 if(mask==southOnly)assert(g.dragonRegion(p)==rise);
             }
-            assert((g.party[2].p-remote).length()==0&&(g.party[3].p-downed).length()==0);
+            assert((g.party[2].p-remote).length()==0&&(g.party[3].p-g.rimSafe(downed,.85f)).length()<.001f);
         }
     }
 }
+static void craterFight(int hz){
+    g.start(0,1,2468);g.configureParty(2,false,1,false);
+    g.opened=all;g.rebuildMap();
+    const V death={-23,-8};
+    g.placeDragon(4,1);g.dragon.p=death;g.dragonPhase(3,.2f);
+    g.damageDragon(1e6,true);g.advanceDragon(2.11f);
+    assert((g.dragon.p-death).length()==0&&g.hordeFleeing());
+    g.advanceDragon(2.16f);assert(g.craterOpen&&!g.accessible(vent));
+    g.advanceDragon(3.61f);
+    assert(!g.hordeFleeing()&&g.accessible(g.dragon.p));
+    for(auto dir:g.bearings){
+        const V start=vent+dir*7;
+        assert((g.travel(start,dir*-9.f)-vent).length()>g.craterRadius);
+    }
+    const V target={0,6};
+    auto& hero=g.party[0];
+    hero.p=target;g.party[1].p={-5,6};
+    g.invulnerable=0;g.nextBoulder=10;
+    g.boulders[0]={target,0,1,1.5f};
+    for(int i=0;i<hz-1;i++)g.advanceEruption(1.f/hz);
+    assert(hero.hp==100);
+    for(int i=0;i<hz;i++)g.advanceEruption(1.f/hz);
+    assert(hero.hp==78&&(hero.p-target).length()>2&&g.party[1].hp==100);
+    assert(!g.boulders[0].flight);
+    // Two successive close attacks use distinct tells, then a flanking pass.
+    hero.p={2,5.6f};hero.shield=500;g.invulnerable=0;
+    g.advanceDragon(1.7f);g.advanceDragon(.4f);
+    assert(g.dragon.state==13);
+    g.advanceDragon(.9f);g.invulnerable=0;g.advanceDragon(.45f);
+    assert(g.dragon.state==14&&g.dragonTarget());
+    const auto shield=hero.shield;
+    g.advanceDragon(.6f);assert(hero.shield==shield);
+    g.advanceDragon(.3f);assert(hero.shield<shield&&(hero.p-g.dragon.p).length()>4);
+    g.advanceDragon(.5f);g.advanceDragon(.4f);
+    assert(g.dragon.state==15);
+    g.advanceDragon(g.dragon.duration*.5f);assert(g.dragon.height>5);
+    g.advanceDragon(g.dragon.duration);
+    assert(g.dragon.state==3&&g.dragon.height==0&&g.accessible(g.dragon.p));
+    g.start(0,1,2468);assert(!g.craterOpen&&!g.boulders[0].flight);
+}
 int main(){
+    for(int hz:{30,60,120})craterFight(hz);
     g.start(0,1,42);g.raisedTerrain=true;
     assert(g.terrainRise(vent)==6.f&&g.terrainRise({0,34})==0.f);
     g.opened=all;g.rebuildMap();
@@ -211,5 +254,5 @@ int main(){
     gates();
     evacuation();
     for(int round:{3,4})for(int hz:{30,60,120})eruption(round,hz);
-    std::puts("Mount Pyre passed all gate routes, mounted clearance, co-op evacuation and both eruptions at 30/60/120 Hz.");
+    std::puts("Mount Pyre passed all gate routes, mounted clearance, co-op evacuation, both eruptions, falling rocks, crater collision, tail whip and flight at 30/60/120 Hz.");
 }

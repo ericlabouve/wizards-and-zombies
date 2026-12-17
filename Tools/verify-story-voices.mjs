@@ -15,8 +15,8 @@ for(const [index,line] of captions.entries()){
     assert(entry[1]*2/rate<=[7.5,7.5,7.5,7.5,1.75,2.4,2.6,2.65,2.6,2.15][index])
   }
 }
-const {cues,instructions,splitLine,fightLine}=await import('data:text/javascript;base64,'+readFileSync('Web/embersTrial.js').toString('base64'))
-for(const line of [...instructions,splitLine,fightLine]){
+const {cues,instructions,splitLine}=await import('data:text/javascript;base64,'+readFileSync('Web/embersTrial.js').toString('base64'))
+for(const line of [...instructions,splitLine]){
   const entry=table.Aster[line]
   assert(entry&&entry[1]*2/rate<=(line===splitLine?3.15:5))
 }
@@ -75,7 +75,9 @@ try{
     const power=samples=>Math.sqrt(samples.reduce((a,x)=>a+x*x,0)/samples.length)
     return {count,peak,min,offset,jaw,early:power(speech.slice(0,rate/2)),late:power(speech.slice(rate/2))}
   },{rate,table})
-  assert(stats.count>=57&&stats.min>.025&&stats.peak<=1)
+  // The duel now starts on ready, with no spoken instructions.
+  assert.equal(stats.count,24+8*heroes.length)
+  assert(stats.min>.025&&stats.peak<=1)
   assert(stats.early>.02&&stats.late>.02&&Math.abs(stats.offset-.5)<.01)
   assert(stats.jaw>0 && stats.jaw<=1)
   console.log('Offline cutscene dialogue passed',stats)

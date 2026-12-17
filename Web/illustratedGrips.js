@@ -5,7 +5,7 @@ import orren from '../Content/Data/grip1.png'
 import ivara from '../Content/Data/grip2.png'
 import sable from '../Content/Data/grip3.png'
 
-const portraits=[elara,orren,ivara,sable]
+export const portraits=[elara,orren,ivara,sable]
 const tips=[[.551,.155],[.574,.16],[.574,.156],[.545,.177]]
 const spellLight={
   freeze:0x9edfff, ward:0xa8e2ff, chain:0xcdbdff, sentry:0xa4ff64,

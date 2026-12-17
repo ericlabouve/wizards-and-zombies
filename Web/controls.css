@@ -4,7 +4,10 @@
 .ctl-head,.ctl-tools,.ctl-message{display:flex;align-items:center;justify-content:space-between;gap:.65rem}
 .ctl-head h2{font-size:2.02rem;margin:0}
 .ctl-panel .ctl-back{color:var(--gold);padding:.45rem .75rem}
-.ctl-presets{display:flex;gap:.35rem;border-bottom:1px solid #7a8e923f;padding:.65rem 0 .72rem}
+.ctl-seats{display:flex;gap:.35rem;margin-left:auto}
+.ctl-tools>span{font:500 .95rem Barlow,sans-serif;color:#bed1da}
+.ctl-head h2{overflow-wrap:anywhere}
+.ctl-presets{display:flex;flex-wrap:wrap;gap:.35rem;border-bottom:1px solid #7a8e923f;padding:.65rem 0 .72rem}
 .ctl-presets button{border:1px solid #65788357;background:#09131d;padding:.45rem .86rem}
 .ctl-presets button[aria-pressed=true]{color:#ffe4b3;border-color:#b29866;background:#c69d5824}
 .ctl-layout{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(17rem,1fr);gap:1.25rem;align-items:stretch;padding:.8rem 0}

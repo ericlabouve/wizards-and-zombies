@@ -340,6 +340,8 @@ void AVigilController::BeginPlay()
     for(int I=0;I<4;++I)GripArt[I]=FImageUtils::ImportFileAsTexture2D(
         FPaths::ProjectContentDir()/FString::Printf(TEXT("Data/grip%d.png"),I));
     GConfig->GetBool(TEXT("Nightward"),TEXT("FirstPerson"),bFirstPerson,GGameUserSettingsIni);
+    GConfig->GetInt(TEXT("Nightward"),TEXT("EndlessAim"),EndlessAim,GGameUserSettingsIni);
+    EndlessAim=FMath::Clamp(EndlessAim,0,2);
     GConfig->GetBool(TEXT("Nightward"),TEXT("IllustratedHandsV2"),bIllustratedHands,GGameUserSettingsIni);
     GConfig->GetInt(TEXT("Nightward"),TEXT("MusicLevel"),MusicLevel,GGameUserSettingsIni);
     GConfig->GetBool(TEXT("Nightward"),TEXT("AudioMuted"),bAudioMuted,GGameUserSettingsIni);
@@ -434,6 +436,7 @@ void AVigilController::BeginVigil()
     View.SetFirstPerson(bFirstPerson);
     Heading=0; Elevation=-0.12f; Boom=3.7f;
     SelectedSpell=2;LaptopSpell=0;SpellNoticeTime=0;
+    for(auto& Burst:LevelBursts)Burst={};
     UpdateCamera(0,false);
     UpdateCastScreenPoint();
     View.Update(Game,0);
@@ -547,13 +550,13 @@ void AVigilController::UpdateCamera(float Dt,bool bFocus)
         if(!bFirstPerson)return;
     }
     bOverheadReady=false;
-    if(!bFirstPerson && LocalPlayers==1 && Game.autoLocked && Game.target>=0){
+    if((bFirstPerson || LocalPlayers==1) && Game.autoLocked && Game.target>=0){
         const auto Delta=Game.targetPoint(Game.target)-Game.party[0].p;
         const float Weight=1-FMath::Exp(-12.f*Dt);
         Heading+=FMath::FindDeltaAngleRadians(Heading,FMath::Atan2(Delta.x,-Delta.z))*Weight;
         const float Y=Game.target==Night::MaxDead?(Game.adventure?(Game.duelPhase==2?2.9f:1.45f):2.45f*Game.dragon.scale):
             Game.target>Night::MaxDead?2.3f:Game.dead[Game.target].entryLift+(Game.dead[Game.target].type==2?1.85f:1.22f);
-        const float Pitch=FMath::Atan2(Y-2.f-Game.jumpHeight-(Game.mounted(0)?.48f:0.f),Delta.length()+2.08f);
+        const float Pitch=FMath::Atan2(Y-(bFirstPerson?1.64f:2.f)-Game.jumpHeight-(Game.mounted(0)?.48f:0.f),Delta.length()+(bFirstPerson?0.f:2.08f));
         Elevation+=(FMath::Clamp(Pitch,-.55f,.45f)-Elevation)*Weight;
     }
     const Night::AimRay Ray=GameplayRay(Dt,bFocus,true);
@@ -828,7 +831,7 @@ void AVigilController::PlayerTick(float DeltaTime)
         else if(Horizontal){
             if(IsSelection&&Current==Menu::Wizard)Picks.move(0,Horizontal);
             else if(Current==Menu::Players||Current==Menu::Fill||Current==Menu::Inputs||Current==Menu::Map||
-                    Current==Menu::View||Current==Menu::Hands||Current==Menu::Music){Activated=Current;Change=Horizontal;}
+                    Current==Menu::View||Current==Menu::Hands||Current==Menu::Aim||Current==Menu::Music){Activated=Current;Change=Horizontal;}
             else Current=VigilMenu::Step(Which,bAdventureMode,Current,Horizontal,LocalPlayers==2);
         }
         if(Accept)Activated=Current;
@@ -925,6 +928,12 @@ void AVigilController::PlayerTick(float DeltaTime)
         DiagramAction=VigilInput::Primary;
         BindingNotice.Empty();
         Screen=EVigilScreen::Controls;
+        return;
+    }
+    if(Settings && Activated==Menu::Aim){
+        EndlessAim=(EndlessAim+Change+3)%3;
+        GConfig->SetInt(TEXT("Nightward"),TEXT("EndlessAim"),EndlessAim,GGameUserSettingsIni);
+        GConfig->Flush(false,GGameUserSettingsIni);
         return;
     }
     if (Settings && (Activated==Menu::Hands||Press(EKeys::J)||Press(EKeys::Gamepad_LeftThumbstick)))
@@ -1150,7 +1159,8 @@ void AVigilController::PlayerTick(float DeltaTime)
     Game.step(Dt,{Overhead?X:C*X+S*Z,Overhead?-Z:S*X-C*Z},{S,-C},Elevation,Slot,
         Act(VigilInput::Jump,true),!CanWard && Act(VigilInput::Use,true),
         Focus,Act(VigilInput::Sprint,false),Game.mounted(0)?GameplayRay(Dt,Focus,false):Night::AimRay{},
-        WardClick||Mouse.weaving||Act(VigilInput::Use,false),!Hit(Binding(PadPreset,VigilInput::Focus),false));
+        WardClick||Mouse.weaving||Act(VigilInput::Use,false),Game.adventure?!Hit(Binding(PadPreset,VigilInput::Focus),false):
+        (EndlessAim!=0&&((EndlessAim==1)!=Overhead)));
     if(WasMeadow && !Game.meadowActive){
         // Keep the same simulation, spell selection and career when descending.
         // Only the scenery and camera need replacing at the dungeon threshold.
@@ -1184,7 +1194,9 @@ void AVigilController::PlayerTick(float DeltaTime)
         Audio.Note(Soft?400.f:670.f,Soft?140.f:340.f,.055f,.065f,1.2f);
     }
     NoticeTime-=Dt;
+    for(auto& Burst:LevelBursts)Burst.Age+=Dt;
     SpellNoticeTime=FMath::Max(0.f,SpellNoticeTime-DeltaTime);
+    bool PlayedLevelCue=false,PlayedLearnCue=false;
     for (int32 I=0; I<Game.eventCount; I++)
     {
         const auto& Event=Game.events[I];
@@ -1213,7 +1225,8 @@ void AVigilController::PlayerTick(float DeltaTime)
         if(Event.type==Night::Pulse)Audio.Note(320,95,.44f,.10f,.18f);
         if(Event.type==Night::Opened || Event.type==Night::AdventureRoom || Event.type==Night::MeadowOpened) Audio.OpenObject(true,Game.adventure?0:Game.map);
         if(Event.type==Night::Purchase || (Event.type==Night::Learned && Event.slot>=7)) Audio.OpenObject(false,Game.map);
-        if((Event.type==Night::Learned && Event.slot<7)||Event.type==Night::Round){
+        if((Event.type==Night::Learned && Event.slot<7 && !PlayedLearnCue)||Event.type==Night::Round){
+            PlayedLearnCue=true;
             Audio.Note(220,220,.85f,.13f);
             Audio.Note(330,330,.9f,.12f,0,.12f);
             Audio.Note(440,440,1.1f,.13f,0,.24f);
@@ -1224,9 +1237,14 @@ void AVigilController::PlayerTick(float DeltaTime)
             Notice=Event.slot>=7?FString(TEXT("Rare spell    /    "))+UTF8_TO_TCHAR(Game.spell(Event.slot).name)
                 :FString::Printf(TEXT("Level %d    ·    %s learned    ·    Health and mana restored"),Game.characterLevel,UTF8_TO_TCHAR(Game.spell(Event.slot).name));
         }else if(Event.type==Night::LevelUp){
-            Notice=Event.slot%2?FString::Printf(TEXT("Level %d    ·    Primary damage ×%.1f    ·    Max HP and mana +10%%"),Event.slot,Event.size):
+            if(Event.who>=0&&Event.who<2){
+                auto& Burst=LevelBursts[Event.who];
+                if(Burst.Age>.12f||Burst.To!=Event.slot-1)Burst.From=Event.slot-1;
+                Burst.To=Event.slot;Burst.Age=0;
+            }
+            Notice=Event.slot%2?FString::Printf(TEXT("Level %d    ·    Primary damage ×%.1f    ·    Max HP and mana +20%%"),Event.slot,Event.size):
                 FString::Printf(TEXT("Level %d    ·    Health and mana restored"),Event.slot);
-            Audio.Note(660,880,.65f,.15f);
+            if(!PlayedLevelCue){Audio.Note(660,880,.65f,.15f);PlayedLevelCue=true;}
         }else if(Event.type==Night::CentaurRide){
             Notice=Event.slot?TEXT("The Rowan Guide    ·    Ride through zombies to knock them back"):TEXT("Dismounted    ·    Your guide waits here");
         }else if(Event.type==Night::Opened){
@@ -1336,7 +1354,7 @@ void AVigilHUD::DrawHUD()
             float Y=-100;
             auto Choice=[&](Menu Item,const FString& Name){
                 Label(Current==Item?FString(TEXT("›  "))+Name:Name,Y,1.35f,Current==Item?Gold:White);
-                HitRect(Item,CX-330*K,CY+(Y-8)*K,660*K,44*K);Y+=52;
+                HitRect(Item,CX-330*K,CY+(Y-8)*K,660*K,42*K);Y+=IsHome||Guides?52:42;
             };
             if(IsHome){
                 Choice(Menu::Survival,TEXT("Endless Survival"));Choice(Menu::Adventure,TEXT("Adventure"));
@@ -1349,6 +1367,7 @@ void AVigilHUD::DrawHUD()
                 Choice(Menu::Book,TEXT("Spellbook"));Choice(Menu::Shards,TEXT("Shard guide"));Choice(Menu::Back,TEXT("Back"));
             }else{
                 Choice(Menu::View,CameraLine);Choice(Menu::Hands,HandLine);
+                Choice(Menu::Aim,PC->EndlessAim==1?TEXT("Endless auto aim · Always on"):PC->EndlessAim==2?TEXT("Endless auto aim · Always off"):TEXT("Endless auto aim · Default"));
                 Choice(Menu::Controls,TEXT("Controls"));Choice(Menu::Music,MusicLine);
                 if(PC->HubParent==EVigilScreen::Home)Choice(Menu::ResetStory,TEXT("Reset Adventure"));
                 Choice(Menu::Back,TEXT("Back"));
@@ -1534,7 +1553,7 @@ void AVigilHUD::DrawHUD()
             Label(TEXT("Endless vigil    /    Shards"),-311,2.1f,Gold);
             Label(InRun?FString::Printf(TEXT("%s    ·    %d shards"),*Txt(Arena.name),G.mana):Txt(Arena.name),-255,1.45f,Blue);
             Label(TEXT("Walk over teal shards within 3 minutes to collect them. Only you can pick them up."),-197,1.35f,White);
-            Label(TEXT("Zombie  0–1    ·    Brute  4–5    ·    Guardian  10–12    ·    Big Mamma  50–60    ·    Big Daddy  75–90    ·    Wave  +125"),-155,1.0f,Blue);
+            Label(TEXT("Zombie  0–1    ·    Brute  4–5    ·    Guardian  10–12    ·    Big Mamma  50–60    ·    Big Daddy  75–90"),-155,1.0f,Blue);
             Label(TEXT("Blue orbs restore 1 mana. Cave enemies drop 0 or 1 orb with equal odds."),-121,1.12f,Blue);
             Label(TEXT("Mystery chest   400 shards per use, including spell empowerment"),-80,1.25f,White);
             Label(TEXT("Area seals"),-39,1.4f,Gold);
@@ -1663,6 +1682,28 @@ void AVigilHUD::DrawHUD()
     }else{
     Write(FString::Printf(TEXT("Wave %02d    /    %s"),G.wave,*Txt(G.arena().name)),34*K,29*K,1.45f,Gold);
     Write(G.pause>0?FString::Printf(TEXT("Next wave in %d"),FMath::CeilToInt(G.pause)):FString::Printf(TEXT("%d undead left"),G.living+G.pending),34*K,62*K,1.15f,White);
+    }
+    for(int I=0;I<G.localPlayers&&I<2;++I){
+        const auto& Burst=PC->LevelBursts[I];
+        const float T=Burst.Age;
+        if(T>=2.75f||(PC->bFirstPerson&&I!=Seat))continue;
+        const auto Pos=G.party[I].p;
+        const auto Mark=Canvas->Project(FVector(-100*Pos.z,100*Pos.x,248+100*G.player(I).jumpHeight));
+        if(!PC->bFirstPerson&&Mark.Z<=0)continue;
+        const float X=PC->bFirstPerson?CX:float(Mark.X);
+        const float Y=PC->bFirstPerson?H*.29f:float(Mark.Y)-24*K;
+        const float Rise=FMath::Min(T,1.f),Pop=FMath::Max(0.f,T-1.f);
+        if(Pop<1.f)for(int J=0;J<64;++J){
+            const float U=J/64.f,A=Rise*9-U*12.57f+Pop*J;
+            const float R=(1-Rise*Rise*Rise)*60+Pop*(65+J%4*30);
+            const float Lift=PC->bFirstPerson?0.f:(1-Rise)*(126+U*56);
+            FLinearColor Ink=FLinearColor::MakeFromHSV8(uint8(J*4),170,255);
+            Ink.A=1-Pop;
+            DrawRect(Ink,X+K*R*FMath::Cos(A),Y+K*(Lift+R*FMath::Sin(A)*(.25f+Pop)+45*Pop*Pop),4*K,6*K);
+        }
+        DrawRect(Dark,X-105*K,Y-16*K,210*K,32*K);
+        DrawRect(Gold,X-105*K,Y-16*K,210*K,1*K);
+        Write(FString::Printf(TEXT("Level %d  →  Level %d"),Burst.From,Burst.To),X,Y-10*K,1.18f,Gold,true);
     }
     const int AreaTotal=G.meadowActive?3:5;
     int OpenAreas=0;

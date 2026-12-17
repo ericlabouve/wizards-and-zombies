@@ -2,6 +2,8 @@
 
 The first lair on each map costs 250 shards to open. Opening the occupied room starts a three-second countdown. The guardian then wakes and roars, even if you are still outside the room. All five bosses can follow you on foot through open gates. Watch for the inhale before a dragon breathes fire.
 
+Fire drains your shield first, then your health. Move sideways out of the flame or get behind cover to stop the damage immediately. Big Mamma deals 90 damage per second on Mount Pyre and 63 per second in Vesper Abbey and the Cursed Elvin Forest. Half a second in her flame on Mount Pyre costs 45 points before regeneration. Her bite and claw swipes are separate attacks.
+
 On the first two defeats the guardian takes wing and drops shards as it climbs. When the next Survival wave begins, look for the room named in the wingbeats notice. The dragon chooses a different locked area if one is available. If every area is open, it chooses another room and the countdown begins immediately. [See Hollowbough take flight](Guardian-Takeoff.jpg).
 
 | Encounter | Health and attack damage relative to the first guardian | On defeat |
@@ -16,7 +18,7 @@ The starting guardian has 4,380 HP in Vesper Abbey, 4,950 in Mount Pyre and 4,14
 
 After the third guardian falls, the zombies stop and scream. The ground shakes and Big Mamma descends at the Abbey and in the forest. On Mount Pyre she bursts through a glowing lava vein. When she falls, the party runs for the nearest open exit and Big Daddy rises through the eruption. She stands twice as tall as the guardian, pursues on foot, breathes fire and swipes with a foreclaw at close range. The horde starts moving again when she lands. Each guardian defeat drops 10–12 shards. Big Mamma drops 50–60 when she dies. Walk over the floating shards to collect them before they fade after three minutes. [See Big Mamma descend over Vesper Abbey](Big-Mamma.jpg).
 
-Big Daddy has 50% more size, health and attack damage than Big Mamma. He also moves faster and reaches further. Zombies run from the landing site and avoid his room while he's alive. He drops 75–90 shards and an equal number of mana orbs. The horde can enter again as soon as he falls.
+Big Daddy has 50% more size, health and attack damage than Big Mamma. He flies around you between attacks, swipes at close range and follows up with a tail whip. Step outside the orange ring before he spins. The zombies scatter during his arrival, then resume chasing you even in his room. He drops 75–90 shards and an equal number of mana orbs.
 
 <details>
 <summary>Reveal the lairs and their guardians</summary>
@@ -24,7 +26,7 @@ Big Daddy has 50% more size, health and attack damage than Big Mamma. He also mo
 | Arena and sealed area | Guardian and setting | Attack |
 | --- | --- | --- |
 | Vesper Abbey, Sanctum | Giltmaw keeps vigil over funeral gold, an open coffer and a tarnished crown. Find it asleep on the western burial hoard. | The longest warning leads into a sustained gold-orange jet. |
-| Mount Pyre, Caldera | Kilnspine sleeps above the central vent. Five entrances lead to its nest. | A short inhale gives way to the hottest individual hits. |
+| Mount Pyre, Caldera | Kilnspine sleeps above the central vent. Five entrances lead to its nest. | A short inhale gives way to the highest damage per second. |
 | Cursed Elvin Forest, Elder Shrine | Hollowbough shelters four petrified eggs among old roots. Look for it beside the clutch. | Below half health it follows alternating blasts with a second, separately telegraphed attack. |
 
 [See all three encounters in play](Dragons.jpg) or [see a dragon waking up](Dragon-Roar.jpg).

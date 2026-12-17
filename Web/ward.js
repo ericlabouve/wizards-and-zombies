@@ -100,7 +100,7 @@ export function makeShield(scene) {
       s.last=ward
       if((ward<=0&&s.age>=shockLife)||data[p+4]<=0)continue
       const k=mesh.count++
-      pose.position.set(x,1.04+(i===0?data[7]:i===1&&data[2438]===2?data[2407]:0)+(data[1971]&&data[2451]===i?.66:0),z);pose.updateMatrix();mesh.setMatrixAt(k,pose.matrix)
+      pose.position.set(x,1.04+(i<data[2438]?data[2500+8*i]:0)+(data[1971]&&data[2451]===i?.66:0),z);pose.updateMatrix();mesh.setMatrixAt(k,pose.matrix)
       school.setX(k,Math.max(0,Math.min(3,data[p+6]|0)));shell.setX(k,ward>0?s.deploy:0)
       impactDir.setXYZ(k,s.dir.x,s.dir.y,s.dir.z);impactAge.setX(k,s.age)
     }

@@ -8,7 +8,7 @@ struct SpellPreview {
     Simulation scene{};
     int slot=0;
     bool firstPerson=false;
-    bool pendingCast=false;
+    bool pendingCast=false,custom=false;
     int hitCount=0,killCount=0;
     bool resetting=false;
     float restoreIn=0,restoredFor=0;
@@ -34,7 +34,8 @@ struct SpellPreview {
     }
     void prepare(int hero,int index,bool play){
         setup(scene,hero);
-        slot=index;pendingCast=play;
+        custom=index<0;
+        slot=custom?0:index;pendingCast=play&&!custom;
         hitMask=0;hitCount=killCount=0;
         resetting=false;restoreIn=restoredFor=0;
     }
@@ -46,10 +47,12 @@ struct SpellPreview {
         resetting=restoredFor>0;
         if(restoreIn>0 && (restoreIn-=dt)<=0){
             setup(scene,scene.party[0].type);
-            scene.gestureSlot=slot;
+            scene.gestureSlot=slot;custom=false;
             restoredFor=.5f;resetting=true;
             return; // Keep the final tally visible until the next cast.
         }
+        // A generated spell can keep attacking for its entire authored life.
+        if(custom&&!scene.calls[0].code&&!restoreIn&&!resetting&&(hitCount||killCount))restoreIn=1.7f;
         for(int i=0;i<scene.eventCount;++i)if(scene.events[i].type==Release){
             const auto& s=scene.spell(slot);
             const bool field=s.kind==storm||s.kind==vortex;
@@ -65,7 +68,7 @@ struct SpellPreview {
         }
         if(scene.kills>killCount){
             killCount=scene.kills;
-            if(scene.spell(slot).kind!=sentry)restoreIn=high(restoreIn,1.65f);
+            if(!custom&&scene.spell(slot).kind!=sentry)restoreIn=high(restoreIn,1.65f);
             // Avoid staring at an idle summon after the last pod clears the room.
             if(!scene.living&&scene.spell(slot).kind==sentry)restoreIn=1.85f;
         }

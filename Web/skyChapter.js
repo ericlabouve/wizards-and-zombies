@@ -13,13 +13,14 @@ import heroes from './magic.json'
 const {sin,cos,PI}=Math,{smoothstep:s,lerp}=T.MathUtils
 const duration={summit:10,dragon:4.5,lost:4.6,won:9}
 const V=(...args)=>new T.Vector3(...args)
-const spread=(i,n)=>(i-(n-1)*.5)*4.6
+const spread=(i,n)=>(i-(n-1)*.5)*(n>2?3.3:4.6)
 
 // Horses are animated in the transverse frame of the course. The long shots
 // switch to a fixed stage so the summit and the crash have a stable horizon.
-export function skyChapter(scene,renderer,ids,controls,profiles){
+export function skyChapter(scene,renderer,ids,controls,profiles,onlineSeat=-1,roster){
+  const online=onlineSeat>=0
   const race=skyRace(ids.length,2760,profiles),world=skyWorld(scene)
-  const cameras=ids.map(()=>new T.PerspectiveCamera(60,1,.055,1550))
+  const cameras=(online?[onlineSeat]:ids).map(()=>new T.PerspectiveCamera(60,1,.055,1550))
   const color=ids.map(id=>heroes[id].color)
   const magic=skyMagic(scene,color,ids)
   const dragon=createDragon(scene,1),bones=new Float32Array(2000)
@@ -103,13 +104,16 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
       }
     }
     if(t<1.84){
-      camera.position.set(6.6-t,3.45,7.6);aim(camera,0,1.44,0,58)
+      if(party.length>2){
+        camera.position.set(4-t,4.12,12.4);aim(camera,0,1.44,1,62)
+      }else{camera.position.set(6.6-t,3.45,7.6);aim(camera,0,1.44,0,58)}
     }else if(t<5.14){
       camera.position.set(4.9,1.52+lift*1.6,-6.45+lift*8)
       aim(camera,x,1.44+y,z,43+lift*20)
     }else{
-      camera.position.set(5.2*(1-s(t,5.1,8.5)),2.37+launch*5,6.1+1.9*s(t,5,8)-launch*10)
-      aim(camera,0,1.25+launch*4,1-launch*16,party.length===2?64:51)
+      const back=party.length>2?3:0
+      camera.position.set(5.2*(1-s(t,5.1,8.5)),2.37+launch*5,6.1+1.9*s(t,5,8)-launch*10+back)
+      aim(camera,0,1.25+launch*4,1-launch*16,party.length>1?64:51)
     }
     caption=t<1.85?['Storm Peak','High above the Drowned Reliquary']:t<5.15?['Aster','Keep up, little bones!']:t<8.3?[heroes[ids[0]].name,'The white herd knows the way. Fly!']:['Stormflight','Close the gap in 2:30. Hit Aster with spells to slow him!']
     fade=1-s(t,0,.56)+s(t,9.65,10)
@@ -193,7 +197,10 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
     fade=s(t,3.3,4.6)
   }
   const anim=party.map(()=>({hit:0,guard:0,cast:0,turbo:0}))
-  let priorFirst=false
+  let priorFirst=false,watched=-1
+  function riderSeat(seat){
+    return race.players[seat].hp?seat:race.players.findIndex(p=>p.hp)
+  }
   function fly(dt,first){
     const target=race.target,o=race.path(target.d),x=o.x+target.x,y=o.y+target.y,z=o.z
     const fighting=race.phase!=='race'
@@ -204,6 +211,7 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
       villain.root.scale.setScalar(fighting?1.35:1.65)
     }else wingbeat(x,y+1.5,z,1.56,dt)
     let alive=0
+    const seat=online?riderSeat(onlineSeat):0
     const [one,two]=race.players
     const near=two&&one.hp&&two.hp?1-s(Math.hypot(one.x-two.x,(one.y-two.y)*1.8),1,5):0
     look.set(0,0,0)
@@ -216,8 +224,22 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
       if(p.turbo>a.turbo)sound('blink')
       a.hit=p.hit;a.cast=p.cast;a.guard=p.guard;a.turbo=p.turbo
       h.rider.userData.cast=p.cast>0?1:0
-      // Stagger a close pair along the course so crossing riders don't merge.
-      place(h,p.x,p.y,i===1?-near*3.25:0,-p.bank*.16,1,p.bank)
+      // The local rider stays on the hazard plane. Offset overlapping
+      // teammates down the course, including when spectating after a fall.
+      let z=i===1?-near*3.25:0
+      if(online){
+        const self=race.players[seat],distance=Math.abs(p.x-self.x)
+        // In first person an abreast teammate is entirely outside the
+        // frustum. Use a shallow echelon, with the nearest rider closest.
+        z=i===seat?0:first?-4-distance*.6:-Math.max(0,distance-7)*.88
+        if(i!==seat)for(let j=0;j<i;j++){
+          const q=race.players[j]
+          if(q.hp&&j!==seat)z-=3.25*(1-s(Math.hypot(p.x-q.x,(p.y-q.y)*1.8),1,5))
+        }
+        if(!first&&i!==seat)z-=3.25*(1-s(Math.hypot(p.x-self.x,(p.y-self.y)*1.8),1,5))
+      }
+      place(h,p.x,p.y,z,-p.bank*.16,1,p.bank)
+      if(online&&i!==seat)continue
       if(!alive)look.set(p.x,p.y,0)
       else look.lerp(V(p.x,p.y,0),.5)
       alive++
@@ -225,20 +247,20 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
     if((gust-=dt)<=0){gust=1.67;sound('gust')}
     if(first){
       for(const [i,eye] of cameras.entries()){
-        const p=race.players[i].hp?race.players[i]:race.players[1-i]
-        const offset=p===two?-near*3.25:0
+        const self=online?seat:riderSeat(i)
+        const p=race.players[self],offset=party[self].root.position.z
         eye.position.set(p.x+1.34*p.bank,p.y+2.73-.24*Math.abs(p.bank),offset+.14)
-        aim(eye,lerp(p.x*.77+race.turn*1.2,x,fighting?.27:.062),p.y+1.51,offset-20,76+p.turbo*2,-p.bank*.18,party.length>1)
+        aim(eye,lerp(p.x*.77+race.turn*1.2,x,fighting?.27:.062),p.y+1.51,offset-20,76+p.turbo*2,-p.bank*.18,!online&&party.length>1)
       }
     }else{
-      if(race.phaseTime<.1||priorFirst)follow.copy(look)
+      if(race.phaseTime<.1||priorFirst||watched!==seat)follow.copy(look)
       follow.lerp(look,1-Math.exp(-dt*6))
       const both=alive>1,spread=both?Math.abs(race.players[0].x-race.players[1].x):0
       const back=both?Math.max(10.4,(spread+6)/Math.max(.65,innerWidth/innerHeight)):7.6
       camera.position.set(follow.x*.91,follow.y+(both?6.3:4.54),back)
       aim(camera,follow.x*.72+race.turn*.84,follow.y+1.27,-10,both?65:60)
     }
-    priorFirst=first
+    priorFirst=first;watched=seat
     fade=(1-s(age,0,.42))*.8
   }
   function enter(next){
@@ -250,8 +272,9 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
     }
     if(stage==='won')progress.complete(2)
   }
-  function draw(dt,input,first,fps){
-    time+=dt;previous=age;age+=dt
+  function skip(){if(stage!=='flight')age=duration[stage]}
+  function advance(dt,input){
+    time+=dt;age+=dt
     if(stage==='flight'){
       const phase=race.phase
       race.step(dt,input)
@@ -264,9 +287,32 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
       if(stage==='won'||stage==='lost')return stage
       enter('flight')
     }
+    return ''
+  }
+  // The ordered input stream owns the clock. More than one tick may
+  // arrive between renders, or a render may have no new ticks at all.
+  let lastDraw=0,lastWidth,lastHeight,lastFPS,lastControls
+  function onlineStep(inputs){
+    if(inputs.some(a=>a?.skip))skip()
+    return advance(1/30,inputs)
+  }
+  function draw(dt,input,first,fps,warming=false){
+    const keys=controls()
+    if(online){
+      dt=time-lastDraw
+      // The compositor retains the last frame. During flight all motion
+      // follows the tick clock. Cinematics still animate to the dialogue.
+      const {width,height}=renderer.domElement
+      if(!dt&&stage==='flight'&&first===priorFirst&&lastWidth===width&&lastHeight===height&&lastFPS===fps&&lastControls===keys)return ''
+      lastWidth=width;lastHeight=height;lastFPS=fps;lastControls=keys
+    }else{
+      const result=advance(dt,input)
+      if(result)return result
+    }
+    lastDraw=time
     villain.rider.userData.speak(asterVoice())
     fade=0;caption=null
-    const cinematic=stage!=='flight',split=!cinematic&&first&&ids.length===2
+    const cinematic=stage!=='flight',split=!online&&!cinematic&&first&&ids.length===2
     world.summit.visible=stage==='summit'
     world.cliff.visible=stage==='won'
     world.track.visible=stage==='flight'||stage==='dragon'||stage==='lost'
@@ -281,13 +327,14 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
     }else if(stage==='won')crash(dt)
     else fly(dt,first)
     for(const h of horses)if(h.rider.userData.onFoot)h.rider.userData.rideTick(time,0,0)
-    const warning=magic.update(race,time,!cinematic,party,dt,first)
+    previous=age
+    const warning=magic.update(race,time,!cinematic,party,dt,first,online?watched:-1)
     renderer.info.reset()
     if(split)renderer.setScissorTest(true)
     try{
       for(let i=0;i<(split?2:1);i++){
         if(!cinematic&&first){
-          const self=race.players[i].hp?i:1-i
+          const self=online?watched:riderSeat(i)
           party.forEach((h,j)=>{h.rider.visible=j!==self})
         }
         if(split){
@@ -299,12 +346,13 @@ export function skyChapter(scene,renderer,ids,controls,profiles){
     }finally{
       if(split){renderer.setScissorTest(false);renderer.setViewport(0,0,innerWidth,innerHeight)}
     }
+    if(warming)return ''
     voiceLine(caption?.[0],caption?.[1])
-    skyHud(race,ids,controls(),cinematic,caption,fade,fps,split,warning,progress.saved,cameras,party)
+    skyHud(race,ids,keys,cinematic,caption,fade,fps,split,warning,progress.saved,cameras,party,onlineSeat,watched,first,roster)
     return ''
   }
   return {draw,race,controls,get cinematic(){return stage!=='flight'},get stage(){return stage},
-    skip(){if(stage!=='flight')age=duration[stage]},
+    skip,onlineStep,
     dispose(){
       for(const h of horses){h.rider.removeFromParent();h.rider.userData.dispose()}
       shadowMap.dispose();dragon.dispose();magic.dispose();world.dispose?.()

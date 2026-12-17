@@ -137,8 +137,6 @@ try{
       lookLeft:'ArrowLeft',lookRight:'ArrowRight',lookUp:'ArrowUp',lookDown:'ArrowDown',use:'KeyJ'})
     delete config.mouseGestures
     localStorage.nightwardControls=JSON.stringify(config)
-    // Three equipped choices make forward and backward cycling distinguishable.
-    localStorage.nightwardWizard0=JSON.stringify({xp:200,chest:128})
   })
   await page.reload();await click('settings');await click('help')
   const upgraded=await mouseLayout()
@@ -163,6 +161,8 @@ try{
   await page.mouse.wheel(0,100)
   await page.waitForFunction(()=>inspectGame().fov>60)
   assert.equal((await state()).spell,2)
+  // Chapter 1 starts at level one. Give this test three choices to distinguish directions.
+  await page.evaluate(()=>equipCycleTestSpells())
   for(const [key,slot] of [['q',7],['e',2],['e',3],['t',3],['r',3]]){
     await page.keyboard.press(key)
     assert.equal((await state()).spell,slot)

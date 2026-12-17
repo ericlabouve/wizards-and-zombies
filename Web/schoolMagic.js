@@ -5,6 +5,10 @@ import {orrenMagic} from './orrenMagic.js'
 import {ivaraMagic} from './ivaraMagic.js'
 import {sableMagic} from './sableMagic.js'
 
+// These records share the actor order, with the local wizard in slot zero.
+// Every human has a separate target, jump and persistent sentry.
+const poseOffset=who=>2500+8*who
+const sentryOffset=who=>poseOffset(who)+5
 // Indexed by the saved spell slots. Animation time is in simulation seconds.
 const schools=[elaraMagic,orrenMagic,ivaraMagic,sableMagic]
 const lengths=[
@@ -47,7 +51,7 @@ function seed(root,ctx){
 // Cast meshes are owned by one release. Cache material references once so
 // fading and cleanup never traverse the arena or change another player's FX.
 export function createSchoolMagic(scene,book=false){
-  const live=[],planted=[null,null]
+  const live=[],planted=Array(4).fill(null)
   function drop(i){
     const cast=live[i],{root,owned}=cast
     if(planted[cast.who]===cast)planted[cast.who]=null
@@ -87,8 +91,8 @@ export function createSchoolMagic(scene,book=false){
     return cast
   }
   function syncPlants(data){
-    for(let who=0;who<2;who++){
-      const i=8180+3*who,ammo=data[i]
+    for(let who=0;who<data[2438];who++){
+      const i=sentryOffset(who),ammo=data[i]
       if(!(ammo>0))continue
       const x=data[i+1],z=data[i+2]-(book?8:0)
       let cast=planted[who]
@@ -100,7 +104,7 @@ export function createSchoolMagic(scene,book=false){
   // Consume the same WASM release and seed projectile events in the book and arena.
   function event(data,i,origin,first){
     const type=data[i],who=data[i+1],slot=data[i+7]
-    if(!slot||who<0||who>1)return
+    if(!slot||who<0||who>=data[2438])return
     const offset=book?8:0
     if(type===40){
       // A release can arrive before the first frame after a story cut.
@@ -109,7 +113,7 @@ export function createSchoolMagic(scene,book=false){
       ctx.aim.set(data[i+4],1.22,data[i+5]-offset).sub(root.position).divide(root.scale)
       ctx.launchClock=data[10]
       ctx.flightTime=data[i+6]
-      ctx.ammo=data[8180+3*who]
+      ctx.ammo=data[sentryOffset(who)]
       return
     }
     const start=new T.Vector3(data[i+2],0,data[i+3]-offset)
@@ -133,8 +137,9 @@ export function createSchoolMagic(scene,book=false){
     const angle=Math.atan2(-dir.x,-dir.z)
     root.position.copy(start);root.rotation.y=angle
     const local=v=>v.clone().sub(start).applyAxisAngle(up,-angle)
-    const g=who?data[2408]:data[8]
+    const g=data[2532+who]
     if(g===44)point.y=2.45*Math.max(1,data[1992])
+    else if(g>44)point.y=g===48?4.1:2.3
     else if(g>=0)point.y+=(data[2202+4*g]||0)+(data[102+16*g]===2?.6:0)
     const target=local(point),targets=[]
     if(spell.kind==='chain'||spell.kind==='pierce'){
@@ -256,7 +261,7 @@ export function createSchoolMagic(scene,book=false){
       c.t+=dt
       let p=c.t/c.duration
       if(ctx.turret){
-        const active=ctx.air?ctx.air.active:planted[c.who]===c&&data[8180+3*c.who]>0
+        const active=ctx.air?ctx.air.active:planted[c.who]===c&&data[sentryOffset(c.who)]>0
         if(ctx.air&&active)c.t=ctx.air.elapsed
         // The seed event gives flight time remaining at its simulation
         // substep. Advance only the substeps since that event this frame.
@@ -280,7 +285,7 @@ export function createSchoolMagic(scene,book=false){
         const a=32+16*c.who
         if(c.ctx.ward&&data[a+12]<=0){drop(i);continue}
         const mounted=data[1971]&&data[2451]===c.who
-        c.root.position.set(data[a],data[c.who?2407:7]+(mounted?.66:0),data[a+1]-(book?8:0))
+        c.root.position.set(data[a],data[poseOffset(c.who)]+(mounted?.66:0),data[a+1]-(book?8:0))
       }
       if(c.ctx?.marked&&data){
         for(const v of c.ctx.targets){
@@ -309,11 +314,11 @@ export function createSchoolMagic(scene,book=false){
     }
     return depth
   }
-  function view(first){
+  function view(first,online=false){
     // Refit any active wearable effects without renewing their lifetime.
     for(let i=live.length-1;i>=0;i--){
       const {ctx,t,follow,duration,who}=live[i]
-      if(!follow||ctx.first===first)continue
+      if(!follow||online&&who!==0||ctx.first===first)continue
       const root=new T.Group()
       root.rotation.copy(live[i].root.rotation)
       ctx.first=first

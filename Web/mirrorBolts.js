@@ -22,7 +22,7 @@ function comet(){
 }
 
 export function createMirrorBolts(scene,heroes){
-  const maxBolts=8,geometry=comet()
+  const maxBolts=68,geometry=comet()
   const material=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.92,depthWrite:false,blending:T.AdditiveBlending})
   const mesh=new T.InstancedMesh(geometry,material,maxBolts)
   mesh.name='Returning spells';mesh.count=0;mesh.visible=false;mesh.frustumCulled=false
@@ -32,14 +32,15 @@ export function createMirrorBolts(scene,heroes){
   const tints=heroes.map(hero=>new T.Color(hero.color).lerp(pearl,.16).multiplyScalar(1.35))
   const relic=new T.Color(0xffcd70).multiplyScalar(1.35)
   mesh.setColorAt(0,pearl);mesh.instanceColor.setUsage(T.DynamicDrawUsage)
+  const buffers=[mesh.instanceMatrix,mesh.instanceColor]
   scene.add(mesh)
   function update(d){
-    mesh.visible=d[1879]>0
+    // The bridge packs active rows across two free snapshot regions.
+    const count=Math.min(maxBolts,d[1879])
+    mesh.visible=count>0
     if(!mesh.visible){mesh.count=0;return}
-    let n=0
-    for(let i=0;i<maxBolts;i++){
-      const o=1880+i*9
-      if(!d[o])continue
+    for(let i=0;i<count;i++){
+      const o=i<8?1880+i*9:2560+(i-8)*9
       const dx=d[o+3]-d[o+1],dz=d[o+4]-d[o+2],length2=dx*dx+dz*dz
       const p=length2>.000001?T.MathUtils.clamp(((d[o+5]-d[o+1])*dx+(d[o+6]-d[o+2])*dz)/length2,0,1):1
       const height=d[1875]===2?2.85:1.48,dy=1.18-height
@@ -47,10 +48,15 @@ export function createMirrorBolts(scene,heroes){
       direction.set(dx,dy+.6*Math.PI*Math.cos(p*Math.PI),dz).normalize()
       transform.quaternion.setFromUnitVectors(up,direction)
       transform.position.set(d[o+5],y,d[o+6]);transform.updateMatrix()
-      mesh.setMatrixAt(n,transform.matrix)
-      mesh.setColorAt(n++,d[o+8]>=7?relic:tints[d[38+16*d[o+7]]])
+      mesh.setMatrixAt(i,transform.matrix)
+      mesh.setColorAt(i,d[o+8]>=7?relic:tints[d[38+16*d[o+7]]])
     }
-    mesh.count=n;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true
+    mesh.count=count
+    for(const buffer of buffers){
+      buffer.clearUpdateRanges()
+      buffer.addUpdateRange(0,count*buffer.itemSize)
+      buffer.needsUpdate=true
+    }
   }
   function dispose(){mesh.removeFromParent();mesh.dispose();geometry.dispose();material.dispose()}
   return {update,dispose}

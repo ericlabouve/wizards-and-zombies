@@ -1,0 +1,13 @@
+*
+!build.mjs
+!package*.json
+!Web
+!Source
+!Content
+!Server
+**/.DS_Store
+**/*.test.mjs
+
+**/fixture.mjs
+**/benchmark.mjs
+**/soak.mjs

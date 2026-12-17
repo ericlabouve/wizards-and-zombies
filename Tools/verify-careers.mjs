@@ -131,15 +131,15 @@ try{
   // Even a large XP record is preserved separately from chapter-start XP.
   const high=[{xp:5160,chest:128},{xp:16777217,chest:256}]
   await page.evaluate(saves=>saves.forEach((save,id)=>localStorage.setItem('nightwardWizard'+id,JSON.stringify(save))),high)
-  for(const [level,xp,spells,stage] of [[3,450,15,'plea'],[4,763,31,'escape']]){
+  for(const [level,xp,spells,stage] of [[3,500,15,'plea'],[4,950,31,'escape']]){
     await page.reload()
     await click('adventure');await click('chapter'+level)
     if(level===3)await click('players')
     await choosePair();await start()
     await page.waitForFunction(s=>emberProbe()?.stage===s,stage)
-    assert.deepEqual(await probe(),high.map(({chest})=>({level,xp,learned:spells|chest,maxMana:110})))
+    assert.deepEqual(await probe(),high.map(({chest})=>({level,xp,learned:spells|chest,maxMana:120})))
     const players=await page.evaluate(()=>emberProbe().players.map(p=>[p.level,p.hp,p.maxHp,p.mana,p.maxMana,p.attack]))
-    assert.deepEqual(players,Array(2).fill([level,110,110,110,110,1.5]))
+    assert.deepEqual(players,Array(2).fill([level,120,120,120,120,1.5]))
     assert.deepEqual(await profiles(),high)
   }
   assert.deepEqual(faults,[])

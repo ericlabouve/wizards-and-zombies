@@ -27,7 +27,6 @@
             }
         }
         dragon.dir=(escapeGate-escapeStart).unit();dragonPhase(7,PortalEnd);
-        for(int i=0;i<localPlayers;i++)party[i].moving=party[i].casting=0;
     }
     void advanceEscape(float dt){
         if(won||duelPhase!=3)return;
@@ -43,7 +42,9 @@
         emit(AdventureVictory,0,escapeGate,{},1,0);
     }
     float mirrorActive, mirrorWindup, mirrorRest, potionProgress, potionElapsed;
-    static constexpr int MaxReflections=8;
+    // Long-range four-player stress with haste, ten fields and 1.6 s
+    // return flights fills 65 rows before the next group of impacts.
+    static constexpr int MaxReflections=68;
     struct ReflectedBolt {
         bool active;
         V from,to,p;
@@ -85,8 +86,16 @@
             if(!mirrorRest)mirrorWindup=1.35f;
         }
     }
+    void stopPartyActions(){
+        for(int i=0;i<localPlayers;i++){
+            auto& ps=player(i);
+            ps.jumpHeight=ps.jumpVelocity=ps.windup=ps.recovery=0;
+            ps.jumpHeld=ps.autoLocked=false;ps.target=-1;
+            party[i].moving=party[i].casting=0;
+        }
+    }
     void clearDuelThreats(bool keepSentries=false){
-        for(int i=0;i<localPlayers;i++){auto& ps=player(i);ps.jumpHeight=ps.jumpVelocity=ps.windup=ps.recovery=0;ps.target=-1;}
+        stopPartyActions();
         for(auto& shot:reflections)shot.active=false;
         for(auto& z:zones){
             // The potion interrupts combat in the same room. Leave planted
@@ -97,13 +106,11 @@
         for(auto& enemy:dead)enemy.hp=0;
         living=pending=0;
         mirrorWindup=mirrorActive=0;
-        target=-1;windup=recovery=0;
     }
     void beginPotion(){
         clearDuelThreats(true);
         duelPhase=1;dialogue=5;potionElapsed=potionProgress=0;
         dragonPhase(7,6.75f);
-        for(int i=0;i<localPlayers;i++)party[i].moving=party[i].casting=0;
     }
     void advancePotion(float dt){
         dragon.hurt=decay(dragon.hurt,dt);
@@ -142,7 +149,7 @@
             advancePotion(next-potionElapsed);return;
         }
         if(dialogue<4&&!skip){++dialogue;return;}
-        dialogue=0;windup=recovery=0;target=-1;
+        dialogue=0;
         dragon.dir=dragon.aim=(party[closestHuman(dragon.p)].p-dragon.p).unit();
         dragonPhase(2,1.3f);mirrorRest=4.8f;invulnerable=1.4f;
         for(int i=0;i<localPlayers;i++){auto& a=party[i];a.hp=high(a.hp,65);a.returnTime=0;a.attack=.9f;player(i).invulnerable=1.4f;}
@@ -218,9 +225,6 @@
             spawn-=dt;
             if(spawn<=0){dungeonSpawn();spawn=.68f;}
         }
-        if(!clueGiven&&!encounterLeft()){
-            revivePartnerOnClear();
-            clueGiven=true;emit(AdventureClue,0,party[0].p,{},1,chapter);
-        }
+        finishEncounter();
         advanceDuel(dt);
     }

@@ -10,3 +10,5 @@ DerivedDataCache/
 /Play Nightward.html
 .env
 .env.*
+
+/feature-requests.jsonl

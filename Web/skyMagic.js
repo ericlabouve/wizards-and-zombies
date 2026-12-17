@@ -194,7 +194,7 @@ export function skyMagic(scene,colors,ids){
     return o
   }
   const fired=new WeakSet()
-  function update(r,time,active,party,dt,first){
+  function update(r,time,active,party,dt,first,watched=-1){
     if(!active&&root.visible)for(const rider of riders)rider.clear()
     root.visible=active
     if(!active)return ''
@@ -207,7 +207,7 @@ export function skyMagic(scene,colors,ids){
     let warning=''
     for(const [i,p] of r.players.entries()){
       const ward=shields[i],halo=halos[i],z=party?.[i].root.position.z??0
-      riders[i].update(p,z,dt,first,marker.position,r)
+      riders[i].update(p,z,dt,first&&(watched<0||watched===i),marker.position,r)
       ward.visible=p.hp>0&&p.guard>0&&!p.shield
       ward.material.opacity=first?.12:.4
       ward.position.set(p.x,p.y+1.5,z);ward.rotation.y=time
@@ -258,6 +258,9 @@ export function skyMagic(scene,colors,ids){
     })
     pool(shots,r.shots,spell,(o,a)=>{
       at(o,a)
+      // Let remote projectiles launch from the visible mount and converge
+      // on the unmodified point of impact on the authoritative tick.
+      if(watched>=0)o.position.z+=party[a.player].root.position.z*Math.max(0,1-a.d/r.target.d)
       const [core,shell,trail]=o.children
       trail.geometry=trails[a.kind]||coil
       shell.material.color.set(colors[a.player]);trail.material.color.copy(shell.material.color)
@@ -273,7 +276,8 @@ export function skyMagic(scene,colors,ids){
     marker.rotation.z=time*.64
     marker.scale.setScalar(r.phase==='dragon'?5:r.phase==='aster'?2.3:3.6)
     // A shared world marker must not report a partner's lock as our own.
-    const color=r.players.every(p=>!p.hp||p.locked)?0x65ffdc:0xffc14c
+    const locked=watched<0?r.players.every(p=>!p.hp||p.locked):r.players[watched].locked
+    const color=locked?0x65ffdc:0xffc14c
     for(const segment of marker.children)segment.material.color.setHex(color)
     snare.visible=r.phase==='race'&&r.target.slow>0
     if(snare.visible){

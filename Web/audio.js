@@ -52,7 +52,7 @@ export function prepareAudio(map,meadow=false){
   const surface=meadow?3:map===3?0:map
   sample('step'+surface);sample('room'+surface);sample('groan')
   if(map!==3){
-    prepareScore(audio,motherTrack)
+    prepareScore(audio,motherTrack,true)
     sample('hoof'+surface)
     for(const cue of Object.keys(encounterSamples))sample(cue)
   }
@@ -200,6 +200,12 @@ export function sound(event,tone=0,duration=.25,kind='bolt'){
     const ride=event==='mount',pitches=ride?[392,494,587]:[494,392]
     pitches.forEach((pitch,i)=>note(pitch,pitch*1.005,.28,.115,i*.075,'triangle'))
   }
+  if(event==='summonBell'){
+    const f=[0,880,659,523][tone]
+    note(f,f*.998,.47,.16);note(f*2.01,f*2,.29,.08,.01,'triangle')
+    if(tone===1)note(420,2500,.93,.16,.055,'noise')
+    return
+  }
   if(event==='select')note(520,370,.16,.13)
   if(event==='round'||event==='learn'){
     const scale=event==='learn'?[440,554,659,880]:[110,164.81,220,261.6]
@@ -335,8 +341,9 @@ function spatial(name,gain,pan,pitch=1,delay=0,bus=master){
   voice.start(audio.currentTime+delay)
 }
 let previousSession=-1,previousTime=0,lastX,lastZ,travel=0,left=false,nextThreat=0,nextRoom=0,nextMix=0,lastScreen='',lastMap=-1,wasRiding=false,fieldAudible=false,nextBird=0,birdSide=0
-export function soundscape(screen,map,data,yaw,session,flight){
-  pauseVoice(document.hidden||!(screen==='play'||screen==='story'||screen==='pursuit'))
+export function soundscape(screen,map,data,yaw,session,flight,online=false){
+  // The party clock keeps moving under a local pause menu.
+  pauseVoice(document.hidden||!(screen==='play'||screen==='story'||screen==='pursuit'||online&&screen==='pause'))
   if(!audio||!master||document.hidden)return
   const time=audio.currentTime,playing=screen==='play',meadow=!flight&&map===3&&!!data?.[1980]
   const surface=meadow?3:map===3?0:map

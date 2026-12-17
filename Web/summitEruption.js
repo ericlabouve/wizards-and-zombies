@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {volcanicRocks} from './pyreRocks.js'
 
 // Bursts share a clock with the guardian state. Reset/replay, split-screen
 // and pause don't emit extra particles or require particles to catch up.
@@ -184,13 +185,24 @@ export function summitEruption(scene,uniforms){
   const root=new T.Group()
   root.name='Mount Pyre • crown eruption';root.position.set(0,6,-2)
   root.visible=false
+  const rocks=volcanicRocks(scene)
   const spout=jet(uniforms),ribbons=spray(uniforms),clinker=debris(uniforms)
   root.add(spout,ribbons,clinker,sparks(uniforms))
   for(const child of root.children)child.material.userData.flat=true
   scene.add(root)
   return data=>{
     const state=data[1850],p=data[1857],blast=state===12
-    root.visible=state===11||blast
+    rocks(data)
+    uniforms.collapse.value=data[3300]?(blast?T.MathUtils.smoothstep(p,.025,.32):1):0
+    // Keep the vent alive between ballistic launches after the main blast.
+    const simmer=data[3300]&&!blast&&data[1855]>0
+    root.visible=state===11||blast||simmer
+    if(simmer){
+      uniforms.progress.value=-1
+      uniforms.eruption.value=.2
+      spout.visible=ribbons.visible=clinker.visible=false
+      return
+    }
     if(!root.visible){uniforms.eruption.value=0;return}
     const father=data[1990]===(blast?5:4)
     uniforms.father.value=+father

@@ -1,0 +1,36 @@
+name: nightward
+services:
+  tailscale:
+    image: tailscale/tailscale:v1.102.4@sha256:2667499ed87ae29218f292556ba062918402dd5e92e93637af14867e4df12dd3
+    entrypoint: ["tailscaled","--tun=userspace-networking","--statedir=/var/lib/tailscale"]
+    volumes:
+      - tailscale_state:/var/lib/tailscale
+    restart: unless-stopped
+  game:
+    image: ${NIGHTWARD_IMAGE:-nightward:local}
+    build: .
+    network_mode: service:tailscale
+    environment:
+      NIGHTWARD_ORIGIN: ${NIGHTWARD_ORIGIN:-}
+      NIGHTWARD_DEVICE_FILE: /var/lib/nightward/devices.json
+      NIGHTWARD_HOST_LOGIN_HASH: ${NIGHTWARD_HOST_LOGIN_HASH:-}
+    volumes:
+      - credentials:/run/secrets:ro
+      - devices:/var/lib/nightward
+    init: true
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1))"]
+      interval: 20s
+      timeout: 5s
+      start_period: 15s
+volumes:
+  tailscale_state:
+  devices:
+  credentials:
+    name: nightward_credentials
+    external: true

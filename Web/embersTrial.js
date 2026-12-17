@@ -14,52 +14,64 @@ export const cues=[
 ]
 export const instructions=[
   'Hold until my flame goes out. Then release!',
-  'Ten seconds. Tap faster than me. Beat twenty puffs!',
-  'Move through the smoke rings. Catch eight to beat me!'
+  'Ten seconds. Tap faster than me. Beat sixty puffs!',
+  'Stay inside my smoke tunnel. The turns get faster!'
 ]
 export const splitLine='One soul. Three bodies!'
-export const fightLine='Hold to charge. Release to fire. I’ll strike while you draw!'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
-export const punchGoal=100
-const drawWindow=.85, tapSeconds=10, ringSeconds=18
-const press=(a,p)=>a?.presses||Number(!!a?.cast&&!p.held)
-const lane=(count,i)=>count===1?0:i?3.65:-3.65
+export const punchGoal=300
+const punchInterval=.42
+const drawWindow=.85, tapSeconds=10, tunnelSeconds=18
+export const tunnelGoal=16, tunnelRadius=1.12
+// Distance remaining down the tunnel becomes a preview of upcoming bends.
+// The final lateral speed stays below the 7.2 m/s steering speed.
+export function tunnelOffset(seconds,dir){
+  const t=clamp(seconds,0,tunnelSeconds)
+  return dir*2.25*Math.sin(t*(.78+.055*t))
+}
+// An explicit zero is a held-input refresh, including after a network
+// timeout. Only devices without a tap counter need edge detection.
+const press=(a,p)=>a?.presses??Number(!!a?.cast&&!p.held)
+// Fit up to four equally playable lanes on the same shelf. Scale travel,
+// steering and catch tolerance together so crossing time stays constant.
+export const laneScale=count=>Math.min(1,2/count)
+export const lane=(count,i)=>(i-(count-1)*.5)*7.3*laneScale(count)
+export function trialRandom(seed=0x9e3779b9){
+  return ()=>((seed=Math.imul(seed,1664525)+1013904223)>>>0)/4294967296
+}
 export const spread=p=>.36+p.time*.124
 export function trial(profiles,epilogue=false,random=Math.random){
   const players=profiles.map(({maxHp,maxMana=maxHp,level,learned,attack=1+.5*Math.floor((level-1)/2)})=>({
     x:0,z:0,moving:0,hp:maxHp,maxHp,mana:maxMana,maxMana,level,learned,attack,tokens:0,time:0,draw:0,
     released:false,held:false,bonus:0,cool:0,guard:0,ward:0,hit:0,shots:0,banked:0,
-    taps:0,catches:0,catchFlash:0,puff:0,charge:0,target:0,next:0,burst:0
+    taps:0,insideTime:0,inside:false,catchFlash:0,aim:0,puff:0,charge:0,target:0,next:0,burst:0
   }))
-  const health=players.length===2?6400:4100
-  const enemy=(x,maxHp)=>({x,z:-3.4,hp:maxHp,maxHp,hit:0,wind:0,aim:[],puff:0,charge:0,taps:0,catches:0,wait:0})
-  const boss=enemy(0,health),enemies=[boss],bolts=[],rings=[]
+  const health=4100+2300*(players.length-1),scale=laneScale(players.length)
+  const enemy=(x,maxHp)=>({x,z:-3.4,hp:maxHp,maxHp,hit:0,wind:0,aim:[],puff:0,charge:0,taps:0,wait:0,casts:0,moving:0})
+  const boss=enemy(0,health),enemies=[boss],bolts=[]
   const traces=[{x:-4,z:.9},{x:3.9,z:-1},{x:-.5,z:-4}]
-  const game={players,boss,enemies,brutes:[],volleys:0,bolts,rings,traces,round:0,phase:1,age:0,clock:0,stage:'',limit:0,delay:0,reason:'',cue:null,
-    step,skip,enter,gap:1,events:[],punches:0,punchLimit:players.length===2?15:20,
+  const game={players,boss,enemies,brutes:[],volleys:0,bolts,tunnelDir:1,tunnelX:0,traces,round:0,phase:1,age:0,clock:0,stage:'',limit:0,delay:0,reason:'',cue:null,
+    step,skip,enter,gap:1,events:[],punches:0,
     get voice(){
       if(this.stage==='ready')return instructions[this.round]
       if(this.stage==='split')return splitLine
-      if(this.stage==='briefing')return fightLine
       return this.cue?.[2]
     }}
-  let spawned=0,pattern=[]
   function positionEnemies(){
     enemies.length=1
     Object.assign(boss,enemy(0,health))
     if(game.phase===2)for(const x of [-4,4])enemies.push(enemy(x,Math.round(health*.35)))
-    enemies.forEach((e,i)=>e.wait=1.25+i*.95)
+    enemies.forEach((e,i)=>e.wait=game.phase===2?.85+i*.46:1.25)
   }
   function enter(stage){
     game.brutes.length=0;game.volleys=0
-    for(const p of players)p.bruteTarget=null
     game.age=0;game.stage=stage;game.cue=cues.find(c=>c[0]===stage)
     if(stage==='ready'){
-      game.reason='';game.limit=[drawWindow,tapSeconds,ringSeconds][game.round]
-      boss.taps=boss.catches=boss.puff=0
+      game.reason='';game.limit=[drawWindow,tapSeconds,tunnelSeconds][game.round]
+      boss.taps=boss.puff=0
       for(const p of players){
         p.released=p.ready=false
-        p.taps=p.catches=p.puff=p.catchFlash=p.draw=p.bonus=0
+        p.inside=false;p.taps=p.insideTime=p.puff=p.catchFlash=p.draw=p.bonus=0
       }
     }
     if(stage==='draw'){
@@ -67,7 +79,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
       game.events.push('gather')
     }
     if(stage==='taps'){
-      for(const p of players){p.taps=1;p.puff=1}
+      for(const p of players){p.taps=Math.max(1,p.taps);p.puff=1}
       game.events.push('puff')
     }
     if(stage==='inhale'){
@@ -76,25 +88,21 @@ export function trial(profiles,epilogue=false,random=Math.random){
       }
       game.events.push('gather')
     }
-    if(stage==='rings'){
-      spawned=0;rings.length=0
-      // Mirrored versions are chosen per run. Both seats see the same sequence,
-      // with at least one second to reach each new gate at full steering speed.
-      const dir=random()<.5?-1:1
-      pattern=[0,1,0,-1,0,1,-1,1,0,-1,1,0,-1,0,1,-1].map(n=>dir*n*2.46)
-      for(const p of players)p.puff=1
+    if(stage==='tunnel'){
+      game.tunnelDir=random()<.5?-1:1
+      game.tunnelX=0
+      for(const p of players){p.puff=1;p.inside=true}
       game.events.push('puff')
     }
     if(stage==='reward'||stage==='miss'){
-      rings.length=0
       if(stage==='reward'){
         for(const p of players){p.tokens+=p.bonus;p.banked=p.tokens}
         game.events.push('gate')
       }else game.events.push('hurt')
     }
-    if(['briefing','duel','trail','split'].includes(stage)){
+    if(['duelReady','duel','trail','split'].includes(stage)){
       bolts.length=0
-      game.gap=stage==='trail'||stage==='briefing'?1:0
+      game.gap=stage==='trail'||stage==='duelReady'?1:0
       if(stage==='split'){
         game.phase=2;game.events.push('split')
         for(const p of players)p.banked=p.tokens
@@ -102,14 +110,17 @@ export function trial(profiles,epilogue=false,random=Math.random){
       positionEnemies()
       for(const [i,p] of players.entries()){
         Object.assign(p,{x:(i-(players.length-1)*.5)*2.3,z:3.6,hp:p.maxHp,mana:p.maxMana,cool:0,guard:0,ward:0,hit:0,
-          moving:0,shots:0,next:0,burst:0,charge:0,puff:0,target:0})
+          moving:0,shots:0,next:0,burst:0,charge:0,puff:0,aim:0})
       }
     }
     if(stage==='gloves'||stage==='boxingReady'||stage==='boxing'){
       game.punches=0
-      Object.assign(boss,{x:0,z:0,hit:0,punch:0,hand:1,target:0,wait:1.1})
+      Object.assign(boss,{x:0,z:0,hit:0,punch:0,punches:0,hand:1,target:0})
       for(const [i,p] of players.entries()){
-        Object.assign(p,{x:players.length===1?0:i?.57:-.57,z:players.length===1?.95:.79,
+        const angle=(i-(players.length-1)*.5)*.98
+        const x=players.length>2?Math.sin(angle):players.length===1?0:i?.57:-.57
+        const z=players.length>2?Math.cos(angle):players.length===1?.95:.79
+        Object.assign(p,{x,z,
           hp:p.maxHp,moving:0,hit:0,punches:0,punch:0,leftTime:0,rightTime:0,hand:0})
       }
       if(stage==='boxing')game.events.push('bell')
@@ -124,7 +135,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
   }
   function skip(){
     if(game.stage==='gloves')enter('boxingReady')
-    else if(game.cue)enter(game.stage==='smoke'?'escape':game.stage==='betrayal'?'briefing':'ready')
+    else if(game.cue)enter(game.stage==='smoke'?'escape':game.stage==='betrayal'?'duelReady':'ready')
     else if(game.stage==='split')enter('duel')
     else if(game.stage==='escape')enter('trail')
   }
@@ -147,11 +158,17 @@ export function trial(profiles,epilogue=false,random=Math.random){
     }
     if(stage==='ready'){
       // Only the hold contest requires simultaneous input. A tap on
-      // either seat readies that player until their partner joins.
+      // any seat readies that player until the rest join.
       players.forEach((p,i)=>{
         const a=input[i]
         if(game.round===0)p.ready=!!a?.cast
-        else if(press(a,p))p.ready=true
+        else{
+          const count=press(a,p)
+          // Count the ready tap plus any taps bundled in the starting
+          // tick. Repeated tapping while waiting cannot bank extra points.
+          if(game.round===1)p.taps=Number(p.ready)+count
+          if(count)p.ready=true
+        }
       })
       if(players.every(p=>p.ready))enter(['draw','taps','inhale'][game.round])
       return
@@ -164,7 +181,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
       return
     }
     if(stage==='taps'){
-      const pace=Math.floor(Math.min(age,tapSeconds)*2)
+      const pace=Math.floor(Math.min(age,tapSeconds)*6)
       if(pace>boss.taps){boss.taps=pace;boss.puff=1}
       if(age>=tapSeconds)return award('taps')
       players.forEach((p,i)=>{
@@ -175,32 +192,30 @@ export function trial(profiles,epilogue=false,random=Math.random){
       return
     }
     if(stage==='inhale'){
-      if(age>=1.35)enter('rings')
+      if(age>=1.35)enter('tunnel')
       return
     }
-    if(stage==='rings'){
-      while(spawned<pattern.length&&age>=spawned){
-        for(let i=0;i<players.length;i++){
-          rings.push({seat:i,x:lane(players.length,i)+pattern[spawned],z:-6.4,start:spawned})
-        }
-        spawned++
-      }
+    if(stage==='tunnel'){
+      game.tunnelX=tunnelOffset(age,game.tunnelDir)*scale
+      const elapsed=Math.min(dt,Math.max(0,limit-age+dt))
       players.forEach((p,i)=>{
         const center=lane(players.length,i),x=clamp(input[i]?.x||0,-1,1)
-        p.x=clamp(p.x+x*dt*7.2,center-3.1,center+3.1)
+        p.x=clamp(p.x+x*elapsed*7.2*scale,center-3.1*scale,center+3.1*scale)
         p.moving=Math.abs(x)
+        p.inside=Math.abs(p.x-center-game.tunnelX)<=tunnelRadius*scale
+        if(!p.inside)return
+        const before=p.insideTime
+        p.insideTime+=elapsed
+        if(Math.floor(before)<Math.floor(p.insideTime)){
+          p.catchFlash=1;game.events.push('catch');game.onCatch?.(i)
+        }
       })
-      boss.catches=Math.min(7,Math.floor(age/2.35))
-      for(let i=rings.length-1;i>=0;i--){
-        const r=rings[i],p=players[r.seat]
-        r.z=-6.4+5*(age-r.start)
-        if(Math.abs(p.z-r.z)<.68&&Math.abs(p.x-r.x)<.9){
-          p.catches++;p.catchFlash=1;game.events.push('catch')
-          game.onCatch?.(r.seat)
-          rings.splice(i,1)
-        }else if(r.z>p.z+.68)rings.splice(i,1)
+      if(age>=limit){
+        const scores=players.map(p=>Math.round(p.insideTime*1000)),best=Math.max(...scores)
+        if(best<tunnelGoal*1000)return miss('Outside too long · '+(best/1000).toFixed(2)+' s inside')
+        players.forEach((p,i)=>p.bonus=scores[i]===best?3:0)
+        enter('reward')
       }
-      if(age>=ringSeconds)award('catches')
       return
     }
     if(age>=delay&&age-dt<delay)game.events.push('round')
@@ -222,34 +237,28 @@ export function trial(profiles,epilogue=false,random=Math.random){
   }
   function move(p,input,dt){
     const x=input?.x||0,z=-(input?.y||0),n=Math.hypot(x,z)
-    const v=dt*5*(1-.72*p.charge)/Math.max(1,n)
+    const v=dt*5*(1-.55*p.charge)/Math.max(1,n)
     p.x=clamp(p.x+v*x,-6.7,6.7)
-    p.z=clamp(p.z+v*z,game.stage==='trail'?-5:-1,5)
+    p.z=clamp(p.z+v*z,-5,5)
     p.moving=Math.min(1,n)
   }
   function fire(from,owner,tx,tz,velocity,power,charge,spell=-1){
     const dx=tx-from.x,dz=tz-from.z,len=Math.hypot(dx,dz)||1
     bolts.push({x:from.x,z:from.z,vx:velocity*dx/len,vz:velocity*dz/len,owner,power,charge,spell,life:2.3})
   }
-  function path(i,t){
-    if(game.phase===1)return 3.7*Math.sin(t*.68)+.89*Math.sin(t*1.17)
-    return [0,-4,4][i]+1.24*Math.sin(t*(.78+i*.08)+i*2)
-  }
   function exhale(p,i,infuse){
-    const target=p.bruteTarget||enemies[p.target],q=p.charge
-    const kind=infuse&&p.tokens?p.next:-1
-    const speed=kind===2?10:14
-    const travel=Math.hypot(target.x-p.x,target.z-p.z)/speed
-    const drift=(random()*2-1)*spread(p)*travel*1.85
-    const x=(p.bruteTarget?target.x:path(p.target,game.age+travel))+drift
+    const q=p.charge,kind=infuse&&p.tokens?p.next:-1
+    const speed=kind===2?19:26
+    // Drift is angular, independent of target positions or velocity.
+    const angle=p.aim+(random()*2-1)*spread(p)*.064
     const damage=(32+280*q*q)*p.attack
-    const shoot=(offset,scale,from=p)=>fire(from,i,x+offset,target.z,speed,Math.round(damage*scale),q,kind)
+    const shoot=(offset,scale,from=p)=>fire(from,i,from.x+Math.sin(angle+offset),from.z-Math.cos(angle+offset),speed,Math.round(damage*scale),q,kind)
     if(kind>=0){
       p.tokens--;p.burst=1.38;p.next=(kind+1)%memories.length
       if(kind===0){
-        for(const offset of [-.8,0,.8])shoot(offset*.42,.58,{x:p.x+offset,z:p.z})
+        for(const side of [-.8,0,.8])shoot(-side*.09,.58,{x:p.x+side*Math.cos(angle),z:p.z+side*Math.sin(angle)})
       }else if(kind===1){
-        for(let f=-4;f<=4;f++)shoot(f*.89,.76)
+        for(let f=-4;f<=4;f++)shoot(f*.115,.76)
       }else shoot(0,1.85)
     }else shoot(0,1)
     p.mana-=3;p.cool=.39;p.shots++;p.puff=1;p.charge=0
@@ -260,56 +269,71 @@ export function trial(profiles,epilogue=false,random=Math.random){
     p.mana=Math.min(p.maxMana,p.mana+5*dt)
     for(const k of ['guard','ward','cool','hit','burst'])p[k]=Math.max(0,p[k]-dt)
     const held=!!a?.cast
-    if(a?.guard&&!held&&!p.charge&&p.tokens&&p.ward===0){
+    if((a?.guard||a?.slot===1)&&!held&&!p.charge&&p.tokens&&p.ward===0){
       p.guard=1.65;p.ward=3.2;p.tokens--;game.events.push('gather')
     }
     if(!p.cool&&p.mana>=3&&(held||a?.presses))p.charge=Math.min(1,p.charge+dt*.5)
     move(p,a,dt)
-    let distance=Infinity
-    enemies.forEach((e,k)=>{
-      const d=Math.hypot(p.x-e.x,p.z-e.z)
-      if(e.hp&&d<distance){p.target=k;distance=d}
-    })
-    p.bruteTarget=null
-    for(const b of game.brutes){
-      const d=Math.hypot(p.x-b.x,p.z-b.z)
-      if(b.hp&&b.age>=.42&&d<distance){p.bruteTarget=b;distance=d}
-    }
+    if(Number.isFinite(a?.aim))p.aim=a.aim
     if(!held&&p.charge>0)exhale(p,i,a?.special)
   }
   function hostile(e,i,dt){
     if(!e.hp)return
-    e.x=path(i,game.age)
+    // The trio circles in formation, trading front and rear positions.
+    // Slow during a wind-up so the locked impact point remains readable.
+    const split=game.phase===2
+    const time=game.age,theta=time*.69+i*2*Math.PI/3
+    const x=split?5.9*Math.sin(theta)+.6*Math.sin(time*1.35):4.9*Math.sin(time*.63)
+    const z=split?.1-4.35*Math.cos(theta):-.8-3.6*Math.cos(time*.47)
+    const dx=x-e.x,dz=z-e.z,dist=Math.hypot(dx,dz)
+    const speed=(split?4.85:3.25)*(e.wind?.22:1)
+    const step=Math.min(1,speed*dt/(dist||1))
+    e.x+=dx*step;e.z+=dz*step
+    // Keep a pocket of space for close passes and a visible tell before firing.
+    for(const p of players)if(p.hp){
+      const gap=Math.hypot(e.x-p.x,e.z-p.z)
+      if(gap<2.2){
+        const push=(2.2-gap)/Math.max(gap,.001)
+        e.x=clamp(e.x+(e.x-p.x)*push,-6.65,6.65)
+        e.z=clamp(e.z+(e.z-p.z)*push,-5,5)
+      }
+    }
+    e.moving=Math.min(1,dist*step/Math.max(.001,dt*3))
     e.hit=Math.max(0,e.hit-dt)
     e.wait-=dt
     if(e.wait<=0&&!e.wind){
       const targets=players.filter(p=>p.hp)
       if(!targets.length)return
-      const chosen=game.phase===1?targets:[targets[i%targets.length]]
+      const chosen=game.phase===1?targets:[targets[e.casts%targets.length]]
       e.aim=chosen.map(p=>({x:p.x,z:p.z}))
-      e.wind=game.phase===1?.92:1.06;game.events.push('gather')
+      e.wind=game.phase===1?.92:.72;game.events.push('gather')
     }else if(e.wind){
       e.wind=Math.max(0,e.wind-dt)
-      e.charge=1-e.wind/(game.phase===1?.92:1.06)
+      e.charge=1-e.wind/(game.phase===1?.92:.72)
       if(!e.wind){
         const volley=game.phase===1&&e.hp<e.maxHp*.5
         for(const a of e.aim){
-          fire(e,-1,a.x,a.z,9,22,1)
+          fire(e,-1,a.x,a.z,9,split?14:22,1)
           if(volley)for(const side of [-1,1])fire(e,-1,a.x+side*1.75,a.z,8,14,.65)
         }
-        // Count completed casts by Aster only. Multiple projectiles,
-        // extra targets and the two echoes never accelerate the cadence.
-        if(i===0&&++game.volleys%3===0)summonBrute()
+        e.casts++
+        if(i===0){
+          if(++game.volleys%3===0)summon(e,i)
+        }else if(e.casts%2===0)summon(e,i)
         e.puff=1;e.charge=0;game.events.push('thunder')
-        e.wait=game.phase===2?2.43:volley?1.12:1.47
+        e.wait=game.phase===2?1.58:volley?1.12:1.47
       }
     }
   }
-  function summonBrute(){
-    const slot=(game.volleys/3)%2
-    const x=slot?-4.7:4.7,z=-1.65
-    game.brutes.push({x,z,slot,hp:165,maxHp:165,age:0,yaw:0,wind:0,swing:0,hit:0,
-      moving:0,death:0,slamX:x,slamZ:z,radius:1.2})
+  function summon(e,source){
+    // The boss has two heavy slots. Each clone maintains its own zombie.
+    const common=source!==0
+    const slot=common?source+1:[1,0].find(n=>!game.brutes.some(b=>b.slot===n))
+    if(slot===undefined||game.brutes.some(b=>b.slot===slot))return
+    const x=common?clamp(e.x+(source===1?1:-1),-6.4,6.4):slot?-4.7:4.7
+    const z=common?clamp(e.z+.6,-4.6,4.6):-1.65,hp=common?68:165
+    game.brutes.push({x,z,slot,source,common,hp,maxHp:hp,age:0,yaw:0,wind:0,swing:0,hit:0,
+      moving:0,death:0,slamX:x,slamZ:z,radius:common?.92:1.2})
     game.events.push('gate')
   }
   function hurt(p,power){
@@ -321,7 +345,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
     b.hit=Math.max(0,b.hit-dt)
     b.age+=dt
     // Timed summons permit kiting and bound the pool to two giants.
-    if(b.age>=11)b.hp=0
+    if(b.age>=(b.common?7:11))b.hp=0
     if(!b.hp){b.death+=dt;return}
     if(b.age<.9)return
     b.moving=0
@@ -330,7 +354,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
       if(!b.wind){
         b.swing=.68;game.events.push('contact')
         for(const p of players){
-          if(p.hp&&Math.hypot(p.x-b.slamX,p.z-b.slamZ)<=b.radius)hurt(p,14)
+          if(p.hp&&Math.hypot(p.x-b.slamX,p.z-b.slamZ)<=b.radius)hurt(p,b.common?8:14)
         }
       }
       return
@@ -343,12 +367,12 @@ export function trial(profiles,epilogue=false,random=Math.random){
     }
     if(!target)return
     b.yaw=Math.atan2(target.x-b.x,target.z-b.z)
-    if(distance<=1.46){
+    if(distance<=(b.common?1.1:1.46)){
       // Commit to a fixed point before winding up so a sidestep works.
       b.slamX=target.x;b.slamZ=target.z;b.wind=.82
     }else{
       b.moving=1
-      b.x+=Math.sin(b.yaw)*1.55*dt;b.z+=Math.cos(b.yaw)*1.55*dt
+      b.x+=Math.sin(b.yaw)*(b.common?2.25:1.55)*dt;b.z+=Math.cos(b.yaw)*(b.common?2.25:1.55)*dt
     }
   }
   function collide(b,dt){
@@ -366,7 +390,7 @@ export function trial(profiles,epilogue=false,random=Math.random){
         return
       }
       for(const e of enemies){
-        if(!e.hp||!intersects(e,b.spell===2?1.52:.66+.32*b.charge))continue
+        if(!e.hp||!intersects(e,b.spell===2?1.52:.66+.56*b.charge))continue
         e.hp=Math.max(0,e.hp-b.power);e.hit=.16;b.life=0;break
       }
     }else{
@@ -413,14 +437,15 @@ export function trial(profiles,epilogue=false,random=Math.random){
     }
     if(stage==='boxingMiss'&&age<1)return
     if(stage==='boxing'){
-      if(age>=game.punchLimit)return enter('boxingMiss')
-      // Aster's counters punctuate the timed bout. Only the clock can
-      // end this round early, so previous health cannot cost a retry.
-      boss.wait-=dt
-      if(boss.wait<=0){
-        boss.hand*=-1;boss.punch=.2;boss.wait=.84
-        boss.target=boss.hand===1?0:players.length-1
+      // Count from simulation time so a partial frame never slows Aster.
+      const landed=Math.min(punchGoal,Math.floor((age+1e-8)/punchInterval))
+      if(landed>boss.punches){
+        boss.punches=landed
+        boss.hand=landed%2?-1:1
+        boss.punch=.2
+        boss.target=players.length>2?landed%players.length:boss.hand===1?0:players.length-1
         players[boss.target].hit=.16
+        if(landed===punchGoal)return enter('boxingMiss')
       }
     }
     for(const [i,p] of players.entries()){
@@ -455,8 +480,11 @@ export function trial(profiles,epilogue=false,random=Math.random){
     else if(stage==='boxingReady'||stage==='boxing'||stage==='boxingMiss'||stage==='knockout')boxing(dt,input)
     else if(stage==='split'){
       if(age>=3.4)enter('duel')
-    }else if(stage==='briefing'||stage==='fallen'){
-      if((stage==='briefing'||age>1.4)&&players.some((p,i)=>press(input[i],p)))enter('duel')
+    }else if(stage==='duelReady'||stage==='fallen'){
+      if((stage==='duelReady'||age>1.4)&&players.some((p,i)=>press(input[i],p))){
+        enter('duel')
+        players.forEach((p,i)=>wizard(p,i,input[i],dt))
+      }
     }else if(stage==='escape'){
       if(age>=4.8)enter('trail')
     }else if(stage==='trail'){

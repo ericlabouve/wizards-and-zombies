@@ -52,7 +52,7 @@ async function exercise(count){
     if(duo)for(const key of ['players','edit-seat-1','hero1','edit-seat-2','hero2'])await click(key)
     else await click('hero0')
     await click('start');await stage('plea')
-    assert.deepEqual(await page.evaluate(()=>emberProbe().players.map(p=>[p.level,p.hp,p.mana,p.attack])),Array(count).fill([3,110,110,1.5]))
+    assert.deepEqual(await page.evaluate(()=>emberProbe().players.map(p=>[p.level,p.hp,p.mana,p.attack])),Array(count).fill([3,120,120,1.5]))
     assert.equal(await page.evaluate(()=>emberProbe().players.length),count)
     if(duo){
       await press(3,true);await stage('ready');await press(3,false)
@@ -97,7 +97,7 @@ async function exercise(count){
     await hold(false);await age(9.95);await stage('miss')
     await age(1.75);await stage('ready')
     // Send actual RT or F transitions, each separated by at least one frame.
-    for(let i=1;i<=23;i++){
+    for(let i=1;i<=63;i++){
       if(duo&&i===1){
         await press(7,true,false)
         await wait(()=>emberProbe().players[0].ready)
@@ -125,17 +125,16 @@ async function exercise(count){
       await press(7,true,false)
     }else await hold(true)
     await stage('inhale');await hold(false)
-    await stage('rings')
-    // Follow the nearest ring with ordinary left/right movement. Alternate
+    await stage('tunnel')
+    // Follow the moving tunnel with ordinary left/right movement. Alternate
     // keyboard keys via DOM events so the pilot and game see the same frames.
     await page.evaluate(duo=>{
       let move=0
       function steer(){
-        const g=emberProbe(),active=g?.stage==='rings'
+        const g=emberProbe(),active=g?.stage==='tunnel'
         g.players.forEach((p,i)=>{
-          const r=g.rings.find(r=>r.seat===i&&r.z<=3.6)
-          // Vary P2's catch total so swapped or duplicated pulses fail.
-          const next=active&&i===1&&g.age<3?1:active&&r?Math.sign(r.x-p.x):0
+          const lane=duo?(i?3.65:-3.65):0
+          const next=active&&i===1&&g.age<3?1:active?Math.sign(lane+g.tunnelX-p.x):0
           if(duo)pads[i].axes[0]=next
           else if(move!==next){
             const emit=(type,x)=>window.dispatchEvent(new KeyboardEvent(type,{code:x<0?'KeyA':'KeyD'}))
@@ -148,20 +147,20 @@ async function exercise(count){
       }
       steer()
     },duo)
-    await wait(()=>emberProbe().age>6);await photo('rings')
-    await wait(()=>emberProbe().stage!=='rings')
+    await wait(()=>emberProbe().age>6);await photo('tunnel')
+    await wait(()=>emberProbe().stage!=='tunnel')
     assert.equal(await page.evaluate(()=>emberProbe().stage),'reward')
-    assert(await page.evaluate(()=>Math.max(...emberProbe().players.map(p=>p.catches))>emberProbe().boss.catches))
+    assert(await page.evaluate(()=>Math.max(...emberProbe().players.map(p=>p.insideTime))>=16))
     if(duo){
-      const {counts,effects}=await page.evaluate(()=>({counts:emberProbe().players.map(p=>p.catches),effects:pulses}))
+      const {counts,effects}=await page.evaluate(()=>({counts:emberProbe().players.map(p=>Math.floor(p.insideTime)),effects:pulses}))
       assert(counts[0]>counts[1]&&counts[1]>0)
       assert.deepEqual(effects.map(list=>list.length),counts)
       assert(effects.flat().every(e=>e.name==='dual-rumble'&&e.duration>0&&e.weakMagnitude>0))
     }
     await age(2.75);await stage('betrayal')
-    console.log(count+'P ring round passed')
+    console.log(count+'P tunnel round passed')
 
-    await page.keyboard.press('Enter');await stage('briefing');await photo('briefing')
+    await page.keyboard.press('Enter');await stage('duelReady');await photo('duelReady')
     await hold(true);await stage('duel');await hold(false)
     if(duo)await press(4,true,true)
     else await page.keyboard.down('q')
@@ -178,6 +177,24 @@ async function exercise(count){
         if(duo)await press(5,true,true)
         else await page.keyboard.down('e')
       }
+      // Aim at the chest plane through actual stick or pointer events.
+      const cursor=await page.evaluate(async duo=>{
+        const g=emberProbe(),target=g.enemies.find(e=>e.hp)
+        // Lead a moving target with two observations, as a player would.
+        const {x,z:oldZ}=target,start=g.age
+        await new Promise(requestAnimationFrame)
+        const dt=g.age-start
+        const lead=dt>0?(Math.hypot(x-g.players[0].x,oldZ-g.players[0].z)/26+.03)/dt:0
+        const e={x:target.x+(target.x-x)*lead,z:target.z+(target.z-oldZ)*lead}
+        if(duo)g.players.forEach((p,i)=>{
+          const a=Math.atan2(e.x-p.x,p.z-e.z)
+          pads[i].axes[2]=Math.sin(a);pads[i].axes[3]=-Math.cos(a)
+        })
+        const a=Math.atan2(15,9.9-1.23),y=1.15-15,z=e.z-9.9
+        const scale=innerHeight*.5/Math.tan(Math.PI*27/180)/(-y*Math.sin(a)-z*Math.cos(a))
+        return [innerWidth*.5+e.x*scale,innerHeight*.5-(y*Math.cos(a)-z*Math.sin(a))*scale]
+      },duo)
+      if(!duo)await page.mouse.move(...cursor)
       await hold(false)
       await wait(()=>emberProbe().players.every(p=>p.charge===0&&p.shots>0))
       if(special){
@@ -187,7 +204,12 @@ async function exercise(count){
       }
     }
     await cast(true)
-    await wait(()=>emberProbe().boss.hp<emberProbe().boss.maxHp&&!emberProbe().bolts.some(b=>b.owner>=0))
+    await wait(()=>!emberProbe().bolts.some(b=>b.owner>=0))
+    for(let i=0;i<3&&await page.evaluate(()=>emberProbe().boss.hp===emberProbe().boss.maxHp);i++){
+      await cast(false)
+      await wait(()=>!emberProbe().bolts.some(b=>b.owner>=0))
+    }
+    assert(await page.evaluate(()=>emberProbe().boss.hp<emberProbe().boss.maxHp))
     await page.evaluate(()=>{emberProbe().boss.hp=1})
     for(let i=0;i<8&&await page.evaluate(()=>emberProbe().stage==='duel');i++){
       await cast(false)
@@ -214,7 +236,7 @@ async function exercise(count){
     // Drive the real trigger polling or keyboard and mouse event handlers.
     await page.evaluate(async duo=>{
       const frame=()=>new Promise(r=>requestAnimationFrame(r))
-      for(let i=0;i<(duo?50:100);i++){
+      for(let i=0;i<(duo?150:300);i++){
         if(duo){
           for(const [seat,pad] of pads.entries()){
             const left=(seat+i)%2===0
@@ -231,6 +253,7 @@ async function exercise(count){
         }
         await frame();await frame()
         const g=emberProbe()
+        if(g.age>=.42&&g.boss.punches===0)throw Error('Aster did not counter')
         if(g.punches!==(i+1)*g.players.length)throw Error('Incorrect punch count at '+i)
         if(i<5&&!g.players.every((p,seat)=>p.hand===((i+seat)%2?1:-1)))throw Error('Wrong hand')
       }

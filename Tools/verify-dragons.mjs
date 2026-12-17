@@ -30,6 +30,7 @@ try{
     await page.click('[data-action=start]');await page.waitForFunction(()=>inspectGame().screen==='play')
     const first=await state()
     assert.equal(first.state,0)
+    assert.ok(first.visible)
     assert.equal(first.maxHp,[4380,4950,4140][map])
     if(!map)assert.equal(await record(),null)
     const allOpen=map===1
@@ -63,6 +64,7 @@ try{
       if(!allOpen){
         assert.equal(relocated.opened&(1<<relocated.room),0)
         assert.equal(relocated.state,0)
+        assert.ok(relocated.visible)
         await page.evaluate(()=>openDragonRoom(false))
       }
       await wait(1);await wait(2)
@@ -113,7 +115,11 @@ try{
     await page.waitForFunction(()=>dragonProbe().state===12&&dragonProbe().phase>.47)
     const swoop=await state()
     assert.equal(swoop.round,5);assert(swoop.horns&&!swoop.frozen)
-    assert(swoop.visualY>1&&Math.hypot(swoop.visualX-swoop.x,swoop.visualZ-swoop.z)>1)
+    const displacement=Math.hypot(swoop.visualX-swoop.x,swoop.visualZ-swoop.z)
+    // Mount Pyre erupts vertically through the Caldera, the other maps bank in.
+    assert(swoop.visualY>1)
+    if(map===1)assert(displacement<.01&&Math.abs(swoop.visualY-swoop.y)<.01)
+    else assert(displacement>1)
     await snap('big-daddy-swoop-'+map)
     await wait(2)
     const father=await state()

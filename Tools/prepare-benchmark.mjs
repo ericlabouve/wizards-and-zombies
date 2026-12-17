@@ -100,7 +100,7 @@ extern "C" void adventureCrowd(){
     game.dragon.maxHp=game.dragon.hp=99999;game.invulnerable=10000;snapshot();
 }
 extern "C" void openDragonRoom(int all){
-    game.opened|=all?31:(1<<game.dragon.room);
+    game.opened|=all?((1<<game.arena().roomCount)-1):(1<<game.dragon.room);
     game.rebuildMap();game.invulnerable=10000;
     game.learned=1023;game.pending=30;game.spawn=180;
     for(auto& ally:game.party)ally.attack=180;
@@ -203,7 +203,7 @@ extern "C" void horde(){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -211,6 +211,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.skipToSummit=()=>{core.finishCareerRun();startPursuit()};
     window.emberProbe=()=>flight?.trial;
     window.finishCareerRun=()=>core.finishCareerRun();
+    window.equipCycleTestSpells=()=>{core.restoreProgress(200,128)};
     window.visitBreach=(index=0)=>{core.visitBreach(index);yaw=Math.atan2(data[34],-data[35]);pitch=.01;noticeTime=0};
     window.approachBreach=(index=0)=>core.approachBreach(index);
     window.breachState=(index=0)=>({site:data[2049],progress:data[2050],hp:data[2062+8*index],phase:data[2200],lift:data[2202],time:data[10],screen});
@@ -250,6 +251,18 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.defeatGuardian=()=>{core.defeatGuardian();events()};
     window.endDragonWave=()=>core.endDragonWave();
     window.visitLairDoor=()=>{core.visitLairDoor();yaw=Math.atan2(data[34],-data[35]);pitch=-.235;noticeTime=0};
+    window.lairDraws=()=>{
+      const watch=(object,key)=>{
+        const previous=object.onAfterRender;
+        object.onAfterRender=function(...args){
+          previous.apply(this,args);
+          if(args[2]===camera)window.lairDraws[key]++;
+        };
+      };
+      window.lairDraws.dragon=window.lairDraws.wizard=0;
+      watch(dragonRig.mesh,'dragon');
+      actors[0].root.traverse(o=>{if(o.isMesh)watch(o,'wizard')});
+    };
     window.checkOrbs=need=>{
       core.testOrbCollection(need)
       return [data[2],data[1963],data[4096],data[4096]?data[4100]:0]

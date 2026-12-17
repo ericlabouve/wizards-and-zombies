@@ -35,7 +35,7 @@
     bool entryActive(int i)const{
         if(i<0||i>=entryCount())return false;
         const int room=entry(i).region;
-        return (room<0||(opened&(1<<room)))&&!(fearLair()&&room==dragonRegion(dragon.p));
+        return (room<0||(opened&(1<<room)))&&!(fearLair()&&room==dragonRegion(panicOrigin()));
     }
     static V entryPoint(const Entry& site,float depth,float lane){
         return site.sill+site.inward*depth+V{-site.inward.z,site.inward.x}*lane;
@@ -54,6 +54,7 @@
         return entryPoint(entry(enemy.entrySlot-1),1.05f,enemy.entryLane);
     }
     bool visibleEnemy(V from,const Actor& e)const{
+        if(e.pact)return false;
         if(!e.entrySlot)return clear(from,e.p);
         const int index=e.entrySlot-1;
         const Entry& site=entry(index);
@@ -73,6 +74,8 @@
     }
     int aimedEntry(int who=0)const{
         const auto& player=party[who];
+        // Use must follow the rescue prompt even while facing a gallery.
+        if(player.hp<=0||reviveTarget(who)>=0)return -1;
         for(int i=0;i<entryCount();i++){
             const auto& site=entry(i);
             if(site.portal||!entryActive(i))continue;
@@ -90,7 +93,6 @@
     }
     void workOnWard(float dt,bool held,int who=0){
         auto& ps=player(who);
-        if(!who)for(auto& wall:entryWards)wall.flash=decay(wall.flash,dt*2.5f);
         const int site=held?wardSite(who):-1;
         if(site<0||ps.wardTarget!=site+1)ps.wardWork=0;
         ps.wardTarget=site+1;

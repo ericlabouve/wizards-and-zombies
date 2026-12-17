@@ -85,7 +85,7 @@
         // Bolt away first, then take a path out of the occupied room.
         // If the dragon reached the starting court, head for its old nest.
         const bool inside=fearedRoom(e.p);
-        V heading=(e.p-dragon.p).unit();
+        V heading=(e.p-panicOrigin()).unit();
         if(heading.dot(heading)<.5f)heading=e.mind.flank;
         if(inside&&!(dragon.state==11&&dragon.elapsed<.6f))
             heading=pursue(e.p,map==1?V{0,32}:dragonRegion(dragon.p)<0?dragon.lair:V{0,9},&escapeRoutes);
@@ -109,7 +109,7 @@
     void shamble(Actor& e,float dt,const V* neighbours,int count){
         e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
         e.casting=decay(e.casting,dt);e.attack=decay(e.attack,dt);e.moving=0;
-        if(hordeFleeing()||(fearLair()&&(e.entrySlot?entry(e.entrySlot-1).region==dragonRegion(dragon.p):fearedRoom(e.p)))){
+        if(hordeFleeing()){
             fleeDragon(e,dt);
             return;
         }

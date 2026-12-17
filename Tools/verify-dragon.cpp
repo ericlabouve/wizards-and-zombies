@@ -79,9 +79,9 @@ static void checkLineage(int map){
     assert(base==3*original[map]&&g.dragonsSlain()==0);
     for(int round=1;round<=2;round++){
         g.clearShardPiles();
-        const int oldRoom=d.room,oldXP=g.xp;
+        const int oldRoom=d.room;
         g.damageDragon(100000,true);
-        assert(g.dragonsSlain()==round&&d.state==9&&d.lootCount>=10&&d.lootCount<=12&&g.xp==oldXP+240);
+        assert(g.dragonsSlain()==round&&d.state==9&&d.lootCount>=10&&d.lootCount<=12&&g.xp==totalXPForLevel(round==1?6:10));
         const int count=d.lootCount;
         int visible=0;
         for(int frame=0;frame<180&&d.state==9;frame++){
@@ -133,7 +133,7 @@ static void checkLineage(int map){
     assert(d.room==mother.room&&g.inLair(d.p)&&d.scale==mother.scale*1.5f&&d.power==mother.power*1.5f);
     assert(d.maxHp==mother.maxHp*1.5f&&d.hp==d.maxHp&&d.range==mother.range*1.5f);
     g.advanceDragon(1.5f);assert(d.height>0&&d.height<42&&!g.dragonTarget());
-    g.advanceDragon(d.duration-1.5f);assert(d.state==2&&std::abs(d.height)<.001f&&!g.hordeFleeing()&&g.fearLair());
+    g.advanceDragon(d.duration-1.5f);assert(d.state==2&&std::abs(d.height)<.001f&&!g.hordeFleeing()&&!g.fearLair());
     g.advanceDragon(1.7f);g.invulnerable=0;g.party[0].p=d.p+offset;g.party[0].shield=300;
     g.advanceDragon(.4f);assert(d.state==13&&g.dragonTarget());g.advanceDragon(.7f);
     assert(g.party[0].shield==300-14*mother.power*1.5f);
@@ -142,7 +142,7 @@ static void checkLineage(int map){
     g.advanceDragon(2.11f);assert(d.state==8);g.nextWave();assert(d.state==8&&!g.over&&!g.won);
 }
 static void checkParentBreath(int map,int round){
-    g.start(0,map,138);g.opened=allRooms();g.rebuildMap();
+    g.start(1,map,138);g.configureParty(1,false,0,true);g.opened=allRooms();g.rebuildMap();
     g.placeDragon(round,1);auto& d=g.dragon;
     g.dragonPhase(3,.32f);
     V route{};
@@ -159,8 +159,45 @@ static void checkParentBreath(int map,int round){
     for(int n=0;n<200&&d.state==3;n++)g.advanceDragon(.025f);
     assert((d.p-initial).length()>.1f&&d.state==4);
     for(int n=0;n<150&&d.state==4;n++)g.advanceDragon(.02f);
-    assert(d.state==5&&g.inFire(g.party[0].p));g.advanceDragon(.02f);
-    assert(g.party[0].shield==300-d.power*(map==1?20.f:14.f));
+    assert(d.state==5&&g.inFire(g.party[0].p));
+    const auto breathing=d;
+    const float rate=(map==1?90.f:63.f)*(round==5?1.5f:1.f);
+    auto& hero=g.party[0];
+    const V inside=hero.p;
+    const V outside=inside+V{-route.z,route.x}*8;
+    assert(!g.inFire(outside));
+    g.advanceDragon(.02f);
+    assert(std::abs(hero.shield-(300-rate*.02f))<.001f);
+    assert(hero.hp==100&&g.invulnerable==0);
+    // A half-second spent dodging is never charged, even on re-entry.
+    hero.p=outside;float shield=hero.shield;
+    g.advanceDragon(.5f);assert(hero.shield==shield);
+    hero.p=inside;hero.shield=5;
+    g.advanceDragon(.25f);
+    assert(hero.shield==0&&std::abs(hero.hp-(105-rate*.25f))<.001f);
+    // Measure gross damage without passive regeneration. Check partial last
+    // frames and both ends of the range of supported simulation rates.
+    const float seconds[]={2.1f,1.15f,1.5f};
+    for(int hz:{30,60,120}){
+        d=breathing;hero.hp=400;hero.hurt=0;g.eventCount=0;
+        for(int i=0;i<hz;i++)g.advanceDragon(1.f/hz);
+        assert(std::abs(400-hero.hp-rate)<.01f);
+        assert(g.eventCount==1); // feedback follows the hurt timer, not frame rate
+        while(d.state==5)g.advanceDragon(1.f/hz);
+        assert(std::abs(400-hero.hp-rate*seconds[map])<.01f);
+        if(round==4&&map==1){
+            // Orren, level 9, no shield. Include normal regeneration and hit feedback.
+            d=breathing;g.restoreProgress(totalXPForLevel(9),0);
+            hero.hurt=0;g.pending=1;g.spawn=100;int hits=0;
+            for(int i=0;i<2*hz&&d.state==5&&!g.over;i++){
+                g.step(1.f/hz,{},route*-1,0,-1,false,false,false,false);
+                for(int j=0;j<g.eventCount;j++)if(g.events[j].type==Hit)hits++;
+            }
+            assert(!g.over&&d.state==3&&hits==3);
+            assert(hero.hp>106&&hero.hp<106.3f);
+            std::printf("Mount Pyre, %d Hz, level 9 Orren after one full breath: %.2f HP\n",hz,hero.hp);
+        }
+    }
     // Mounted rays through the dragon's raised head and upper body should acquire her.
     g.centaur.riding=true;auto sight=AimRay{{},route*-1,2.3f,(2.45f*d.scale-2.3f)/8};
     assert(g.aim(g.party[0].p,route*-1,.28f,true,sight)==MaxDead);
@@ -224,25 +261,18 @@ static void checkPanic(int map){
         fleeing.mind.victim=0;fleeing.casting=.35f;
         g.damageDragon(1e6,true);g.advanceDragon(2.11f);
         const int feared=map==1?1:room;
-        assert(g.hordeFleeing()&&!g.hordeFrozen()&&g.dragonRegion(d.p)==feared);
+        assert(g.hordeFleeing()&&!g.hordeFrozen()&&g.dragonRegion(d.p)==room&&g.dragonRegion(g.panicOrigin())==feared);
         for(int i=0;i<=portal;i++)if(g.entry(i).region==feared)
             assert(!g.entryActive(i)&&!g.spawnAtEntry(i,0,1,0));
         const int kills=g.kills;
         tick();
-        assert((fleeing.p-d.p).length()>(from-d.p).length()&&fleeing.mind.victim==-1&&!fleeing.casting);
+        assert((fleeing.p-g.panicOrigin()).length()>(from-g.panicOrigin()).length()&&fleeing.mind.victim==-1&&!fleeing.casting);
         for(int i=0;i<90;i++)tick();
         assert(!g.dead[0].hp&&g.living==1&&g.pending==1&&g.kills==kills);
-        for(int i=0;i<900;i++){
-            tick();
-            if(!g.fearedRoom(fleeing.p))break;
-        }
-        assert(!g.fearedRoom(fleeing.p));
-        for(int i=0;i<500;i++){
-            tick();
-            assert(!g.fearedRoom(fleeing.p));
-            for(const auto& e:g.dead)if(e.hp>0&&e.entrySlot)assert(g.entry(e.entrySlot-1).region!=g.dragonRegion(d.p));
-        }
-        assert(g.living==2&&g.pending==0&&g.kills==kills&&g.fearLair());
+        for(int i=0;i<900&&g.hordeFleeing();i++)tick();
+        assert(!g.fearLair()&&g.entryActive(portal)&&g.hordeCanHunt(g.party[0]));
+        for(int i=0;i<500&&(!g.dragonTarget()||g.pending);i++)tick();
+        assert(g.living==2&&g.pending==0&&g.kills==kills);
         for(auto& e:g.dead)if(e.hp>0)g.damage(e,1e6,false);
         tick();assert(g.pause>0);
         g.damageDragon(1e6,true);
@@ -268,7 +298,8 @@ static void checkRoaming(int map){
             assert(d.state==2&&d.walked==0&&d.walkSpeed==0);
             g.advanceDragon(1.7f);
             float walked=0;
-            for(int frame=0;frame<1000&&d.state==3;frame++){
+            for(int frame=0;frame<1000&&(d.state==3||d.state==15);frame++){
+                if(d.state==15){g.advanceDragon(.05f);continue;}
                 const V prev=d.p;
                 g.advanceDragon(.05f);
                 const V step=d.p-prev;
@@ -278,20 +309,17 @@ static void checkRoaming(int map){
                 walked+=step.length();
             }
             assert((d.state==4||d.state==13)&&!g.inLair(d.p));
-            assert(d.walkSpeed==0&&walked>5&&std::abs(d.walked-walked)<.001f);
+            assert(d.walkSpeed==0&&(walked>5||d.passes>0)&&std::abs(d.walked-walked)<.001f);
             V committed=d.p;
             g.advanceDragon(.4f);
             assert((d.p-committed).length()==0);
         }
     }
-    // The fear effect follows Big Daddy to the starting court, leaving
-    // the original lair open to reinforcements. No spawn slot is lost.
+    // After the cinematic the horde can enter the boss's room and hunt there.
     d.p=spawn;
-    assert(g.fearedRoom(d.p)&&!g.fearedRoom(d.lair));
-    assert(!g.entryActive(0)&&!g.entryActive(1)&&g.entryActive(portal));
-    assert(g.hordeCanHunt(g.party[1]));
+    assert(g.entryActive(0)&&g.entryActive(1)&&g.entryActive(portal));
     g.party[1].p=d.p;
-    assert(!g.hordeCanHunt(g.party[1]));
+    assert(g.hordeCanHunt(g.party[1]));
     // Shards from takeoff and family rewards shouldn't end up behind walls.
     const int bound=int(g.mapLimit());
     for(int x=-bound;x<=bound;x+=2)for(int z=-bound;z<=bound;z+=2){
@@ -332,10 +360,10 @@ int main(){
         assert(wallCount<int(sizeof(g.activeMap.walls)/sizeof(g.activeMap.walls[0])));
         g.activeMap.walls[wallCount++]={barrier.x,barrier.z,1,1,3};
         assert(!g.inFire(mouth+aim*2.3f));assert(g.fireLength(mouth,aim)<1.45f);wallCount--;
-        const int mana=g.mana,xp=g.xp;
+        const int mana=g.mana;
         g.invulnerable=200;g.learned=7;
         for(int t=0;t<7000&&d.state!=9;t++)tick(0);
-        assert(d.state==9&&g.mana==mana&&g.xp==xp+240&&(g.learned&8));
+        assert(d.state==9&&g.mana==mana&&g.xp==totalXPForLevel(6)&&(g.learned&8));
         assert(g.target!=MaxDead);g.damageDragon(1000,true);assert(d.state==9);
         for(int h=0;h<4;h++)for(int slot=0;slot<10;slot++){
             encounter(m,h);g.learned=1023;g.invulnerable=100;
@@ -351,5 +379,5 @@ int main(){
         encounter(m,0);for(auto& a:g.party)a.attack=0;
         float before=d.hp;tick();assert(d.hp<before);
     }
-    std::puts("All five dragon encounters passed on all maps: automatic wake, cross-room pursuit, room selection, 120 spell matchups, takeoff and individual loot, scaling, horde freeze and flight, lair exclusion, reinforcement and wave recovery, landing, fire and claw.");
+    std::puts("All five dragon encounters passed on all maps: automatic wake, cross-room pursuit, room selection, 120 spell matchups, takeoff and individual loot, scaling, horde freeze and flight, pursuit after landing, reinforcement and wave recovery, landing, fire and claw.");
 }

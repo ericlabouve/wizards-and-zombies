@@ -34,8 +34,8 @@ try{
     for(let id=0;id<3;id++){
       await click('guide-map'+id)
       const rows=await page.locator('.grid .row').allTextContents()
-      assert.equal(rows.length,5)
-      assert.deepEqual(rows.map(row=>Number(row.match(/(\d+) shards/i)?.[1])),[50,50,100,150,250])
+      const costs=id===1?[50,50,100,100,150,250]:[50,50,100,150,250]
+      assert.deepEqual(rows.map(row=>Number(row.match(/(\d+) shards/i)?.[1])),costs)
       maps.add(rows.join('|'))
     }
     assert.equal(maps.size,3,'all three realms should list their own unlocks')
@@ -55,13 +55,18 @@ try{
   }
   await page.goto(pathToFileURL(resolve(process.argv[2]||'Play Nightward.html')).href)
   await expect('choose')
-  assert.deepEqual(await actions(),['choose','adventure','guides','settings'])
+  assert.deepEqual(await actions(),['choose','adventure','guides','settings','feature'])
   assert.equal(await page.locator('.home .primary').count(),2)
   for(const size of [{width:1440,height:900},{width:1024,height:640}]){
     await page.setViewportSize(size)
     await move(15);await expect('adventure')
+    await move(13);await expect('guides')
     await move(13);await expect('settings')
-    await move(14);await expect('guides')
+    await move(15);await expect('feature')
+    await move(0);await page.locator('dialog.idea').waitFor()
+    await back();await page.locator('dialog.idea').waitFor({state:'hidden'})
+    await move(14);await expect('settings')
+    await move(12);await expect('guides')
     await move(12);await expect('choose')
   }
   await page.setViewportSize({width:420,height:760})
@@ -75,7 +80,7 @@ try{
   await back();await waitFor('guides')
   await click('guides');await click('book')
   for(const [i,name] of ['Elara','Orren','Ivara','Sable'].entries()){
-    await click('guide-hero'+i);assert.match(await page.locator('h2').innerText(),new RegExp(name))
+    await click('guide-hero'+i);assert.match(await page.locator('#menu h2').innerText(),new RegExp(name))
   }
   await back();await click('shards');await checkShardTabs()
   await back();await waitFor('book');await back();await waitFor('choose')
@@ -91,7 +96,7 @@ try{
   assert.deepEqual(await actions(),['resume','guides','settings','home'])
   await click('guides');await click('shards');await checkShardTabs()
   await back();await click('book')
-  assert.match(await page.locator('h2').innerText(),/Ivara/)
+  assert.match(await page.locator('#menu h2').innerText(),/Ivara/)
   await back();await waitFor('book');await back();await waitFor('resume')
   await checkSettings();await waitFor('resume')
   await click('resume');await page.keyboard.press('p');await click('home')

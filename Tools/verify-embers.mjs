@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 
 const source=readFileSync(new URL('../Web/embersTrial.js',import.meta.url))
-const {trial,memories}=await import('data:text/javascript;base64,'+source.toString('base64'))
+const {trial,memories,lane,tunnelOffset}=await import('data:text/javascript;base64,'+source.toString('base64'))
 const profiles=[{maxHp:100,level:1},{maxHp:110,level:3}]
 const held={cast:true},free={}
 const frame=(g,input,dt=.05)=>g.step(dt,g.players.map((p,i)=>typeof input==='function'?input(p,i):input))
@@ -82,23 +82,19 @@ assert.equal(cast(2,3),1.5*full)
   assert.deepEqual(g.players.map(p=>p.maxHp-p.hp),[22,44])
   assert.equal(g.players[1].tokens,2)
 }
-// The closest surviving enemy should be targeted on release. This checks
-// actual projectile direction, then removal of a defeated clone from aim.
+// Aim in opposite directions, away from the opponents. Holding neutral on
+// release must preserve the last heading, even if an enemy has died.
 {
   const g=trial(profiles,false,()=>.5)
   g.phase=2;g.enter('duel')
-  advance(g,1.1,(_,i)=>({x:i?1:-1}))
-  advance(g,.2,held);frame(g,free)
-  assert.deepEqual(g.players.map(p=>p.target),[1,2])
-  for(const b of g.bolts){
-    const p=g.players[b.owner],target=g.enemies[p.target]
-    assert(b.vz<0)
-    const flightTime=(target.z-p.z)/b.vz
-    assert(Math.abs(p.x+flightTime*b.vx-target.x)<1)
-  }
-  g.enemies[1].hp=g.enemies[2].hp=0
+  frame(g,(_,i)=>({cast:true,aim:i?Math.PI/2:-Math.PI/2}))
+  g.enemies[1].hp=0
   frame(g,free)
-  assert(g.players.every(p=>p.target===0))
+  assert.equal(g.bolts.length,2)
+  for(const b of g.bolts){
+    assert(Math.abs(b.vz)<.001)
+    assert.equal(Math.sign(b.vx),b.owner?1:-1)
+  }
 }
 function measure(g,name){
   if(g.players.length===2){
@@ -117,27 +113,41 @@ function taps(g,presses){
   assert(g.players.every(p=>p.taps===1))
   // One edge per tap. Repeated frames with the same input must never count.
   for(let f=1;f<=200&&g.stage==='taps';f++){
-    frame(g,(_,i)=>({cast:f>=8&&f%8<3&&Math.floor(f/8)<presses[i]}))
+    frame(g,(_,i)=>({cast:f>=3&&f%3<2&&Math.floor(f/3)<presses[i]}))
+    if(f%20===1)assert.equal(g.boss.taps,6*Math.floor(f/20))
   }
-  assert.equal(g.boss.taps,20)
+  assert.equal(g.boss.taps,60)
   assert.deepEqual(g.players.map(p=>p.taps),presses)
 }
 function chase(g,dt,follow){
   measure(g,'inhale')
   advance(g,1,free,dt);stage(g,'inhale')
-  advance(g,.4,free,dt);stage(g,'rings')
-  for(let f=0;g.stage==='rings'&&f<19/dt;f++){
+  advance(g,.4,free,dt);stage(g,'tunnel')
+  for(let f=0;g.stage==='tunnel'&&f<19/dt;f++){
     frame(g,(p,i)=>{
-      const next=g.rings.find(r=>r.seat===i&&r.z<=3.6)
-      return {x:!follow?Math.sign(p.x)||1:next?Math.sign(next.x-p.x):0}
+      const next=lane(g.players.length,i)+g.tunnelX
+      return {x:follow?Math.sign(next-p.x):0}
     },dt)
   }
-  assert.equal(g.boss.catches,7)
-  return g.players.map(p=>p.catches)
+  return g.players.map(p=>p.insideTime)
 }
 
+// Crossing the goal on the last tick counts. Time after the buzzer does not.
+for(const [inside,result] of [[15.95,'reward'],[15.94,'miss']]){
+  const g=trial(profiles.slice(0,1),false,()=>.5)
+  g.round=2;g.enter('ready');g.enter('tunnel')
+  g.players[0].insideTime=inside
+  g.players[0].x=tunnelOffset(18,g.tunnelDir)
+  g.age=17.95
+  frame(g,free,.08)
+  stage(g,result)
+}
+
+// Later turns cover more cycles in equal time.
+const turns=t=>Array.from({length:600},(_,i)=>t+i*.01).filter(s=>tunnelOffset(s,1)*tunnelOffset(s+.01,1)<0).length
+assert(turns(12)>turns(0))
 // A deterministic sample at low, medium and high render cadence. Verify
-// every seat has a viable route without modifying any position or ring.
+// every seat has a viable route without modifying any position or score.
 for(const fps of [20,30,60]){
   const totals=[]
   for(let seed=1;seed<=8;seed++){
@@ -146,8 +156,8 @@ for(const fps of [20,30,60]){
     g.round=2;g.enter('ready')
     totals.push(...chase(g,1/fps,true))
   }
-  console.log('Ring catches at',fps,'fps:',Math.min(...totals),'to',Math.max(...totals),'of 16')
-  assert(Math.min(...totals)>7&&Math.max(...totals)<=16)
+  console.log('Time inside at',fps,'fps:',Math.min(...totals),'to',Math.max(...totals),'of 18')
+  assert(Math.min(...totals)>17&&Math.max(...totals)<=18.001)
 }
 
 for(const n of [1,2]){
@@ -168,9 +178,9 @@ for(const n of [1,2]){
   assert.deepEqual(bank(g),party.map(()=>3))
   advance(g,2.75);stage(g,'ready')
   assert.equal(g.round,1)
-  taps(g,party.map(()=>20));retry(g)
+  taps(g,party.map(()=>60));retry(g)
   assert.deepEqual(bank(g),party.map(()=>3))
-  taps(g,[21,13].slice(0,n));stage(g,'reward')
+  taps(g,[61,13].slice(0,n));stage(g,'reward')
   assert.equal(g.players[0].bonus,3)
   if(n===2)assert(g.players[1].bonus<3)
   advance(g,2.75);stage(g,'ready')
@@ -178,13 +188,13 @@ for(const n of [1,2]){
   const tokens=bank(g)
   chase(g,.05,false);retry(g)
   assert.deepEqual(bank(g),tokens)
-  const catches=chase(g,.05,true)
+  const times=chase(g,.05,true)
   stage(g,'reward')
-  assert(Math.max(...catches)>7)
-  for(const p of g.players)if(p.catches===Math.max(...catches))assert.equal(p.bonus,3)
+  assert(Math.max(...times)>=16)
+  for(const p of g.players)if(p.insideTime===Math.max(...times))assert.equal(p.bonus,3)
   advance(g,2.75)
-  playCue(g,'betrayal');stage(g,'briefing')
-  advance(g,1);stage(g,'briefing')
+  playCue(g,'betrayal');stage(g,'duelReady')
+  advance(g,1);stage(g,'duelReady')
   frame(g,held);stage(g,'duel')
   assert.equal(g.phase,1)
   const winnings=bank(g)
@@ -213,7 +223,12 @@ for(const n of [1,2]){
     // Move out of telegraphed volleys. Spend tokens on infused shots, then
     // use repeated full casts, allowing for normal mana and cooldown limits.
     for(let f=0;f<1800&&g.stage==='duel';f++){
-      frame(g,(p,i)=>({x:Math.sign(Math.cos(f*.045))*(i?-1:1),cast:p.charge<1,special:p.charge>=1}))
+      frame(g,(p,i)=>{
+        const enemy=g.enemies.filter(e=>e.hp).sort((a,b)=>a.maxHp-b.maxHp)[0]
+        const aim=Math.atan2(enemy.x-p.x,p.z-enemy.z)
+        const a=f*.05*.75+i*Math.PI
+        return {aim,x:Math.cos(a),y:Math.sin(a),cast:p.charge<1,special:p.charge>=1}
+      })
     }
     assert.equal(g.stage,phase===1?'split':'gloves',JSON.stringify({phase,n,left:g.enemies.map(e=>e.hp),age:g.clock}))
     if(phase===1){
@@ -236,20 +251,26 @@ for(const n of [1,2]){
   assert.equal(g.punches,n*2)
   assert.deepEqual(bank(g),finalTokens)
   assert.equal(g.bolts.length,0)
-  advance(g,g.punchLimit+1,{left:true,right:true})
+  assert.equal(g.boss.punches,4)
+  advance(g,124,{left:true,right:true})
+  stage(g,'boxing')
+  assert.equal(g.boss.punches,299)
+  frame(g,{left:true,right:true})
+  assert.equal(g.boss.punches,300)
   stage(g,'boxingMiss')
-  frame(g,free)
+  advance(g,1.1)
   frame(g,(_,i)=>i?free:{leftTaps:4,rightTaps:5})
   stage(g,'boxing');assert.equal(g.punches,9)
-  for(let i=0;i<90;i++){
+  assert.equal(g.boss.punches,0)
+  for(let i=0;i<290;i++){
     frame(g,(_,seat)=>seat===i%n?{left:i%2===0,right:i%2===1}:free,.12)
   }
-  assert.equal(g.punches,99)
+  assert.equal(g.punches,299)
   stage(g,'boxing')
   frame(g,{left:true,right:true})
   stage(g,'knockout')
-  assert.equal(g.punches,100)
-  assert.equal(g.players.reduce((sum,p)=>sum+p.punches,0),100)
+  assert.equal(g.punches,300)
+  assert.equal(g.players.reduce((sum,p)=>sum+p.punches,0),300)
   assert.deepEqual(bank(g),finalTokens)
   advance(g,1.55)
   stage(g,'smoke');assert.equal(g.bolts.length,0)
@@ -267,4 +288,4 @@ for(const n of [1,2]){
   const skip=trial(party)
   skip.skip();stage(skip,'ready')
 }
-console.log('Ember trials passed for solo and duo, including timing, tapping, rings, charged spells, both duel phases, the timed boxing round, escape and trail.')
+console.log('Ember trials passed for solo and duo, including timing, tapping, smoke tunnel, charged spells, both duel phases, the boxing race, escape and trail.')

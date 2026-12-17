@@ -86,7 +86,9 @@ int main(){
     for(int i=0;i<32;i++)g.tickForest(.1f);
     assert(g.party[0].hp<100);
     g.forestSnapshot(output);assert(output[3186]==1);
+    const int priorXP=g.xp;
     g.damageTree(first+3,99999,true);
+    assert(g.xp==priorXP+4000);
     assert(g.grovePhase==g.Stilled&&!g.treeTarget(first+3));
     g.start(1,0,99);g.forestSnapshot(output);
     assert(!g.treeTarget(first)&&!output[3108]);

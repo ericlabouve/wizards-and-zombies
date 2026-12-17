@@ -1,3 +1,4 @@
+import {consoleView} from './graphics.js'
 import {pyreHeight} from './pyreHeight.js'
 import {mirrorSites} from './abbeyMirrors.js'
 import heroes from './magic.json'
@@ -28,14 +29,21 @@ const openCount=Array.from({length:64},(_,mask)=>mask.toString(2).split('1').len
 const caps=new Map()
 let fade,panel,cachedHeight=-1
 export function sizeHUD(){
-  const k=Math.min(devicePixelRatio,1.6)
+  const k=consoleView?Math.min(devicePixelRatio,1,1280/innerWidth,720/innerHeight):Math.min(devicePixelRatio,1.6)
   const w=Math.floor(innerWidth*k),h=Math.floor(innerHeight*k)
   if(canvas.width===w&&canvas.height===h&&g.getTransform().a===k)return
   canvas.width=w;canvas.height=h
   g.setTransform(k,0,0,k,0,0)
   cachedHeight=-1; widths.clear(); caps.clear()
 }
-export function clearHUD(){g.clearRect(0,0,innerWidth,innerHeight)}
+canvas.addEventListener('contextrestored',()=>{
+  cachedHeight=-1; widths.clear(); caps.clear()
+  sizeHUD()
+})
+export function clearHUD(){
+  if(consoleView)g.setTransform(canvas.width/innerWidth,0,0,canvas.height/innerHeight,0,0)
+  g.clearRect(0,0,innerWidth,innerHeight)
+}
 function text(t,x,y,size,color=ivory,align='left',face='Barlow'){
   g.fillStyle=color;g.font='600 '+size+'px '+face;g.textAlign=align;g.fillText(t,x,y)
 }
@@ -83,7 +91,8 @@ function capGeometry(code,id){
     const pts=[[-4,-10],[4,-10],[4,-4],[10,-4],[10,4],[4,4],[4,10],[-4,10],[-4,4],[-10,4],[-10,-4],[-4,-4]]
     pts.forEach(([x,y],i)=>i?shape.lineTo(cx+x,y):shape.moveTo(cx+x,y))
     shape.closePath()
-  }else shape.roundRect(.5,-9.5,w-1,19,pad?7:3)
+  }else if(typeof shape.roundRect==='function')shape.roundRect(.5,-9.5,w-1,19,pad?7:3)
+  else shape.rect(.5,-9.5,w-1,19)
   cap={shape,label,w,pad,n,stick,color:face?faceInk[n]:'#dfebee',fill:face?faceFill[n]:'#101e2a'}
   caps.set(key,cap)
   return cap
@@ -157,8 +166,18 @@ function radar(d,yaw,map,x,y){
     g.moveTo(px+r,pz);g.arc(px,pz,r,0,Math.PI*2)
   }
   g.fill()
-  for(let p=48;p<32+16*(d[2439]||(d[1868]?1:4));p+=16)if(d[p+4]>0)circle(d[p]*unit,d[p+1]*unit,2.8,heroes[d[p+6]].color,true)
   g.restore()
+  for(let i=1;i<(d[2439]||(d[1868]?1:4));i++){
+    const p=32+16*i,dx=d[p]-d[32],dz=d[p+1]-d[33],hue=heroes[d[p+6]].color
+    if(d[p+4]>0){circle(dx*unit,dz*unit,2.8,hue,true);continue}
+    if(i>=d[2438])continue
+    // Pin a rescue cross at the rim when a teammate falls beyond the radar.
+    const scale=Math.min(unit,57/Math.hypot(dx,dz))
+    g.save();g.translate(dx*scale,dz*scale);g.rotate(yaw)
+    circle(0,0,6,dark,true)
+    rect(-1.5,-5,3,10,hue);rect(-5,-1.5,10,3,hue)
+    g.restore()
+  }
   const mark=map===meadow?(d[1981]<3?meadow.gates[d[1981]].openings[0]:meadow.entrance):map===dungeon?(d[1869]<5?map.gates[d[1869]].openings[0]:map.boss):map.chest
   const dx=(mark.cx??mark.x)-d[32],dz=(mark.cz??mark.z)-d[33],scale=Math.min(unit,57/Math.hypot(dx,dz))
   g.save();g.translate(dx*scale,dz*scale);g.rotate(.785);rect(-3.5,-3.5,7,7,gold);g.restore()
@@ -214,7 +233,27 @@ function groveStatus(d,x,y,duo=false){
     y+=32
   }
 }
-export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint){
+// bridge.cpp swaps the viewer with seat zero. Adventure's later chapters use lobby order.
+function teammateName(online,i){
+  return online?.players?.[i===online.seat?0:i]?.name
+}
+function teammateLabels(d,map,w,h,online){
+  const {camera,project}=online
+  for(let i=1;i<d[2438];i++){
+    const actor=32+16*i,x=d[actor],z=d[actor+1],hero=heroes[d[actor+6]]
+    const down=d[actor+4]<=0,ride=d[1971]&&d[2451]===i
+    const height=(map===1?pyreHeight(x,z):0)+d[2500+8*i]+(ride?.66:0)+(down?.88:2.2)
+    project.set(x,height,z).project(camera)
+    if(Math.abs(project.z)>1||Math.abs(project.x)>.9||Math.abs(project.y)>.82)continue
+    const label=(teammateName(online,i)||hero.name)+(down?'  ·  Down':'')
+    const width=labelWidth(label,14)+16,edge=width/2+4
+    const px=Math.max(edge,Math.min(w-edge,(1+project.x)*w*.5)),py=(1-project.y)*h*.5
+    rect(px-width/2,py-19,width,23,dark)
+    text(label,px,py-3,14,down?gold:hero.color,'center')
+    if(!down)rect(px-width/2,py+3,width*clamp01(d[actor+4]/d[actor+5]),2,hero.color)
+  }
+}
+export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online){
   clearHUD()
   const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
   const w=innerWidth/k,H=innerHeight/k,c=w/2
@@ -228,6 +267,8 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     panel.addColorStop(0,'#071222da');panel.addColorStop(1,'#020916aa')
   }
   rect(0,0,w,H,fade)
+  const down=online&&d[36]<=0
+  if(online)teammateLabels(d,m,w,H,online)
   g.shadowColor='#010614';g.shadowBlur=5
   text(outside?'T R A I L':adventure?'C H A M B E R':'W A V E',36,41,14,gold)
   text(String(outside?d[1981]+1:d[0]).padStart(2,'0'),33,91,51,ivory,'left','Cinzel')
@@ -246,8 +287,8 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   const locked=lockPoint&&lockPoint.z<1&&Math.abs(lockPoint.x)<1&&Math.abs(lockPoint.y)<1
   const x=locked?(lockPoint.x+1)*w/2:c,y=locked?(1-lockPoint.y)*H/2:H*.5
   const on=d[8]>=0, reticle=on?'#ffdd94':'#ffffffee'
-  if(locked)lockMarker(x,y,color,16)
-  else{
+  if(locked&&!down)lockMarker(x,y,color,16)
+  else if(!down){
     for(let i=0;i<4;i++){
       const a=i*Math.PI/2
       line(x+Math.sin(a)*6,y+Math.cos(a)*6,x+Math.sin(a)*12,y+Math.cos(a)*12,reticle,1.8)
@@ -270,6 +311,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     const p=32+16*i,friend=heroes[d[p+6]],py=H-201+i*26
     text(friend.name,36,py,15,friend.color)
     if(d[p+4]>0){rect(101,py-9,90,6,dark);rect(101,py-9,90*clamp01(d[p+4]/d[p+5]),6,friend.color)}
+    else if(i<d[2438])text('Down  ·  '+Math.ceil(Math.hypot(d[p]-d[32],d[p+1]-d[33]))+' m',101,py,14,gold)
     else text('Reviving  '+Math.ceil(d[p+14]),101,py,14,gold)
   }
   icon(h,50,H-91,32,color);text(hero.name+'  ·  '+d[1960],75,H-85,20,ivory,'left','Cinzel')
@@ -299,8 +341,8 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   }
   prompt([keys.prev,keys.next],id,id==='laptop'?'Select spell':'Change spell',c,H-111)
   prompt([keys.jump],id,'Jump',w-35,H-82,'right',d[7]>0?'#a7b9cd':ivory)
-  prompt([keys.book],id,'Spellbook',w-35,H-55,'right')
-  prompt([keys.pause],id,'Pause',w-35,H-28,'right')
+  if(!online&&keys.book)prompt([keys.book],id,'Spellbook',w-35,H-55,'right')
+  prompt([keys.pause],id,online?'Menu':'Pause',w-35,H-28,'right')
   const near=d[25]
   let action=''
   if(near===0)action=((d[5]&896)===896?'Empower spells +15%':'Draw a rare spell')+'   ·   400 shards'
@@ -314,13 +356,15 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   else if(near===11)action=d[1984]?'Clear the trail first':'Enter the Drowned Reliquary'
   else if(near===7)action='Claim relic   ·   +50% spell damage'
   else if(!adventure&&d[6]>0)action='◆   Mystery chest   ·   '+Math.round(Math.hypot(map.chest.x-d[32],map.chest.z-d[33]))+' m   ·   400 shards'
-  const wardSite=!adventure&&d[2049]>=0
+  const wardSite=near!==12&&!adventure&&d[2049]>=0
   const aimedSite=adventure?-1:d[2051]
   const wardHealth=aimedSite>=0?d[2062+8*aimedSite]:0
   if(wardHealth>0)action='Ward integrity   '+Math.ceil(100*wardHealth)+'%'
   else if(wardSite)action=d[2050]>0?'Weaving wall   '+Math.floor(d[2050]*100)+'%':'Hold to weave a wall   ·   3.5 s'
+  if(near===12)action='Revive teammate'
+  if(down)action=adventure?'Waiting for rescue or a room clear':'Waiting for rescue or a wave clear'
   const actionKeys=wardSite&&id!=='xbox'?[...new Set(['Mouse0',keys.use])]:[keys.use]
-  const interactive=wardHealth<=0&&(near>=0||wardSite)
+  const interactive=!down&&(near===12||wardHealth<=0&&(near>=0||wardSite))
   if(action){
     const bw=labelWidth(action,16)+(interactive?actionKeys.reduce((n,k)=>n+capWidth(k,id)+6,34):28)
     rect(c-bw/2,H-180,bw,36,'#030915df')
@@ -328,13 +372,13 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     else text(action,c,H-157,16,gold,'center')
   }
   if(spellNotice && spellNoticeTime>0)drawSpellNotice(spellNotice,spellNoticeTime,c,H-(action?192:134),w-32)
-  if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]===13)){
+  if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]>=13)){
     const barWidth=Math.min(340,w*.31),left=c-barWidth/2
-    const cue=adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const cue=adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
     const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
     text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
     rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
-    if(mirror||!message||d[1850]===13||(!adventure&&d[1850]===4))text(mirror||cue,c,message?123:68,15,mirror?'#a9edff':d[1850]===4?'#ffe2a4':'#e8d6ca','center')
+    if(mirror||!message||d[1850]>=13||(!adventure&&d[1850]===4))text(mirror||cue,c,message?123:68,15,mirror?'#a9edff':d[1850]===4?'#ffe2a4':'#e8d6ca','center')
   }
   if(message){
     g.save();g.globalAlpha=clamp01(noticeTime*3.7)
@@ -419,7 +463,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   for(let i=0;i<2;i++){
     const pane=i*half,p=i?partner:d,h=d[38+16*i],character=heroes[h],left=pane+19
     const target=p[8],mana=p[1963],maxMana=p[1964],hp=p[36],maxHP=p[37]
-    const slot=slots[i],skill=character.spells[slot],tint=character.color,dev=devices[i],keys=bindings(dev)
+    const slot=slots[i],skill=character.spells[slot],tint=character.color,dev=devices[i],keys=bindings(dev,i)
     if(split){
       const cx=pane+half*.5,cy=H*.5,col=target>=0?'#ffe5a7':'#f5fbff'
       for(const [x,y] of [[1,0],[-1,0],[0,1],[0,-1]])line(cx+x*5,cy+y*5,cx+x*11,cy+y*11,col,1.5)
@@ -452,7 +496,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   const top=split?48:30
   text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
   if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
-  if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]===13){
+  if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]>=13){
     const y=top+48,bw=Math.min(250,w*.3)
     text(adventure?'Aster':guardianName(map,d[1990]),w*.5,y,17,gold,'center')
     rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
