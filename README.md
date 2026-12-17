@@ -4,10 +4,17 @@ Defend a ruined abbey, chase a necromancer through the clouds, or face the drago
 
 ![Nightward’s main menu with Endless Survival, Adventure and Online Party](Docs/Start.jpg)
 
-| God Mode at Vesper Abbey | Big Pappa arrives at Mount Pyre |
-| --- | --- |
-| ![Elara levitates inside a rainbow of light while listening for a spell](Docs/God-Mode.jpg) | ![Zombies scatter as the caldera erupts and the final dragon takes flight](Docs/Big-Pappa.gif) |
-| Hold **Y** on Xbox or **G** on a keyboard to dictate a spell. | The fifth dragon, **Big Daddy**, bursts through the summit after Big Mamma falls. |
+### God Mode at Vesper Abbey
+
+<img src="Docs/God-Mode.jpg" width="100%" alt="Elara levitates inside a rainbow of light while listening for a spell">
+
+Hold **Y** on Xbox or **G** on a keyboard to dictate a spell.
+
+### Big Pappa arrives at Mount Pyre
+
+<img src="Docs/Big-Pappa.gif" width="100%" alt="Zombies scatter as the caldera erupts and the final dragon takes flight">
+
+The fifth dragon, **Big Daddy**, bursts through the summit after Big Mamma falls.
 
 ## Feature requests and God Mode
 
