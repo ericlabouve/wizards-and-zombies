@@ -766,6 +766,7 @@ export function buildArena(scene, index, interior, snapshot) {
   const palace=celestial&&orreryPalace(scene,map,consoleView)
   const tide=celestial&&orreryTide(scene,consoleView)
   const abyss=new THREE.Color(0x183732)
+  const morningMist=new THREE.Color(0xc0a0ac),daylight=new THREE.Color(0xffe1bb)
   const panorama=celestial?null:pyre?.panorama??skyDome(scene,theme);
   const moonlight = new THREE.DirectionalLight(theme.key, 2.35);
   moonlight.position.set(19, 30, -17);
@@ -1321,6 +1322,12 @@ export function buildArena(scene, index, interior, snapshot) {
         scene.fog.color.setHex(zone===2?0x66443c:zone===1?0x577374:theme.fog)
         if(!zone)scene.fog.color.lerp(abyss,corruption(snapshot))
         moonlight.color.setHex(zone===2?0xffaa79:zone===1?0x9fd9df:theme.key)
+        const dawn=THREE.MathUtils.smoothstep(snapshot[3426],.28,.88)
+        if(dawn){
+          scene.fog.color.lerp(morningMist,dawn)
+          moonlight.color.lerp(daylight,dawn)
+        }
+        fill.intensity=.36+.34*dawn
         for(const obj of horizon)obj.visible=!zone
         if(!zone)sky(time,snapshot)
         depths(time,snapshot,zone)

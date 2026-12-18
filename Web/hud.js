@@ -53,6 +53,23 @@ export function clearHUD(){
 }
 // A single title card covers both halves of local split-screen.
 export function courtTitle(d){
+  if(d[1990]===5&&d[1850]===7){
+    const t=d[3426],w=innerWidth,h=innerHeight
+    g.save()
+    const gleam=clamp01(1-Math.abs(t-.26)*17)
+    if(gleam){g.globalAlpha=gleam*gleam;rect(0,0,w,h,'#fff4da');g.globalAlpha=1}
+    g.fillStyle='#110b12';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
+    g.globalAlpha=clamp01((t-.53)*7)*clamp01((1-t)*14)
+    const shade=g.createLinearGradient(0,h*.63,0,h*.95)
+    shade.addColorStop(0,'#10071000');shade.addColorStop(1,'#100710e8')
+    rect(0,h*.63,w,h*.33,shade)
+    g.translate(w*.5,h*.817);g.scale(Math.min(w/1200,h/760),Math.min(w/1200,h/760))
+    g.shadowColor='#140914';g.shadowBlur=9
+    text('The First Dawn',0,0,42,ivory,'center','Cinzel')
+    text('The Last Astronomer has fallen   ·   '+d[1996]+' shards   ·   3 m pickup range',0,34,20,gold,'center')
+    g.restore()
+    return
+  }
   if(d[3413]){
     const t=d[3414],abyss=d[3413]===1
     const w=innerWidth,h=innerHeight,s=Math.min(w/1200,h/760)

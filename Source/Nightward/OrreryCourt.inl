@@ -9,7 +9,13 @@
         V hand,twin,blade[2];
         float slope;
     } court;
-    bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12);}
+    static constexpr float DaybreakSeconds=6.8f;
+    bool daybreakScene()const{return map==4&&dragon.round==5&&dragon.state==7;}
+    float firstLight()const{
+        if(map!=4||dragon.round!=5)return 0;
+        return dragon.state==8?1.f:dragon.state==7?dragon.phase:0.f;
+    }
+    bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12||daybreakScene());}
     void summonCourt(){
         court={};
         constexpr float size[]={1,1,1,1.38f,1.85f};

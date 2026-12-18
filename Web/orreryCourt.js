@@ -167,7 +167,7 @@ function hazard(scene,lite,moon=false){
   }),4)
   if(shafts){shafts.frustumCulled=false;scene.add(shafts)}
   const matrix=new T.Matrix4()
-  let lastSerial=-1,lastMask=-1,lastStage=-1
+  let lastSerial=-1,lastMask=-1,lastStage=-1,lastDepth=-1
   return d=>{
     const phase=d[1850],kind=d[3233],t=d[1857],strike=phase===5
     const marked=kind===2||kind===5
@@ -175,13 +175,20 @@ function hazard(scene,lite,moon=false){
     if(shafts)shafts.visible=mesh.visible&&marked
     if(!mesh.visible)return
     const origin=moon?3415:1851
-    const x=d[origin],z=d[origin+1],s=d[3234],gate=d[24],r=marked?68:d[3237]
+    const x=d[origin],z=d[origin+1],s=d[3234],gate=d[24]
+    // A mark can be far beyond the nominal reach in co-op. Tightly
+    // bound its fan so steep ramps cannot cut through the floor decal.
+    let r=marked?0:d[3237]
+    if(marked)for(let i=0;i<d[3236];i++){
+      const dx=d[3242+i*2]-x,dz=d[3243+i*2]-z
+      r=Math.max(r,Math.hypot(dx,dz)+d[3239]+.24)
+    }
     if(kind===9){
       const j=moon?3419:3417
       u.blade.value.set(d[j],d[j+1])
       u.slope.value=d[3421]
     }
-    if(lastSerial!==s||gate!==lastMask||lastStage!==d[1990]||mesh.position.x!==x||mesh.position.z!==z){
+    if(lastDepth!==d[3412]||lastSerial!==s||gate!==lastMask||lastStage!==d[1990]||mesh.position.x!==x||mesh.position.z!==z){
       if(kind===4||kind===6){
         u.refuge.value=d[2146]
         for(let i=0;i<7;i++){
@@ -194,12 +201,12 @@ function hazard(scene,lite,moon=false){
         const a=2*Math.PI*i/n,dx=Math.sin(a),dz=Math.cos(a)
         const length=sight(x,z,dx,dz,r,d)
         for(let j=0;j<=rows;j++){
-          const rho=length*j/rows
+          const rho=Math.min(length,r*j/rows)
           verts.setXYZ(i*(rows+1)+j,dx*rho,0,dz*rho)
         }
       }
       verts.needsUpdate=true
-      lastSerial=s;lastMask=gate;lastStage=d[1990]
+      lastSerial=s;lastMask=gate;lastStage=d[1990];lastDepth=d[3412]
     }
     mesh.position.set(x,.095,z)
     u.move.value=kind;u.hand.value.set(d[3240],d[3241]);u.sign.value=s%2?1:-1

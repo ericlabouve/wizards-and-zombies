@@ -67,7 +67,19 @@ static void sequence(int seats){
             g.nextWave();
         }else{
             assert(d.state==7);g.advanceDragon(2.2f);
-            if(i==5){assert(d.state==8);break;}
+            if(i==5){
+                assert(g.daybreakScene()&&g.firstLight()>.3f&&g.firstLight()<.4f);
+                assert(!g.canInvoke(0));
+                const auto at=g.party[0].p;
+                const int living=g.living,pending=g.pending,loot=g.shardPileCount;
+                const float now=g.age,wait=g.orrery.time;
+                g.spawn=.01f;
+                for(int j=0;j<250&&g.daybreakScene();j++)
+                    g.step(.02f,{1,0},{0,1},0,0,true,false,false,false);
+                assert(g.living==living&&g.pending==pending&&g.spawn==.01f&&g.age==now&&g.orrery.time==wait);
+                assert((g.party[0].p-at).length()==0&&g.shardPileCount>loot&&g.invulnerable>1);
+                assert(d.state==8&&g.firstLight()==1&&!g.daybreakScene());break;
+            }
             assert(g.courtScene());
             if(i==3){
                 assert(g.descending()&&g.crossing.destination==2);
@@ -182,7 +194,34 @@ static void shears(){
         assert(c.move==Simulation::Meridian);
     }
 }
+static void finalBlow(){
+    // The win event used to be swallowed by a wave due on the same frame.
+    for(int reserve:{0,40}){
+        begin(2);
+        g.wave=12;g.pending=reserve;g.spawn=.01f;g.pause=reserve?0:.03f;
+        g.crossing.depth=2;g.opened=63;g.rebuildMap();
+        g.placeDragon(5,5);g.dragonPhase(3,1);g.dragon.hp=1;
+        g.party[0].p=g.dragon.p+V{0,1};g.party[1].hp=0;
+        g.windup=.001f;g.gestureSlot=0;
+        const auto step=[](){g.step(1.f/30,{},{0,-1},0,-1,false,false,false,false);};
+        step();
+        assert(g.daybreakScene()&&g.wave==12&&g.pending==reserve&&!g.living);
+        bool victory=false;
+        for(int i=0;i<g.eventCount;i++){
+            assert(g.events[i].type!=Round);
+            if(g.events[i].type==DragonSlain)victory=true;
+        }
+        assert(victory);
+        for(int j=0;j<210&&g.daybreakScene();j++)step();
+        assert(g.firstLight()==1&&!g.living&&g.pending==reserve&&g.wave==12);
+        step();
+        if(reserve)assert(g.wave==12&&g.living==1&&g.pending==reserve-1);
+        else assert(g.wave==13&&g.party[1].hp>0);
+        begin();assert(g.firstLight()==0);
+    }
+}
 int main(){
+    finalBlow();
     shears();
     lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
     for(int stage:{1,2,3,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);

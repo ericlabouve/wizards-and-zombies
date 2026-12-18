@@ -134,11 +134,17 @@ async function run(mode,first,duo,lite){
     await p.waitForTimeout(1580)
     await snap('astronomer')
     await p.waitForFunction(()=>orreryProbe().stage===5&&orreryProbe().state===2)
+    await p.evaluate(()=>visitCourt(5,7,0))
+    for(const t of [.12,.48,.87,1]){
+      await p.waitForFunction(n=>orreryProbe().dawn>=n,t)
+      await snap('dawn-'+Math.round(t*100))
+    }
+    assert.equal((await p.evaluate(()=>orreryProbe())).state,8)
     await p.evaluate(()=>visitSurf())
     await p.waitForFunction(()=>orreryProbe().rides[0]>0)
     await p.waitForFunction(()=>!orreryProbe().rides.some(Boolean))
     assert.deepEqual(errors,[])
-    console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, transition and timed skiff')
+    console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, daybreak and timed skiff')
   }catch(e){
     console.error(mode,errors)
     await snap('failure')

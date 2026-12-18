@@ -52,7 +52,7 @@ export function ridges(scene,lite,grain,field,clock,depth){
   geometry.setIndex(indices)
   geometry.setDrawRange(...ranges[0])
   const mat=new T.ShaderMaterial({
-    uniforms:{grain:{value:grain},field:{value:field},clock,depth},
+    uniforms:{grain:{value:grain},field:{value:field},clock,depth,morning:{value:0}},
     vertexShader:`
       uniform sampler2D grain,field;
       uniform float depth;
@@ -75,7 +75,7 @@ export function ridges(scene,lite,grain,field,clock,depth){
       }`,
     fragmentShader:`
       uniform sampler2D grain;
-      uniform float depth,clock;
+      uniform float depth,clock,morning;
       varying vec3 local,surface;
       void main(){
         if(local.y<.001)discard;
@@ -94,8 +94,8 @@ export function ridges(scene,lite,grain,field,clock,depth){
         }
         if(depth>1.5){
           layer=local.y*3.;
-          rock=vec3(.22,.095,.043)*(.38+.7*rust);
-          edge=vec3(1.,.228,.028)*(.84+.22*sin(uv.x+clock));
+          rock=mix(vec3(.22,.095,.043),vec3(.32,.219,.234),morning)*(.38+.7*rust);
+          edge=mix(vec3(1.,.228,.028),vec3(.94,.76,.53),morning)*(.84+.22*sin(uv.x+clock));
         }
         float seam=1.-smoothstep(.02,.072+fwidth(layer),abs(fract(layer)-.5));
         vec3 c=rock*light*(.6+fleck*.65);
@@ -112,5 +112,8 @@ export function ridges(scene,lite,grain,field,clock,depth){
   mesh.name='The broken shore'
   mesh.frustumCulled=false
   scene.add(mesh)
-  return zone=>geometry.setDrawRange(...ranges[zone])
+  return (zone,dawn=0)=>{
+    mat.uniforms.morning.value=dawn
+    geometry.setDrawRange(...ranges[zone])
+  }
 }

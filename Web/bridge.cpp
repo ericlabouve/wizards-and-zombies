@@ -256,6 +256,7 @@ static float* snapshot(){
         output[3418+2*i]=g.court.blade[i].z;
     }
     output[3421]=g.court.slope;
+    output[3426]=g.firstLight();
     for(int i=0;i<2;i++){
         const int seat=swapSeat(i);
         const auto& a=g.party[seat];

@@ -73,3 +73,9 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - Staggered the east and west entrances and moved the eastern breach. Offset bays cut into the Crown, Loom and Quay. The Well now has a single entrance before the first descent. Changed the route buffer to fit the entire active wall array after a sanitizer caught overflow with the new shore.
 - Tested the eight seals in 97 layouts. Flood fills checked every pearl, dial and both late shortcuts. No failures in 110,883 guardian paths in legal Crown-open layouts. Verified all 64 ownership masks for the pearl hunt, a 30.3-second simulated collecting route, eight sanitized fixtures and a four-seat replay to wave 14 with 44 active enemies.
+
+## First Dawn
+
+- When the Last Astronomer falls, his six threads unwind at the spot where he died. The sky splits, daylight reaches the floor and seven stars remain. Combat and pending wave starts wait 6.8 seconds. New floor materials change from iron sand to chalk and copper. Companions now sidestep the ink, bells and marked blows and seek a safe dial.
+- A lethal shot, a queued wave and the four camera profiles passed. Four seats returned to play on tick 205. The sky following a restart matched the original pixels in both graphics profiles. The 44-enemy local Chrome sample held 60 FPS at 1555 × 972. In a scripted late encounter the party lost at most 5.3% of its ally time to knockdowns. Real player results will vary.
+- Next, review the prop silhouettes across the three stages and test a full expedition with normal input.

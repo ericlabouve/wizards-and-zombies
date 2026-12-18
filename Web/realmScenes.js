@@ -11,6 +11,31 @@ export function realmScenes(){
   let phase=0,last=0,warn=0,roots=0
   return (map,d,camera,notify)=>{
     if(map===4&&d[3281]>0)return whaleCamera(camera,d[3281])
+    if(map===4&&d[1990]===5&&d[1850]===7){
+      // Stay with the fallen mask wherever the players caught it. The
+      // first burst of sunlight wipes to the machine opening to the north.
+      const t=d[3426],lift=smoothstep(t,.24,.59),fall=smoothstep(t,.59,.98)
+      if(t<.26){
+        const x=d[1851],z=d[1852],u=smoothstep(t,0,.26)
+        const pan=-.19+.26*u
+        const h=courtHeight(x,z),distance=12.3-.6*u
+        const height=Math.max(4.45,h+4.4-.93*u)
+        eye.set(x+distance*Math.sin(pan),height,z+distance*Math.cos(pan))
+        aim.set(x,height+.27+.93*u,z)
+        camera.fov=46+u*6
+      }else{
+        // The seven stars extend 22 degrees either side of the meridian.
+        // Widen slightly on square and portrait displays.
+        const tilt=.119-.029*lift+.022*fall
+        const y=8+11*lift-15.91*fall
+        eye.set(0,y,6-13*lift+14*fall)
+        aim.set(0,y+Math.tan(tilt)*20,eye.z-20)
+        camera.fov=Math.max(45-2*fall,Math.min(79,114.59*Math.atan(.54/camera.aspect)))
+      }
+      camera.position.copy(eye);camera.lookAt(aim)
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      return true
+    }
     const volcano=map===1&&(d[1850]===11||d[1850]===12)
     if(map===2){
       const age=d[3101],stage=d[3100]

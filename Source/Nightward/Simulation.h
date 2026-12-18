@@ -1100,6 +1100,9 @@ struct Simulation : PlayerState {
     void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false){
         eventCount=0;
         if(over||won)return;
+        // The final shot lives on the guardian clock. Preserve every
+        // pending wave, attack and collection timer across the cut.
+        if(daybreakScene()){advanceDragon(dt);return;}
         if(duelPhase==1){advancePotion(dt);return;}
         if(duelPhase==3){advanceEscape(dt);return;}
         if(dialogue)return;
@@ -1172,6 +1175,7 @@ struct Simulation : PlayerState {
             movePlayer(who,dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256,expected[who]);
         }
         if(meadowActive!=outside)return;
+        if(daybreakScene())return;
         collectShards();
         if(!adventure)discoverDragon();
         if(dialogue||storyMoving())return;
@@ -1191,10 +1195,10 @@ struct Simulation : PlayerState {
                 emit(Pulse,z.owner,z.p,{},s.radius,z.slot);
             }
         }
-        if(storyMoving())return;
+        if(storyMoving()||daybreakScene())return;
         if(map==2&&!training)tickForest(dt);
         if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);}
-        for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving())return;}
+        for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving()||daybreakScene())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.
         V neighbours[MaxDead];
@@ -1223,7 +1227,7 @@ struct Simulation : PlayerState {
         if(training)return; // A cleared demonstration never schedules a new wave.
         if(adventure){advanceAdventure(dt);return;}
         advanceDragon(dt*(1-dragonSlow));advanceEruption(dt);
-        if(hordeFrozen()||hordeFleeing())return;
+        if(hordeFrozen()||hordeFleeing()||daybreakScene())return;
         if(pending>0&&living<MaxDead){
             spawn-=dt;
             if(spawn<=0){

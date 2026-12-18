@@ -224,7 +224,16 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       play(reed,92.5,92.5,1.8,.21,0,.048)
       const answer=dawn?[370,554,740,830.61,932.33,1109,1479.98]:[370,554,493.88,415.3,554]
       answer.forEach((f,i)=>play(pearl,f,f*.999,1.65,.166,.072+i*eighth))
-      if(dawn)bell(185,2.14,.19,.072+6*eighth)
+      if(dawn){
+        bell(185,2.14,.19,.072+6*eighth)
+        // The crack passes overhead, and the answering chimes travel
+        // up the seven threads as the horizon comes into view.
+        play(null,154,3820,1.68,.2,0,1.46)
+        play(null,1740,68,1.8,.29,1.73)
+        play(reed,92.5,92.5,4.64,.22,1.77,.19)
+        for(const f of [185,277.18,466.16])play(reed,f,f*1.002,4.78,.091,2.04,.71)
+        answer.forEach((f,i)=>play(pearl,f*1.5,f*1.501,1.61,.116,3.87+i*.221))
+      }
     }else if(event==='courtStir'){
       // The court hushes the horde, then draws the next figure down.
       play(reed,69,92.5,2.15,.19,0,1.6)

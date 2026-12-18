@@ -15,7 +15,7 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana.
 - [x] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
 - [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
-- [x] **Plot studies** Create several frames for each proposed sequence. The three sheets below show nine key frames. Repeat this process for any new sequence.
+- [x] **Plot studies** Create several frames for each proposed sequence. Four sheets below show twelve key frames, including the aftermath. Repeat this process for any new sequence.
 - [x] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
 - [x] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine. Two loops meet at the beach, two shortcuts open under the sea, then the walls fall.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
@@ -72,6 +72,10 @@ One impossible machine has trapped the sun. Follow its spiral from the shore to 
 | --- | --- | --- |
 | [![Black beach, Bell Prior and parting surf](salt-wake.jpg)](salt-wake.jpg) | [![Descent, seabed and antlered guardian](inverted-sea.jpg)](inverted-sea.jpg) | [![Spiral fall, observatory and six-armed clockmaker](dead-engine.jpg)](dead-engine.jpg) |
 | Wet black sand, bronze and pearl. The bell splits the sea. | Suspended ocean, chalk and cold light. Follow the stag into the shell. | Broken bronze spiral and a captive sun. Break the clock and survive the aftermath. |
+
+### The First Dawn
+
+The [defeat sequence study](daybreak.jpg) shows three moments in the Dead Engine. Six hands release their threads, the black shell around the sun fractures and a spiral opens above the same court. The party keeps fighting in the changed light.
 
 ## Working agreement
 

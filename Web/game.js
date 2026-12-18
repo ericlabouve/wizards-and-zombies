@@ -2063,7 +2063,10 @@ function events(){
     case 18:if(map===4&&data[3232])sound('courtStrike',data[3233],size);else sound('dragonFire',map,size);shake=.07;break
     case 19:if(!who){if(hitMark<=.06)sound('contact');hitMark=.16}break
     case 20:{
-      const reward=map===4?['','','','Starfire doubles your skiff’s impact','Dials rewind spell cooldowns','Dawn breaks  ·  3 metre pickup range'][data[1990]]:''
+      if(map===4&&data[1990]===5){
+        sound('courtClear',5);shake=.16;break
+      }
+      const reward=map===4?['','','','Starfire doubles your skiff’s impact','Dials rewind spell cooldowns'][data[1990]]:''
       notify(guardianName(map,data[1990])+' slain',size+' shards'+(reward?'  ·  '+reward:' dropped'),3.6)
       if(map===4)sound('courtClear',data[1990]);else sound('dragonSlain',map)
       shake=.16;break
@@ -2470,6 +2473,18 @@ function render(dt,focus){
       mountainView(mountainViews[0],movie?sceneLens:camera)
       if(dual)mountainView(mountainViews[1],partnerCamera)
       for(const actor of actors)if(actor)cullMountainActor(actor.root,3.5*Math.max(1,actor.root.scale.y),dual)
+      if(movie&&map===4&&data[1850]===7){
+        // Avoid looking through the back of a nearby rider on the crane.
+        for(const actor of actors){
+          const root=actor?.root
+          if(!root?.visible)continue
+          const p=root.position
+          const radius=data[3426]<.26?5.2:2.5
+          if((p.x-sceneLens.position.x)**2+(p.z-sceneLens.position.z)**2<radius*radius){
+            mountainHidden.push(root);root.visible=false
+          }
+        }
+      }
       if(dragonRig)cullMountainActor(dragonRig.root,13*(data[1992]||1),dual)
     }
     court?.eye(eyes&&!movie?0:-1)

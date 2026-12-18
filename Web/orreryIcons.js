@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {strings} from './astronomerStrings.js'
 import {enamel} from './guardianFoundry.js'
 import {forgePrior,forgeAstronomer} from './guardianRelics.js'
 
@@ -140,7 +141,7 @@ function astronomer(scene,lite,map){
   let angle=0
   const wheels=[orbit,hours,hand],axleEnd=V()
   const offsets=[2.041,2.269,1.741],levels=[3.109,2.154,1.169],cant=[1.653,1.822,2.159]
-  return {root,pulse,pose(d,f){
+  return {root,pulse,arms,pose(d,f){
     const {state,t,p,dt,walk,wake,dormant,arrive,stun,dead,move,wind,cast,flare}=f
     current(f)
     const sweeping=(move===4||move===6)&&state===5
@@ -254,6 +255,7 @@ function astronomer(scene,lite,map){
 export function orreryIcons(scene,lite){
   const texture=enamel()
   const prior=bellPrior(scene,lite,texture),last=astronomer(scene,lite,texture)
+  const releaseThreads=strings(scene,last.arms,lite)
   const shade=contact(scene,3.75)
   let time=0
   const f={}
@@ -264,20 +266,21 @@ export function orreryIcons(scene,lite){
     prior.root.visible=visible&&boss===prior
     last.root.visible=visible&&boss===last
     shade.visible=visible
-    if(!visible)return
+    if(!visible){releaseThreads(null,0);return}
     const {root,pulse}=boss
     const p=clamp(d[1857]||0,0,1)
     const height=d[1993]||0,scale=d[1992]||1
     const attack=state===4||state===5
     const dx=attack?d[1860]:d[1853],dz=attack?d[1861]:d[1854]
     root.position.set(d[1851],height,d[1852])
-    root.rotation.y=dx||dz?Math.atan2(dx,dz):0
+    // The six hands reach along the meridian as the eclipse lets go.
+    root.rotation.y=state===7&&round===5?0:dx||dz?Math.atan2(dx,dz):0
     dt=clamp(Number.isFinite(dt)?dt:0,0,.125)
     time+=dt
     f.t=time;f.dt=dt;f.state=state;f.p=p;f.move=d[3233]|0
     f.walk=state===3&&d[1866]>.01?1:0
     f.stun=state===6?sin(p*PI):0
-    f.dead=state===7?smooth(p):0
+    f.dead=state===7?smooth(round===5?p/.309:p):0
     f.wake=state<=1?0:state===2?smooth(p/.84):state===12?1-smooth(p):1
     f.dormant=1-f.wake
     f.arrive=state===2?sin(PI*p):state===12?sin(PI*smooth(p)):0
@@ -295,5 +298,6 @@ export function orreryIcons(scene,lite){
     pulse.value.set((.092+f.wake*(.849+.114*sin(time*2))+.69*f.wind+f.flare*1.55)*(1-f.dead)+1.6*finalLight,
       clamp(d[1863]||0,0,1)+.43*finalLight,time)
     boss.pose(d,f)
+    releaseThreads(root,d[3426]/.26)
   }
 }

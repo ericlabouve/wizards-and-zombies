@@ -127,7 +127,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(3100,90)
   if(map===4){
     check(2140,7);check(2151,21)
-    check(3200,50);check(3262,12);check(3278,22);check(3412,10)
+    check(3200,50);check(3262,12);check(3278,22);check(3412,10);check(3426,1)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
@@ -211,15 +211,16 @@ for(const map of [0,1,2,3,4]){
 
 if(process.argv.includes('--descents')){
   const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
-  for(const chapter of [1,2,0]){
+  for(const chapter of [1,2,0,3]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      if(chapter)c.core.visitDescent(chapter,0)
+      if(chapter===3)c.core.visitCourt(5,7,0)
+      else if(chapter)c.core.visitDescent(chapter,0)
       else c.core.visitCourt(4,4,0)
       c.history.reset()
     }
     const d=clients[0].d
-    assert.equal(d[3413],chapter)
+    assert.equal(d[3413],chapter===3?0:chapter)
     let landed=0,twinTicks=0
     for(let tick=1;tick<=480;tick++){
       const frame=new DataView(new ArrayBuffer(44))
@@ -229,7 +230,7 @@ if(process.argv.includes('--descents')){
         advance(c,frame,tick)
         if(c.seat)compare(d,c,4,tick)
       }
-      if(!landed&&!d[3413])landed=tick
+      if(!landed&&(chapter===3?d[3426]===1:!d[3413]))landed=tick
       if(d[3233]===9&&d[1850]===5)twinTicks++
       if(tick%75===0||tick===landed){
         const digest=clients[0].history.digest()
@@ -237,7 +238,12 @@ if(process.argv.includes('--descents')){
         assert.ok(clients[3].history.repair(tick,digest))
       }
     }
-    if(chapter){
+    if(chapter===3){
+      assert.equal(d[3426],1)
+      assert.equal(d[1850],8)
+      assert.ok(landed>=204&&landed<=205)
+      console.log('Daybreak on tick',landed,'for all four seats')
+    }else if(chapter){
       assert.equal(d[3412],chapter)
       assert.ok(landed>=155&&landed<=158)
       console.log('Depth',chapter,'landed on tick',landed,'for all four seats')

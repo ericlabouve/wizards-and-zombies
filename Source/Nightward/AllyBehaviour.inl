@@ -2,6 +2,7 @@
 // less often than movement, even when the party is surrounded.
     struct AllyPlan { V velocity; float rethink; int escort; };
     AllyPlan allies[4];
+#include "OrreryAllies.inl"
 
     V allyVelocity(int i,int escort,V previous)const{
         const Actor& a=party[i];
@@ -24,9 +25,12 @@
             threats[count]=enemy.p;
             radii[count++]=safe;
         }
-        const bool fire=dragon.state==4||dragon.state==5;
-        const bool claws=dragon.round>=4&&dragonTarget()&&(a.p-dragon.p).length()<7*dragonPace();
-        if(!count&&!fire&&!claws)return follow*pace;
+        const bool sea=map==4&&!training;
+        const OrreryDodge dodge=sea?readOrrery(i):OrreryDodge{};
+        const bool fire=!sea&&(dragon.state==4||dragon.state==5);
+        const bool claws=!sea&&dragon.round>=4&&dragonTarget()&&(a.p-dragon.p).length()<7*dragonPace();
+        const bool closeCourt=sea&&dragonTarget()&&(a.p-dragon.p).length()<2*dragon.scale+2;
+        if(!count&&!fire&&!claws&&!closeCourt&&!dodge.active())return follow*pace;
 
         // Compare a short step in each direction, including holding position.
         // A wall blocks a dodge. A threatened caster can strafe and still fire.
@@ -36,11 +40,20 @@
         V choice={};
         auto consider=[&](V heading){
             V p=a.p+heading*1.4f;
-            if(!inBounds(p)||!clear(a.p,p,.405f))return;
+            if(!inBounds(p)||!clear(a.p,p,.405f)||(sea&&!accessible(p)))return;
             float score=(p-waypoint).length()-heading.dot(momentum)*.32f;
             for(int j=0;j<count;j++){
                 float risk=high(0,radii[j]-(p-threats[j]).length());
                 score+=risk*risk*3.f;
+            }
+            if(closeCourt)score+=high(0,2*dragon.scale-(p-dragon.p).length())*3.f;
+            if(dodge.active()){
+                score+=28*orreryRisk(dodge,i,p);
+                // Prefer a clear shot when both routes get us out in time.
+                if(dodge.move&&((p-dragon.p).length()>18||!clear(p,dragon.p)))score+=1.7f;
+                // Share shelter without crowding the human's line of fire.
+                for(int k=0;k<partySize();k++)if(k!=i&&party[k].hp>0)
+                    score+=high(0,1.45f-(p-party[k].p).length())*2.5f;
             }
             if(claws)score+=high(0,5.6f*dragonPace()-(p-dragon.p).length())*6.f;
             if(fire&&inFire(p)){
@@ -52,7 +65,7 @@
         };
         consider({});
         for(V heading:bearings)consider(heading);
-        return choice*(a.hp<45?high(5.6f,pace):pace);
+        return choice*(dodge.active()?7.f:a.hp<45?high(5.6f,pace):pace);
     }
 
     void allyAI(int i,float dt){

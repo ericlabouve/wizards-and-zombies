@@ -77,7 +77,7 @@
     bool hordeFleeing()const{
         return !adventure&&((dragon.state==11&&dragon.round==4)||(dragon.state==12&&dragon.round==5));
     }
-    bool hordeFrozen()const{return !adventure&&(dragon.state==11||dragon.state==12)&&!hordeFleeing();}
+    bool hordeFrozen()const{return daybreakScene()||(!adventure&&(dragon.state==11||dragon.state==12)&&!hordeFleeing());}
     bool fearLair()const{return hordeFleeing();}
     V panicOrigin()const{return map==1?ventCenter:dragon.p;}
     int dragonRegion(V p)const{
@@ -179,9 +179,11 @@
             dragonPhase(9,TakeoffSeconds);
             emit(DragonFled,0,dragon.p,{},float(dragon.lootCount),map);
         }else{
-            dragonPhase(7,2.1f);
-            if(dragon.round>=4)dropParentReward();
-            else dropShards(dragon.p,dragon.lootCount);
+            const bool dawn=map==4&&dragon.round==5;
+            dragonPhase(7,dawn?DaybreakSeconds:2.1f);
+            // Hold the final shower until the shared view returns to play.
+            if(dragon.round<4)dropShards(dragon.p,dragon.lootCount);
+            else if(!dawn)dropParentReward();
             emit(DragonSlain,0,dragon.p,{},float(dragon.lootCount),map);
         }
     }
@@ -500,7 +502,13 @@
                 if(map==4&&dragon.round==3)openDepth(2);
                 for(auto& enemy:dead){enemy.moving=0;enemy.casting=0;}
                 emit(HordeScream,0,dragon.p,{},dragon.duration,map);
-            }else dragonPhase(8,1);
+            }else{
+                if(daybreakScene()){
+                    dropParentReward();
+                    for(int i=0;i<localPlayers;i++)player(i).invulnerable=high(player(i).invulnerable,1.6f);
+                }
+                dragonPhase(8,1);
+            }
         }
         else{
             float rest=dragon.state==2?.32f:map==1?2.3f:3.2f;

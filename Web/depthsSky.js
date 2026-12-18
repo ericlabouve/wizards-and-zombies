@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {daybreak} from './daybreak.js'
+import {unwind} from './daybreakEscapement.js'
 
 // Both depths keep the same meridian as the Salt Wake. The whole backdrop
 // shares the Wake's repeating weather texture and follows each camera, even
@@ -39,6 +41,7 @@ function paintedSky(scene,lite){
 const common=`
   uniform sampler2D flow;
   uniform float time;
+  uniform float morning;
   const vec3 north=vec3(0.,.200629,-.979667);
   const vec3 brine=vec3(.089,.138,.142);
   const vec3 cinder=vec3(.117,.068,.06);
@@ -198,7 +201,7 @@ const vault=`
 
 // Ash from the bearings rises through the winding well and is carried off
 // in high clouds. Above it, a single ember still burns behind the moon.
-const furnace=`
+const furnace=daybreak+`
   vec3 smoke(vec3 d,float range,float a){
     float y=d.y;
     vec2 p=vec2(a*.47746483-.0007*time,.879*y+.062-.0016*time);
@@ -268,8 +271,23 @@ const furnace=`
     float a=atan(d.x,-d.z);
     float range=length(d-north);
     vec3 sky=vec3(0.);
-    if(d.y>-.151)sky=smoke(d,range,a);
-    if(d.y<.061)sky=mix(vent(d,a),sky,smoothstep(-.151,.061,d.y));
+    if(morning<.09){
+      if(d.y>-.151)sky=smoke(d,range,a);
+      if(d.y<.061)sky=mix(vent(d,a),sky,smoothstep(-.151,.061,d.y));
+    }
+    if(morning>0.){
+      vec3 sunlit=vec3(0.);
+      if(d.y>-.151)sunlit=sunriseSky(d,range,a);
+      if(d.y<.061){
+        vec3 abyss=vent(d,a);
+        float lift=smoothstep(.194,.764,morning);
+        vec3 lavender=vec3(.196,.124,.142)+.183*abyss.r*vec3(1.,.675,.59);
+        lavender+=honey*.153*peak(a,4.21);
+        abyss=mix(abyss,lavender,lift*(.752-.114*d.y));
+        sunlit=mix(abyss,sunlit,smoothstep(-.151,.061,d.y));
+      }
+      sky=mix(sky,sunlit,smoothstep(.0,.09,morning));
+    }
     gl_FragColor=vec4(sky,1.);
 `+finish
 
@@ -297,7 +315,7 @@ function sculpt(){
     if(withNormals)g.computeVertexNormals()
     return g
   }
-  return {grid,done}
+  return {grid,done,positions:position}
 }
 
 const cinch=`
@@ -589,12 +607,30 @@ function shoals(paint,sea,lite){
 // of the well below. Stamped metal plates wrap in physical units so
 // their seams and rivets survive both the close and distant hoops.
 const metalVertex=cinch+`
+  uniform float morning;
+  #ifndef WELL
+    uniform vec3 spindle;
+    attribute vec3 bearing;
+  #endif
   attribute vec4 detail;
   varying vec3 world,N;
   varying vec4 plate;
   void main(){
     world=(modelMatrix*vec4(position,1.)).xyz;
     N=mat3(modelMatrix)*normal;
+    #ifndef WELL
+      // The sun winds the rings into a single crown around the sky.
+      // The long radius stays rigid while the vertical axis compresses.
+      if(morning>0.){
+        bool planet=dot(bearing,bearing)>1.;
+        vec3 center=planet?(modelMatrix*vec4(bearing,1.)).xyz:world;
+        world.y+=(center.y-spindle.y)*(spindle.x-1.)+center.x*spindle.z;
+        if(!planet){
+          N.y/=spindle.x;
+          N.x-=spindle.z*N.y;
+        }
+      }
+    #endif
     plate=detail;
     #ifdef WELL
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
@@ -683,6 +719,14 @@ const metal=`
     float haze=min(.862,.044+.449*ash+.412*low);
     if(kind>3.5)haze+=.073;
     col=mix(col,air,haze);
+    float dawn=smoothstep(.197,.66,morning);
+    if(dawn>.0){
+      float polishLight=peak(spot,.5)*(.37+edge)*polish;
+      vec3 rim=vec3(1.,.542,.289)*(.31*trim+.16*mark+.27*polishLight);
+      vec3 lilac=vec3(.162,.095,.126)+vec3(.317,.134,.074)*crown;
+      col=mix(col,col*vec3(1.273,1.139,1.341)+rim*.38,dawn);
+      col=mix(col,lilac,.273*haze*dawn);
+    }
     #ifdef WELL
       // Let smoke hang over the sheer drop. It grows denser with height
       // lost, so the half-sunk rams disappear before reaching the furnace.
@@ -697,7 +741,9 @@ const metal=`
       float burn=vent*smoothstep(.18,.5,smog)*smoothstep(11.,26.,fall);
       col+=vec3(.284,.082,.023)*pulse*burn;
       float opacity=(1.-smoothstep(19.,48.,fall))*(1.-.51*ash);
-      gl_FragColor=vec4(col,opacity);
+      vec3 hazeLight=vec3(.181,.128,.146)+vec3(.291,.173,.089)*crown;
+      col=mix(col,hazeLight,.724*dawn);
+      gl_FragColor=vec4(col,opacity*(1.-.33*dawn));
     #else
       gl_FragColor=vec4(col,1.);
     #endif
@@ -752,8 +798,10 @@ function escapement(paint,engine,lite){
       }
     }
 
+    const collars=[]
     for(const [phase,r] of planets){
       const center=polar(phase,radius,0)
+      collars.push({center,start:hoop.positions.length})
       const rows=lite?10:16,cols=lite?16:28
       // Build a latitude mesh, then flare its equator into a double
       // bronze lip. The satellite encloses its bearing and turns with it.
@@ -792,11 +840,48 @@ function escapement(paint,engine,lite){
       })
     }
     const wheel=paint(engine,'Bronze race '+radius,hoop.done(),metalVertex,metal,{side:T.DoubleSide})
+    // On the shrinking meridians each globe follows its own bearing,
+    // while keeping its shape, axle and engraved latitude intact.
+    const bearings=new Float32Array(hoop.positions.length)
+    for(let i=0;i<collars.length;i++){
+      const {start,center}=collars[i],end=collars[i+1]?.start||bearings.length
+      for(let j=start;j<end;j+=3)bearings.set(center,j)
+    }
+    wheel.geometry.setAttribute('bearing',new T.BufferAttribute(bearings,3))
     wheel.position.y=height
-    rings.push({wheel,axis,speed})
+    const spin=new T.Quaternion()
+    const index=rings.length
+    const spindle=new T.Vector3(1,height,0)
+    wheel.material.uniforms.spindle={value:spindle}
+    const [stop,z,scale,slope,up]=[
+      [35,87,.537,-.033,1],
+      [36,99,.457,.046,-1],
+      [46,97,.536,.067,-1],
+      [44,101,.466,-.081,1]
+    ][index]
+    const normal=new T.Vector3(0,.026,-1).normalize()
+    const pitch=new T.Quaternion().setFromUnitVectors(axis,normal)
+    // Move each race along its own changing spindle. Even while the
+    // mechanism turns on its side, the players remain inside the wheel.
+    const raised=new T.Quaternion().setFromUnitVectors(axis,new T.Vector3(0,1,0))
+    rings.push({wheel,axis,speed,height,spin,raised,pitch,index,spindle,stop,z,scale,slope,up})
   }
-  return t=>{
-    for(const {wheel,axis,speed} of rings)wheel.quaternion.setFromAxisAngle(axis,speed*t)
+  const {smoothstep,lerp}=T.MathUtils,arm=new T.Vector3()
+  return (t,p)=>{
+    for(const {wheel,axis,speed,height,spin,raised,pitch,index,spindle,stop,z,scale,slope,up} of rings){
+      const spread=smoothstep(p,.011,.167)
+      const delay=index*.031
+      const unlatch=smoothstep(p,.195+delay,.736+delay)
+      const rotation=smoothstep(p,.137+delay,.83+delay)
+      const reach=smoothstep(p,.254+delay,.784+delay)
+      const swing=Math.sign(speed)*rotation*(2.53+index*.286)
+      const q=wheel.quaternion.identity().slerp(raised,spread).slerp(pitch,unlatch)
+      arm.copy(axis).applyQuaternion(q)
+      wheel.position.copy(arm).multiplyScalar(z*reach)
+      wheel.position.y+=lerp(lerp(height,up>0?54+index*8:-8,spread),stop,unlatch)
+      q.multiply(spin.setFromAxisAngle(axis,speed*t+swing))
+      spindle.set(lerp(1,scale,unlatch),wheel.position.y,slope*unlatch)
+    }
   }
 }
 
@@ -956,7 +1041,7 @@ function updraft(paint,engine,lite){
 
 export function depthsSky(scene,lite){
   const flow=paintedSky(scene,lite),time={value:0}
-  const sea=new T.Group(),engine=new T.Group()
+  const sea=new T.Group(),engine=new T.Group(),morning={value:0}
   sea.name='The Inverted Sea';engine.name='The Dead Engine'
   for(const root of [sea,engine]){
     root.visible=false
@@ -968,7 +1053,7 @@ export function depthsSky(scene,lite){
     if(lite)defines.LIGHT_SKY=1
     if(parent===engine)defines.ENGINE=1
     const material=new T.ShaderMaterial({
-      defines,uniforms:{flow:{value:flow},time},
+      defines,uniforms:{flow:{value:flow},time,morning},
       vertexShader,fragmentShader:common+fragmentShader,...options
     })
     material.map=flow
@@ -988,6 +1073,7 @@ export function depthsSky(scene,lite){
   const chart=school(paint,sea,lite)
   shoals(paint,sea,lite)
   const turn=escapement(paint,engine,lite)
+  const release=unwind(paint,engine,lite,sculpt,finish)
   bearingWall(paint,engine,lite)
   updraft(paint,engine,lite)
   let foundAt,seen=false
@@ -995,7 +1081,11 @@ export function depthsSky(scene,lite){
     time.value=t
     sea.visible=zone===1
     engine.visible=zone===2
-    if(engine.visible)turn(t)
+    if(engine.visible){
+      morning.value=T.MathUtils.clamp(d?.[3426]||0,0,1)
+      turn(t,morning.value)
+      release(morning.value)
+    }
     if(d?.[2145]===127){
       foundAt??=seen?t:t-3.5
       chart.value=T.MathUtils.clamp((t-foundAt)/3.5,0,1)
