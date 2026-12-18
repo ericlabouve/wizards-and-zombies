@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {sound} from './audio.js'
 import layout from './orreryLayout.json'
+import {shoreMap} from './orreryRoutes.js'
 
 const base=3200,first=base+5,rows=3,stride=9
 const draw=1,toll=2,echo=3
@@ -14,15 +15,20 @@ const finish=`
 
 // Static architecture and closed seals stop a peal. Clip each radial spoke
 // once per cast (or gate change), keeping the floor cue out of safe rooms.
-const obstacles=layout.blocks.map(b=>[b.x-b.w*.5,b.z-b.d*.5,b.x+b.w*.5,b.z+b.d*.5,0])
+const gaps=[], spans=new WeakMap()
 layout.gates.forEach((gate,i)=>{
   for(const gap of gate.openings){
     const x=gap.vertical?.4:gap.w*.5,z=gap.vertical?gap.w*.5:.4
-    obstacles.push([gap.cx-x,gap.cz-z,gap.cx+x,gap.cz+z,(1<<i)|(gap.from<0?0:1<<gap.from)])
+    gaps.push([gap.cx-x,gap.cz-z,gap.cx+x,gap.cz+z,(1<<i)|(gap.from<0?0:1<<gap.from)])
   }
 })
 export function sight(x,z,dx,dz,range,d){
-  const mask=d[24]
+  const mask=d[24],map=shoreMap(d[3412]|0,mask)
+  let obstacles=spans.get(map)
+  if(!obstacles){
+    obstacles=map.blocks.map(b=>[b.x-b.w*.5,b.z-b.d*.5,b.x+b.w*.5,b.z+b.d*.5,0]).concat(gaps)
+    spans.set(map,obstacles)
+  }
   const ix=1/(dx||.000001),iz=1/(dz||.000001)
   for(const [l,b,r,t,seals] of obstacles){
     if(seals&&(seals&mask)===seals)continue
@@ -135,8 +141,9 @@ function pealMesh(scene,lite){
   return (d,q)=>{
     if(!q){mesh.visible=false;return}
     const x=d[q+4],z=d[q+5],range=d[base+2],t=progress(d,q),phase=d[q+1]
-    if(!mesh.visible||last!==d[24]||x!==mesh.position.x||z!==mesh.position.z){
-      last=d[24];mesh.position.set(x,.072,z)
+    const shape=(d[3412]<<6)|d[24]
+    if(!mesh.visible||last!==shape||x!==mesh.position.x||z!==mesh.position.z){
+      last=shape;mesh.position.set(x,.072,z)
       for(let i=0;i<=steps;i++){
         const a=tau*i/steps,dx=cos(a),dz=sin(a),len=sight(x,z,dx,dz,range,d)
         for(let k=1;k<=rows;k++)p.setXYZ(stride*i+k,len*dx*k/rows,0,len*dz*k/rows)

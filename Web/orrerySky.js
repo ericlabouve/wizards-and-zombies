@@ -83,7 +83,7 @@ const common=`
   const vec3 sun=vec3(0.,.200629,-.979667);
   vec3 ember(){return mix(vec3(1.,.517,.186),vec3(.638,.977,.117),curse);}
   vec3 haze(){
-    vec3 fog=mix(vec3(.098,.137,.193),vec3(.043,.067,.11),night);
+    vec3 fog=mix(vec3(.111,.099,.104),vec3(.043,.067,.11),night);
     return mix(mix(fog,vec3(.157,.218,.247),dawn),vec3(.019,.052,.043),curse);
   }
   float eddy(vec2 p){return texture2D(flow,p).r;}
@@ -129,9 +129,9 @@ const heavens=`
 
   vec3 skyLight(vec3 d,float range,float h){
     vec3 zenith=mix(vec3(.011,.024,.053),vec3(.004,.009,.018),night);
-    vec3 cobalt=mix(vec3(.045,.084,.151),vec3(.019,.041,.089),night);
+    vec3 cobalt=mix(vec3(.049,.053,.074),vec3(.019,.041,.089),night);
     vec3 col=mix(cobalt,zenith,smoothstep(-.1,1.12,h));
-    col+=vec3(.074,.039,.027)*exp(-9.*range);
+    col+=vec3(.16,.054,.014)*exp(-7.*range);
     col+=vec3(.089,.047,.022)*dawn*(.37+max(.0,dot(d,sun)));
     return col;
   }
@@ -197,7 +197,7 @@ const heavens=`
     float relief=exposure(bank,length(vec2(a,h-.202)));
     float scatter=exp(-17.*abs(bank))*(.393+.716*broad.g);
     float penumbra=smoothstep(.024,.061,bank);
-    vec3 slate=mix(vec3(.031,.052,.091),vec3(.014,.022,.052),night);
+    vec3 slate=mix(vec3(.039,.039,.051),vec3(.014,.022,.052),night);
     vec3 layer=slate*(.649+.324*broad.r+.273*fine.r);
     layer+=haze()*(.193*scatter+.161*(1.-penumbra))*(.891+.192*relief);
     layer+=light*side*scatter*(.047+1.62*exp(-435.*abs(bank)))*(.679+.513*relief);

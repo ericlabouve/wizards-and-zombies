@@ -162,10 +162,10 @@ const turns=Math.PI*2
 const chargeColors=[0x95dcff,0xffb576,0xa5eba2,0xd3a2ff]
 
 export class Effects{
-  constructor(scene){
+  constructor(scene,groupMana=false){
     this.time={value:0}
     this.color=new T.Color()
-    this.pickups=makeShardPickups(scene)
+    this.pickups=makeShardPickups(scene,groupMana)
     this.motes=new SpellLight(scene)
     this.beams=beamStamps(scene,this.time)
     this.waves=waveStamps(scene,this.time)

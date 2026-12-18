@@ -153,6 +153,7 @@ struct Simulation : PlayerState {
 #include "Nacre.inl"
 #include "StarPassage.inl"
 #include "OrreryCourt.inl"
+#include "OrreryDescent.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
     struct CentaurSite { V home, direction; int region; };
@@ -253,6 +254,7 @@ struct Simulation : PlayerState {
     bool sealed(int row,int hole)const{return destination(row,hole)>=0;}
     void rebuildMap(){
         activeMap=meadowActive?meadowArena:arenas[map];
+        if(map==4)rebuildShore();
         for(int i=0;i<arena().roomCount;i++){
             const auto& gate=activeMap.seals[i];
             for(int j=0;j<gate.count;j++)if(sealed(i,j)){
@@ -1100,6 +1102,11 @@ struct Simulation : PlayerState {
             if(move.length()>1)move=move.unit();
             hero.p=slide(hero.p,move*(dt*(sprint?7.f:5.1f)),mounted(0)?MountedRadius:.41f);
             calls[0].channel=decay(calls[0].channel,dt);
+            return;
+        }
+        if(descending()){
+            crossing.left=decay(crossing.left,dt);
+            if(!crossing.left)arriveBelow();
             return;
         }
         age+=dt;

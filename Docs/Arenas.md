@@ -30,6 +30,8 @@ The chest stands near the starting formation. A cyan altar in Basalt Rise on Mou
 
 ## The Drowned Orrery
 
+The eclipse always marks north. The **Salt Wake** has a sheltered starting court. The Bell Prior’s defeat parts the sea and drops everyone into the **Inverted Sea**. Previously separated areas join as you open the gates on both sides. When Asterion falls, the spiral takes you to the **Dead Engine**, where the last seals break. The rising banks change cover in each zone. Personal loot, the seven pearls and party upgrades travel with you. Each blue bead here marks a group of mana pickups. Walk through it to collect what you need.
+
 Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and wakes the first of five guardians. For a safer approach, turn left into the **Indigo Loom** (15), then go north to the **Star Archive** (30). Take the relic for +50% spell damage. The eastern route through the **Pearl Arcade** (15) leads to the **Well of Hours** (30), which holds the party shield. **Manta Quay** (25) links the galleries to the south.
 
 - **Star tide** — Jump over the crest, or stand on a brass dial and let it hit you. The dial strikes nearby enemies and restores mana and shards to the party. Change dials on consecutive tides to build a chord. Watch for seven lights on the chart.

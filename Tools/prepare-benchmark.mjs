@@ -103,6 +103,7 @@ extern "C" void adventureCrowd(){
 // or privileged controls are linked into a release or an online room.
 extern "C" void visitCourt(int round,int state,float phase){
     if(game.map!=4||round<1||round>5)return;
+    game.crossing={};game.crossing.depth=round==1?0:round<4?1:2;
     game.opened=63;game.rebuildMap();
     game.invulnerable=600;game.spawn=600;game.pending=18;game.living=0;
     for(auto& e:game.dead)e={};
@@ -116,6 +117,14 @@ extern "C" void visitCourt(int round,int state,float phase){
     else game.dragonPhase(state,state==11?2.15f:state==12?3.f:1.65f);
     game.dragon.phase=phase;game.dragon.elapsed=phase*game.dragon.duration;
     game.orrery={};game.orrery.time=-8;game.orrery.speed=8;game.orrery.serial=1;
+    snapshot();
+}
+extern "C" void visitDescent(int which,float t){
+    if(which<1||which>2)return;
+    visitCourt(which==1?1:3,3,0);
+    game.damageDragon(1000000,true);
+    game.advanceDragon(4.f);
+    game.crossing.left=game.FallDuration*(1.f-t);
     snapshot();
 }
 extern "C" void visitTerrace(float x,float z){
@@ -260,6 +269,15 @@ extern "C" int atGate(){
     }
     return -1;
 }
+extern "C" void courtLoot(){
+    if(game.map!=4)return;
+    game.clearShardPiles();
+    for(int i=0;i<15;++i){
+        V p={float(i%5-2)*1.71f,5.2f-2.f*float(i/5)};
+        if(game.clear(p,p,.55f))game.dropShards(p,i%2?4:5);
+    }
+    snapshot();
+}
 extern "C" void horde(){
     game.opened=(1<<game.arena().roomCount)-1;game.rebuildMap();game.wave=15;game.pending=90;
     game.restoreProgress(1890,896);game.learned=1023;game.mana=1500;
@@ -276,7 +294,7 @@ extern "C" void horde(){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitTerrace','--export=visitSurf','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -307,7 +325,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     };
     window.jumpView=()=>({height:data[7],body:actors[0].root.position.y,eye:camera.position.y});
     window.handPreviewFrame=()=>renderer?.info.render.frame;
-    window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.siege=()=>{core.horde();noticeTime=0};window.atGate=()=>core.atGate();
+    window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.courtLoot=()=>core.courtLoot();window.siege=()=>{core.horde();noticeTime=0};window.atGate=()=>core.atGate();
     window.meadowProbe=()=>({active:!!data[1980],stage:data[1981],opened:data[1982],started:!!data[1983],remaining:data[1984],
       nearby:data[25],partyHP:[data[36],data[52],data[68],data[84]],position:[data[32],data[33]],shards:data[2],level:data[1960],learned:data[5]});
     window.meadowWaypoint=where=>{const key=['fight','gate','entrance','camp'].indexOf(where);if(key<0)throw Error('Unknown meadow waypoint');
@@ -319,12 +337,13 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.caveProbe=()=>({ready:!meadowScene&&screen==='play',height:camera.position.y,
       clips:(scene?.children||[]).filter(m=>m.isInstancedMesh&&m.material?.clippingPlanes?.length).map(m=>m.material.clippingPlanes.length)});
     window.tribunal=()=>{core.tribunal();yaw=Math.PI;pitch=.025;noticeTime=0};window.adventureCrowd=()=>core.adventureCrowd();
+    window.visitDescent=(which,t=0)=>core.visitDescent(which,t)
     window.visitPearl=i=>core.visitPearl(i)
     window.visitPassage=()=>{core.visitPassage();yaw=Math.PI;pitch=-.08;noticeTime=0}
     window.visitNacre=(sec=0)=>{core.visitNacre(sec);yaw=0;pitch=-.12;noticeTime=0}
     window.visitRegent=()=>{core.visitRegent();yaw=0;pitch=-.08;noticeTime=0}
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
-    window.orreryProbe=()=>({stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
+    window.orreryProbe=()=>({depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
     window.terrace=(x,z,a=0,tilt=.1)=>{core.visitTerrace(x,z);yaw=a;pitch=tilt;noticeTime=0}
     window.visitCourt=(stage,state=2,t=0)=>{core.visitCourt(stage,state,t);yaw=0;pitch=.1;noticeTime=0}
     window.openDragonRoom=all=>core.openDragonRoom(Number(all));

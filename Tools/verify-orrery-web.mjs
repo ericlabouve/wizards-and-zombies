@@ -58,7 +58,25 @@ async function run(mode,first,duo,lite){
       await p.waitForTimeout(750)
       if(duo)await p.evaluate(()=>{navigator.getGamepads()[0].axes[1]=0})
       else await p.keyboard.up('w')
-      await snap('sky')
+      const frame=await snap('sky')
+      const contrast=await p.evaluate(async encoded=>{
+        const img=new Image()
+        img.src='data:image/jpeg;base64,'+encoded
+        await img.decode()
+        const canvas=document.createElement('canvas')
+        canvas.width=64;canvas.height=36
+        const ctx=canvas.getContext('2d')
+        ctx.drawImage(img,0,0,64,36)
+        const pixels=ctx.getImageData(10,9,44,17).data
+        let sum=0,sum2=0
+        for(let j=0;j<pixels.length;j+=4){
+          const value=(pixels[j]+pixels[j+1]+pixels[j+2])/3
+          sum+=value;sum2+=value*value
+        }
+        const n=pixels.length/4
+        return Math.sqrt(sum2/n-(sum/n)**2)
+      },frame.toString('base64'))
+      assert(contrast>6,mode+' flight world was blank')
       if(duo){
         await p.evaluate(()=>{navigator.getGamepads()[0].buttons[0]={value:1,pressed:true}})
         await p.waitForTimeout(125)
@@ -67,6 +85,21 @@ async function run(mode,first,duo,lite){
       await p.waitForFunction(()=>orreryProbe().rest>0)
       assert.equal(await p.evaluate(()=>orreryProbe().lift),0)
       await snap('dive')
+    }
+    for(const depth of [1,2]){
+      await p.evaluate(i=>visitDescent(i),depth)
+      await p.waitForFunction(i=>orreryProbe().fall===i&&orreryProbe().fraction>.39,depth)
+      await snap('fall-'+depth)
+      await p.waitForFunction(i=>orreryProbe().depth===i&&!orreryProbe().fall,depth)
+      await p.waitForTimeout(280)
+      await snap('arrival-'+depth)
+    }
+    if(!duo){
+      await p.evaluate(()=>{terrace(0,9,0,-.08);siege();courtLoot()})
+      await p.waitForFunction(()=>visibleDrops()[0]===68)
+      const [shards,mana]=await p.evaluate(()=>visibleDrops())
+      assert.deepEqual([shards,mana],[68,15])
+      await snap('crowd')
     }
     await p.evaluate(()=>visitRegent())
     await p.waitForFunction(()=>orreryProbe().ink===1)
@@ -98,7 +131,7 @@ async function run(mode,first,duo,lite){
     await p.waitForFunction(()=>orreryProbe().rides[0]>0)
     await p.waitForFunction(()=>!orreryProbe().rides.some(Boolean))
     assert.deepEqual(errors,[])
-    console.log(mode,'passed Nacre, seven pearls, Regent, five guardians, transition and timed skiff')
+    console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, transition and timed skiff')
   }catch(e){
     console.error(mode,errors)
     await snap('failure')

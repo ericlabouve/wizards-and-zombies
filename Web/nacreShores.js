@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {stands} from './orreryRoutes.js'
 import {courtHeight,corruption} from './orreryHeight.js'
 import {nacreCliffs} from './nacreCliffs.js'
 
@@ -167,6 +168,9 @@ const porcelain=common+`
     dark+=.521*film*shell*s.y;
     dark+=vec3(.042,.081,.043)*s.z*wash*.132;
     if(kind==4.)dark=vec3(.221,.376,.149)*plate.y*(.214+rim+.426*s.y);
+    // Salt has eaten the silvering on the beach. Preserve the brass glints.
+    float tarnish=clamp(.36+grit.b*.31+.17*age+.24*foil,.27,1.);
+    col*=vec3(.94,.75,.66)*tarnish;
     col=mix(col,dark,blight);
     if(kind==10.){
       // Wet seams follow the receding lip, picking up the colour of
@@ -790,27 +794,44 @@ function sleeper(b,X,Y,Z,yaw){
 
 export function nacreShores(scene,layout,lite,texture,clock){
   const b=workshop(scene,lite,texture,clock)
+  const layers=[],start=scene.children.length
   banks(b)
-  nacreCliffs(b)
   vault(b,-1)
   vault(b,1)
-  // Keep the parapets and pearl cradles intact in a high shared view.
-  // Only the tall growths cut away alongside the gallery roofs.
+  const coast=scene.children.slice(start)
+  nacreCliffs(b)
+  b.flush('Cliff edge')
+  // A breakwater sinks when the rooms on both sides open. Segments
+  // sharing a release condition also share the same draw calls.
+  const batches=new Map()
   for(const block of layout.blocks){
-    if(block.barrier){
-      wall(b,block,false)
-      wall(b,block,true)
-    }else{
-      conch(b,block,false)
-      if(lowShell(block))conch(b,block,true)
+    const key=block.sink*64+(block.seals||0)
+    if(!batches.has(key))batches.set(key,[])
+    batches.get(key).push(block)
+  }
+  for(const list of batches.values()){
+    const begin=scene.children.length
+    for(const block of list){
+      if(block.barrier){
+        wall(b,block,false)
+        wall(b,block,true)
+      }else{
+        conch(b,block,false)
+        if(lowShell(block))conch(b,block,true)
+      }
     }
+    b.flush('Tideline')
+    for(const block of list)if(!block.barrier&&!lowShell(block))conch(b,block,true)
+    b.flush('Nacre crests',true)
+    layers.push({block:list[0],items:scene.children.slice(begin)})
   }
-  b.flush('Tideline')
-  for(const block of layout.blocks){
-    if(!block.barrier&&!lowShell(block))conch(b,block,true)
-  }
-  b.flush('Nacre crests',true)
   return d=>{
+    const zone=d?.[3412]|0,mask=d?.[24]|0
+    for(const m of coast)m.visible=!zone
+    for(const {block,items} of layers){
+      const visible=stands(block,zone,mask)
+      for(const m of items)m.visible=visible
+    }
     const fraction=d?.[1850]===7||d?.[1850]===9?smoothstep(d[1857],0,1):1
     const rank=max(0,(d?.[1997]||0)-1+fraction)
     b.night.value=.25*min(4,rank)*(1-smoothstep(rank,4,5))

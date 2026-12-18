@@ -13,11 +13,11 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [ ] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages.
 - [x] **Floor and movement** Vary textures and topography. The court has sloping shell terraces, covered galleries, open water, skiff riding and airborne manta dives.
 - [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana.
-- [ ] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
+- [x] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
 - [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
 - [x] **Plot studies** Create several frames for each proposed sequence. The three sheets below show nine key frames. Repeat this process for any new sequence.
-- [ ] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
-- [ ] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine.
+- [x] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
+- [x] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
 
 ## Creative direction
@@ -64,9 +64,9 @@ Each step below is an optional direction to explore. A shorter sequence can keep
 | Sails | [The fleet](sails.jpg) | [The drowned fleet](evil-sails.jpg) |
 | Machine | [The observatory](machine.jpg) | [The dead machine](evil-machine.jpg) |
 
-## Current proposal · three connected sequences
+## Three connected sequences
 
-One impossible machine has trapped the sun. Follow its spiral from the shore to its center. The eclipse and shell are navigational landmarks throughout.
+One impossible machine has trapped the sun. Follow its spiral from the shore to its center. The eclipse marks north in every zone. Defeating the Bell Prior splits the ocean. Defeating Asterion pulls the party down the spiral into the machine.
 
 | The Salt Wake | The Inverted Sea | The Dead Engine |
 | --- | --- | --- |

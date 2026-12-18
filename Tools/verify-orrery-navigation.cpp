@@ -9,13 +9,15 @@ int main(int argc,char** argv){
     // Isolate route choice, with no crest to suppress a guardian's attacks.
     g.orrery.time=-40;
     int reachable=0,failed=0;
-    for(int mask=32;mask<=63;mask++){
+    for(int depth=0;depth<3;depth++)for(int mask=depth==2?63:32;mask<=63;mask++){
+        g.crossing.depth=depth;
         const bool partial=mask!=32&&mask!=63;
         if(argc<2&&partial)continue;
         g.opened=mask;
         g.rebuildMap();
         for(int stage=1;stage<=5;stage++)for(int room=0;room<=5;room++){
             if(!(mask&(1<<room)))continue;
+            if((stage==1?0:stage<4?1:2)!=depth)continue;
             if(stage!=2&&stage!=3&&room!=5)continue;
             const int stride=partial?2:1;
             for(int x=-23;x<=23;x+=stride)for(int z=-23;z<=23;z+=stride){
@@ -32,7 +34,7 @@ int main(int argc,char** argv){
                     if(stuck>40)break;
                 }
                 if(g.dragon.state==3&&failed++<12)
-                    printf("mask=%d stage=%d room=%d goal (%d,%d) blocked at %.3f %.3f visible %d dist %.3f\n",mask,stage,room,x,z,g.dragon.p.x,g.dragon.p.z,g.clear(g.dragon.p,p,.04f), (g.dragon.p-p).length());
+                    printf("depth=%d mask=%d stage=%d room=%d goal (%d,%d) blocked at %.3f %.3f visible %d dist %.3f\n",depth,mask,stage,room,x,z,g.dragon.p.x,g.dragon.p.z,g.clear(g.dragon.p,p,.04f), (g.dragon.p-p).length());
             }
         }
     }

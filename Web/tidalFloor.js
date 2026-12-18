@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {coastTexture,ridges} from './orreryBanks.js'
 import {corruption,courtHeight} from './orreryHeight.js'
 
 // One atlas for the whole causeway. Red stores shell plate brightness, green
@@ -86,14 +87,15 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
   }
   geo.setAttribute('shore',new T.BufferAttribute(field,3))
   const mat=new T.MeshStandardMaterial({map:atlas(lite,rand),roughness:.49,metalness:.17})
-  const shadow={value:0}
+  const shadow={value:0},depthIndex={value:0},coastMap={value:coastTexture()}
+  const setBanks=ridges(scene,lite,texture,coastMap.value,clock,depthIndex)
   mat.saltMap=texture
   mat.customProgramCacheKey=()=>'daughter of the tide'
   mat.onBeforeCompile=s=>{
-    s.uniforms.tideClock=clock;s.uniforms.eclipseShade=shadow;s.uniforms.saltMap={value:texture}
+    s.uniforms.coastMap=coastMap;s.uniforms.depthIndex=depthIndex;s.uniforms.tideClock=clock;s.uniforms.eclipseShade=shadow;s.uniforms.saltMap={value:texture}
     s.vertexShader='attribute vec3 shore; varying vec3 coast;\n'+s.vertexShader.replace(
       '#include <uv_vertex>','#include <uv_vertex>\ncoast=shore;')
-    s.fragmentShader='varying vec3 coast; uniform sampler2D saltMap; uniform float eclipseShade,tideClock;\n'+s.fragmentShader
+    s.fragmentShader='varying vec3 coast; uniform sampler2D saltMap,coastMap; uniform float depthIndex; uniform float eclipseShade,tideClock;\n'+s.fragmentShader
       .replace('#include <map_fragment>',`
         vec2 p=vec2(vMapUv.x-.5,.5-vMapUv.y)*48.;
         vec3 shell=texture2D(map,vMapUv).rgb;
@@ -114,6 +116,46 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
         vec3 body=tint*pow(max(.01,shell.r),1.38)*(.59+.44*salt.b+.3*tile.b);
         body+=.044*pearl*pearl*salt.b;
         body=mix(body,vec3(.012,.069,.086),shell.b);
+        vec3 banks=texture2D(coastMap,p/48.+.5).rgb;
+        float shoreDist=(depthIndex<.5?banks.r:depthIndex<1.5?banks.g:banks.b)-.5;
+        float rimLight=1.-smoothstep(0.,.26,shoreDist);
+        float radius=length(p);
+        float shellAngle=atan(p.y,p.x);
+        if(depthIndex<.5){
+          // A strip of wet nacre winding through rough black sand.
+          float strip=abs(p.x+2.56*sin(.21*p.y+.75))+.84*salt.b;
+          float runnel=abs(strip-2.86+.55*sea.b);
+          float foamEdge=1.-smoothstep(.06,.38,runnel+.24*tile.b);
+          float sand=smoothstep(1.7,3.65,strip);
+          float ripples=.5+.5*cos(37.*strip+7.*p.y+17.*salt.b);
+          body*=vec3(.78,.61,.54);
+          body=mix(body,vec3(.022,.018,.017)*(.23+tile.b*.86+.45*salt.b+.08*ripples),sand);
+          wet=mix(wet,.19+.38*salt.b,sand);
+          wet=max(wet,foamEdge);
+          body+=vec3(.21,.22,.20)*foamEdge*(.13+foam.b*caustic);
+          brass*=1.-sand*.54;
+          body+=rimLight*.033*vec3(.69,.79,.76)*foam.b;
+          glint*=.37;
+        }else if(depthIndex<1.5){
+          // A salt shelf crossed by a moving black channel.
+          float bend=p.x+5.2*sin(.23*p.y)+.85*(foam.b-.5);
+          float shelf=smoothstep(2.,4.6,abs(bend)+salt.b*1.78);
+          float lightwell=pow(max(0.,1.-abs(foam.b+sea.b-.98)),21.);
+          glint=vec3(.04,.46,.4);
+          body=mix(vec3(.004,.023,.026),vec3(.13,.171,.154)*(.48+.32*tile.b+salt.b*.6),shelf);
+          body+=glint*(lightwell*.12+.058*rimLight);
+          wet=mix(.97,.37,shelf);
+          brass*=.25;
+        }else{
+          float turn=abs(fract(radius*.127-shellAngle/6.2831853)-.5);
+          float channel=1.-smoothstep(.02,.032+fwidth(turn),turn);
+          float rivets=step(.986,cos(48.*shellAngle))*step(.925,cos(radius*9.));
+          glint=vec3(.473,.079,.019);
+          body=vec3(.123,.061,.036)*(.22+.6*salt.b+.24*tile.b);
+          body*=.4+.75*shell.r;
+          body+=glint*(.63*channel+.109*rimLight+.094*rivets);
+          wet=.32;brass*=.4;
+        }
         diffuseColor.rgb=coast.x*mix(body,vec3(.45,.238,.07),brass);
       `)
       .replace('#include <roughnessmap_fragment>',`
@@ -133,6 +175,10 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
         float flare=(pow(sun,87.)*.46+pow(sun,800.)*3.9+path*.32);
         vec3 light=mix(vec3(1.,.575,.25),vec3(.8,.99,.17),eclipseShade);
         vec3 sky=mix(vec3(.07,.148,.237),vec3(.02,.085,.072),eclipseShade);
+        if(depthIndex>.5){
+          light=depthIndex>1.5?vec3(.93,.226,.038):vec3(.134,.51,.524);
+          sky=light*.18;
+        }else flare*=.46;
         outgoingLight+=coast.x*(1.-.68*alcove)*(.08+.66*wet+.24*brass)*(
           light*flare+rim*sky+glint*caustic*(.04+shell.b*.9+coast.z*.19));
         outgoingLight+=glint*shell.b*(.086+.29*foam.b);
@@ -143,5 +189,5 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
   const floor=new T.Mesh(geo,mat)
   floor.name='Mother of pearl';floor.receiveShadow=true
   scene.add(floor)
-  return d=>{shadow.value=corruption(d)}
+  return d=>{shadow.value=corruption(d);depthIndex.value=d?.[3412]|0;setBanks(depthIndex.value)}
 }

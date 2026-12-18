@@ -171,6 +171,19 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       const f=notes[tone%notes.length]
       play(pearl,f*1.5,f,.32,.134,0,.004,pan)
       play(null,600,87,.41,.13,0,.015,pan)
+    }else if(event==='orreryDescent'){
+      dip(event,.34,5.2)
+      const sea=tone===1
+      play(reed,sea?92:138,35,4.9,.18,0,.39)
+      for(const side of [-1,1]){
+        play(null,160,sea?2120:1100,2.6,.24,.49,.66,.77*side)
+        play(brass,sea?208:310,sea?46:66,3.34,.12,1.44,.18,.45*side)
+      }
+      for(let j=0;j<7;j++){
+        const f=sea?277:185
+        play(pearl,f*(1+j*.42),f*.8,.94,.084,1.76+j*.37,.035,j%2?.64:-.64)
+      }
+      play(null,180,1920,1.27,.21,3.82,.63)
     }else if(event==='whaleSong'){
       dip(event,.43,5.85)
       // Paired portamenti with a faint upper partial, followed by the spray.

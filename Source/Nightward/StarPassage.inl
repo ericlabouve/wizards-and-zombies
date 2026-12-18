@@ -44,15 +44,15 @@
         // Also leave room for a mounted partner regrouping on wave clear.
         const auto safe=[&](V q){return inBounds(q)&&accessible(q)&&clear(q,q,.68f);};
         if(safe(p))return p;
-        // A wall can sit under the rider. Search outwards, breaking ties
-        // in a fixed order. The widest obstacle is a recessed gallery.
+        // A wall or a newly raised bank can sit under a rider. Search
+        // outwards, breaking ties in a fixed order for network replays.
         constexpr V directions[]={{0,-1},{1,0},{0,1},{-1,0},
             {.7071f,-.7071f},{.7071f,.7071f},{-.7071f,.7071f},{-.7071f,-.7071f}};
-        for(int ring=1;ring<=16;ring++)for(V direction:directions){
+        for(int ring=1;ring<=40;ring++)for(V direction:directions){
             const V candidate=p+direction*(.25f*ring);
             if(safe(candidate))return candidate;
         }
-        return {0,19}; // The clear quay in front of the arch.
+        return {0,9}; // Always accessible, even with the quay locked.
     }
 
     void mantaStrike(int who,bool landing){

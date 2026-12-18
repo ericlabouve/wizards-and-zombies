@@ -2,7 +2,7 @@ import * as T from 'three'
 
 // One instanced draw per pickup type and visibility layer. The simulation
 // owns collection, lifetime and the scatter around each drop.
-export function makeShardPickups(scene){
+export function makeShardPickups(scene,groupMana=false){
   const shape=new T.OctahedronGeometry(1,0)
   const material=new T.ShaderMaterial({
     uniforms:{age:{value:0}},
@@ -133,7 +133,14 @@ export function makeShardPickups(scene){
       const base=4098+i*3,p1=data[base+2],p2=duo?data[6800+i]:0
       // Two 12-bit masks fit exactly in one Float32 per player.
       scatter(shards,data,base,p1&4095,p2&4095,8050)
-      scatter(orbs,data,base,p1>>>12,p2>>>12,8074)
+      // One visible bead per deposit in the Orrery. Anchor each player's
+      // bead to a real remaining pickup. Keep unit values and reach intact.
+      const a=p1>>>12,b=p2>>>12
+      if(groupMana){
+        const common=a&b
+        if(common)scatter(orbs,data,base,common&-common,common&-common,8074)
+        else scatter(orbs,data,base,a&-a,b&-b,8074)
+      }else scatter(orbs,data,base,a,b,8074)
     }
     for(const {origin,geometry,mesh,count} of [...shards,...orbs]){
       geometry.instanceCount=count;mesh.visible=count>0

@@ -58,11 +58,22 @@ static void sequence(int seats){
         assert(g.dragonsSlain()==i);
         if(i<=2){
             for(int j=0;j<180;j++)g.advanceDragon(.02f);
-            assert(d.state==10);g.nextWave();
+            assert(d.state==10);
+            if(i==1){
+                assert(g.descending()&&g.crossing.destination==1);
+                for(int j=0;j<270&&g.descending();j++)g.step(.02f,{},{0,1},0,-1,false,false,false,false);
+                assert(!g.descending()&&g.crossing.depth==1);
+            }
+            g.nextWave();
         }else{
             assert(d.state==7);g.advanceDragon(2.2f);
             if(i==5){assert(d.state==8);break;}
             assert(g.courtScene());
+            if(i==3){
+                assert(g.descending()&&g.crossing.destination==2);
+                for(int j=0;j<270&&g.descending();j++)g.step(.02f,{},{0,1},0,-1,false,false,false,false);
+                assert(!g.descending()&&g.crossing.depth==2&&g.opened==63&&d.state==12&&d.round==4);
+            }
             const auto here=g.party[0].p;
             for(int j=0;j<260&&g.courtScene();j++)
                 g.step(.02f,{1,0},{0,1},0,0,false,false,false,false);

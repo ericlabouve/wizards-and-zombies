@@ -1,5 +1,6 @@
 // Run after npm run build. Four independent instances of the browser's WASM
-// core, no WebGL or network required. No cheats, scene fixtures or state writes.
+// core, no WebGL or network required. Standard runs start from a clean game.
+// --descents adds scripted setups using Tools/prepare-benchmark.mjs.
 import {build} from 'esbuild'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -10,8 +11,8 @@ const js = await build({banner:{js:'const document={querySelector:()=>null}'},en
 const {GroundHistory} = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'))
 const wasm = await WebAssembly.compile(readFileSync('.web-build/game.wasm'))
 const heroes = [3,2,0,1]
-function player(map, seat, seed) {
-  const core = new WebAssembly.Instance(wasm).exports
+function player(map, seat, seed, source=wasm) {
+  const core = new WebAssembly.Instance(source).exports
   core.beginRun(heroes[0], map, seed)
   const ptr = core.onlineParty(4, ...heroes, seat, 1)
   const d = new Float32Array(core.memory.buffer, ptr, 8192)
@@ -126,7 +127,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(3100,90)
   if(map===4){
     check(2140,7);check(2151,21)
-    check(3200,50);check(3262,12);check(3278,22)
+    check(3200,50);check(3262,12);check(3278,22);check(3412,3)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
@@ -206,4 +207,36 @@ for(const map of [0,1,2,3,4]){
   // another spawn pattern with the same sync and progression assertions.
   if(peak<25)peak=Math.max(peak,verify(map,0x71ca928d))
   assert.ok(peak>=25,'Insufficient horde load')
+}
+
+if(process.argv.includes('--descents')){
+  const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
+  for(const chapter of [1,2]){
+    const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
+    for(const c of clients){
+      c.core.visitDescent(chapter,0)
+      c.history.reset()
+    }
+    const d=clients[0].d
+    assert.equal(d[3413],chapter)
+    let landed=0
+    for(let tick=1;tick<=480;tick++){
+      const frame=new DataView(new ArrayBuffer(44))
+      frame.setUint32(0,tick,true)
+      for(const c of clients)input(frame,tick-1,4,c)
+      for(const c of clients){
+        advance(c,frame,tick)
+        if(c.seat)compare(d,c,4,tick)
+      }
+      if(!landed&&!d[3413])landed=tick
+      if(tick%75===0||tick===landed){
+        const digest=clients[0].history.digest()
+        for(const {history} of clients)assert.equal(history.digest(),digest)
+        assert.ok(clients[3].history.repair(tick,digest))
+      }
+    }
+    assert.equal(d[3412],chapter)
+    assert.ok(landed>=155&&landed<=158)
+    console.log('Depth',chapter,'landed on tick',landed,'for all four seats')
+  }
 }

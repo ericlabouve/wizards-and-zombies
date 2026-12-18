@@ -30,6 +30,7 @@ function hazard(scene,lite){
   }
   geometry.setAttribute('position',verts);geometry.setIndex(indices)
   const u={
+    dials:{value:Array.from({length:7},()=>new T.Vector2())},refuge:{value:0},
     move:{value:0},hand:{value:new T.Vector2()},pulse:{value:new T.Vector4()},
     time:{value:0},sign:{value:1},marks:{value:Array.from({length:4},()=>new T.Vector2())}
   }
@@ -41,7 +42,8 @@ function hazard(scene,lite){
       varying vec2 pos;
       uniform vec4 pulse;
       uniform float time,sign,move;
-      uniform vec2 hand,marks[4];
+      uniform vec2 hand,marks[4],dials[7];
+      uniform float refuge;
       float line(float f,float w){return 1.-smoothstep(w,w+.045,abs(f));}
       void main(){
         float t=pulse.x,r=pulse.y,w=pulse.z;
@@ -83,6 +85,18 @@ function hazard(scene,lite){
           edge+=step(0.,safe)*line(safe-1.1*(1.-t),.034);
         }else{
           float lane=move==6.?min(abs(across),abs(along)):abs(across);
+          // The spinning hands are grounded by any open brass dial.
+          float nearest=1.e4;
+          for(int i=0;i<7;++i){
+            vec2 dp=pos-dials[i];
+            nearest=min(nearest,dot(dp,dp));
+          }
+          if(nearest<=refuge*refuge){
+            float ring=line(sqrt(nearest)-refuge+.10,.042);
+            gl_FragColor=vec4(.12,1.,.84,.14+.72*ring);
+            ${finish}
+            return;
+          }
           if(move!=6.&&along<0.)discard;
           fill=step(lane,w)*.64;
           edge=line(lane-w,.088)+line(lane,.04);
@@ -127,6 +141,14 @@ function hazard(scene,lite){
     if(!mesh.visible)return
     const x=d[1851],z=d[1852],s=d[3234],gate=d[24],r=marked?68:d[3237]
     if(lastSerial!==s||gate!==lastMask||lastStage!==d[1990]){
+      if(kind===4||kind===6){
+        u.refuge.value=d[2146]
+        for(let i=0;i<7;i++){
+          const pad=u.dials.value[i],j=2151+3*i
+          if(!i||(gate&(1<<(i-1))))pad.set(d[j]-x,d[j+1]-z)
+          else pad.set(100,100)
+        }
+      }
       for(let i=0;i<=n;i++){
         const a=2*Math.PI*i/n,dx=Math.sin(a),dz=Math.cos(a)
         const length=sight(x,z,dx,dz,r,d)

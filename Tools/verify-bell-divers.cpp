@@ -67,7 +67,7 @@ static void counterplay(){
         if(caseId==1)g.party[0].p={0,13.2f};
         if(caseId==2){
             auto& pos=g.party[0].p;
-            pos={7.1f,.82f}; // behind a column
+            pos={-7.1f,.82f}; // west column, clear of the east shoal
             assert((pos-e.p).length()<g.BellRadius&&g.clear(pos,pos,.4f)&&!g.clear(e.p,pos));
         }
         if(caseId==3){g.party[0].shield=20;g.party[0].shieldTime=10;}

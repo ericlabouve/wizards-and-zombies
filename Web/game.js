@@ -27,6 +27,7 @@ import {createAdventureMonster,createNecromancer} from './adventureCast.js'
 import {createMirrorBolts} from './mirrorBolts.js'
 import {chambers,clues,caption,storyCamera} from './adventureStory.js'
 import {surfLift} from './starMantas.js'
+import {orreryFilm} from './orreryFilm.js'
 import {orreryCourt} from './orreryCourt.js'
 import {procession} from './inkStroke.js'
 import {starPilgrims} from './starPilgrims.js'
@@ -79,7 +80,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0
 function keeperPoint(out,id){
@@ -1525,6 +1526,7 @@ function release(){
   restoreRelief?.();restoreRelief=null
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
+  descent?.dispose();descent=null
   regent=pilgrims=court=divers=null
   dragonRig?.dispose();dragonRig=null
   dragonLair?.dispose();dragonLair=null
@@ -1697,7 +1699,7 @@ function loadArena(continueAdventure,carry){
         renderer.localClippingEnabled=false;camera.layers.disable(6);camera.layers.disable(7)
       }
       shadowBudget(scene,resolution)
-      effects=new Effects(scene);schoolMagic=createSchoolMagic(scene);castArt=createCastArt(scene)
+      effects=new Effects(scene,map===4);schoolMagic=createSchoolMagic(scene);castArt=createCastArt(scene)
       animateChest=meadowScene?null:makeChest(scene,arena.chest,ground(arena.chest.x,arena.chest.z))
       if(map===3&&!meadowScene){
         aster=createNecromancer(scene)
@@ -1712,6 +1714,7 @@ function loadArena(continueAdventure,carry){
         if(map===0)mirrors=abbeyMirrors(scene,arena.environmentTexture)
         if(map===2)guardians=forestGuardians(scene)
         court=map===4?orreryCourt(scene,consoleView):null
+        if(court)descent=orreryFilm(online?.ids??[hero,secondHero].slice(0,localPlayers),consoleView)
         regent=map===4?procession(scene,consoleView):null
         pilgrims=map===4?starPilgrims(scene,consoleView):null
         divers=map===4?bellDivers(scene,consoleView):null
@@ -1766,6 +1769,8 @@ function loadArena(continueAdventure,carry){
             dragonLair.root.visible=false;centaur.root.visible=!!data[1970]
           }
           await renderer.compileAsync(scene,camera)
+          if(id!==session)return
+          if(descent)await descent.prepare(renderer)
           if(id!==session)return
         }finally{renderer.setRenderTarget(previousTarget)}
       }
@@ -2323,6 +2328,14 @@ function cullMountainActor(root,radius,dual){
 }
 let lastShadow,shadowSize,shadowTime
 function render(dt,focus){
+  if(descent&&data[3413]){
+    sizeFilm(false);overhead?.enabled(false)
+    get('hurt').style.opacity=0
+    noticeTime=spellNoticeTime=0
+    descent.draw(renderer,film,data,dt,innerWidth/innerHeight)
+    clearHUD();courtTitle(data)
+    return
+  }
   if(aster){
     aster.speak(asterVoice());aster.update(data,dt);mirrorBolts.update(data)
     if(data[1878]>0&&!mirrorWarning)sound('mirrorOpen')
@@ -2513,6 +2526,17 @@ function frame(time){
   readSummon()
   if(mousePress&&time-mousePress.at>=chordWindowMs)commitMousePress()
   const dt=clamp(elapsed,.001,.075)
+  // setDrawingBufferSize clears the canvas. Resize before the draw so a
+  // scale change never presents an empty world behind the HUD.
+  if(screen==='play'){
+    const measured=frameBudget.sample(elapsed,resolution,gpuBudget?.pressure)
+    if(measured&&scene){
+      fps=measured.fps
+      if(measured.scale!==resolution){
+        resolution=measured.scale;shadowBudget(scene,resolution);resize()
+      }
+    }
+  }
   if(online)networkFrame(dt,time)
   if(screen==='play'&&!online){
     if(flight){
@@ -2522,15 +2546,6 @@ function frame(time){
       if(result==='complete')page('victory')
       if(result==='lost')page('lost')
     }else simulate(dt,time)
-  }
-  if(screen==='play'){
-    const measured=frameBudget.sample(elapsed,resolution,gpuBudget?.pressure)
-    if(measured&&scene){
-      fps=measured.fps
-      if(measured.scale!==resolution){
-        resolution=measured.scale;shadowBudget(scene,resolution);resize()
-      }
-    }
   }
   const storyDt=Math.min(.08,elapsed)
   if(bookPreview&&!document.hidden)bookPreview.update(storyDt)

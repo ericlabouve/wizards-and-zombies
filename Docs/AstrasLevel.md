@@ -2,7 +2,7 @@
 
 [Player suggestions, optional story paths and concept art](Orrery/README.md)
 
-A palace once used to chart the sea of stars now floods with it. Look north for the eclipsed sun. When the tide comes, jump it or risk standing still on a dial to turn it against the horde.
+An abandoned machine keeps the sun in eclipse. Its spiral leads from a black shore through an inverted ocean into a dead observatory. Look north for the eclipsed sun. When the tide comes, jump it or risk standing still on a dial to turn it against the horde.
 
 ```
    Star Archive ←→ Crown of Noon ←→ Well of Hours
@@ -12,7 +12,7 @@ A palace once used to chart the sea of stars now floods with it. Look north for 
          └────────── Manta Quay ───────────┘
 ```
 
-Players begin in the court with a chest and a protected southern approach. The first two galleries flank the party. A cheap side gate opens a new route and another threat. The north vault houses the guardian. Further victories and the returning tide keep the palace changing after the vault falls.
+This is the lock graph. Banks bend the playable paths, and walls recede when both sides open. Players begin in the court with a chest and a protected southern approach. The first two galleries flank the party. A cheap side gate opens a new route and another threat. The north vault houses the guardian. Further victories and the returning tide keep the palace changing after the vault falls.
 
 ## First expedition
 
@@ -52,4 +52,12 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - Added a living nautilus, shell galleries, slopes, high vaults, sea-glass seals and weather that changes with guardian victories. Asterion is an antlered creature with a solar disk. Leave the marked area for Sunbreak and enter it for Moonfall.
 - Find one pearl in each area to open the passage at the south end of Manta Quay. Cross it to fly in from the north, charge the manta over enemies and press jump to dive. The party shares discoveries. Each player has a separate 48-second recovery.
 - Nacre and flight fixtures cover every mask, 34,225 landing positions, co-op and interrupts. The full guardian navigation fixture passed 137,050 routes. Four-seat replay matched through wave 11. Chrome tested four camera modes including flight, steering and the dive. Repeated both first-person profiles after hiding the mount from its own rider. The split capture shows the second player still sees it. Controllers were simulated.
-- The current underlying rooms are still rectangular. Next priorities are irregular combat paths and story-driven transitions guided by the three new concept sheets.
+- The original lock graph remains. The subsequent descent pass changed its terrain and routes.
+
+## The two descents
+
+- The Salt Wake, Inverted Sea and Dead Engine are three connected stages of one run. Defeat the Prior and Asterion to trigger the two 5.2-second descents. A party falls together. Combat and loot clocks pause. Open partitions recede, new banks break the approach and the last seals fall in the engine.
+- Built new masked guardian rigs, a black sand shoreline, an ocean overhead with ray silhouettes, the captive eclipse and a broken bronze spiral. The Orrery groups spare mana from one drop into one bead, retaining individual pickup values. In the horde fixture, 68 shards sit beside 15 beads.
+- The second review fixed stale post-landing tide cues, false danger on safe dials, a duplicate 2.15-second reveal and a potential blank frame on resolution changes. The camera test now checks flight image contrast. Both ascents and dives stay under player control.
+- Physical boundary tests cover 97 wall layouts and 102,675 landing points. Guardian navigation passed 111,578 routes. The court and depth tests passed under address and undefined behavior sanitizers. Four-seat WebAssembly replay matched through wave 11 with separate forced descents landing at tick 157. Checked both falls, the five guardians and secret passage in shoulder, eyes, shared and split views in isolated Chrome with simulated pads.
+- Next pass should give the twin mantas a coordinated attack that rewards reading both bodies. Keep the action visible from behind and above. The current routes bend around raised shelves, but the underlying unlock topology still has straight boundaries.

@@ -376,6 +376,7 @@
             }
             if(dragon.phase>=1){
                 dragonPhase(10,1);
+                if(map==4&&dragon.round==1)openDepth(1);
                 if(wave>=dragon.returnWave)relocateDragon();
             }
             return;
@@ -494,6 +495,7 @@
         }else if(dragon.state==7){
             if(dragon.round==3||dragon.round==4){
                 dragonPhase(11,2.15f);
+                if(map==4&&dragon.round==3)openDepth(2);
                 for(auto& enemy:dead){enemy.moving=0;enemy.casting=0;}
                 emit(HordeScream,0,dragon.p,{},dragon.duration,map);
             }else dragonPhase(8,1);

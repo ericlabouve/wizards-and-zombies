@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import {corruption} from './orreryHeight.js'
 import {seaSeals} from './seaSeals.js'
+import {depthsSky} from './depthsSky.js'
+import {shoreMap} from './orreryRoutes.js'
 import {orrerySky} from './orrerySky.js'
 import {orreryPalace} from './orreryPalace.js'
 import {orreryTide} from './orreryTide.js'
@@ -757,7 +759,10 @@ export function buildArena(scene, index, interior, snapshot) {
   scene.fog = new THREE.FogExp2(theme.fog, celestial?.018:[0.021, 0.017, 0.026][index]);
   const {part, beam, local, glow, flame, fires, points, submit, windTime} = architecture(scene, theme);
   const pyre=forge?mountPyre(scene,map,{part,local,beam,glow,flame},random,texture(theme.paving,true,16),texture(theme.relief,false,16)):null;
+  const skyStart=scene.children.length
   const sky=celestial&&orrerySky(scene,consoleView)
+  const horizon=celestial&&scene.children.slice(skyStart)
+  const depths=celestial&&depthsSky(scene,consoleView)
   const palace=celestial&&orreryPalace(scene,map,consoleView)
   const tide=celestial&&orreryTide(scene,consoleView)
   const abyss=new THREE.Color(0x183732)
@@ -1289,6 +1294,9 @@ export function buildArena(scene, index, interior, snapshot) {
   submit();
   const fireTime = hearths(scene, fires);
   const drift = motes(scene, points, random, theme, style);
+  const sills=breaches.length?breachCameraBlocks(breaches,celestial):[]
+  const cameraBlocks=map.blocks.concat(sills)
+  const lenses=new WeakMap()
   return {
     environmentTexture: panorama,
     erupt:pyre?.erupt,
@@ -1299,12 +1307,24 @@ export function buildArena(scene, index, interior, snapshot) {
       const wet=floorFields.get(map.blocks).weather[(row*113+column)*4];
       return grove?.13+.15*wet:Math.max(0,wet-.46)*.43;
     },
-    blocks: breaches.length ? map.blocks.concat(breachCameraBlocks(breaches,celestial)) : map.blocks, spawns: map.spawns, chest: map.chest,
+    get blocks(){
+      if(!celestial)return cameraBlocks
+      const shape=shoreMap(snapshot[3412]|0,snapshot[24])
+      if(!lenses.has(shape))lenses.set(shape,shape.blocks.concat(sills))
+      return lenses.get(shape)
+    },
+    spawns: map.spawns, chest: map.chest,
     setGates,
     update(time,dt=0) {
       if(celestial){
-        scene.fog.color.setHex(theme.fog).lerp(abyss,corruption(snapshot))
-        sky(time,snapshot);palace(time,currentMask,snapshot);tide(snapshot,dt);seals(snapshot)
+        const zone=snapshot[3412]|0
+        scene.fog.color.setHex(zone===2?0x66443c:zone===1?0x577374:theme.fog)
+        if(!zone)scene.fog.color.lerp(abyss,corruption(snapshot))
+        moonlight.color.setHex(zone===2?0xffaa79:zone===1?0x9fd9df:theme.key)
+        for(const obj of horizon)obj.visible=!zone
+        if(!zone)sky(time,snapshot)
+        depths(time,snapshot,zone)
+        palace(time,currentMask,snapshot);tide(snapshot,dt);seals(snapshot)
       }
       pyre?.update(time);
       windTime.value=time;

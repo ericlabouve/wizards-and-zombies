@@ -1,0 +1,58 @@
+import * as T from 'three'
+import {createWizard} from './actors.js'
+import {orreryDescent} from './orreryDescent.js'
+import {sound} from './audio.js'
+
+// One lens, even in split screen. The simulation owns the clock. Keep the
+// players in network order so every viewer sees the same falling formation.
+export function orreryFilm(ids,lite){
+  const world=new T.Scene(),lens=new T.PerspectiveCamera(56,1,.07,190)
+  world.background=new T.Color(0x03090b)
+  const track=orreryDescent(world,lite),spread=new T.Vector3()
+  const party=ids.map(id=>{
+    const wizard=createWizard(id)
+    world.add(wizard.root)
+    return wizard
+  })
+  let last=0,progress=-1
+  return {
+    prepare:renderer=>renderer.compileAsync(world,lens),
+    draw(renderer,film,d,dt,aspect){
+      const which=d[3413],t=d[3414]
+      if(last!==which||t<progress-.25){
+        progress=-1;last=which
+      }
+      if(progress<0)sound('orreryDescent',which)
+      if(progress<.92&&t>=.92)sound('courtLand',which)
+      progress=t;lens.aspect=aspect
+      const model=track(which,t,lens,t*5.2)
+      for(let i=0;i<party.length;i++){
+        const wizard=party[i],root=wizard.root
+        const plunge=which===2?1:T.MathUtils.smoothstep(t,.18+i*.017,.41+i*.02)
+        const reach=.37+Math.sin(t*8+i)*.125
+        wizard.update(t*5.2+i*.413,dt,0,reach*plunge,1,.56*plunge)
+        root.position.set(model.x,model.y,model.z)
+        if(i){
+          const side=[0,2.7,.35,3.96][i]*Math.min(1,lens.aspect*.74)
+          const rise=plunge*[0,-.36,1.55,.83][i]
+          spread.set(side,rise,-i*1.07).applyQuaternion(lens.quaternion)
+          root.position.add(spread)
+        }
+        root.rotation.set(model.pitch+.21*Math.sin(i*3.1+8*t)*plunge,
+          model.yaw-i*.18,model.roll+Math.sin(i*2.4+t*5)*.22*plunge,'YXZ')
+      }
+      if(film)film.draw(world,4,lens)
+      else renderer.render(world,lens)
+    },
+    dispose(){
+      for(const actor of party){actor.root.removeFromParent();actor.dispose()}
+      track.dispose?.()
+      world.traverse(o=>{
+        o.geometry?.dispose()
+        if(o.isInstancedMesh)o.dispose()
+        if(o.material)for(const m of [o.material].flat())m.dispose()
+      })
+      world.clear()
+    }
+  }
+}

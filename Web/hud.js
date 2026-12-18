@@ -3,6 +3,7 @@ import {bellDiverHUD} from './bellDivers.js'
 import {orreryHUD,orreryRadar} from './orreryTide.js'
 import {consoleView} from './graphics.js'
 import {pyreHeight} from './pyreHeight.js'
+import {shoreMap} from './orreryRoutes.js'
 import {courtHeight} from './orreryHeight.js'
 import {mirrorSites} from './abbeyMirrors.js'
 import heroes from './magic.json'
@@ -12,6 +13,7 @@ import {chambers} from './adventureStory.js'
 import maps from './endlessMaps.js'
 import {bindings,keyboardId,padId,keyLabel} from './controls.js'
 export const dragonNames=['Giltmaw','Kilnspine','Hollowbough',null,'Asterion']
+const courtCue=['','Resonance · Jump the ring','Pendulum · Leave the mark','Undertow · Sidestep','Meridian · Stand on a dial','Starfall · Leave the marks','Midnight · Stand on a dial','Sunbreak · Get out','Moonfall · Get in']
 const court=['','The Bell Prior','Sirocco','Asterion','The Syzygy','The Last Astronomer']
 export const guardianName=(map,round)=>map===4?court[round]:round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
 const canvas=document.getElementById('hud'),g=canvas.getContext('2d')
@@ -51,6 +53,21 @@ export function clearHUD(){
 }
 // A single title card covers both halves of local split-screen.
 export function courtTitle(d){
+  if(d[3413]){
+    const t=d[3414],abyss=d[3413]===1
+    const w=innerWidth,h=innerHeight,s=Math.min(w/1200,h/760)
+    g.save()
+    g.fillStyle='#010608';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
+    g.globalAlpha=clamp01((t-.48)*6)*clamp01((1-t)*9)
+    const shade=g.createLinearGradient(0,h*.64,0,h*.95)
+    shade.addColorStop(0,'#01030500');shade.addColorStop(1,'#010305ed')
+    rect(0,h*.64,w,h*.31,shade)
+    g.translate(w*.5,h*.83);g.scale(s,s)
+    g.shadowColor='#020421';g.shadowBlur=9
+    text(abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
+    text(abyss?'The bell has broken the tide.':'The last seals yield to the eclipse.',0,33,21,gold,'center')
+    g.restore();return
+  }
   if(d[3281]>0){
     const left=d[3281],s=6.5-left
     const fade=clamp01((s-4.06)*3.8)*clamp01(left*3.8)
@@ -193,7 +210,7 @@ function radar(d,yaw,map,x,y){
   g.clip();g.rotate(-yaw)
   for(let j=0;j<2;j++)circle(0,0,21*(j+1),'#afdae422')
   const unit=map===maps[1]?1.75:2.7
-  const paths=radarLayout(map,d[24])
+  const paths=radarLayout(map===maps[4]?shoreMap(d[3412]|0,d[24]):map,d[24])
   g.save();g.translate(-d[32]*unit,-d[33]*unit)
   g.fillStyle='#a7bbce40';g.fill(paths.walls)
   g.fillStyle='#72e6ff';g.fill(paths.gates[d[24]])
@@ -299,6 +316,7 @@ function teammateLabels(d,map,w,h,online){
     if(!down)rect(px-width/2,py+3,width*clamp01(d[actor+4]/d[actor+5]),2,hero.color)
   }
 }
+const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine']
 export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online){
   clearHUD()
   const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
@@ -319,7 +337,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?'T R A I L':adventure?'C H A M B E R':'W A V E',36,41,14,gold)
   text(String(outside?d[1981]+1:d[0]).padStart(2,'0'),33,91,51,ivory,'left','Cinzel')
   line(113,36,113,90,'#ebce9177')
-  text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:map.name,130,56,20,ivory,'left','Cinzel')
+  text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:m===4?shoreNames[d[3412]|0]:map.name,130,56,20,ivory,'left','Cinzel')
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
   if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
@@ -421,7 +439,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   if(spellNotice && spellNoticeTime>0)drawSpellNotice(spellNotice,spellNoticeTime,c,H-(action?192:134),w-32)
   if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]>=13)){
     const barWidth=Math.min(340,w*.31),left=c-barWidth/2
-    const cue=m===4&&d[3232]?['','','Awakening','Pursuing',['','Resonance','Pendulum','Undertow','Meridian','Starfall','Midnight','Sunbreak · Get out','Moonfall · Get in'][d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const cue=m===4&&d[3232]?['','','Awakening','Pursuing',courtCue[d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
     const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
     text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
     rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
@@ -503,7 +521,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   const k=Math.max(.65,Math.min(innerWidth/1150,innerHeight/720,1.35))
   const w=innerWidth/k,H=innerHeight/k,half=w/2
   const outside=map===3&&d[1980],adventure=map===3
-  const name=outside?meadow.name:adventure?chambers[d[1869]]:maps[map].name
+  const name=outside?meadow.name:adventure?chambers[d[1869]]:map===4?shoreNames[d[3412]|0]:maps[map].name
   g.save();g.scale(k,k);g.shadowColor='#020912';g.shadowBlur=5
   const fade=g.createLinearGradient(0,H-124,0,H)
   fade.addColorStop(0,'#03071600');fade.addColorStop(1,'#030716dd');rect(0,H-124,w,124,fade)
@@ -561,7 +579,13 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
       rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
     }
   }
-  if(message&&remaining>0){const y=compact?top:top+97
+  const warning=map===4&&d[1850]===4?courtCue[d[3233]]:''
+  if(warning){
+    const y=compact?top:top+84
+    rect(w*.5-131,y-18,262,25,dark)
+    text(warning,w*.5,y,15,'#ffe2a4','center')
+  }
+  if(message&&remaining>0){const y=(compact?top:top+97)+(warning?29:0)
     text(message[0],w*.5,y,21,gold,'center','Cinzel');if(message[1])text(message[1],w*.5,y+21,14,ivory,'center')}
   if(fps)text(fps+' FPS',w-18,21,13,ivory,'right')
   g.restore()
