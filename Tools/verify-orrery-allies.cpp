@@ -84,6 +84,60 @@ static void procession(bool regent){
     assert(!g.orrery.chart&&!g.orrery.fired);
 }
 
+// The player holds position to bait the Newt. Companions react only to
+// the committed warning and have to walk out before the real hit check.
+static void glassWarning(float dt,int humans,bool bite,bool dial){
+    begin(5,humans);
+    g.dragon.hp=0;g.dragonPhase(8,1);
+    auto& hero=g.party[0];
+    hero.p=dial?g.Resonators[0]:V{0,8};
+    hero.hp=hero.maxHp=500;
+    const int escort=humans;
+    auto& ally=g.party[escort];
+    ally.attack=100;
+    for(int i=escort+1;i<4;i++)g.party[i].hp=0;
+    g.wakeNewt();
+    const auto& n=g.newt;
+    assert(n.phase==g.Sounding&&!g.readOrrery(escort).active());
+    const int warning=bite?g.Snap:g.Ripple;
+    for(int tick=0;tick*dt<13&&n.phase!=warning;tick++){
+        g.invulnerable=decay(g.invulnerable,dt);
+        g.tickNewt(dt);
+    }
+    assert(n.phase==warning&&n.grounded==dial);
+    ally.p=bite?n.point+n.facing*3.f:n.point;
+    const auto plan=g.readOrrery(escort);
+    assert(plan.active()==!dial);
+    if(!dial)assert(g.orreryRisk(plan,escort,ally.p)>0);
+    if(bite){
+        assert(g.snapThreat(ally.p));
+        assert(!g.orreryRisk(plan,escort,n.point-n.facing*2.f));
+        assert(!g.orreryRisk(plan,escort,n.point+n.facing*7.f));
+    }else if(!dial){
+        // A bank shields an otherwise dangerous point inside the ring.
+        const V safe=n.point+V{2,0};
+        assert(g.orreryRisk(plan,escort,safe)>0);
+        assert(g.activeMap.count<64);
+        g.activeMap.walls[g.activeMap.count++]={n.point.x+1,n.point.z,.5f,2,1};
+        assert(!g.orreryRisk(plan,escort,safe));
+        --g.activeMap.count;
+    }
+    const float hp=hero.hp;
+    // Start midway through the AI's polling interval.
+    g.allies[escort].rethink=.1f;
+    for(int tick=0;tick*dt<2&&n.phase==warning;tick++){
+        g.tickNewt(dt);
+        const V before=ally.p;
+        g.allyAI(escort,dt);
+        assert((before-ally.p).length()<=7*dt+.001f);
+        assert(g.inBounds(ally.p)&&g.clear(ally.p,ally.p,.4f));
+    }
+    assert(n.phase!=warning&&ally.hp==100);
+    assert(!g.readOrrery(escort).glass);
+    assert(hero.hp==hp-(dial?0:bite?105:76));
+    assert(!g.orrery.chart&&!g.orrery.fired);
+}
+
 // Reproduce a late wave without a horde. Only the player may jump, and
 // turning off their dodges should still cost the party the fight.
 static float duel(int hero,bool fill,bool dodge=true){
@@ -138,6 +192,11 @@ int main(){
         hazard(4,1,g.Meridian,dt);
         hazard(5,0,g.Midnight,dt);
         hazard(5,5,g.Midnight,dt);
+        for(int humans:{1,2}){
+            glassWarning(dt,humans,false,false);
+            glassWarning(dt,humans,false,true);
+            glassWarning(dt,humans,true,false);
+        }
     }
     procession(false);procession(true);
     duel(0,true,false);
@@ -146,5 +205,5 @@ int main(){
         const float team=duel(hero,true);
         assert(team<solo-2.f);
     }
-    std::puts("Orrery escorts passed court, diver, Regent and final wave checks.");
+    std::puts("Orrery escorts passed court, diver, Regent, Glass Newt and final wave checks.");
 }

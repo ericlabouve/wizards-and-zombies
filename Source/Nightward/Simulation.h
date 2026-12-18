@@ -154,6 +154,7 @@ struct Simulation : PlayerState {
 #include "StarPassage.inl"
 #include "OrreryCourt.inl"
 #include "OrreryDescent.inl"
+#include "GlassNewt.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
     struct CentaurSite { V home, direction; int region; };
@@ -498,6 +499,7 @@ struct Simulation : PlayerState {
         wave++; pending=10+wave*5; spawn=0.5f;
         emit(Round,0,party[0].p,{},float(wave));
         if(dragon.state==10&&wave>=dragon.returnWave)relocateDragon();
+        if(map==4)wakeNewt();
         if(wave==1){
             for(int i=0;i<6;i++){
                 if(spawnAtEntry(i%2,0,i/2,.08f+.18f*(i/2)))--pending;
@@ -654,7 +656,8 @@ struct Simulation : PlayerState {
     void damage(Actor& e,float amount,bool personal,int caster=-1){
         if(e.hp<=0||e.pact)return;
         const int who=caster>=0&&caster<localPlayers?caster:0;
-        const bool openShell=map==4&&ink.phase==Unbound&&regent(e);
+        const bool glass=map==4&&glassBody(e);
+        const bool openShell=map==4&&((ink.phase==Unbound&&regent(e))||(glass&&newt.grounded));
         const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1)*(openShell?2:1);
         e.hp-=harm;
         if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
@@ -666,7 +669,8 @@ struct Simulation : PlayerState {
             if(state.autoLocked && state.target>=0 && state.target<MaxDead && &dead[state.target]==&e)
                 state.autoLocked=false;
         }
-        rememberFallen(e);
+        if(glass)scatterNewt();
+        else rememberFallen(e);
         e.hp=0; living--; kills++;
         if(training){emit(Fall,e.type,e.p,{},1);return;}
         grantXP(e.type==2?40:e.type==1?30:20);
@@ -681,7 +685,7 @@ struct Simulation : PlayerState {
         }
         const bool ivory=map==4&&regent(e);
         if(ivory)for(int i=0;i<localPlayers;i++)++ivoryKeys[i];
-        emit(Fall,e.type,e.p,{},ivory?2.f:personal?1.f:0.55f);
+        emit(Fall,e.type,e.p,{},ivory||glass?2.f:personal?1.f:0.55f);
         if(adventure)finishEncounter();
     }
     void draw(int who=0){
@@ -1197,7 +1201,7 @@ struct Simulation : PlayerState {
         }
         if(storyMoving()||daybreakScene())return;
         if(map==2&&!training)tickForest(dt);
-        if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);}
+        if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);tickNewt(dt);}
         for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving()||daybreakScene())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.
@@ -1210,7 +1214,7 @@ struct Simulation : PlayerState {
             if(reach.dot(reach)<49.f) raiseHands=true;
             if(training){
                 e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
-            }else if(!hordeFrozen())shamble(e,dt*(1-e.slow),neighbours,count);
+            }else if(!hordeFrozen()&&!(map==4&&glassBody(e)))shamble(e,dt*(1-e.slow),neighbours,count);
             if(meadowActive&&e.p.x<0)e.p.z=low(e.p.z,meadowSafeLine-.5f);
             neighbours[index++]=e.p;
         }
@@ -1228,7 +1232,7 @@ struct Simulation : PlayerState {
         if(adventure){advanceAdventure(dt);return;}
         advanceDragon(dt*(1-dragonSlow));advanceEruption(dt);
         if(hordeFrozen()||hordeFleeing()||daybreakScene())return;
-        if(pending>0&&living<MaxDead){
+        if(pending>0&&living<MaxDead-(map==4&&belowGlass())){
             spawn-=dt;
             if(spawn<=0){
                 const bool heavy=(wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);
@@ -1237,7 +1241,7 @@ struct Simulation : PlayerState {
                 spawn=high(0.24f,0.8f-wave*0.06f);
             }
         }
-        if(!living&&!pending&&!over){
+        if(!living&&!pending&&!over&&!(map==4&&belowGlass())){
             if(pause<=0){
                 pause=9;
                 if(map==4)callNacre();

@@ -85,3 +85,14 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - Replaced the inherited chest with a hinged shell whose key turns when a player spends the Ink Regent's reward. Refreshed the map portrait. Subdivided the ink warning to follow the ridges and hid companions in the first-person sightline per eye. Inspected the Midnight, Moonfall and shared brushstroke captures.
 - Increased Bell Prior health from 1,800 to 3,200 to let it ring. The Well now grants a three-minute shield on this map. In 48 fresh input-only simulations with CPU allies, 47 parties cleared all five guardians and one further wave. Median first fight times rose from 5–10 to 11–17 seconds across three routes. The bot sees the entire map and reacts every 100 ms. These numbers measure feasibility, not human difficulty.
 - Reproduce with `Tools/verify-orrery-run.cpp` compiled at C++17 and run with `--sweep --after`. For slower decisions add `--steady`. Use `--trace` for progression and `--late` for a fourth route.
+
+## The Glass Newt
+
+- The space lizard from the optional journey now swims beneath the Dead Engine. Its first hunt begins on the first new wave after dawn, then every third wave. A submerged spine tracks the victim, a locked circle warns of the breach and a fan warns of the bite. Bait the attack onto a dial for double damage and no bite. A kill gives every wizard a key. The Inverted Sea also gained a pearl-lit fossil at its northwest rim.
+- The target borrows a horde slot while above the glass and leaves it when diving. The attack settles back from the impact to leave aiming room. The same full simulation feeds every camera. No added stream of motion messages. Input replay matched four seats over all 27 breach ticks, including repair.
+- Verified 30/60/120 Hz timing, interrupted and reflected attacks, shared bait, slot exhaustion, the last foe in a wave, uneven walls and 1–4 seats. All 63 parties reaching dawn in 64 input-only trials survived the first hunt. Allies dodged 233 of the 246 hits they previously took in a matched trial. The comparison includes an optional fourth route via --late.
+
+## A chart for the party
+
+- Open the pause menu in this arena to inspect the current shore, gate prices, team positions and the rooms still hiding a pearl. The chart leaves the precise hiding places secret.
+- Checked at desktop, laptop and phone widths. A four-client loopback test watched the live chart change while the host moved and another player had the party menu open. The same run passed all four arenas and four Adventure chapters.

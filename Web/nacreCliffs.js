@@ -1,3 +1,4 @@
+import {nacreFossil} from './nacreFossil.js'
 import {saltWake} from './coastline.js'
 import {courtHeight} from './orreryHeight.js'
 
@@ -99,7 +100,9 @@ export function nacreCliffs(b,scene,texture,clock){
 
   const deepRim=scene.children.slice(start)
   const wake=saltWake(scene,lite,texture,clock)
+  const fossil=nacreFossil(scene,lite,texture,clock)
   const update=zone=>{
+    fossil.visible=zone===1
     for(const m of deepRim)m.visible=zone!==0
     wake(zone===0)
   }

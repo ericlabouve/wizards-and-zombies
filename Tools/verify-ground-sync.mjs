@@ -127,7 +127,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(3100,90)
   if(map===4){
     check(2140,7);check(2151,21)
-    check(3200,50);check(3262,12);check(3278,22);check(3412,10);check(3426,1)
+    check(3200,50);check(3262,12);check(3278,22);check(3412,10);check(3426,21)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
@@ -211,17 +211,18 @@ for(const map of [0,1,2,3,4]){
 
 if(process.argv.includes('--descents')){
   const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
-  for(const chapter of [1,2,0,3]){
+  for(const chapter of [1,2,0,3,4]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      if(chapter===3)c.core.visitCourt(5,7,0)
+      if(chapter===4)c.core.visitNewt(1,0,0)
+      else if(chapter===3)c.core.visitCourt(5,7,0)
       else if(chapter)c.core.visitDescent(chapter,0)
       else c.core.visitCourt(4,4,0)
       c.history.reset()
     }
     const d=clients[0].d
-    assert.equal(d[3413],chapter===3?0:chapter)
-    let landed=0,twinTicks=0
+    assert.equal(d[3413],chapter>=3?0:chapter)
+    let landed=0,twinTicks=0,breachTicks=0
     for(let tick=1;tick<=480;tick++){
       const frame=new DataView(new ArrayBuffer(44))
       frame.setUint32(0,tick,true)
@@ -232,13 +233,17 @@ if(process.argv.includes('--descents')){
       }
       if(!landed&&(chapter===3?d[3426]===1:!d[3413]))landed=tick
       if(d[3233]===9&&d[1850]===5)twinTicks++
+      if(d[3427]===3)breachTicks++
       if(tick%75===0||tick===landed){
         const digest=clients[0].history.digest()
         for(const {history} of clients)assert.equal(history.digest(),digest)
         assert.ok(clients[3].history.repair(tick,digest))
       }
     }
-    if(chapter===3){
+    if(chapter===4){
+      assert.ok(breachTicks>0)
+      console.log('Matched Glass Newt across all four seats including',breachTicks,'breach ticks')
+    }else if(chapter===3){
       assert.equal(d[3426],1)
       assert.equal(d[1850],8)
       assert.ok(landed>=204&&landed<=205)

@@ -164,7 +164,21 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     recent.set(event,t)
     group=event
     priority=1
-    if(event==='ascent'){
+    if(event==='rumble'){
+      priority=2
+      play(reed,69,185,.84,.098,0,.28,pan)
+      play(null,95,840,1.48,.16,0,.67,pan)
+      for(let i=0;i<3;i++)play(pearl,370,185,.45,.095,[0,.56,.96][i],.013,pan)
+    }else if(event==='glassBreak'){
+      priority=2
+      play(null,2500,165,.8,.39,0,.004,pan)
+      play(brass,125,34,.72,.24,.015,.012,pan)
+      for(let i=0;i<5;i++)play(pearl,notes[i+2]*2,notes[i+1],.54,.038,i*.044,.005,pan)
+      if(tone)bell(notes[5],1.25,.123,.11)
+    }else if(event==='snap'){
+      play(reed,174,65,.57,.15,0,.145,pan)
+      play(null,75,720,.62,.16,0,.205,pan)
+    }else if(event==='ascent'){
       dip(event,.71,.83)
       play(null,170,2400,.76,.18,0,.44,pan)
       play(reed,138.59,554.37,.93,.135,0,.22,pan)
@@ -342,7 +356,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     wake=null
   }
   const seats=[{},{}]
-  let previous=-1,ink=0,passage=0,caught=0
+  let previous=-1,hunt=0,ink=0,passage=0,caught=0
   function frame(d,yaw,online){
     const age=d[10],duo=d[2438]===2&&!online
     const dt=age-previous
@@ -404,6 +418,14 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     if(!drawing)silence('diverGather')
     else if(fresh&&d[drawing+2]<d[3203]*.78)cue('diverGather',1,d[3203]-d[drawing+2])
 
+    if(d[3427]!==hunt){
+      hunt=d[3427]
+      const x=d[3429]-d[32],z=d[3430]-d[33]
+      const pan=duo?0:.58*(x*cos(yaw)+z*sin(yaw))/max(1,Math.hypot(x,z))
+      if(hunt===2)cue('rumble',0,0,pan)
+      if(hunt===3)cue('glassBreak',d[3435],0,pan)
+      if(hunt===5)cue('snap',0,0,pan)
+    }
     const phase=d[3262]?d[3263]:0
     if(phase!==ink||fresh){
       silence('inkDraw')
@@ -421,7 +443,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     for(const v of voices)release(v)
     if(wake)dock()
     recent.clear()
-    previous=-1;ink=passage=caught=0
+    previous=-1;ink=hunt=passage=caught=0
   }
   return {cue,frame,stop}
 }

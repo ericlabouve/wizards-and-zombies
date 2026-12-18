@@ -2,11 +2,11 @@
 // or stand on a dial, but can't jump, ring it, or reverse a diver's toll.
     struct OrreryDodge {
         int move;
-        bool inkLine;
+        bool inkLine,glass;
         V end[2];
         const V* bell;
         const V* shelter;
-        bool active()const{return move||bell||inkLine;}
+        bool active()const{return move||bell||inkLine||glass;}
     };
     OrreryDodge readOrrery(int who)const{
         OrreryDodge plan={};
@@ -17,6 +17,12 @@
             if((here-b.center).length()<BellRadius+2)plan.bell=&b.center;
         }
         plan.inkLine=ink.slot&&ink.phase==Inscribe&&(here-ink.origin).length()<ink.length+2;
+        // Let the player lure the Newt. Only react once the ring or jaw
+        // has a fixed position. A dial turns the eruption harmless.
+        if(!newt.grounded&&(newt.phase==Ripple||(newt.phase==Snap&&newt.elapsed<.75f))){
+            const float range=newt.phase==Ripple?NewtRadius:NewtReach;
+            plan.glass=(here-newt.point).length()<range+2;
+        }
         if((dragon.state!=4&&dragon.state!=5)||(court.hits&(1<<who)))return plan;
         if(court.move!=Shears&&court.move!=Starfall&&court.move!=Hammer&&
            (here-dragon.p).length()>court.reach+2)return plan;
@@ -110,5 +116,17 @@
             if(depth>0&&clear(*plan.bell,p))risk+=depth*(plan.move?.35f:1);
         }
         if(plan.inkLine&&inkContact(p))risk+=InkWidth+.5f-absVal((p-ink.origin).dot({ink.line.z,-ink.line.x}));
+        if(plan.glass){
+            const V offset=p-newt.point;
+            const float radius=newt.phase==Ripple?NewtRadius:NewtReach;
+            float depth=radius-offset.length();
+            if(newt.phase==Snap){
+                // Choose the nearest edge of the jaw cone or its outer arc.
+                const float side=absVal(offset.x*newt.facing.z-offset.z*newt.facing.x);
+                const float sine=squareRoot(1-NewtCos*NewtCos);
+                depth=low(depth,offset.dot(newt.facing)*sine-side*NewtCos);
+            }
+            if(depth>-.5f&&clear(newt.point,p,.02f))risk+=depth+.5f;
+        }
         return risk;
     }

@@ -40,6 +40,7 @@ Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and w
 - **Nacre’s Passage** — After wave two, watch the sky during a quiet intermission. Look for one hidden pearl in each of the seven areas. The whole party shares discoveries, with no time limit. Find all seven and run south through the opening at Manta Quay. You emerge above the north shore on a flying manta. Steer across the horde and press jump to dive. Each player gets up to 12 seconds aloft and can return after a 48-second cooldown.
 - **The five guardians** — The first two retreat to a new room on the following wave. After defeating Sirocco, jump a tide away from the dials to ride a star skiff through enemies. The Syzygy attacks with two crossing blades. Shoot either ray and jump when the blades sweep toward you. When the great clock hands start turning, stand on a brass dial for shelter.
 - **First Dawn** — After the fifth guardian releases the sun, the party keeps fighting. The wider loot pickup range stays active across the whole arena.
+- **Glass Newt** — Starting on the first fresh wave after dawn, the Newt hunts every third wave. Lure its shadow onto a dial before the circle locks. A green circle traps the Newt and doubles incoming damage. Run or jump clear of a red circle. Sidestep the bite and aim for the mask to win an ivory key for each player.
 
 ## Map events
 

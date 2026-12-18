@@ -342,14 +342,14 @@ const deadEngine=`
   body=mix(recess,bronze,plate);
   body+=vec3(.164,.091,.044)*trim;
   body+=vec3(.053,.036,.021)*iron;
-  body=mix(body,body*vec3(1.23,1.81,2.12)+vec3(.027,.026,.049)*iron,morning);
+  body=mix(body,body*vec3(.42,.72,.96)+vec3(.008,.007,.017)*iron,morning);
   wet=.178+.417*iron+.127*trim+.064*morning;
   scuff=.542-.176*plate+.067*fine+.102*grain;
   metal=.17+.315*iron+.193*trim-.063*morning;
-  shine=mix(vec3(.127,.084,.069),vec3(.294,.204,.197),morning);
+  shine=mix(vec3(.127,.084,.069),vec3(.198,.168,.192),morning);
   sunColor=mix(vec3(1.18,.419,.166),vec3(1.628,.977,.571),morning);
   bounce+=(vec3(.052,.017,.006)+morning*vec3(.049,.033,.041))*trim*tarnish;
-  bounce+=morning*vec3(.104,.092,.112)*(.078+.32*plate+.283*trim)*wear;
+  bounce+=morning*vec3(.059,.046,.069)*(.078+.32*plate+.283*trim)*wear;
   relief=.024*mark+.012*plate;
   slope=.42*micro+.372*(salt.rg-.5);
 `
@@ -415,7 +415,7 @@ const light=`
   if(morning>0.){
     float path=eye.x+.341*slope.x+.044*grain;
     float stripe=exp(-68.*path*path)*max(0.,-eye.z);
-    flare+=stripe*stripe*.714*morning*(.41+.93*salt.b);
+    flare+=stripe*stripe*.31*morning*(.41+.93*salt.b);
   }
   vec3 mirror=shine*rim+sunColor*flare;
   outgoingLight+=ambient*(bounce+(.039+.61*wet)*mirror);

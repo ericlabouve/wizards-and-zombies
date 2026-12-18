@@ -51,6 +51,8 @@ import {firstPersonGrips} from './grips.js'
 import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createSchoolMagic} from './schoolMagic.js'
 import {Effects,makeChest} from './effects.js'
+import {addChart} from './orreryChart.js'
+import {glassWake} from './glassWake.js'
 import {orreryChest} from './orreryChest.js'
 import {sound,wake,mute,soundscape,prepareAudio,prepareFlightAudio} from './audio.js'
 import {presets,actions,actionName,isPad,preset,keyboardId,padId,bindings,keyLabel,normalCode,usePreset,useControlProfile,assign,resetPreset,actionFor} from './controls.js'
@@ -81,7 +83,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let newt,descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0
 function keeperPoint(out,id){
@@ -737,6 +739,7 @@ function networkFrame(dt,time){
   }
   if(flight)flight.draw(0,[],firstPerson,showFPS?fps:0)
   else if(screen==='play'||screen==='pause')drawGround(dt,follow,false)
+  if(screen==='pause')pauseChart?.(data)
 }
 
 let releaseSlot=null
@@ -747,7 +750,9 @@ function endLocalSession(){
 if(hosted)window.addEventListener('pagehide',()=>{
   if(releaseSlot){endLocalSession();clearRun();page('home')}
 })
+let pauseChart=null
 function page(name,selected=0){
+  pauseChart=null
   if(name!=='play'&&god.enabled)god.cancel()
   if(releaseSlot&&['home','choose','over','lost','victory'].includes(name))endLocalSession()
   if(bookPreview){
@@ -812,7 +817,7 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. Every fourth wave the Ink Regent carries an ivory key for each wizard. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
       '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
@@ -859,6 +864,7 @@ function page(name,selected=0){
     html='<section class="panel compact"><div class="kicker">'+selectedArena().name+'</div><h2>'+(paused?'Vigil paused':'The veil falls')+'</h2><p>'+(map===3?(meadowScene?meadow.name:chambers[data[1869]]):'Wave '+data[0])+' &nbsp; · &nbsp; '+data[4]+' slain &nbsp; · &nbsp; '+core.playerXP(0)+' XP</p><nav>'+(paused?primary('Resume','resume')+button('Guides','guides')+button('Settings','settings'):primary('Try again','start')+button('Change wizard','choose'))+button('Main menu','home')+'</nav></section>'
   }
   menu.innerHTML=html
+  if(name==='pause'&&map===4&&data)pauseChart=addChart(menu,data)
   if(name==='room')updateDownloads()
   setFocus(selected)
   if(name==='choose')updateWizardRow()
@@ -1528,6 +1534,7 @@ function release(){
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
   descent?.dispose();descent=null
+  newt?.dispose();newt=null
   regent=pilgrims=court=divers=null
   dragonRig?.dispose();dragonRig=null
   dragonLair?.dispose();dragonLair=null
@@ -1716,6 +1723,7 @@ function loadArena(continueAdventure,carry){
         if(map===2)guardians=forestGuardians(scene)
         court=map===4?orreryCourt(scene,consoleView):null
         if(court)descent=orreryFilm(online?.ids??[hero,secondHero].slice(0,localPlayers),consoleView)
+        newt=map===4?glassWake(scene,consoleView):null
         regent=map===4?procession(scene,consoleView):null
         pilgrims=map===4?starPilgrims(scene,consoleView):null
         divers=map===4?bellDivers(scene,consoleView):null
@@ -1897,6 +1905,8 @@ function syncActors(dt){
   divers?.(data,actors,dt)
   pilgrims?.(data,actors,dt)
   regent?.(data,actors,dt)
+  newt?.(data)
+  if(map===4&&data[3436])actors[3+data[3436]].root.visible=false
   if(!wandTrails)wandTrails=summonTrails(scene,ground)
   if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
   divineView(data,actors)

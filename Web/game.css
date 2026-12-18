@@ -462,3 +462,31 @@ dialog.idea::backdrop{background:#020811bf;backdrop-filter:blur(5px)}
   .lab h2{margin-top:.3rem}
   .forge{gap:.4rem;padding:.5rem 0}
 }
+
+/* The court chart lives in the pause menu, off the combat canvas. */
+#menu.dim .orrery-atlas{
+  width:min(92vw,68rem);margin:auto;display:grid;align-items:center;
+  grid-template-columns:minmax(17rem,2fr) minmax(0,3fr);gap:1.7rem;
+}
+#menu.dim .orrery-atlas .panel{width:100%;margin:0}
+.orrery-chart{
+  display:grid;justify-items:center;color:var(--pale);
+  padding:1.2rem .85rem .8rem;
+  background:radial-gradient(ellipse at center,#17313d 30%,#08121df5 86%);
+  border-block:1px solid var(--line);box-shadow:0 1rem 5rem #0006;
+}
+.orrery-chart .kicker{margin:0;font-size:.92rem}
+.orrery-chart canvas{position:static;width:min(100%,71vh);height:auto;aspect-ratio:1;margin:.6rem 0;outline:1px solid #ccac7140}
+.orrery-chart p{font:400 .94rem/1.4 Barlow,sans-serif;margin:.34rem 0;text-align:center}
+.chart-key{display:flex;justify-content:center;gap:1rem;color:#d7e6e7;font:600 .89rem Barlow,sans-serif}
+.chart-key span::before{display:inline-block;margin-right:.3rem;color:var(--gold)}
+.chart-key span:nth-child(1)::before{content:"◯"}
+.chart-key span:nth-child(2)::before{content:"✚";color:#a8ece4}
+.chart-key span:nth-child(3)::before{content:"◇"}
+.chart-key span:nth-child(4)::before{content:"▤"}
+@media(max-aspect-ratio:1/1){
+  #menu.dim .orrery-atlas{width:100%;grid-template-columns:1fr;gap:.7rem}
+  #menu.dim .orrery-atlas .panel{padding:1rem}
+  #menu.dim .orrery-atlas nav{grid-template-columns:repeat(2,1fr);margin-top:.5rem}
+  .chart-key{gap:.65rem}
+}

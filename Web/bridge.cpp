@@ -257,6 +257,8 @@ static float* snapshot(){
     }
     output[3421]=g.court.slope;
     output[3426]=g.firstLight();
+    g.snapshotNewt(output+3427);
+    if(g.belowGlass()){++output[1];++output[2401];}
     for(int i=0;i<2;i++){
         const int seat=swapSeat(i);
         const auto& a=g.party[seat];

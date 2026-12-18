@@ -297,6 +297,23 @@ function drawSpellNotice(spell,remaining,c,bottom,maxWidth){
   lines.forEach((line,i)=>text(line,left+16,top+51+i*19,16,'#deedf4'));
   g.restore();
 }
+function glassStatus(d,c,y,w,duo,seat){
+  const phase=d[3427]
+  if(!phase||phase===7)return
+  const bound=d[3435]&&phase!==6,target=d[3440]
+  const hunt=duo?'P'+(target+1)+' · Lure it to a dial':seat===target?'Lure it to a dial':'Hunting a teammate'
+  const cue=phase===1?hunt:bound?(phase===2?'Dial primed':'Trapped · Double damage'):phase===2?(d[3428]>.78?'Jump now':'Leave the ring'):
+    phase===3||phase===4?'Strike the mask':phase===5?'Dodge the bite':'Diving'
+  const size=Math.min(334,w*.42),left=c-size/2
+  const color=bound?'#9cffe3':phase===2||phase===5?'#ff9968':'#ffdeb0'
+  rect(left-4,y,size+8,31,'#0b0c1ad9')
+  g.save()
+  g.fillStyle=color;g.font='600 16px Barlow';g.textAlign='center'
+  g.fillText('Glass Newt  ·  '+cue,c,y+19,size-7)
+  g.restore()
+  rect(left,y+25,size*clamp01(d[3437]/d[3438]),3,color)
+}
+
 function groveStatus(d,x,y,duo=false){
   if(!d[3108])return
   if(d[3100]===1){
@@ -358,6 +375,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
   if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
+  if(m===4)glassStatus(d,c,message?117:19,w,false,online?.seat??0)
   radar(d,yaw,map,w-98,96)
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
   if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
@@ -382,7 +400,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     for(const sx of [-1,1])for(const sy of [-1,1])line(x+sx*7,y+sy*7,x+sx*14,y+sy*14,'#ffe6ac',2.3)
     g.restore()
   }
-  if(on&&d[8]<44&&aimPoint&&aimPoint.z<1){
+  if(on&&d[8]<44&&aimPoint&&aimPoint.z<1&&!(m===4&&d[3436]===d[8]+1)){
     const hp=96+16*d[8]
     if(d[hp+4]>0){
       const ax=(aimPoint.x+1)*w/2,ay=(1-aimPoint.y)*H/2
@@ -579,6 +597,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   groveStatus(d,19,60,true)
   if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2);regentHUD(g,d,19,144,w/2)}
   const top=split?48:30
+  if(map===4)glassStatus(d,w*.5,top+29,w,true,0)
   const compact=map===4&&!split&&d[1850]>=2&&d[1850]<=6
   if(compact){
     // Keep the guardian's upper silhouette clear when looking north.

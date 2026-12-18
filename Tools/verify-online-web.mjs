@@ -644,6 +644,22 @@ async function exercise(map, chapter = 1) {
     await click(players[2],'back')
     await click(players[2],'resume')
   }
+  if(map===4){
+    const guest=players[1]
+    await guest.page.keyboard.press('Escape')
+    const chart=guest.page.locator('.orrery-chart canvas')
+    await chart.waitFor()
+    assert.match(await chart.getAttribute('aria-label'),/Crown of Noon 75 shards/)
+    const before=await chart.evaluate(c=>c.toDataURL())
+    // The first seat is still free to move while the second reads the plate.
+    await host.page.keyboard.down('s')
+    try{
+      await guest.page.waitForFunction(image=>document.querySelector('.orrery-chart canvas')?.toDataURL()!==image,before,{polling:180,timeout:4200})
+    }finally{await host.page.keyboard.up('s')}
+    await guest.page.screenshot({path:'.web-build/orrery-online-chart.jpg',quality:90})
+    await click(guest,'resume')
+    await chart.waitFor({state:'detached'})
+  }
   if(airborne&&chapter===2){
     const start=host.frames.length
     await Promise.all([pressPad(host,7),pressPad(players[2],6)])
