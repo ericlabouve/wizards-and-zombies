@@ -131,8 +131,16 @@ const skyFragment=`
       float orbit=length(q);
       float etched=stroke(orbit-1.84,.003,pixel*1.4)+.6*stroke(orbit-1.918,.002,pixel*1.4);
       float band=etched*occult*(.36+.34*sin(2.*a-age*side));
-      c+=cream*band*.782;
-      alpha+=band*.41;
+      // Counter-rotating clockwork eclipses. A short tooth alternates
+      // with a tapered solar ray or an open silver cusp on the moon.
+      float sector=abs(fract((a-.109*age*side)*24./tau)-.5);
+      float taper=1.-smoothstep(1.,1.44,r);
+      float spoke=stroke(sector,.103*taper,pixel*2.)*taper;
+      float gear=stroke(r-1.19,.012,pixel)+.62*stroke(r-1.253,.004,pixel);
+      float cusp=stroke(sector-.29*taper,.024,pixel*2.)*taper;
+      float crown=(gear+mix(spoke,cusp,second)*1.37)*occult;
+      c+=cream*(band*.782+crown*.84);
+      alpha+=band*.41+crown*.44;
     }
     if(toll||last){
       float echo=stroke(r-1.26,.003,pixel)+stroke(r-1.51,.005,pixel);

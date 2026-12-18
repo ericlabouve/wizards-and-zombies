@@ -363,7 +363,19 @@ extern "C" void courtLoot(){
     snapshot();
 }
 extern "C" void horde(int chapter){
-    if(game.map==4&&chapter>=1&&chapter<=4){
+    // Benchmark only. Pit a live guardian against the usual 44-enemy
+    // stress fixture, including the last fight that normally runs alone.
+    if(game.map==4&&chapter>=5&&chapter<=10){
+        const int round=chapter-4;
+        if(round==6){
+            visitDescent(3,1);game.placeDragon(6,5);
+        }else visitCourt(round,3,0);
+        for(int i=0;i<game.partySize();i++)game.party[i].p={float(i*2),9};
+        game.dragon.p=game.dragon.lair={0,-2.5f};
+        game.dragon.hp=game.dragon.maxHp=1000000;
+        game.dragonPhase(3,.21f);
+        game.orrery.time=-20;
+    }else if(game.map==4&&chapter>=1&&chapter<=4){
         visitCourt(chapter==1?1:chapter==2?3:5,chapter==4?8:0,0);
         game.crossing.depth=chapter-1;
         for(int i=0;i<game.partySize();i++)game.party[i].p={float(i*2),9};
@@ -445,6 +457,20 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitPearl=i=>core.visitPearl(i)
     window.visitPassage=()=>{core.visitPassage();yaw=Math.PI;pitch=-.08;noticeTime=0}
     window.visitNacre=(sec=0)=>{core.visitNacre(sec);yaw=0;pitch=-.12;noticeTime=0}
+    // A still camera for the guardian gallery. Preserve the actual
+    // combat pose, animation clock, lighting and gameplay materials.
+    window.guardianCenter=()=>[data[1851],data[1852]];
+    window.courtStudy=(x,y,z,r,angle,lift,fov)=>{
+      const lens=camera.clone();
+      lens.position.set(x+Math.sin(angle)*r,y+lift,z+Math.cos(angle)*r);
+      lens.lookAt(x,y,z);lens.fov=fov;lens.updateProjectionMatrix();
+      const visible=actors.map(a=>a?.root.visible);
+      try{
+        for(let i=0;i<actors.length;i++)if(actors[i]&&(i<4||i>4&&data[1990]===1&&data[1850]===0))actors[i].root.visible=false;
+        renderer.render(scene,lens);
+        return renderer.domElement.toDataURL("image/jpeg",.94);
+      }finally{actors.forEach((a,i)=>{if(a)a.root.visible=visible[i]})}
+    };
     window.visitRegent=()=>{core.visitRegent();yaw=0;pitch=-.08;noticeTime=0}
     window.visitNewt=(phase=1,t=0,dial=0)=>{core.visitNewt(phase,t,dial);yaw=0;pitch=-.18;noticeTime=0}
     window.visitCoffer=key=>{core.visitCoffer(key);yaw=.33;pitch=-.35;noticeTime=0}

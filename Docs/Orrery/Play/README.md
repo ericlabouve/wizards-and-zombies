@@ -2,6 +2,8 @@
 
 Chrome captures of the WebGL game. The first ten studies show Elara alone with the HUD off at 1600 × 900. Later playtests show the flight controls and boss encounters at 1440 × 900. The scenes below reveal the full route. See the [player checklist and concept studies](../README.md) for the original direction.
 
+See [all six guardians, the frost lizard and both key bearers](../Bosses/README.md) with their concept art.
+
 ## I · Follow the shell
 
 [Salt Wake study](../salt-wake.jpg) · The eclipse marks north. Follow the pale strip to the arrival dial or take the shallows toward the Loom. A gate to the north opens for 75 shards.
@@ -58,6 +60,14 @@ Choose between a stationary blue ring and a smaller drifting gold one. Gold char
 |---|---|
 | ![The manta banks into the next fork](slalom-chain.jpg) | ![Charged manta ready to plunge](slalom-charged.jpg) |
 
+## Room to run
+
+![Two circuits on the actual Salt Wake collision map](escape.png)
+
+**At the start**, keep the dial on your right, pass the locked Crown gate, then turn south between the eastern shelf and Pearl Arcade. Swing around the chest and head back to the start. A sprint takes about seven seconds. Watch the return leg for enemies that cut across the dial.
+
+**With 40 shards**, unlock Manta Quay for 25 and Pearl Arcade for 15. Run south from the start, turn east along the water and come back through the Arcade. A full circuit takes just over nine seconds. You regain two HP a second whether moving or stationary. Hits can cost more than a lap’s worth of recovery.
+
 ## Four shores from above
 
 These are the game’s surfaces viewed through the same survey camera, north at the top. I opened every gate, hid the players and reduced the fog to make the routes visible. The outer movement limit is still square. The brass dials stay put so you can find your bearings after a fall.
@@ -101,6 +111,8 @@ After the whale passes, open **Pause → Pearl voices**. Each empty setting carr
 ## The Last Hour
 
 After the crash, survive the landing wave and two more. The hooded pilgrims turn toward the prisoner inside the broken clock. A high Salt Break can interrupt its sweep. Kill the prisoner and you break the seal.
+
+![The keeper and frost lizard advancing toward the party on the salt](hour-arrival.jpg)
 
 ![The Last Hour surrounded by its witnesses](hour-broken.jpg)
 

@@ -8,7 +8,8 @@ const file=args.find(a=>!a.startsWith('--')) || '.web-build/benchmark.html'
 const seconds=Number(args.find(a=>a.startsWith('--seconds='))?.slice(10) || 12)
 assert(Number.isFinite(seconds)&&seconds>=5)
 const mounted=args.includes('--mounted')
-const shores=args.includes('--shores')
+const court=args.includes('--court')
+const shores=court||args.includes('--shores')
 const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary',"Astra's World"]
 const faults=[]
 for(const [map,name] of names.entries()){
@@ -49,9 +50,10 @@ for(const [map,name] of names.entries()){
       })
     }
     if(shores){
-      for(const zone of [0,1,2,3]){
+      for(const zone of court?[4,5,6,7,8,9]:[0,1,2,3]){
         await page.evaluate(z=>siege(z),zone)
-        await page.waitForFunction(z=>orreryProbe().depth===z,zone)
+        await page.waitForFunction(z=>z<4?orreryProbe().depth===z:orreryProbe().stage===z-3,zone)
+        if(court)await page.waitForTimeout(710)
         await page.keyboard.down('z')
         const stress=await measure(async()=>{
           if(zone===3){
@@ -67,7 +69,7 @@ for(const [map,name] of names.entries()){
         })
         assert.equal(status.actors,44)
         if(!args.includes('--no-screenshots'))await page.screenshot({path:'.web-build/shore-horde-'+zone+'.jpg',quality:93})
-        console.log(JSON.stringify({zone,launch,stress,...status}))
+        console.log(JSON.stringify({zone,...(court?{guardian:zone-3}:{}),launch,stress,...status}))
       }
       assert.deepEqual(faults,[])
       continue

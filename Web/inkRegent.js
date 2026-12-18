@@ -64,7 +64,31 @@ function porcelain(lite){
     }
     c.restore()
   }
-  c.globalAlpha=.13
+  // Repair a fired shell along a branching fracture. Gold follows the
+  // crack, crossing the original glaze and the painted waves alike.
+  function mend(x,y,angle,count,width){
+    c.beginPath();c.moveTo(x,y)
+    const paths=[]
+    for(let i=0;i<count;i++){
+      const a=angle+(rand()-.5)*1.72,h=6+9*rand()
+      x+=cos(a)*h;y+=sin(a)*h;c.lineTo(x,y)
+      if(width>2&&i%10===7)paths.push([x,y,angle+(rand()<.5?-1:1)*1.05])
+    }
+    stroke('#371e18',width+2);stroke(gilt,width);stroke('#ffe3a8',width*.27)
+    for(const p of paths)mend(...p,8,1.3)
+  }
+  for(let i=0;i<10;i++)mend(i*163+23,0,1.24+.68*rand(),80,3+rand()*2)
+  // Fine cobalt blossoms under the gilded repairs around the shoulder.
+  for(let i=0;i<18;i++){
+    c.save();c.translate(84*i+33,107+42*(i%3))
+    for(let j=0;j<6;j++){
+      c.rotate(PI/3)
+      c.beginPath();c.ellipse(0,11,5.5,11,0,0,tau)
+      c.fillStyle=i%2?deep:azure;c.fill();stroke(gilt,1.1)
+    }
+    ring(0,0,4,gilt,4);c.restore()
+  }
+  c.globalAlpha=.19
   for(let i=0;i<24000;i++){
     c.fillStyle=rand()<.56?deep:white;c.fillRect(rand()*1536,rand()*768,1+rand()*2,2)
   }
@@ -92,13 +116,19 @@ function glaze(lite,pulse){
         float sky=pow(max(.0,dot(ray,normalize(vec3(-.18,.241,-1.)))),86.);
         vec3 light=vec3(.116,.181,.261)*(.24+.76*smoothstep(.0,.65,ray.y))
             +vec3(.33,.239,.139)*band+vec3(1.,.67,.42)*sky;
+        vec2 tile=grain.xy+grain.z*vec2(.448,-.787);
+        float mottling=.5+.5*cos(43.*tile.x+6.*sin(tile.y*12.))*sin(tile.y*57.);
+        float salt=.5+.5*sin(dot(tile,vec2(189.,336.))+6.2*sin(tile.y*95.));
+        float wear=smoothstep(.637,.821,.44*salt+.56*mottling);
         if(finish==1.){
-          diffuseColor.rgb*=.59+.41*ray.y;
+          diffuseColor.rgb*=.53+.32*ray.y-.17*wear;
           float gleam=pow(max(0.,dot(ray,normalize(vec3(-.67,.19,.821)))),12.);
-          totalEmissiveRadiance+=light*vec3(1.98,1.32,.77)+vec3(.25,.163,.046)*rim
+          totalEmissiveRadiance+=light*vec3(1.83,1.14,.56)*(1.-.66*wear)+vec3(.25,.163,.046)*rim
             +vec3(1.22,.66,.195)*gleam;
         }else if(finish==2.){
-          diffuseColor.rgb=texture2D(waves,panel).rgb;
+          vec3 china=texture2D(waves,panel).rgb;
+          diffuseColor.rgb=china*(.87+.13*mottling-.23*wear);
+          totalEmissiveRadiance+=vec3(.52,.27,.02)*max(0.,china.r-china.b-.31);
           totalEmissiveRadiance+=light*.41+vec3(.19,.17,.12)*rim;
         }else if(finish==3.){
           totalEmissiveRadiance+=diffuseColor.rgb*(.83+rim*.71);
@@ -113,7 +143,9 @@ function glaze(lite,pulse){
           totalEmissiveRadiance+=vec3(.037,.257,.96)*(.11+.76*strand+rim)*(.16+inkState.y*drop*1.74);
         }else if(finish==6.){
           float fleck=.5+.5*sin(112.*grain.y+6.*sin(52.*grain.x+grain.z*17.));
-          diffuseColor.rgb*=.89+.11*fleck;
+          diffuseColor.rgb*=vec3(.65,.49,.53)*(.65+.25*fleck+.37*mottling);
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.117,.041),wear*.55);
+          totalEmissiveRadiance+=vec3(.55,.27,.07)*wear*pow(fleck,3.)*.29;
           float gleam=pow(max(0.,dot(ray,normalize(vec3(1.,.66,.53)))),19.);
           totalEmissiveRadiance+=light*.33+diffuseColor.rgb*(.052+.34*rim)
             +vec3(1.,.58,.32)*gleam*.47;
@@ -228,6 +260,23 @@ function carapace(shop,body,lite){
     const t=tau*j/12,x=.877*cos(t),y=.877*sin(t)
     rod(shell,[.91*x,.91*y,-.41],[x,y,-.44],.045,.077,gold)
   }
+  // Miniature bronze shrine on its back. Ridges turn up at the
+  // corners like the shell's own lip.
+  for(let i=0;i<3;i++){
+    const y=.945+i*.114,r=.31-.067*i
+    for(const s of [-1,1]){
+      for(const f of [-1,1]){
+        const a=[s*r,y+.052,f*r*.65-.21],b=[s*r,y-.011,-.21]
+        rod(shell,[a[0]*.68,y-.16,a[2]],a,.014,.016,brass)
+        if(f===1)curve(shell,[a,b,[s*r,y+.052,-f*r*.65-.21]],.013,gold,5)
+        rod(shell,[0,y+.077,-.21],a,.063,.009,brass)
+      }
+      curve(shell,[[-r,y+.052,s*r*.65-.21],[0,y-.02,s*r*.65-.21],
+        [r,y+.052,s*r*.65-.21]],.014,bright,7)
+    }
+    orb(shell,[0,y-.03,-.205],[r*.85,.085,r*.56],ink,0,10)
+  }
+  rod(shell,[0,1.14,-.21],[0,1.467,-.21],.069,.003,gold)
   // Scalloped collar and the raised ribs of the shell.
   for(let i=0;i<2;i++)ring(shell,[0,0,-.084*i],.943,.027,i?bright:brass)
   for(let j=-5;j<=5;j++){
@@ -306,6 +355,8 @@ function face(shop,body,lite){
     horn(cheek,[[0,0,0],[.078*s,-.077,.166],[.103*s,-.196,.257],[.039*s,-.251,.327]],
       [.055,.073,.051,0],ivory,lacquer,.7,9)
     // Long gilded whiskers frame the dial.
+    horn(cheek,[[s*.13,.09,.07],[s*.48,.588,.24],[s*.93,.679,.387],
+      [s*1.21,.49,.389],[s*1.49,-.095,.33]],[.034,.021,.014,.011,.002],brass,metal,1,6)
     curve(cheek,[[.148*s,.046,0],[.376*s,.154,.135],[.576*s,.389,.102],[.684*s,.646,-.044]],.012,gold)
     jewel(cheek,[s*.684,.646,-.044],[.024,.054,.025],bright,metal)
     feelers.push({s,cheek})
@@ -416,6 +467,12 @@ function arms(shop,body,lite){
       const y=.221+i*.118
       rod(jaw,[-s*.043,y,0],[s*.082,y+.06,0],.057,.001,ivory,metal,7)
       rod(claw,[s*.206,y+.089,0],[s*.075,y+.074,0],.062,.001,ivory,metal,7)
+    }
+    for(let i=0;i<7;i++){
+      const a=(i-3)*.34,p=[s*.329*cos(a),.254*sin(a),.138]
+      const end=[s*.408*cos(a),.361*sin(a)+.052,.25]
+      rod(claw,p,end,.055,.014,i%2?wine:brass,i%2?lacquer:metal,7)
+      orb(claw,p,[.042,.053,.05],gold,metal,6)
     }
     // Brass bezels with an eight-pointed insignia inset in the lacquer.
     const p=[-.018*s,-.049,.264]

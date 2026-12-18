@@ -1,15 +1,19 @@
+import {courtHeight} from './orreryHeight.js'
+import {frostLizard} from './frostLizard.js'
 import {workshop,cast,enamel} from './guardianFoundry.js'
-import {MathUtils,Mesh,ShaderMaterial,PlaneGeometry} from 'three'
+import {Group,Vector3,MathUtils,Mesh,ShaderMaterial,PlaneGeometry} from 'three'
 
 const {cos,sin,PI,atan2}=Math,tau=2*PI,step=tau/12
 const {smoothstep,clamp}=MathUtils
-const {black,tar,cloth,oxide,brass,edge,ivory,ash,fire,ember,sun}=cast
+const {black,tar,cloth,oxide,brass,bronze,edge,ivory,ash,fire,ember,sun}=cast
 const zero=[0,0,0]
 
 // Each hand holds five minutes of the dial. The individual sections are
 // already broken, and only line up when all twelve wrists agree.
 function build(scene,lite){
-  const w=workshop(scene,'The Last Hour',lite,enamel())
+  // Build off-scene. The terrain hook visits the whole hierarchy on
+  // insertion, and this is the one guardian built after the arena loads.
+  const w=workshop(new Group(),'The Last Hour',lite,enamel())
   const {root,pulse,part,grid,cable,rim,turn,beam,joint,trail}=w
   const frame=joint('Eclipse'),body=joint('Vessel',frame),face=joint('Veil',body)
   const hours=[],needles=[]
@@ -21,7 +25,7 @@ function build(scene,lite){
     const panel=(u,v)=>{
       const angle=a+.67*(u-.5)+v*.98
       const r=.29+.66*v**1.35+.078*sin(8*v)+.06*cos(u*tau)
-      return [sin(angle)*r,-.86-v*(1.56+.35*sin(j*4)+.34*sin(PI*u)),
+      return [sin(angle)*r,-.86-v*(1.24+.23*sin(j*4)+.19*sin(PI*u)),
         cos(angle)*r*.74-.59*v*v]
     }
     grid(body,j%3===0?oxide:j%2?tar:cloth,8,lite?7:14,panel,{drift})
@@ -86,7 +90,7 @@ function build(scene,lite){
         const fold=u*PI*2+v*3+j
         const r=.26+.16*j*v+.46*v+.18*sin(PI*v)+.164*(u-.5)
         const x=s*(r+.051*cos(fold)+.081*sin(v*11+j)*v)
-        const y= .97-v*(2.94-.19*j+.42*sin(u*PI)+.31*cos(4*j))
+        const y= .97-v*(2.58-.15*j+.31*sin(u*PI)+.24*cos(4*j))
         const z=.21-.061*j-v*(.14+.064*j)+.08*sin(fold)+.17*sin(7*v+j)*v
         return [x,y,z]
       }
@@ -104,6 +108,35 @@ function build(scene,lite){
       part(body,'stud',brass,[s*(.215+.34*a),-.593-.223*sin(a*PI)+.412*a,.373-.27*a], [.032,.036,.032])
     }
   }
+  // The chained mantle repeats the eclipse in the breastplate. Ghost
+  // cloth is anchored along each shoulder and carried past the clock rim.
+  for(const s of [-1,1]){
+    for(let k=0;k<4;k++){
+      const drift=trail(body,1.67*s*(k+2),1.46)
+      const train=(u,v)=>{
+        const flutter=.12*sin(v*11+k*2.4)+.041*sin(v*29+k)
+        const x=.27+.21*k+v*(1.04+.19*k)+.21*sin(v*6.8+k)+u*.287*(1-.97*v)
+        const y=.64-.067*k-(2.25+.16*k+.112*cos(u*11+k))*v
+        return [s*(x+flutter*v),y,-.14-.06*k-v*v*.89+.093*sin(u*9+v*4),v*v]
+      }
+      grid(body,k%2?tar:cloth,5,lite?12:22,train,{drift,
+        cut:(i,j)=>j>6&&(j*7+i+3*k)%23===0})
+      cable(body,k%2?brass:oxide,Array.from({length:14},(_,j)=>train(.04,j/13)),.014,{to:.002,drift})
+    }
+    for(let j=0;j<3;j++){
+      const line=t=>[s*(.118+.63*t),-.586+j*.128+.632*t-.21*sin(PI*t),.436-.18*t]
+      cable(body,edge,Array.from({length:11},(_,k)=>line(k/10)),.009,{steps:15})
+      for(let n=0;n<7;n++)part(body,'stud',n%2?brass:edge,line(.19+.114*n),[.019,.026,.019])
+    }
+    for(let k=0;k<4;k++){
+      const x=s*(.117+.062*k)
+      cable(body,k%2?edge:brass,[[x,-.93,.241],[1.63*x,-1.28,.37],[2.52*x,-1.77+.13*k,.318]],
+        .012,{to:.006,steps:7})
+      part(body,'gem',k%2?ivory:edge,[2.52*x,-1.8+.13*k,.318],[.033,.118,.033])
+    }
+  }
+  rim(body,edge,[0,-.847,.268],.146,.024)
+  part(body,'gem',fire,[0,-.847,.288],[.083,.177,.076],null,.45)
   for(let i=0;i<12;i++){
     const arm=joint('Radius',frame),wrist=joint('Knuckle',arm)
     hours.push({arm,wrist})
@@ -143,13 +176,17 @@ function build(scene,lite){
   }
   // The workshop binds joint-local geometry at the origin. Applying the
   // offsets before binding folds the clock into the wearer's ribcage.
-  w.submit()
+  const stride=clockworkFeet(w)
+  const lead=frostLizard(w)
+  w.submit(7.3)
   face.position.set(0,.56,.32)
   heart.position.set(0,-.31,.498)
   for(const {wrist} of hours)wrist.position.y=1.58
   const shadow=shadowOfTime()
+  shadow.material.userData.flat=true
   root.add(shadow)
-  return {root,frame,body,face,heart,pulse,hours,needles,shadow,current:w.current}
+  scene.add(root)
+  return {stride,lead,root,frame,body,face,heart,pulse,hours,needles,shadow,current:w.current}
 }
 
 export function lastHour(scene,lite){
@@ -165,7 +202,7 @@ export function lastHour(scene,lite){
     const p=clamp(d[1857],0,1),hit=clamp(d[1863],0,1)
     const dead=state===7?p:0,spread=smoothstep(dead,.21,.96)
     const born=state===2?smoothstep(p,0,.81):1
-    const strike=state===5?sin(PI*p):0,wind=state===4?p:0
+    const strike=state===5?sin(PI*p):0,wind=state===4?smoothstep(p,0,1):state===5?1-smoothstep(p,0,.25):0
     const stun=state===6?sin(PI*p):0,walk=state===3?1:0
     const reverse=state===5&&(d[3233]===6||d[3233]===4)
     const swing=reverse?1-Math.abs(1-2*p):0
@@ -181,11 +218,11 @@ export function lastHour(scene,lite){
     if(shadow.visible){
       const swallow=smoothstep(dead,.73,1)
       const width=.3+2.7*smoothstep(dead,.19,.88)+swallow*10
-      shadow.position.set(0,2.61+.94*spread,.69+.5*spread)
+      shadow.position.set(0,courtHeight(d[1851],d[1852])+2.61+.94*spread,.69+.5*spread)
       shadow.scale.setScalar(width)
       shadow.material.uniforms.elapsed.value=dead
     }
-    frame.position.y=2.86+.097*sin(2*t)+.37*wind-.27*strike+spread
+    frame.position.y=2.97+.083*sin(2*t)+.34*wind-.086*strike+spread
     body.rotation.set(.12*walk+.38*stun-.28*dead-.15*hit,.105*sin(t*1.4),.05*cos(t))
     body.position.z=.53*strike-.16*wind
     face.rotation.set(.21+.51*stun-.71*dead+.05*sin(t*3),-.076*sin(t*1.4),.135*sin(t*.83))
@@ -204,7 +241,65 @@ export function lastHour(scene,lite){
     }
     pulse.turns.value=d[3456]
     pulse.value.set(.85+.17*sin(t*3)+wind+strike+dead*2,hit+dead*2,t)
+    model.stride(d[1865],d[1866],wind,strike,dead)
+    model.lead({t,wind,strike,stun,walk,dead,frame,hit,distance:d[1865],speed:d[1866]})
     current({t,dormant:0,walk,wind,cast:strike,flare:hit,stun,dead})
+  }
+}
+
+// The clock can rise and pitch without lifting the planted foot. An
+// overlapping upper greave slides out of the split hem during the windup.
+function clockworkFeet({joint,part,turn,beam,rim,root}){
+  const feet=[],marks=[new Vector3(),new Vector3()]
+  for(const s of [-1,1]){
+    const shoe=joint('Hour sabaton')
+    feet.push(shoe)
+    turn(shoe,tar,zero,[[.14,.143],[.4,.16],[.8,.177],[1.16,.235],[1.87,.204],[2.45,.145]],12)
+    turn(shoe,bronze,zero,[[.17,.212],[.29,.217],[.45,.158],[.86,.24],[.96,.208]],12)
+    for(const y of [.21,.34,.81])rim(shoe,edge,[0,y,0],y===.34?.187:.222,.022,[PI/2,0,0])
+    part(shoe,'gem',brass,[0,.92,.191],[.21,.304,.109])
+    part(shoe,'gem',black,[0,.92,.216],[.137,.215,.12])
+    part(shoe,'gem',fire,[0,.92,.326],[.025,.104,.026],null,.59)
+    part(shoe,'orb',black,[0,.098,.134],[.22,.097,.374])
+    for(let i=0;i<4;i++){
+      part(shoe,'orb',i%2?brass:bronze,[0,.18-.023*i,.081+.112*i],[.215-.015*i,.129-.015*i,.184])
+    }
+    for(const k of [-1,0,1])
+      beam(shoe,ivory,[.094*k,.137,.36],[.136*k,.037,.691-.091*Math.abs(k)],.063,'spike')
+  }
+  const shade=new Mesh(new PlaneGeometry(4.6,4.6,12,12).rotateX(-PI/2),new ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{marks:{value:marks},opacity:{value:1}},
+    vertexShader:`varying vec2 p;
+      void main(){ p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`varying vec2 p;
+      uniform vec3 marks[2];
+      uniform float opacity;
+      void main(){
+        float a=.61*exp(-1.53*dot(p,p));
+        for(int i=0;i<2;++i){
+          vec2 q=(p-marks[i].xy)*vec2(3.55,1.96);
+          a+=marks[i].z*.83*exp(-dot(q,q));
+        }
+        gl_FragColor=vec4(.006,.009,.014,min(.93,a)*opacity);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  }))
+  shade.position.y=.037
+  shade.name='The keeper’s footprints'
+  root.add(shade)
+  return (distance,speed,wind,strike,dead)=>{
+    const fold=smoothstep(dead,.25,.78),walk=smoothstep(speed,0,2.5)
+    shade.material.uniforms.opacity.value=1-fold
+    for(let i=0;i<2;i++){
+      const foot=feet[i],s=i*2-1,phase=PI*(distance/1.27+i)
+      const lift=Math.max(0,sin(phase))*walk
+      foot.scale.setScalar(1-.999*fold)
+      foot.position.set(s*(.39+.044*wind)*(1-fold),.005+.255*lift+3.3*fold,
+        (s*.145-.61*walk*cos(phase)+.47*strike*i)*(1-fold))
+      foot.rotation.set(-.22*lift,.123*s,0)
+      marks[i].set(foot.position.x,foot.position.z+.14,1-lift)
+    }
   }
 }
 

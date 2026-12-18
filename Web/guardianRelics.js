@@ -71,17 +71,20 @@ function divingBell(w,head){
     [.519,.636,.014,brass],[.607,.607,.023,copper],[.71,.477,.016,bronze]]){
     rim(head,metal,[0,y,0],r,t,up)
   }
-  // Two rings of inset rivets and four heavy through bolts read from a
-  // distance. A few of the oxidised ports still glow when the bell rises.
+  // Six dark vents stand proud of the casing. A copper edge on one
+  // side of the socket catches the light as the Prior turns.
   for(let i=0;i<18;i++){
     const a=tau*i/18
     for(const [y,r] of [[-.369,.836],[.571,.612]]){
       part(head,'stud',i%3?iron:brass,arc(a,r,y),[.026,.023,.017],[0,a,0])
     }
     if(i%3===0){
-      part(head,'pin',iron,arc(a,.738,.097),[.069,.052,.069],[PI/2,a,0,'YXZ'])
-      part(head,'bead',brass,arc(a,.759,.099),[.051,.051,.036],[0,a,0])
-      part(head,'stud',black,arc(a,.788,.101),[.029,.028,.019],[0,a,0])
+      part(head,'pin',iron,arc(a,.738,.097),[.082,.062,.082],[PI/2,a,0,'YXZ'])
+      rim(head,copper,arc(a,.772,.097),.053,.009,[0,a,0])
+      part(head,'stud',black,arc(a,.769,.097),[.055,.055,.013],[0,a,0])
+      // A streak of verdigris below each drain.
+      w.grid(head,oxide,2,5,(u,v)=>arc(a+.022*(2*u-1)*(1-v)+.005*sin(8*v+i),
+        .745+.157*.287*v,.031-.287*v))
     }else{
       part(head,'stud',iron,arc(a,.689,.291),[.022,.023,.012],[0,a,0])
     }
@@ -123,12 +126,12 @@ function brineBeard(w,head){
   for(let j=0;j<n;j++){
     const a=tau*j/n+.037
     const seed=3.712*j+.56
-    const length=1.041+.32*cos(seed)+.715*abs(sin(a))+.472*sin(seed*.61)
+    const length=1.452+.32*cos(seed)+.841*abs(sin(a))+.472*sin(seed*.61)
     const sign=sin(a)>0?1:-1
     const drift=tides[j%5]
     function strand(t){
       const flare=pow(t,1.47)
-      const r=.626+.202*t+.435*abs(sin(a))*flare
+      const r=.675+.228*t+.631*abs(sin(a))*flare
       const q=a+.173*sin(4.1*t+seed)*t+.072*sign*t
       const x=r*sin(q)+.118*sin(6.24*t+seed)*t
       const y=-.316-t*length+.137*sin(11.13*t+seed)*flare
@@ -162,13 +165,6 @@ function mantle(w,shell){
         [s*(r+.071),y+.194,.007]],.052,{to:.036})
     }
   }
-  // Split tabard in front of the iron stays, clear of the boots.
-  for(let i=-2;i<=2;i++){
-    const drift=trail(shell,i*1.953,.852)
-    const path=t=>[(.107+.091*t)*i+.061*sin(i+5*t),
-      .003-(.681+.183*sin(i*5.317))*t,.547-.079*t*t-.043*abs(i)+.061*cos(t*5.23+i)]
-    shreds(w,shell,i%2?tar:weed,drift,path,.284,i*.247,i)
-  }
   part(shell,'orb',black,[0,.442,.426],[.171,.584,.129])
   turn(shell,ember,[0,0,.526],[[.032,.011],[.493,.024],[.98,.011]],7,.74,0,.783)
   const tides=Array.from({length:6},(_,k)=>trail(shell,1.49*k,1.04))
@@ -196,6 +192,43 @@ function mantle(w,shell){
 }
 
 
+// The soaked coat hangs from the bell, then fans out across the sand.
+// Its hem is weighted in actor space so it pools when the Prior kneels.
+function cassock(w,shell){
+  const hem=w.joint('Waterline')
+  const panels=w.lite?10:14
+  function pleat(a,t){
+    const wave=.063*sin(a*14+t*2.1)+.037*cos(a*23-t*3.1)
+    const r=.68+wave+.127*t+.79*t**3
+    const z=(.609+.341*t+.117*t*t+wave)*cos(a)-.317*t*t*sin(a)**2
+    const y=1.168-2.321*t+t**6*(.054*sin(13*a)+.083*cos(7*a))
+    return [sin(a)*r,y,z,t*t]
+  }
+  for(let i=0;i<panels;i++){
+    const a=tau*(i-.5)/panels
+    w.grid(shell,i%3===1?wool:tar,w.lite?4:7,w.lite?6:11,(u,v)=>
+      pleat(a+u*tau/panels,v),{drift:hem})
+  }
+  // Narrow metal clasps remain visible through the trailing kelp.
+  for(const s of [-1,1]){
+    for(const [a,c] of [[.13,bronze],[.16,iron],[.91,hemp],[1.23,weed]]){
+      const path=Array.from({length:11},(_,i)=>{
+        const [x,y,z]=pleat(s*a,i/10)
+        return [x+.012*s,y,z+.022]
+      })
+      w.cable(shell,c,path,a>.2?.042:.013,{to:.007,drift:hem})
+    }
+  }
+  for(let i=1;i<9;i++){
+    const t=i/9
+    w.grid(shell,i%3?iron:brass,5,1,(u,v)=>{
+      const [x,y,z,mix]=pleat(.32*(u-.5),t+.012*v)
+      return [x,y,z+.026,mix]
+    },{drift:hem})
+  }
+  return hem
+}
+
 // Hanging sheets begin at each shoulder, spreading like a submerged
 // oilskin behind the legs. Their longest ends nearly drag on the sand.
 function oilskin(w,shell){
@@ -205,9 +238,9 @@ function oilskin(w,shell){
     for(let j=0;j<n;j++){
       const v=j/(n-1),seed=j*6.879+s
       const start=[s*(.135+.786*v),1.297-.084*v,-.514+.609*v]
-      const len=2.433+.179*sin(seed*5.787)-.197*v*v
+      const len=2.493+.179*sin(seed*5.787)-.113*v*v
       const position=t=>[
-        start[0]+s*(.526*t*t+.172*t+.062*cos(t*5.+seed)*t),
+        start[0]+s*(1.133*t*t+.177*t+.112*cos(t*5.+seed)*t),
         start[1]-len*t,
         start[2]-.471*t-.601*t*t+.116*sin(t*6.1+seed)
       ]
@@ -306,8 +339,11 @@ function weightedLimbs(w,shell){
     }
     const hem=trail(sash,2.931*s,1.14)
     for(let j=0;j<3;j++){
-      const path=t=>[s*(j*.103+.11*t+.142*cos(4.48*t+j)),.26-t*(1.813-.264*j),.117*sin(t*4.9+j)]
-      shreds(w,sash,j%2?weed:tar,hem,path,.291,.37*s,j)
+      const path=t=>[s*(j*.103+.924*t*t+.084*cos(4.48*t+j)),
+        .26-t*(2.461-.177*j),.117*sin(t*4.9+j)]
+      shreds(w,sash,j%2?weed:tar,hem,path,.317,.37*s,j)
+      if(j!==1)cable(sash,j?hemp:oxide,Array.from({length:8},(_,k)=>path(k/7)),
+        .024,{to:.006,drift:hem})
     }
     fringe(w,sash,hem,(j,q)=>[s*.067*j,-.357,.137*cos(q)],lite?4:6,1.239,2.134*s)
     cable(sash,iron,[[0,.21,0],[s*.045,-.17,.035],[s*.274,-.592,.046],[s*.295,-.89,.038],
@@ -316,15 +352,15 @@ function weightedLimbs(w,shell){
   return limbs
 }
 
-export function soundingHammer(w,b){
+export function soundingHammer(w,b,grip=b){
   const {turn,part,rim,beam,lite}=w
   // Long, iron-shod haft and a single massive bronze hammerhead. The
   // flat face still meets the deck in both the kneel and the downswing.
-  turn(b,iron,origin,[[-.767,.016],[-.752,.089],[-.674,.091],[-.643,.064],
+  turn(grip,iron,origin,[[-.767,.016],[-.752,.089],[-.674,.091],[-.643,.064],
     [-.212,.076],[.358,.083],[.739,.066],[.784,.141]],lite?10:14)
-  turn(b,tar,origin,[[-.419,.086],[-.284,.081],[.188,.087],[.294,.091]],lite?8:12)
+  turn(grip,tar,origin,[[-.419,.086],[-.284,.081],[.188,.087],[.294,.091]],lite?8:12)
   for(const y of [-.679,-.617,-.43,.292,.544,.657]){
-    part(b,'rod',y>.39?bronze:brass,[0,y,0],[.097,.033,.097])
+    part(grip,'rod',y>.39?bronze:brass,[0,y,0],[.097,.033,.097])
   }
   turn(b,bronze,origin,[[.658,.086],[.718,.141],[.77,.162],[.804,.362],[.846,.411],
     [.892,.423],[1.151,.438],[1.341,.45],[1.412,.462],[1.441,.438],[1.445,.012]],lite?22:36)
@@ -363,10 +399,10 @@ function runoff(w){
     const nozzle=mallet?V(.39*t,1.097+.227*cos(a*3.721),.39*c):V(.895*t,-.511,.895*c)
     for(let i=0;i<(w.lite?2:4);i++){
       const u=i*3.177+a
-      const r=.009+.0034*sin(2*u)
-      const h=r*(i===0?7.86:1.87+.73*cos(u))
-      w.part(b,'gem',0x798986,[.041*sin(u),-.03-i*.078,.076*cos(u)],
-        [r,h,r],null,i===0?.33:.151)
+      const r=.011+.0034*sin(2*u)
+      const h=r*(i===0?11.37:1.87+.73*cos(u))
+      w.part(b,'gem',0xa1b4ba,[.041*sin(u),-.03-i*.091,.076*cos(u)],
+        [r,h,r],null,i===0?.49:.275)
     }
     drops.push({b,nozzle,mallet,rate:1.383+.351*t,offset:(.537*j)%1,phase:1,
       start:V(),vx:.087*c,vz:.134*t})
@@ -378,19 +414,23 @@ export function forgePrior(scene,lite,map){
   const w=workshop(scene,'The Bell Prior',lite,map)
   const {joint,part,beam,submit,root,pulse,current}=w
   const shell=joint('Bell bearer'),head=joint('Pressure casing',shell),clapper=joint('Clapper',shell)
-  const hammer=joint('The tolling hammer')
+  const grip=joint('Tolling hammer grip'),hammer=joint('The tolling hammer',grip)
+  const shaft=joint('Nested shaft',grip)
+  w.turn(shaft,steel,origin,[[0,.055],[.99,.059],[1,.059]],lite?7:10)
+  for(const y of [.143,.277,.795])part(shaft,'cuff',bronze,[0,y,0],[.066,.019,.066])
   mantle(w,shell)
+  const hem=cassock(w,shell)
   oilskin(w,shell)
   divingBell(w,head)
-  head.scale.set(1.08,1.139,1.08)
+  head.scale.set(.966,1.056,.966)
   brineBeard(w,head)
   beam(clapper,iron,[0,0,.422],[0,-.646,.48],.047)
   part(clapper,'orb',brass,[0,-.661,.476],[.116,.174,.124])
   const limbs=weightedLimbs(w,shell)
-  soundingHammer(w,hammer)
+  soundingHammer(w,hammer,grip)
   const drops=runoff(w)
   submit()
-  return {root,pulse,current,shell,head,clapper,hammer,limbs,drops}
+  return {root,pulse,current,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}
 }
 
 
@@ -407,8 +447,15 @@ function disk(w,b,c,center,r,d,glow=0){
 
 function skyClock(w,orbit,hours,hand){
   const {rim,beam,part,lite}=w
-  // Three trains and a broken hand. Leave this clock open so the
-  // eclipse above the central aisle shines through the mechanism.
+  // A miniature eclipse inside the escapement. Leave the outer teeth
+  // open to the sky as the layers of the armillary fold together.
+  disk(w,orbit,black,[0,0,.012],.807,.025)
+  rim(orbit,ember,[0,0,.036],.809,.018,null,1.24,tau,lite?40:72)
+  rim(orbit,fire,[0,0,.041],.802,.007,null,1.5,tau,lite?40:72)
+  w.grid(orbit,brass,lite?60:120,2,(u,v)=>{
+    const a=tau*u,r=.806+v*(.025+.027*sin(a*7)*cos(a*17)+.017*cos(a*44))
+    return [r*sin(a),r*cos(a),.031-.027*v]
+  },{glow:.414})
   rim(orbit,iron,[0,0,.019],.989,.019,null,0,tau,lite?34:60)
   rim(orbit,ember,[0,0,.023],.972,.007,null,.737,tau,lite?34:60)
   rim(orbit,brass,[0,0,-.023],1.011,.011,null,0,tau,lite?34:60)
@@ -499,13 +546,13 @@ function clockwork(w,body){
   }
   // The rims turn through the torso and disappear under the cloak.
   // A copper strip on each arris catches the light even edge-on.
-  for(const [b,r,t] of [[equator,.566,.052],[ecliptic,.509,.036]]){
+  for(const [b,r,t] of [[equator,.659,.103],[ecliptic,.537,.077]]){
     w.grid(b,bronze,lite?24:42,2,(u,v)=>{
       const a=u*tau
       const d=r+.008*sin(PI*v)
       return [sin(a)*d,cos(a)*d,(v-.5)*t]
     })
-    for(const z of [-1,1])rim(b,brass,[0,0,z*t*.49],r,.007)
+    for(const z of [-1,1])rim(b,copper,[0,0,z*t*.49],r,.009)
     for(let j=0;j<12;j++){
       const a=tau*j/12
       part(b,'stud',steel,[r*sin(a),r*cos(a),0],[.013,.013,.013])
@@ -539,7 +586,7 @@ function porcelain(w,face){
     const eye=Math.exp(-((y-.038)**2/.002+(abs(x)-.105)**2/.004))
     const nose=Math.exp(-((y+.028)**2/.009+x*x/.00064))
     const cheek=Math.exp(-((y+.049)**2/.008+(abs(x)-.122)**2/.003))
-    const z=.159+.136*arch-.139*(y-.019)**2+.013*brow-.031*eye+.035*nose+.014*cheek
+    const z=.208+.136*arch-.139*(y-.019)**2+.013*brow-.031*eye+.035*nose+.014*cheek
     return [x,y,z+offset]
   }
   const nx=lite?18:28,ny=lite?20:33
@@ -550,7 +597,7 @@ function porcelain(w,face){
   for(const s of [-1,1]){
     grid(face,ash,1,ny,(u,v)=>{
       const y=lerp(-.329,.379,v)
-      return point(s*width(y),y,-.057*u)
+      return point(s*width(y),y,-.103*u)
     })
     grid(face,black,lite?10:17,3,(u,v)=>{
       const x=lerp(.043,.169,u)
@@ -581,6 +628,9 @@ function porcelain(w,face){
 
 function cowl(w,face,body){
   const {grid,part,cable,lite,trail}=w
+  // The velvet lining fills the gap between the turning head and the
+  // neck. Each edge of the hood sweeps down across the brass collar.
+  part(face,'orb',black,[0,-.104,-.031],[.365,.538,.233])
   // Turn the hood around the forehead so the porcelain is set back
   // inside a tunnel of velvet. The two weights meet low on the chest.
   grid(face,wool,lite?20:34,lite?6:10,(u,v)=>{
@@ -595,6 +645,19 @@ function cowl(w,face,body){
   })
   for(const s of [-1,1]){
     const fall=trail(face,s*1.316,.293)
+    function veil(u,v){
+      const turn=1-(1-v)**6
+      const fold=.033*sin(35*u+7*v+s)+.027*cos(16*u-3*v)
+      const x=.059+.161*turn+.539*v*v+u*(.066+.414*turn)+fold*turn
+      const y=.43-.079*u-(1.65-.312*u)*v+.083*v*v*sin(21*u)
+      const z=.391-.134*turn+.391*v-.545*u+fold
+      return [s*x,y,z]
+    }
+    grid(face,wool,lite?9:17,lite?9:14,veil,{drift:fall})
+    for(let i=0;i<(lite?2:5);i++){
+      const edge=Array.from({length:12},(_,j)=>veil(.062*i,j/11))
+      cable(face,i===0?hemp:tar,edge,.017,{to:.004,drift:fall,sides:3})
+    }
     grid(face,s===1?wool:tar,lite?5:9,lite?7:13,(u,v)=>{
       const rib=.018*sin(u*17+v*4)+.011*cos(u*27-v*6)
       const r=.192+.414*v+.118*v*v+.019*cos(v*8.7)
@@ -712,14 +775,14 @@ function linkages(w,upper,fore,i){
   // span the bend of every elbow.
   part(upper,'orb',iron,[0,1,0],[.177,.197,.174])
   turn(fore,steel,origin,[[0,.128],[.157,.169],[.269,.161],[.684,.107],[.92,.086],[1,.071]],n)
-  turn(fore,bronze,origin,[[.14,.174],[.233,.173],[.363,.155],[.723,.114],[.881,.107]],n)
+  turn(fore,iron,origin,[[.14,.174],[.233,.173],[.363,.155],[.723,.114],[.881,.107]],n)
   for(const [y,r,t,c] of [[.144,.184,.062,iron],[.214,.176,.026,copper],
     [.642,.133,.033,steel],[.858,.121,.071,iron],[.913,.114,.026,brass]]){
     part(fore,'cuff',c,[0,y,0],[r,t,r])
   }
   for(let j=0;j<6;j+=lite?2:1){
     const a=tau*j/6+.17
-    beam(fore,j%2?iron:brass,arc(a,.172,.229),arc(a,.111,.833),.012)
+    beam(fore,j%2?bronze:brass,arc(a,.172,.229),arc(a,.111,.833),.017)
     part(fore,'stud',steel,arc(a,.161,.292),[.026,.04,.03],[0,a,0])
   }
   for(const s of [-1,1]){
@@ -729,10 +792,16 @@ function linkages(w,upper,fore,i){
     beam(fore,iron,[.097*s,.057,-.083],[.116*s,.532,-.106],.029)
     beam(fore,copper,[.116*s,.532,-.106],[.079*s,.853,-.066],.021)
   }
+  // Embossed hinge cap faces the player as the elbow opens.
+  part(fore,'pin',iron,[0,.058,.138],[.151,.064,.151],up)
+  w.rim(fore,bronze,[0,.058,.171],.124,.021)
+  part(fore,'pin',brass,[0,.058,.18],[.061,.013,.061],up)
+  part(fore,'stud',iron,[0,.058,.191],[.031,.031,.021])
 }
 
 function talons(w,s,i,palm,digits){
   const {part,beam,cable,lite}=w
+  const threads=[]
   part(palm,'orb',iron,[0,.068,0],[.129,.156,.063])
   part(palm,'orb',bronze,[0,.078,-.021],[.123,.104,.057])
   part(palm,'rod',steel,[0,.017,0],[.091,.076,.083])
@@ -750,6 +819,15 @@ function talons(w,s,i,palm,digits){
     beam(digits,bronze,first,second,.032)
     beam(digits,iron,second,third,.026)
     beam(digits,steel,third,tip,.026,'spike')
+    if(j===1||(!lite&&j===3)){
+      const thread=w.joint('Suspended thread',digits)
+      const length=.557+.228*sin(i+1.45*j+s)+.397*(2-i)
+      cable(thread,tar,[origin,[.018,-length*.36,0],[-.012,-length*.86,.02],[0,-length,.034]],
+        .009,{to:.003,sides:3,steps:5})
+      part(thread,'gem',bronze,[0,-length,.034],[.012,.035,.012])
+      // Keep the identity bind pose shared by every part of the rig.
+      threads.push({thread,tip})
+    }
     if(!lite){
       cable(palm,brass,[[x*.417,-.013,-.066],[x*.658,.066,-.093],[x,first[1],-.036]],.011,{to:.005})
     }
@@ -758,6 +836,7 @@ function talons(w,s,i,palm,digits){
   beam(palm,bronze,first,second,.044)
   part(palm,'stud',iron,second,[.041,.041,.047])
   beam(palm,steel,second,[-s*.137,.249,.177],.037,'spike')
+  return threads
 }
 
 function seals(w,s,i,b){
@@ -795,7 +874,7 @@ function sixHands(w){
     const row={s,i,upper,fore,palm,digits,gift,socket,wrist,cords,wrack,sleeve,pole:V(s*.66,-.64,-.34)}
     arms.push(row)
     linkages(w,upper,fore,i)
-    talons(w,s,i,palm,digits)
+    row.threads=talons(w,s,i,palm,digits)
     seals(w,s,i,gift)
     webbing(w,sleeve,wrack,seed,.472+.103*cos(seed),wool)
     webbing(w,wrack,cords,seed+.783,.198+.057*sin(seed),tar)

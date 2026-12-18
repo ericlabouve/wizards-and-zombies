@@ -1,0 +1,105 @@
+// clang++ -O2 -std=c++17 Tools/verify-orrery-escape.cpp -o .web-build/escape
+// A runner at half health, no casts, ward, jumping or CPU companions.
+// Spawn the pack behind the runner, then leave its pursuit to normal AI.
+#include "../Source/Nightward/Simulation.h"
+#include <cstdio>
+#include <vector>
+#include <cstring>
+#include <algorithm>
+using namespace Night;
+static Simulation g;
+struct Path {
+    int depth, mask;
+    const char* name;
+    std::vector<V> points;
+};
+const Path routes[]={
+    {0,0,"Salt Wake",{{0,9},{-3.5f,9},{-4,7},{-3.5f,0},{-3,-4},{3,-3.8f},{7.7f,-3.8f},{9.2f,-2},{9.2f,2},{7,5},{6,10},{2,11}}},
+    {0,18,"Quay loop",{{0,16},{0,18},{4,19.5f},{15,19.5f},{17,16},{17,4},{15,0},{10,.5f},{9.45f,3},{7.5f,4.5f},{2,6},{0,9}}},
+    {1,32,"Inverted Sea",{{0,9},{0,0},{1,-9},{0,-16},{2,-19},{7,-19},{8,-14},{8,-5},{9,3},{6,5},{3,9}}},
+    {2,63,"Dead Engine",{{-12,9},{-16,8},{-18,5},{-18,-7},{-14,-11},{-7,-12},{0,-11},{1,-6},{1,7},{-2,11},{-8,11}}},
+    {3,63,"Astra's World",{{-13,9},{-17,6},{-19,0},{-18,-4},{-14,-6},{-8,-6},{4,-5},{13,0},{15,8},{14,11},{10,12},{-8,12}}}
+};
+int main(int argc,char** argv){
+    const bool sweep=argc>1&&std::strcmp(argv[1],"--sweep")==0;
+    const bool chart=argc>1&&std::strcmp(argv[1],"--chart")==0;
+    int failures=0;
+    for(auto& route:routes){
+        const auto& points=route.points;
+        for(int n:{0,12,44}){
+          int laps=0,healed=0,hits=0;
+          const int trials=sweep&&n?12:1;
+          for(int seed=0;seed<trials;seed++){
+            g.start(0,4,99+seed);
+            g.configureParty(1,false,1,false);
+            g.opened=route.mask;
+            g.crossing.depth=route.depth;
+            g.rebuildMap();
+            if(chart){
+                printf("%s\n",route.name);
+                for(V p:points)printf("%.2f,%.2f ",p.x,p.z);
+                puts("");
+                for(int z=-96;z<96;z++){
+                    for(int x=-96;x<96;x++){
+                        const V p={(x+.5f)/4,(z+.5f)/4};
+                        putchar(!g.accessible(p)?' ':g.clear(p,p,.41f)?'.':'#');
+                    }
+                    puts("");
+                }
+                break;
+            }
+            g.pause=0;g.spawn=600;g.pending=18;g.invulnerable=0;
+            for(auto& e:g.dead)e={};
+            g.living=0;
+            if(n==44)g.restoreProgress(totalXPForLevel(10),0);
+            const float start=g.party[0].hp=g.party[0].maxHp/2;
+            g.wave=n==44?15:3;
+            g.party[0].p=points.front();
+            const V dir=(points[1]-points[0]).unit(),side={dir.z,-dir.x};
+            for(int i=0;i<160&&g.living<n;i++){
+                const V p=points[0]-dir*(3.25f+float(i/7)*.81f)+side*(float(i%7-3)*.84f);
+                if(g.accessible(p)&&g.clear(p,p,.44f))g.noticeCaster(*g.addDead(p,i%3),0);
+            }
+            if(g.living!=n){printf("spawn %d of %d\n",g.living,n);return 2;}
+            float length=0,clearance=5;
+            for(size_t i=0;i<points.size();i++){
+                const V a=points[i],b=points[(i+1)%points.size()];
+                length+=(b-a).length();
+                if(n)continue;
+                if(!g.clear(a,b,.41f)||!g.accessible(a)){
+                    printf("%s obstructed leg %zu %.1f %.1f -> %.1f %.1f\n",route.name,i,a.x,a.z,b.x,b.z);
+                    failures++;
+                }
+                while(clearance>0&&!g.clear(a,b,clearance))clearance-=.01f;
+            }
+            size_t next=1;
+            int tick=0;
+            float damage=0;
+            auto& a=g.party[0];
+            while(next<=points.size()&&a.hp>0&&tick<1800){
+                const V delta=points[next%points.size()]-a.p;
+                if(delta.length()<.14f){next++;continue;}
+                const V dir=delta.unit();
+                const float hp=a.hp;
+                g.step(1.f/60,dir,dir,0,-1,false,false,false,true);
+                damage+=std::max(0.f,hp-a.hp);
+                tick++;
+            }
+            if(next>points.size())laps++;
+            if(a.hp>start)healed++;
+            if(damage>0)hits++;
+            if(n==0&&(clearance<1.2f||a.hp<=start))failures++;
+            if(sweep)continue;
+            printf("%s, pack %d, %.1fm, %.2fs, %.1f HP left, %.1f lost, completed %zu/%zu",route.name,n,length,tick/60.f,a.hp,damage,next-1,points.size());
+            if(!n)printf(", margin %.2fm",clearance-.41);
+            puts("");
+          }
+          if(chart)break;
+          // A crowd can legitimately cut off a runner. Report the spread
+          // separately from the invariant that each path is traversable.
+          if(sweep)printf("%s x %d, %d/%d laps, %d healed, %d hit\n",route.name,n,laps,trials,healed,hits);
+          if(!laps)failures++;
+        }
+    }
+    return failures!=0;
+}

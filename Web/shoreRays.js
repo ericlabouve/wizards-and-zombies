@@ -10,7 +10,7 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 // One batch per animal. Skin, shell and the moving parts of each cuirass
 // share the same wing hinges, so they stay seated through a power stroke.
 const SKIN=0,BELLY=1,IVORY=2,ALLOY=3,TRIM=4,BLACK=5,GLOW=6,EYE=7,
-  IRIS=8,GLASS=9,PLATE=10,FIN=11,VENT=12,CORE=13,HORN=14
+  IRIS=8,GLASS=9,PLATE=10,FIN=11,VENT=12,CORE=13,HORN=14,STREAMER=15,QUILL=16,OPAL=17
 
 function model(lite,kind){
   const sea=kind===0,moon=kind===2
@@ -64,11 +64,12 @@ function model(lite,kind){
     const w=abs(s),muscle=exp(-w*w*16.76)
     const front=2.063-.791*w-1.887*w**2.74
     const chord=(3.165+1.047*muscle)*(1-w**1.38)
-    const scallop=(sea?.039:.127)*sin(54*w)*v**3*sin(PI*w)
+    const scallop=(sea?-.169*cos(tau*(w-.2)/.117):.063*sin(54*w))*v**3*sin(PI*w)
     const z=front-chord*v+scallop
     const thickness=(.087+.61*muscle+.074*(1-w))*(1-w**4)
     const bulge=Math.max(0,sin(PI*v))**.708*(1.26-.669*v)*thickness
     const center=.12*sin(PI*w)-.113*w**2+.087*sin(v*PI)*(1-w)
+      +(sea?.39*w**4-.39*sin(PI*w)*v*v:moon?.28*w**5:.067*w)
     return [s*4.61,center+side*(bulge+offset),z]
   }
   for(const side of [-1,1]){
@@ -76,19 +77,31 @@ function model(lite,kind){
   }
   for(const sign of [-1,1]){
     const mirror=points=>points.map(([x,y,z])=>[sign*x,y,z])
-    // Paired cephalic fins form a rolled funnel with a luminous throat.
-    // The twins have honed brass edges, Sirocco retains a translucent lip.
-    const fin=sea?[[.79,.04,1.47],[1.19,.011,2.041],[1.36,.312,2.49],[1.403,.586,2.846],[1.416,.807,3.156]]:
-      moon?[[.786,.03,1.49],[1.147,-.031,1.973],[1.404,.242,2.39],[1.521,.713,2.643],[1.251,1.207,2.776]]:
-      [[.836,.062,1.44],[1.186,.041,2.07],[1.431,.215,2.372],[1.784,.496,2.413],[1.89,.963,2.487]]
-    sweep(mirror(fin),HORN,t=>.291*(1-t)**.926+.008,lite?14:23,lite?9:14,.497,[1,0,0])
-    sweep(mirror(fin.map(([x,y,z],i)=>[x-.061*(1-i/4),y-.179*(1-i/4),z+.101*(1-i/4)])),
-      sea?GLOW:TRIM,t=>.056*(1-t)+.005,lite?10:19,5)
+    // Sirocco's horns curl all the way back into spirals. The Moon's
+    // blades hook in the same direction but keep a long, open crescent.
+    const fin=sea?[[.59,.183,1.614],[1.09,.058,1.975],[1.638,.064,2.092],[2.011,.227,2.145],
+      [2.16,.532,2.143],[2.053,.834,2.11],[1.762,1.01,2.092],[1.391,.965,2.16],
+      [1.24,.791,2.203],[1.298,.624,2.224],[1.459,.609,2.239],[1.492,.706,2.247],[1.425,.753,2.244]]:
+      moon?[[.56,.216,1.716],[1.112,.083,1.936],[1.59,.191,2.05],[1.914,.529,2.075],
+        [2.032,.994,1.972],[1.901,1.482,1.912],[1.569,1.775,1.832],[1.176,1.802,1.791],[1.036,1.664,1.847]]:
+      [[.472,.163,1.804],[.934,.027,1.996],[1.538,.078,1.945],[2.03,.309,1.861],[2.533,.695,1.599]]
+    sweep(mirror(fin),HORN,t=>.015+(.22+.067*sin(t*PI*2))*(1-t)**(sea?1.45:.76),
+      lite?24:38,lite?7:10,.838,[0,1,0])
     if(sea){
-      const trail=mirror([[1.06,.093,1.786],[1.367,.38,2.172],[1.65,.769,1.976],
-        [1.897,1.059,1.513],[2.125,1.14,.736],[2.421,1.082,-.249]])
-      sweep(trail,FIN,t=>.059*(1-t)+.007,18,5,.58)
-      oval(trail[5],[.032,.036,.097],GLOW)
+
+      // Streamers grow out of the scallops. The long inner pair trails
+      // beneath the stinger while each shorter ray curls over the next.
+      for(let j=0;j<6;j++){
+        const w=.2+j*.117,length=3.61-2.47*w+.32*(1-j%2)
+        grid(4,lite?12:21,STREAMER,(u,v)=>{
+          const x=w+.124*v*(1-w)+.027*sin(tau*v)*v
+          const width=(.052*(1-v)**3+.008+.009*sin(v*PI)**2)*(1-w*.63)
+          const [px,py,pz]=surface(sign*w,.958,-1)
+          return [px+sign*4.61*(x-w+(2*u-1)*width),
+            py-v*(2.02-.68*w)+.25*v*sin(6*v+j)+.071*sin(u*PI)*(1-v),
+            pz-v*length+.27*(2*u-1)*(1-v)]
+        },j)
+      }
     }
     // A swept dark socket leaves the two glass eyes readable through
     // bright spells. The lid and iris move together when the ray blinks.
@@ -104,16 +117,25 @@ function model(lite,kind){
       sea?FIN:TRIM,t=>.012+.026*sin(t*PI),12,5)
     // Layered grooves taper back under the eyes like the slotted arches
     // of a gill. Their inner ends disappear beneath the mask.
-    for(let j=0;j<4;j++){
-      const y=-.123-j*.097,back=j*.159
+    for(let j=0;j<(sea?7:4);j++){
+      const y=-.123-j*(sea?.138:.097),back=j*(sea?.21:.159)
       const ridge=mirror([[.174,y-.122,2.051-back],[.426,y-.053,2.07-back],
         [.731-j*.026,y+.03,1.944-back],[.991-j*.052,y+.157,1.531-back]])
-      sweep(ridge,sea?FIN:ALLOY,t=>.032+.049*sin(t*PI),10,5)
+      sweep(ridge,sea?IVORY:ALLOY,t=>.032+.049*sin(t*PI),10,5)
       for(const p of ridge){p[1]-=.029;p[2]+=.062}
-      sweep(ridge,sea?IVORY:TRIM,t=>.008+.017*sin(t*PI),10,4)
+      sweep(ridge,sea?GLOW:TRIM,t=>.003+(sea?.036:.022)*sin(t*PI),10,4)
     }
-    // Five slotted branchial arches on the pale underside.
-    for(let j=0;j<5;j++){
+    // Pleated folds of baleen run the length of Sirocco's keel.
+    // The cut brass gills on the twins run across it.
+    if(sea){
+      for(let j=0;j<8;j++){
+        const pleat=Array.from({length:9},(_,i)=>{
+          const t=i/8,w=.021+.028*j+(.026+.027*j)*sin(PI*t)+.013*j*t
+          return surface(s*w,.059+.039*j+(.876-.053*j)*t,-1,.026)
+        })
+        sweep(pleat,IVORY,t=>.005+.053*sin(PI*t)**.64,lite?10:16,5,.61,[1,0,0])
+      }
+    }else for(let j=0;j<5;j++){
       const v=.281+j*.061
       const arch=[]
       for(let i=0;i<6;i++)arch.push(surface(s*(.034+i*.029),v+.044*sin(i*PI/5),-1,.016))
@@ -140,6 +162,26 @@ function model(lite,kind){
             oval(pin,[.048,.038,.048],TRIM,0,6)
           }
         }
+      }
+    }
+    // Two overlapping fans attached to the pectoral fins. Sirocco has
+    // rounded nacre scales. The twins end in swept, folded knife blades.
+    for(let tier=0;tier<2;tier++){
+      const count=tier?12:16
+      for(let j=0;j<count;j++){
+        const q=j/(count-1),w=.184+.742*q
+        const [x,y,z]=surface(w,tier?.036:.204,-1)
+        const length=(tier?.66:1.326)*(.81+.21*sin(PI*q)+.12*(j%2))
+        grid(4,lite?5:8,QUILL,(u,v)=>{
+          const h=u*2-1
+          const width=(tier?.225:.192)*(sea?sqrt(1-v*v):(1-v**1.36))
+          const reach=length*v
+          const curl=sea?.431:moon?.68:.912
+          const offset=reach*(.212+.782*q)-curl*v**3*(1.06-q)*(tier?.47:1.)
+          return [sign*(x+offset+h*width),
+            y-reach*(1.05-.376*q)+.291*q*v**3+(.08*h+.22*abs(h))*width,
+            z-reach*(.66+.64*q)+(.39*(1-abs(h))-.29*h)*width]
+        },tier)
       }
     }
     const edge=Array.from({length:16},(_,i)=>surface(sign*(.182+i*.817/15),.019,1))
@@ -169,13 +211,20 @@ function model(lite,kind){
   }
   sweep(Array.from({length:13},(_,i)=>{const v=i/12;return [0,-.621+1.464*v,2.363-.683*v*v-.286*v**5-.727*(1-v)**5]}),sea?IVORY:TRIM,t=>.011+.016*t,18,5)
   if(sea){
+    // Support the last folds with a deep throat under the soft palate.
+    oval([0,-.47,.517],[.649,.602,.873],SKIN,0,20)
     // A tall nacre keel whose luminous seams repeat the fluting of the gills.
     for(let s of [-1,1]){
       sweep([[s*.094,.362,1.967],[s*.182,.787,1.612],[s*.321,1.06,1.057],[s*.571,1.358,.083]],
         IVORY,t=>.128*(1-t)**.758+.007,14,7,.54,[1,0,0])
     }
-    oval([0,.284,2.142],[.151,.279,.107],BLACK)
-    oval([0,.293,2.162],[.042,.179,.121],GLOW)
+    // A drop of luminous seawater set in a cradle of nacre.
+    oval([0,.309,2.156],[.207,.207,.193],OPAL,0,18)
+    rim(0,.309,2.215,.201,.024,TRIM)
+    for(const s of [-1,1]){
+      sweep([[0,-.346,2.149],[s*.25,.121,2.27],[s*.25,.467,2.136],[s*.061,.693,1.986]],
+        TRIM,t=>.007+.034*sin(t*PI),12,5)
+    }
     oval([0,.827,.415],[.183,.13,.399],GLASS)
   }else{
     // The little captive sun and moon are bolted into their brow plates.
@@ -188,17 +237,13 @@ function model(lite,kind){
     oval([0,y,z+.104],[.247,.247,.121],CORE,0,18)
     if(moon){
       rim(0,y,z+.193,.194,.034,GLOW,.782,4.861)
-      for(const sign of [-1,1]){
-        const pts=[[sign*.119,.68,1.511],[sign*.594,.868,1.471],[sign*.762,1.281,1.278],
-          [sign*.651,1.544,1.183],[sign*.463,1.686,1.129]]
-        sweep(pts,TRIM,t=>.148*(1-t)**.63+.006,18,6,.671,[1,0,0])
-      }
     }else{
-      for(let j=-3;j<=3;j++){
-        const a=j*.357
-        const h=1.043-(abs(j)%2)*.252-abs(j)*.019
+      for(let j=-7;j<=7;j++){
+        const a=j*.201
+        const h=1.604-(abs(j)%2)*.613-abs(j)*.048
         sweep([[.421*sin(a),y+.291*cos(a),1.613],[.639*sin(a),y+.591*cos(a),1.643],
-          [1.173*h*sin(a),y+h*cos(a),1.353]],TRIM,t=>.009+.104*(1-t)**.614,7,4,.631,[1,0,0])
+          [1.173*h*sin(a),y+h*cos(a),1.353]],TRIM,t=>.005+.106*(1-t)**1.19,7,5,.631,[1,0,0])
+        if(j%2===0)oval([.62*sin(a),y+.605*cos(a),1.713],[.059,.079,.046],GLOW,-a,6)
       }
     }
     for(let j=0;j<12;j++){
@@ -280,12 +325,17 @@ const vertex=`
       p.x+=sign(p.x)*(.066*sin(phase)+.097*wind)*smoothstep(1.91,2.99,p.z);
       p.y+=.11*sin(phase-.6)*smoothstep(1.9,2.98,p.z);
     }
+    if(ink.z==15.){
+      float wave=phase*1.37+ink.w*.65-2.74*ink.y;
+      p.x+=sign(p.x)*.21*sin(wave)*ink.y*life;
+      p.y+=.38*cos(wave)*ink.y*life;
+    }
     // Successive, delayed joints preserve the length of the wing during
     // a bank. The last rays of the fin recover behind the leading edge.
     float fold=bend.z;
     hinge(p,n,3.433,sway*.391*sin(phase-2.41)+.147+.126*wind-.43*strike+.246*fold);
     hinge(p,n,2.282,sway*.412*sin(phase-1.613)+.082+.341*wind-.392*strike+.643*fold);
-    hinge(p,n,1.122,sway*.316*sin(phase-.631)+.041+.297*wind-.194*strike+.269*fold);
+    if(ink.z!=14.)hinge(p,n,1.122,sway*.316*sin(phase-.631)+.041+.297*wind-.194*strike+.269*fold);
     // Tuck only the inward wing. When the blade origins are close
     // together this keeps both heads and both casting lanes visible.
     float tuck=max(.0,sign(p.x)*bend.w)*max(.0,abs(p.x)-1.073);
@@ -392,21 +442,35 @@ const fragment=`
         float thread=sharp(v-.23-.089*sin(w*9.),133.)+.64*sharp(v-.701-.031*sin(w*18.),145.);
         float resin=sharp(fleck-.43,51.)*damage.r*salt.r;
         emission+=glow*fire*(pores*.759+spot*spot*.083+rib*.064+.188*thread+.233*resin);
+        float belly=type*(1.-smoothstep(.19,.89,w));
+        float curlLight=.5+.5*cos(13.*w-5.*v+1.8*salt.g+.91*now);
+        shade=mix(shade,pearl*(.368+.49*silk),.19+.64*belly);
         shade+=glow*.042*iridescence;
+        emission+=glow*fire*belly*(.066+.179*curlLight+.113*spot);
       }
       polish=.391;
-    }else if(type<2.5||type==14.&&sea){
+    }else if(type<2.5){
       shade=pearl*(.497+.611*fleck-.106*salt.g-.224*damage.b);
       polish=.367;
-      if(type==14.)shade=mix(hide,shade,.223+.777*v);
+    }else if(type==17.){
+      float sheen=sharp(r.y-.21,3.6);
+      shade=mix(pearl,vec3(.71,.517,.329),.431);
+      emission=vec3(.51,.398,.26)*(.296+.63*sheen)+glow*edge*.38;
+      polish=.961;
     }else if(type==3.||type==4.||type==14.){
       alloy=1.;
       shade=metal*(type==4.?.911:type==14.?.367:.213);
       polish=type==4.?.933:.667;
       if(type==14.){
-        float band=ridge(fract(v*6.)-.5,.034);
-        shade*=.361+.613*band;
-        emission+=glow*.043*fire*band;
+        float band=ridge(fract(v*7.+.21*sin(u*12.566))-.5,.046);
+        float line=ridge(sin(18.85*u),.196);
+        if(sea||moon){
+          shade=mix(sea?pearl:vec3(.26,.43,.653),metal,.77*band+.19*line);
+          emission+=fire*mix(vec3(.84,.65,.491),glow,moon?.93:.174)*
+            (.072+.24*edge+.133*line)*(1.-band);
+          if(moon)emission+=glow*fire*(.37+.26*fleck)*sin(3.14159*v);
+        }else shade*=.63+1.56*band+.47*line;
+        polish=.94;
       }
     }else if(type==5.||type==12.){
       shade=vec3(.003,.004,.007);
@@ -444,6 +508,26 @@ const fragment=`
     }else if(type==11.){
       shade=mix(hide,glow*.091,salt.r);
       emission=glow*.314*edge*fire;
+    }else if(type==15.){
+      float spine=sharp(u-.5,12.);
+      shade=mix(hide,pearl,.23+.76*spine);
+      emission=glow*fire*(.067+.23*spine+.39*pow(v,6.)+.17*edge);
+    }else if(type==16.){
+      float fold=abs(u-.5);
+      float trim=ridge(fold-.441,.036)+.61*ridge(fold,.034);
+      float shine=sharp(v-.68+.18*fold-.16*sin(4.7*rest.x+.92*now),14.);
+      float barb=sin(v*47.+fold*14.)*.37;
+      if(sea){
+        vec3 silk=mix(vec3(.097,.387,.412),vec3(.584,.398,.756),iridescence);
+        shade=mix(silk,pearl,.17+.43*fold+.17*feature.w);
+        emission=fire*(glow*(.031+.037*barb)+silk*(.073+.23*shine));
+      }else{
+        alloy=.87;
+        shade=mix(hide,metal,.146+.619*v+.16*feature.w+.19*trim);
+        emission=fire*metal*(.047*trim+.286*shine+.16*pow(v,5.));
+      }
+      shade*=.53+.47*fleck+.38*step(.5,u)+.07*barb;
+      polish=.82;
     }else{
       // A black glass eclipse, rimmed in running fire.
       vec2 face=feature.w<0.?vec2(rest.x,rest.z-.184)/.259:vec2(rest.x,rest.y-.452)/.247;
@@ -470,7 +554,7 @@ const fragment=`
     vec3 col=shade*(.177+.573*sunward+.153*max(0.,n.z))+.748*bright;
     col+=glow*.094*edge*(.423+beat)*life;
     vec3 weld=sunScars(p*vec2(.58,.84)+species*2.,salt.r,now,wind+strike);
-    if(type<4.5||type==14.)col+=weld*life;
+    if(type<4.5||type==14.||type==16.)col+=weld*life;
     col+=emission;
     col+=glow*(.047*wind+.09*strike)*(.07+.631*edge+.329*fleck);
     col=mix(col,vec3(1.38,.248,.098),clamp(bend.x*.617,.0,.837));
@@ -510,9 +594,9 @@ export function shoreRays(scene,lite){
     scene.add(ray)
     return ray
   }
-  const sirocco=animal('Sirocco',0,0x79efea,0x849d9c,0xbcd3cd,0x0b2429)
-  const sun=animal('The Syzygy • Sun',1,0xff8624,0xb4693f,0xe9d8bb,0x201218)
-  const moon=animal('The Syzygy • Moon',2,0x62beff,0x7899ae,0x222332,0x0a0e1e)
+  const sirocco=animal('Sirocco',0,0x39efd8,0x97b4b9,0xe0f8f1,0x07343d)
+  const sun=animal('The Syzygy • Sun',1,0xff8423,0xedae60,0xebc483,0x30181a)
+  const moon=animal('The Syzygy • Moon',2,0x9bbdff,0xb3bad5,0x524e75,0x0a0e24)
   let locked=false,rejoin=0,dx=0,dz=0,heading=0,inner=0,stopped=true
   return d=>{
     const time=d[10],state=d[1850],stage=d[1990],p=clamp(d[1857]||0,0,1)

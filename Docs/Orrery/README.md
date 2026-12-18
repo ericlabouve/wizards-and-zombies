@@ -25,6 +25,8 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **The hooded witnesses** Bring the frightening background figures into the final encounter. Preserve the Glass Newt’s movement.
 - [x] **Flight** Give the rider decisions all the way across the court. [Seven forks](Play/README.md#a-route-above-the-waves) offer a moving target, a safer route or a chance to dive early.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
+- [x] **The keeper’s companion** Give the sixth guardian a mutant frost lizard on a leash. Check the hand, chain and floor contact during attacks. Compare [all six guardians and both key bearers](Bosses/README.md) with their studies.
+- [x] **Escape routes** Keep a [sprint circuit](Play/README.md#room-to-run) open before players buy any seals. Check it in a chase and give the player the option to open a longer route.
 
 ## Creative direction
 
@@ -96,6 +98,12 @@ The [crash study](strand.jpg) carries the broken ring from the machine to the sa
 [![The hooded witnesses, the keeper of the hour and its broken seal](last-hour.jpg)](last-hour.jpg)
 
 The seven pilgrims carry the lights you found under the sea. Three rise in the first full wave on the salt and four in the next. Their attention shifts from the wizards to a masked figure with twelve arms. [See the guardian in the game](Play/README.md#the-last-hour).
+
+### Four creature studies
+
+Sirocco curls inward around its pearl. The Syzygy split into the two halves of the eclipse. The Ink Regent carries a broken shrine, and Rime pulls against a ring in the keeper’s hand.
+
+[![Sirocco, the Syzygy, the Ink Regent and Rime](beasts.jpg)](beasts.jpg)
 
 ### The first shadow
 

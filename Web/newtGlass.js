@@ -127,7 +127,8 @@ void main(){
     float filament=smoothstep(.15,.91,feather);
     col=mix(vec3(.128,.007,.012),vec3(.993,.169,.128),.51*v+.48*u);
     col+=vec3(.14,.035,.02)*filament+.083*env+.12*flash;
-    alpha=(1.-.347*v)*(.669+.331*filament);
+    col+=vec3(.615,.093,.021)*pow(filament,4.)*v;
+    alpha=(1.-.263*v)*(.669+.331*filament);
   }
 #else
   if(kind<2.5){
@@ -147,7 +148,18 @@ void main(){
     float caustic=band(R.y-.67+.43*R.x,.049);
     col+=vec3(1.38,.808,.596)*caustic*sat(.202-.536*R.z)*(.49+rim);
     col+=sky*pow(rim,2.)*vec3(.39,.171,.13);
-    col+=lemon*(.032*ribs+stars*(1.42+1.76*veil));
+    col+=lemon*(.057*ribs+stars*(2.02+2.16*veil));
+    // A wake of copper-lit scales behind the mask. Rest coordinates keep
+    // the rotating glints attached to the spine through the breach.
+    if(kind<1.5){
+      float meridian=abs(cos(tau*.5*v));
+      float glint=pow(.5+.5*cos(23.*vRest.z+4.3*meridian),9.);
+      float streak=band(meridian-.811+.034*sin(vRest.z*1.86),.053);
+      float current=.5+.5*cos(4.1*vRest.z+time*3.83);
+      col+=gold*streak*(.13+glint*(.21+1.28*current));
+      col+=lavender*band(meridian-.69,.099)*glint*.114;
+      col+=lemon*pow(meridian,32.)*.16*(.18+current);
+    }
     col+=lavender*pow(sat(grain.x+grain.y),5.)*.21;
     if(kind<1.5){
       float ribs2=smoothstep(.32,.98,abs(cos(tau*v*.5)));

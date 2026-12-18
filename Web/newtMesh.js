@@ -261,14 +261,14 @@ export function newtMesh(lite){
       const plumeBind=(u,v,p)=>[b,distal,smoothstep(abs(p.x),.55,1.12)]
       const stem=u=>{
         const w=sin(9.36*u+1.618*j)
-        return V(s*(abs(base.x)+(.782+.204*sin(1.36*j))*u+.119*sin(PI*u)+.105*u*w),
+        return V(s*(abs(base.x)+(.882+.214*sin(1.36*j))*u+.119*sin(PI*u)+.105*u*w),
           base.y+(.783-.346*j)*u+(.096*w-.198*sin(PI*u))*(1-j*.146)*smoothstep(u,0,.29),
           base.z-(1.459-.181*j)*u-.105*sin(u*PI))
       }
       sweep(plumeBind,coral,knots(14,stem),u=>.064*pow(1.011-u,1.066),19,6)
       for(const k of [-1,1]){
         function fringe(u,v){
-          const p=stem(u),w=pow(max(0,sin(PI*u)),.64)*(.099+.023*cos(7*u+j))*v
+          const p=stem(u),w=pow(max(0,sin(PI*u)),.64)*(.136+.027*cos(7*u+j))*v
           p.y+=k*w*(1+.121*sin(61*u+2.7*j))
           p.x+=w*s*(.735+.136*k);p.z-=w*(1.185-.337*k)
           return p

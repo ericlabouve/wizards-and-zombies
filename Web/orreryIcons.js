@@ -47,7 +47,7 @@ function contact(scene,size){
 }
 
 function bellPrior(scene,lite,map){
-  const {root,pulse,current,shell,head,clapper,hammer,limbs,drops}=forgePrior(scene,lite,map)
+  const {root,pulse,current,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}=forgePrior(scene,lite,map)
   let gait=0
   return {root,pulse,pose(d,f){
     const {state,t,dt,wake,dormant,arrive,stun,dead,walk,wind,cast,flare,move}=f
@@ -59,9 +59,11 @@ function bellPrior(scene,lite,map){
     const bob=.022*sin(t*1.8)-.072*gait*abs(roll)
     const height=1.345+bob-.598*dormant-.2*stun-.87*dead+.114*wind-.123*flare
     shell.position.set(.082*roll,height,0)
+    hem.position.set(-.061*roll,1.245,-.111*gait)
+    hem.rotation.y=.078*roll+.061*wind
     shell.rotation.set(.028+.19*dormant-.107*wind+.18*flare+.14*stun+.23*dead,
       -.094*roll-.15*wind+.16*cast,-.076*roll+.17*stun+.43*dead)
-    head.position.set(0,1.551,.137)
+    head.position.set(0,1.724,.137)
     head.rotation.set(.393*dormant-.199*arrive+.143*stun+.37*dead-.29*fly,.075*roll+.107*dormant,.083+.042*sin(1.7*t))
     clapper.position.set(0,1.147,.104)
     clapper.rotation.z=.11*roll+cast*sin(f.p*PI*5)*1.17+fly*sin(f.p*PI*8)*.38
@@ -82,6 +84,9 @@ function bellPrior(scene,lite,map){
       sash.rotation.set(-.279-.14*roll*s-.081*sin(3*t+s),s*.36,s*(.062+.071*sin(2*t)+fly*(.124+.052*sin(11*t))))
       socket.copy(shoulder.position).applyQuaternion(shell.quaternion).add(shell.position)
       const unroll=smooth(wake*1.69)
+      // Shoulder the long hammer behind the casing. Draw the nested
+      // shaft into its grip before the mallet swings up for an attack.
+      const carry=unroll*(1-wind)*(1-cast)*(1-fly)*(1-dead)*(1-stun)
       palm.set(s*(1.212+.165*wind+.317*cast),1.417+.105*roll*s,.563-s*.29*roll)
       if(s>0){
         if(slam){
@@ -104,6 +109,12 @@ function bellPrior(scene,lite,map){
       palm.y+=.399*arrive+fly*(s>0?1.87:.434)
       if(s>0&&slam)palm.y=lerp(palm.y,1.374,cast)
       palm.z+=.22*fly
+      if(s>0){
+        palm.x+=.756*carry
+        palm.y+=.932*carry
+        palm.z-=1.21*carry+.37*sin(PI*carry)
+        elbow.set(1,-.24-carry,-.6-.28*carry)
+      }
       reach(upper,lower,socket,palm,elbow,.782)
       hand.position.copy(palm)
       row.sleeve.position.copy(lower.position)
@@ -111,11 +122,17 @@ function bellPrior(scene,lite,map){
       hand.rotation.set(-.096*wind,s*.266,s*(.148+.18*wind))
       row.fingers.rotation.x=-.93*dormant-.388*wind+.36*cast
       if(s>0){
-        hammer.position.copy(palm)
-        const carry=unroll*(1-wind)*(1-cast)*(1-fly)*(1-dead)
-        const angle=1.772-.08*roll+(toll?-.948*wind-.75*cast:-2.08*wind+.985*cast)-.65*dead-1.92*fly-.496*carry
-        hammer.rotation.set(lerp(PI,angle,unroll),.192*roll-.153*cast+.962*carry,-unroll*(.225*(1-cast)+.24*wind))
-        hammer.translateY(.292*carry)
+        grip.position.copy(palm)
+        const angle=1.772-.08*roll+(toll?-.948*wind-.75*cast:-2.08*wind+.985*cast)-.65*dead-1.92*fly
+        const lift=smooth((carry-.51)/.49)
+        const around=sin(PI*carry)
+        grip.rotation.set(lerp(lerp(PI,angle,unroll),-.364,smooth(carry/.73)),
+          (.192-.1*carry)*roll-.153*cast-.115*carry-.569*around,
+          lerp(-unroll*(.225*(1-cast)+.24*wind),1.17,lift)-.587*around)
+        hand.rotation.z+=1.076*lift
+        hammer.position.y=2.607*smooth((carry-.76)/.24)
+        shaft.position.y=.617
+        shaft.scale.y=.124+hammer.position.y
       }
     }
     for(const drop of drops){
@@ -123,7 +140,7 @@ function bellPrior(scene,lite,map){
       const phase=(t*rate+drop.offset)%1
       if(phase<drop.phase){
         start.copy(nozzle)
-        if(mallet)start.applyQuaternion(hammer.quaternion).add(hammer.position)
+        if(mallet)start.add(hammer.position).applyQuaternion(grip.quaternion).add(grip.position)
         else start.applyQuaternion(head.quaternion).add(head.position)
           .applyQuaternion(shell.quaternion).add(shell.position)
       }
@@ -155,9 +172,9 @@ function astronomer(scene,lite,map){
     robe.rotation.set(.049*walk+.144*stun-.071*wind+.096*flare,.062*sin(t)*wake,-.059*walk+.41*dead)
     body.position.set(0,2.126,.009)
     body.rotation.set(.231*dormant-.032*wind,.213*wind+.46*swing,.086*stun)
-    face.position.set(0,.831,.026)
-    face.scale.set(1.,1.052,1.08)
-    face.rotation.set(.04+.51*dormant-.16*arrive-.036*wind+.23*dead+.221*stun,
+    face.position.set(0,.887,.086)
+    face.scale.set(.925,1.038,1.08)
+    face.rotation.set(.04+.51*dormant-.16*arrive-.036*wind-1.137*dead+.221*stun,
       .133*sin(t*.94)*wake-.125*wind,.054*sin(t*1.32))
     for(const {panel,s} of panels){
       panel.position.set(s*.336,1.481,.118)
@@ -177,11 +194,11 @@ function astronomer(scene,lite,map){
     const {drum,days,year,equator,ecliptic,lens,axle}=engine
     axleEnd.copy(body.position).applyQuaternion(robe.quaternion).add(robe.position)
     link(axle,hours.position,axleEnd)
-    drum.position.set(0,-.171,.427)
+    drum.position.set(0,-.24,.427)
     days.rotation.z=-angle*.6
     year.rotation.z=angle*.972
-    equator.rotation.set(.127*sin(angle),1.12+.16*sin(t*.79),-angle*.174+.531,'ZXY')
-    ecliptic.rotation.set(1.105+.17*cos(t),-.184,angle*.496-.321,'ZXY')
+    equator.rotation.set(.127*sin(angle),1.21+.16*sin(t*.79),-angle*.174-.789,'ZXY')
+    ecliptic.rotation.set(1.202+.17*cos(t),-.184,angle*.496-.521,'ZXY')
     lens.scale.setScalar(.963+.051*sin(t*2.387)+wind*.061+flare*.124)
     lens.rotation.y=.021*sin(t*1.433)+wind*.051
     drum.scale.setScalar(1.-.49*close)
@@ -237,6 +254,12 @@ function astronomer(scene,lite,map){
       digits.rotation.z=-s*(.213+.069*cos(w)+.183*stun)
       const spread=lerp(-.48,cant[i],open)-wind*.537
       palm.rotation.set(.047-.097*wind,s*.112+swing*.52,-s*spread)
+      // Gravity keeps the pendant weights vertical as their claws roll.
+      for(const {thread,tip} of a.threads){
+        thread.position.fromArray(tip)
+        thread.quaternion.multiplyQuaternions(palm.quaternion,digits.quaternion).invert()
+        thread.rotateZ(.036*sin(w+thread.position.x*7)-s*.19*wind)
+      }
       const levitate=.623+.049*sin(w*1.29)
       gift.position.set(0,levitate,.14).applyQuaternion(palm.quaternion).add(wrist)
       gift.rotation.set(.311*cos(w),.46*sin(w),i===1?t*s:.253*sin(w))

@@ -15,7 +15,10 @@ export const cast={
   ivory:0xe2d7c6,ash:0x9a8f81,ember:0xfd5f19,fire:0xffbf72,sun:0x1c0e09
 }
 const {black,iron,steel,bronze,brass,copper,edge,oxide,tar,weed,hemp,wool,cloth,ivory,ash,ember,fire,sun}=cast
+export const rime={hide:0x303461,plate:0x525881,scale:0x858abe,glacier:0x50deff,split:0x867fea,ice:0xd2fbff}
 function coating(c){
+  if(c===rime.hide||c===rime.plate||c===rime.scale)return 6
+  if(c===rime.glacier||c===rime.split||c===rime.ice)return 7
   if([iron,steel,bronze,brass,copper,edge,oxide].includes(c))return 1
   if([tar,weed,hemp,wool,cloth].includes(c))return 2
   if(c===ivory||c===ash)return 3
@@ -145,6 +148,26 @@ function surface(texture,pulse){
           light+=vec3(.083,.043,.021)*salt.g*scratch.r*pulse.x;
           gloss=.271;
           diffuseColor.rgb*=.149;
+        }else if(type==6.){
+          // The lizard's scutes have a dark seam and a raised, silver lip.
+          vec2 uv=p*vec2(10.,14.);
+          uv.x+=.5*mod(floor(uv.y),2.);
+          vec2 tile=fract(uv)-.5;
+          float lip=tile.y-.24+1.35*tile.x*tile.x;
+          float bevel=(1.-smoothstep(.01,.08,abs(lip)))*.62+.21*salt.g;
+          normal=normalize(normal+vec3(.22*(cut.a-.5),.09*bevel,.07*salt.r));
+          diffuseColor.rgb*=.37+.53*salt.r+.29*cut.r-.19*bevel+.26*tile.y;
+          light+=vec3(.032,.053,.121)*cut.b+vec3(.024,.026,.061)*scratch.r*salt.r;
+          light+=vec3(.47,.55,.93)*(.19*rim+.13*bevel*(1.-pit));
+          gloss=.39+.51*scratch.r;
+        }else if(type==7.){
+          vec3 facet=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
+          float flash=pow(abs(dot(facet,normalize(vec3(.4,.7,1.)))),7.);
+          float ray=.5+.5*sin(15.*p.y+5.*p.x+2.*pulse.z+salt.r*.64);
+          diffuseColor.rgb*=.18+.42*ray;
+          light+=tint*(.04+.175*ray+.52*rim)*(.44+.24*pulse.x)
+                +vec3(.66,.89,1.)*(.72*flash+.28*salt.g+.067*cut.g);
+          gloss=.99;
         }
         vec3 weld=sunScars(p*.87,salt.r,pulse.z,pulse.x);
         if(type==1.)light+=weld;
@@ -336,14 +359,14 @@ export function workshop(scene,name,lite,map){
     root.removeFromParent()
     return geo
   }
-  function submit(){
+  function submit(radius=4.8){
     const geo=geometry()
     const mesh=new T.SkinnedMesh(geo,surface(map,pulse))
     mesh.name=name+' • relics and vestments'
     for(const bone of joints)if(!bone.parent)mesh.add(bone)
     const skeleton=new T.Skeleton(joints)
     mesh.bind(skeleton)
-    mesh.boundingSphere=new T.Sphere(V(0,2.2,0),4.8)
+    mesh.boundingSphere=new T.Sphere(V(0,2.2,0),radius)
     mesh.castShadow=mesh.receiveShadow=true
     root.add(mesh)
     geo.addEventListener('dispose',()=>skeleton.dispose())

@@ -63,7 +63,7 @@ function skirt(b,lite,site,index){
     const scatter=.5+.5*cos(6*a+2*index)
     const width=.425+.79*wind+.14*scatter
     const pull=v*width-.154,soft=1.-v*v*(3.-2.*v)
-    const top=.17+.67*wind+.068*scatter
+    const top=.08+.24*wind+.048*scatter
     const h=top*soft-.108*v+.041*sin(23*a+7*v)*soft
     return [s*(site.width*.5+pull),h,c*(d+.086+pull)-d+.07,u,v,.92+.078*scatter]
   })

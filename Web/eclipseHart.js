@@ -4,13 +4,13 @@ import * as T from 'three'
 const {sin,cos,atan2,acos,sqrt,abs,max,min,floor,PI}=Math,tau=PI*2
 const {clamp,lerp,smoothstep}=T.MathUtils
 const V=(x,y,z)=>new T.Vector3(x,y,z)
-const fur=1,gilt=2,enamel=3,shine=4,iris=5,velvet=6,umbra=7,crystal=8
+const fur=1,gilt=2,enamel=3,shine=4,iris=5,velvet=6,umbra=7,crystal=8,stream=9
 const silver=0xe1efff,ice=0xadcde9,snow=0xfffbf0,shade=0x537192,
-  night=0x140f29,lapis=0x1e355e,cerulean=0x337eb0,copper=0xb14a1c,
+  night=0x140f29,lapis=0x1e355e,
   gold=0xffb843,sun=0xffdb87,mint=0x76ffff
 
 // The whole animal shares an indexed, skinned surface. Sculpt in bind
-// coordinates so all materials, including the stars, follow the moving skin.
+// coordinates so all materials, including the lace, follow the moving skin.
 function sculpture(lite){
   const bones=[],pos=[],normal=[],color=[],uv=[],kind=[],joints=[],weights=[],index=[]
   const rgb=new T.Color(),a=V(),b=V(),c=V()
@@ -45,7 +45,7 @@ function sculpture(lite){
   }
   // Oval sections running along the spine, upright neck or a long bone.
   // A row stores station, transverse offset, centre, radii and optional shade.
-  function loft(j,axis,rows,tint,coat=fur,m=lite?14:23,flutes=0){
+  function loft(j,axis,rows,tint,coat=fur,m=lite?14:18,flutes=0){
     const first=rows[0][0],last=rows[rows.length-1][0]
     grid(j,rows.length-1,m,coat,tint,(t,u)=>{
       const [h,x,y,w,r,g=1]=rows[Math.round(t*(rows.length-1))]
@@ -91,6 +91,48 @@ function sculpture(lite){
       return [p.add(center)]
     })
   }
+  function shell(j,outline,openings,point,s){
+    const border=[],steps=lite?3:5
+    for(let i=0;i<outline.length;i++){
+      const v=k=>new T.Vector2(...outline[(k+outline.length)%outline.length])
+      const curve=new T.QuadraticBezierCurve(v(i-1).lerp(v(i),.5),v(i),v(i+1).lerp(v(i),.5))
+      for(let k=0;k<steps;k++)border.push(curve.getPoint(k/steps))
+    }
+    const holes=openings.map(([x,y,w,h,tilt])=>{
+      const n=w>.17?(lite?11:19):(lite?7:11)
+      return Array.from({length:n},(_,i)=>{
+        const u=w*cos(i*tau/n),v=h*sin(i*tau/n)
+        return new T.Vector2(x+u*cos(tilt)-v*sin(tilt),y+v*cos(tilt)+u*sin(tilt))
+      })
+    })
+    const start=kind.length
+    const tri=(a,b,c)=>s>0?index.push(a,b,c):index.push(a,c,b)
+    for(const loop of [border,...holes]){
+      const first=kind.length
+      for(let i=0;i<loop.length;i++){
+        const {x,y}=loop[i],n=loop.length
+        const tangent=loop[(i+1)%n].clone().sub(loop[(i+n-1)%n]).normalize()
+        const slope=(point([x+.001,y])[2]-point([x-.001,y])[2])*500
+        for(const side of [1,0,-1]){
+          const r=side?0:.009,h=side*.028
+          const norm=V(s*(-side*slope-tangent.y*(side?.32:1)),tangent.x*(side?.32:1),side).normalize()
+          pos.push(...point([x-r*tangent.y,y+r*tangent.x,h]))
+          normal.push(norm.x,norm.y,norm.z)
+          color.push(.153,.494,.501)
+          uv.push(x,y);kind.push(gilt)
+          joints.push(j.slot,0,0,0);weights.push(1,0,0,0)
+        }
+        for(let k=0;k<2;k++){
+          const a=first+i*3+k,b=first+(i+1)%n*3+k
+          tri(a,b,b+1);tri(a,b+1,a+1)
+        }
+      }
+    }
+    for(const face of T.ShapeUtils.triangulateShape(border,holes)){
+      const [a,b,c]=face.map(i=>start+3*i)
+      tri(a,b,c);tri(a+2,c+2,b+2)
+    }
+  }
   function finish(mat){
     const g=new T.BufferGeometry()
     for(const [key,data,size] of [['position',pos,3],['normal',normal,3],['color',color,3],
@@ -104,7 +146,7 @@ function sculpture(lite){
     g.addEventListener('dispose',()=>stag.skeleton.dispose())
     return stag
   }
-  return {grid,joint,loft,sweep,gem,ring,finish}
+  return {grid,joint,loft,sweep,gem,ring,shell,finish}
 }
 
 function silhouette(shop,base,lite){
@@ -120,21 +162,15 @@ function silhouette(shop,base,lite){
     [.124,0,2.153,.643,.669],[.441,0,2.154,.674,.729],[.786,0,2.181,.688,.792],
     [1.038,0,2.194,.625,.79],[1.251,0,2.183,.556,.715],[1.438,0,2.209,.436,.61],
     [1.571,0,2.251,.277,.462],[1.64,0,2.259,.093,.223],[1.665,0,2.279,.002,.033]
-  ],silver,fur,lite?22:34)
+  ],silver,fur,lite?22:29)
   loft(neck,'y',[
     [1.912,0,1.122,.256,.389],[2.08,0,1.124,.469,.566],[2.361,0,1.065,.584,.751],
     [2.568,0,1.056,.626,.763],[2.713,0,1.048,.591,.71],[2.896,0,1.062,.516,.625],
     [3.11,0,1.142,.446,.521],[3.377,0,1.25,.379,.43],[3.626,0,1.367,.34,.371],
     [3.823,0,1.431,.275,.264],[3.923,0,1.455,.172,.162]
-  ],silver,fur,lite?23:33)
-  // The pointed mantle follows the nape and parts in two locks over the chest.
+  ],silver,fur,lite?23:29)
+  // The pointed mantle parts in two locks over the chest.
   for(const s of [-1,1]){
-    for(let i=0;i<6;i++){
-      const t=i/5,y=3.688-.875*t,x=s*(.119+.113*t),z=1.212-.769*t
-      sweep(neck,[[s*.081,y,z+.245],[x,y-.087,z],[x*1.45,y-.281,z-.24],
-        [x*1.71,y-.514,z-.464],[x*1.5,y-.738,z-.746]],
-        [.139,.176,.14,.076,0],i%2?ice:snow,fur,lite?6:9,8,.68)
-    }
     for(let i=0;i<4;i++){
       const q=i/3,x=s*(.408-.28*q)
       sweep(neck,[[x*.813,3.034-.261*q,1.211],[x,2.682-.329*q,1.392+.192*q],
@@ -153,7 +189,7 @@ function silhouette(shop,base,lite){
 }
 
 function limbs(shop,base,lite){
-  const {joint,loft,sweep,gem,ring}=shop
+  const {joint,loft,sweep,gem}=shop
   const legs=[]
   for(const front of [true,false])for(const s of [-1,1]){
     const x=s*(front?.414:.397),y=front?2.335:2.376,z=front?1.021:-1.147
@@ -182,14 +218,9 @@ function limbs(shop,base,lite){
       [ankle-.054,x,z,.069,.068]],lapis,enamel,lite?9:13)
     loft(fetlock,'y',[[ankle+.083,x,z,.078,.074],[ankle,x,z,.123,.131],
       [ankle-.112,x,z,.079,.078],[foot-.006,x,z,.094,.104]],night,enamel,10)
-    // Gilded socks, a blue cabochon on the carpus and two cloven toes.
-    const flat=new T.Euler(PI/2,0,0)
-    for(const [h,r] of [[knee-.114,.111],[knee-.191,.096],[ankle+.078,.096]]){
-      ring(shaft,[x,h,z],r,.018,gold,flat,lite?11:16)
-    }
+    // Narrow seams of ice follow each shin into the cloven hoof.
     sweep(shaft,[[x,knee+.053,z+.123],[x,knee-.2,z+.097],[x,ankle+.21,z+.081],
-      [x,ankle+.064,z+.105]],[.063,.021,.012,.024],sun,gilt,5,7)
-    gem(shaft,[x,knee+.01,z+.141],[.067,.101,.032],mint,crystal,6,4)
+      [x,ankle+.064,z+.105]],[.057,.021,.012,.024],ice,gilt,5,7)
     for(const q of [-1,1]){
       const u=x+.066*q
       loft(hoof,'y',[[foot+.107,u,z,.043,.074],[foot+.059,u,z+.036,.076,.109],
@@ -208,14 +239,14 @@ function portrait(shop,head,lite){
     [1.124,0,3.661,.081,.107],[1.2,0,3.671,.231,.253],[1.344,0,3.687,.336,.337],
     [1.511,0,3.7,.389,.419],[1.699,0,3.681,.393,.439],[1.827,0,3.653,.361,.409],
     [1.947,0,3.597,.319,.36],[2.074,0,3.54,.268,.296],[2.26,0,3.458,.214,.236],
-    [2.462,0,3.376,.198,.192],[2.605,0,3.334,.219,.152],[2.721,0,3.315,.169,.118],
+    [2.462,0,3.376,.198,.192],[2.605,0,3.334,.168,.152],[2.721,0,3.315,.151,.118],
     [2.757,0,3.313,.052,.049]
-  ],snow,fur,lite?22:34)
+  ],snow,fur,lite?22:29)
   loft(head,'z',[[1.54,0,3.377,.215,.171],[1.724,0,3.333,.267,.189],
     [1.997,0,3.273,.207,.127],[2.21,0,3.241,.172,.111],[2.449,0,3.21,.181,.093],
-    [2.608,0,3.193,.166,.083],[2.734,0,3.202,.119,.052],[2.79,0,3.216,.013,.021]],silver)
-  loft(head,'z',[[2.542,0,3.354,.151,.061],[2.621,0,3.348,.227,.129],
-    [2.724,0,3.342,.239,.124],[2.794,0,3.342,.189,.108],[2.847,0,3.328,.116,.063],
+    [2.608,0,3.193,.137,.083],[2.734,0,3.202,.119,.052],[2.79,0,3.216,.013,.021]],silver)
+  loft(head,'z',[[2.542,0,3.354,.151,.061],[2.621,0,3.348,.177,.122],
+    [2.724,0,3.342,.154,.102],[2.794,0,3.342,.133,.082],[2.847,0,3.328,.116,.063],
     [2.873,0,3.314,.006,.009]],night,enamel,lite?15:22)
   const ears=[]
   for(const s of [-1,1]){
@@ -224,17 +255,17 @@ function portrait(shop,head,lite){
     const base=V(s*.29,3.799,1.452)
     // A rolled rim and a cupped shell, tapering to a flicking tip.
     grid(ear,lite?11:17,lite?12:21,fur,silver,(t,u)=>{
-      const r=.006+.157*powBell(t),x=.771*t,y=.348*t+.091*sin(PI*t)
+      const r=.006+.118*powBell(t),x=.771*t,y=.223*t+.087*sin(PI*t)
       const a=tau*u,c=cos(a)
       const p=V(s*(x-.457*r*sin(a)),y+r*sin(a),-.379*t+.73*r*c-.95*r*max(0,c)**4)
       return [p.add(base),1-.741*max(0,c)**3]
     },s<0)
-    sweep(ear,[[s*.438,3.849,1.506],[s*.686,3.937,1.421],[s*.939,4.052,1.251],[s*1.061,4.143,1.081]],
-      [.011,.023,.012,0],gold,gilt,5,8)
+    sweep(ear,[[s*.438,3.831,1.506],[s*.686,3.893,1.421],[s*.939,3.977,1.251],[s*1.061,4.02,1.081]],
+      [.011,.023,.012,0],ice,gilt,5,8)
     gem(head,[s*.249,3.586,1.731],[.161,.216,.231],silver,fur,16,10,new T.Euler(.257,0,0))
-    const tilt=new T.Euler(0,s*.791,-s*.123,'YXZ')
-    gem(head,[s*.327,3.739,1.899],[.174,.088,.054],lapis,velvet,16,9,tilt)
-    gem(head,[s*.342,3.739,1.941],[.114,.061,.049],night,iris,lite?14:22,11,tilt)
+    const tilt=new T.Euler(0,s*.791,s*.478,'YXZ')
+    gem(head,[s*.315,3.739,1.899],[.147,.064,.054],lapis,velvet,16,9,tilt)
+    gem(head,[s*.321,3.739,1.941],[.118,.034,.043],night,iris,lite?14:22,11,tilt)
     sweep(head,[[s*.214,3.729,2.011],[s*.295,3.812,1.999],
       [s*.377,3.832,1.898],[s*.399,3.796,1.753],[s*.346,3.756,1.62]],
       [.008,.031,.033,.022,0],gold,gilt,7,14)
@@ -242,131 +273,142 @@ function portrait(shop,head,lite){
       [s*.421,3.744,1.761]],[.005,.018,.019,0],night,velvet,6,11)
     sweep(head,[[s*.251,3.704,2.031],[s*.263,3.637,2.056],[s*.219,3.549,2.122]],
       [.022,.013,0],shade,velvet,6,9)
-    gem(head,[s*.149,3.368,2.813],[.078,.034,.021],0x050517,velvet,10,6,new T.Euler(0,s*.81,s*.26))
+    gem(head,[s*.098,3.368,2.813],[.078,.034,.021],0x050517,velvet,10,6,new T.Euler(0,s*.81,s*.26))
     sweep(head,[[s*.175,3.291,2.356],[s*.175,3.265,2.516],[s*.151,3.238,2.676],[0,3.231,2.786]],
       [.002,.007,.009,.008],lapis,velvet,5,10)
     sweep(head,[[s*.25,4.022,1.596],[s*.22,4.001,1.837],[s*.134,3.884,2.009],
       [s*.081,3.649,2.337],[s*.067,3.542,2.501]],[.051,.036,.017,.011,0],gold,gilt,7,12)
   }
-  const faceTilt=new T.Euler(-.74,0,0)
-  gem(head,[0,3.997,1.93],[.118,.186,.04],gold,gilt,6,4,faceTilt)
-  gem(head,[0,4.035,1.969],[.069,.128,.038],mint,crystal,5,4,faceTilt)
   return ears
 }
 function powBell(t){return sin(PI*t)**.768*(.789+.459*t)}
 
 
-// The beams sweep behind the ears and forward again, framing an eclipse.
-// Brow tines and the outer forks are separate fluted growths with no
-// two-dimensional cutouts, so the crown also reads from overhead.
+// Each blade is a pierced shell. The two polished faces follow the same
+// depth curve as the ribs, with a rolled lip inside every opening.
 function diadem(shop,head,lite){
-  const {joint,sweep,gem,ring}=shop
+  const {joint,sweep,gem,ring,shell}=shop
   const pendants=[]
   for(const s of [-1,1]){
-    function fork(points,radii,detail=false){
-      sweep(head,points.map(([x,y,z])=>[x*s,y,z]),radii,detail?sun:gold,gilt,
-        detail?(lite?5:7):(lite?8:12),(points.length-1)*(lite?3:4),1,detail?0:5)
+    const depth=x=>1.46-.79*sin(.97*x)+.16*sin(2.32*x)
+    const point=([x,y,d=0])=>[s*x,y,depth(x)+d]
+    function rib(points,radii,tip=false){
+      sweep(head,points.map(point),radii,tip?snow:ice,gilt,tip?5:lite?8:12,
+        (points.length-1)*(lite?2:3),tip?1:.82,tip?0:4)
     }
-    fork([[.238,3.937,1.51],[.369,4.194,1.379],[.579,4.373,1.087],
-      [1.01,4.614,.833],[1.487,4.906,.682],[1.787,5.262,.694],
-      [1.944,5.789,.755],[1.938,6.213,.859],[1.817,6.557,1.076]],
-      [.141,.143,.134,.113,.095,.082,.057,.032,0])
-    fork([[.396,4.218,1.331],[.579,4.321,1.685],[.697,4.587,1.989],
-      [.712,4.866,2.17],[.595,5.073,2.314]],[.106,.098,.061,.037,0])
-    fork([[.612,4.394,1.742],[.851,4.513,1.861],[1.046,4.867,1.976],[1.148,5.147,2.299]],
-      [.077,.061,.034,0],true)
-    fork([[.701,4.451,.986],[.828,4.814,.961],[.961,5.26,1.071],
-      [.977,5.707,1.239],[.782,6.101,1.467],[.538,6.283,1.577]],
-      [.111,.103,.083,.054,.028,0])
-    fork([[.921,5.1,1.024],[1.236,5.428,.887],[1.382,5.787,.917],
-      [1.369,6.17,1.121],[1.218,6.415,1.268]],[.071,.062,.047,.026,0])
-    fork([[1.324,5.598,.889],[1.563,5.814,1.163],[1.712,6.185,1.44]],
-      [.047,.031,0],true)
-    fork([[1.216,4.721,.77],[1.62,4.777,1.121],[1.941,5.039,1.352],
-      [2.072,5.338,1.53],[2.046,5.562,1.759]],[.092,.081,.063,.031,0])
-    fork([[1.729,4.861,1.209],[2.047,4.922,1.187],[2.305,5.135,1.223],
-      [2.51,5.553,1.367]],[.064,.044,.029,0],true)
-    fork([[1.787,5.244,.679],[2.114,5.469,.54],[2.288,5.868,.488],[2.32,6.279,.62]],
-      [.078,.073,.042,0])
-    fork([[2.147,5.496,.544],[2.444,5.68,.747],[2.681,5.962,1.063],[2.792,6.232,1.241]],
-      [.057,.046,.029,0],true)
-    fork([[1.393,4.851,.704],[1.303,5.149,.286],[1.342,5.486,-.057],[1.562,5.897,-.098]],
-      [.083,.067,.034,0])
+    // The main beam forks, then joins again through a fan of sea lace.
+    rib([[.118,3.754,.47],[.256,4.1,.251],[.589,4.562,.081],[1.024,4.884],
+      [1.748,5.049],[2.457,5.221],[3.102,5.504],[3.78,5.984],[4.206,6.491]],
+      [.103,.155,.119,.109,.086,.064,.046,.024,0])
+    rib([[1.348,4.98],[1.922,5.197],[2.301,5.516],[2.576,5.996],[2.624,6.543]],
+      [.094,.083,.067,.049,0])
+    rib([[.621,4.585],[.865,5.005],[1.123,5.199],[1.432,5.566],[1.56,6.014]],
+      [.087,.058,.039,.022,0])
+    const outline=[
+      [.47,4.37],[.676,4.831],[.91,5.11],[1.165,5.224],[1.497,5.741],
+      [1.352,5.198],[1.652,5.15],[2.117,5.346],[2.41,5.683],[2.642,6.422],
+      [2.697,5.79],[2.954,5.91],[3.168,6.435],[3.157,5.991],[3.536,6.084],
+      [3.787,6.531],[3.751,6.113],[4.144,6.362],[3.75,5.901],[4.041,5.817],
+      [4.397,5.946],[3.97,5.688],[3.509,5.706],[3.274,5.374],[3.32,5.064],
+      [3.702,4.825],[3.232,4.975],[2.937,5.325],[2.672,5.194],[2.493,4.893],
+      [2.638,4.579],[2.222,4.885],[1.799,4.97],[1.394,4.911],[.987,4.754],[.863,4.483]
+    ]
+    // Centre, major and minor radii and tilt for every window.
+    const eyes=[
+      [1.119,5.044,.186,.081,.494],[1.474,5.065,.077,.034,.19],
+      [2.043,5.154,.178,.047,.294],[2.73,5.587,.405,.157,.483],
+      [3.336,5.868,.211,.089,.436],[3.668,5.915,.067,.041,.673],
+      [3.105,5.307,.103,.053,-.78],[3.224,5.456,.071,.041,.47],
+      [2.349,5.019,.097,.054,-.12],[2.411,4.892,.041,.039,0]
+    ]
+    shell(head,outline,eyes,point,s)
+    rib([[.68,4.579],[1.026,4.551],[1.352,4.436],[1.761,4.498],[2.015,4.781],[2.355,5.194]],
+      [.029,.044,.018,.012,.025,.056])
+    rib([[2.561,5.274],[2.497,4.933],[2.643,4.622],[2.921,4.516],[3.197,4.623]],
+      [.053,.043,.021,.008,0])
+    rib([[1.778,4.509],[1.839,4.239],[1.782,4.018]],[.021,.012,0],true)
+    rib([[3.184,5.412],[3.381,4.974],[3.666,4.853],[3.999,4.924],[4.17,5.147]],
+      [.056,.023,.014,.009,0])
+    rib([[3.509,5.713],[3.99,5.729],[4.354,5.913],[4.529,6.217]],[.033,.025,.016,0])
+    rib([[2.272,5.503],[2.136,5.792,-.22],[2.172,6.121,-.397],[2.352,6.381,-.474]],
+      [.068,.033,.022,0])
+    rib([[2.741,5.794],[3.047,6.033],[3.175,6.267],[3.205,6.623]],[.042,.034,.019,0])
+    rib([[1.11,5.204],[.997,5.452,.16],[1.051,5.836,.303]],[.042,.019,0])
     if(!lite){
-      fork([[1.948,5.807,.768],[2.125,6.169,1.201],[2.117,6.45,1.361]],[.042,.038,0],true)
-      fork([[.942,5.687,1.218],[.966,6.091,1.05],[1.085,6.35,.967]],[.061,.035,0],true)
-      fork([[2.415,5.676,.777],[2.653,5.786,.551],[2.808,5.952,.453]],[.039,.021,0],true)
-      fork([[.523,4.316,1.196],[.562,4.63,.848],[.456,4.889,.628]],[.063,.036,0],true)
+      // Forks sweep out of the plane so the silhouette opens from the flank.
+      rib([[.636,4.578],[.673,4.854,.284],[.578,5.182,.562],[.727,5.574,.836]],[.068,.036,.018,0])
+      rib([[1.074,4.934],[1.335,5.03,-.444],[1.677,5.43,-.919],[1.601,5.936,-1.25]],[.076,.058,.039,0])
+      rib([[1.633,5.396,-.868],[1.898,5.486,-.985],[2.22,5.768,-1.087]],[.038,.022,0],true)
+      rib([[3.376,6.039],[3.706,6.206],[3.889,6.693]],[.031,.016,0],true)
+      rib([[4.223,5.878],[4.551,5.881],[4.775,6.013]],[.015,.009,0],true)
+      rib([[2.125,5.821,-.23],[1.865,5.975,-.47],[1.763,6.232,-.585]],[.026,.014,0],true)
+      rib([[1.383,5.516],[1.726,5.715],[1.912,5.947]],[.02,.012,0],true)
     }
-    const collar=new T.Euler(-1.94,0,-s*.482,'ZXY')
-    ring(head,[s*.311,4.095,1.417],.149,.041,copper,collar,15)
-    ring(head,[s*.341,4.147,1.395],.152,.029,sun,collar,15)
-    for(let i=0;i<6;i++){
-      const a=i*PI/3
-      gem(head,[s*(.304+.144*cos(a)),4.143-.063*cos(a),1.402+.15*sin(a)],
-        [.037,.063,.039],mint,crystal,5,3)
-    }
-    // Three small drops capture the colour of the ocean. They stay
-    // suspended when the stag tips its head back.
-    for(const [x,y,z,len] of [[1.268,4.743,.734,.387],[1.974,4.909,1.198,.519],[2.584,5.855,.926,.727]]){
-      const j=joint(head,s*x,y,z)
+    for(const [x,y,len] of [[1.303,4.454,.44],[2.577,4.674,.586],[3.668,4.855,.79]]){
+      const [u,v,z]=point([x,y]),j=joint(head,u,v,z)
       pendants.push({j,s})
-      sweep(j,[[s*x,y,z],[s*x,y-len,z]],[.009,.011],sun,gilt,4,2)
-      gem(j,[s*x,y-len+.011,z],[.053,.058,.054],gold,gilt,6,4)
-      gem(j,[s*x,y-len-.116,z],[.071,.151,.071],mint,crystal,5,2)
+      sweep(j,[[u,v,z],[u+.031*s,v-len*.37,z-.014],[u,v-len,z]],[.022,.006,.003],ice,gilt,5,6)
+      gem(j,[u,v-len,z],[.021,.046,.021],mint,crystal,5,3)
     }
-    sweep(head,[[s*1.26,4.744,.747],[s*1.48,4.564,.86],[s*1.792,4.584,1.071],[s*1.972,4.924,1.196]],
-      [.014,.011,.011,.015],sun,gilt,5,11)
   }
-  const anchor=[0,5.361,1.496],sunJoint=joint(head,...anchor)
-  gem(sunJoint,anchor,[.551,.551,.551],night,umbra,lite?32:52,lite?18:31)
+  const anchor=[0,5.548,1.061],sunJoint=joint(head,...anchor)
+  gem(sunJoint,anchor,[.551,.551,.551],night,umbra,lite?32:42,lite?18:24)
   ring(sunJoint,anchor,.714,.019,sun,null,lite?42:72)
   ring(sunJoint,anchor,.829,.012,sun,new T.Euler(1.242,.061,-.358,'ZXY'),lite?42:72)
   for(let i=0;i<16;i++){
     const a=i*PI/8,r=i%4?.842:1.073
     if(i!==0&&i!==8&&i%4===0)continue
-    const p=[.738*sin(a),5.361+.738*cos(a),1.494]
-    sweep(sunJoint,[p,[r*sin(a),5.361+r*cos(a),1.493]],[i%4?.026:.073,0],sun,gilt,5,3)
+    const p=[.738*sin(a),5.548+.738*cos(a),1.061]
+    sweep(sunJoint,[p,[r*sin(a),5.548+r*cos(a),1.061]],[i%4?.026:.073,0],sun,gilt,5,3)
     gem(sunJoint,p,[.033,.033,.033],sun,shine,5,3)
   }
   return {sunJoint,pendants}
 }
 
-function regalia(shop,{body,neck}){
-  const {sweep,gem,ring}=shop
-  // A spoked solar pectoral sits just above the heart. Its curved chains
-  // follow the sweep of the shoulders into the pearl-and-indigo mantle.
-  const tilt=new T.Euler(-.174,0,0),p=[0,2.529,1.852]
-  gem(neck,p,[.336,.394,.081],lapis,enamel,19,9,tilt)
-  for(const r of [.229,.316])ring(neck,[0,2.536,1.918],r,.022,gold,tilt,28)
-  gem(neck,[0,2.536,1.938],[.127,.202,.112],mint,crystal,7,4,tilt)
-  for(let i=0;i<12;i++){
-    const a=i*PI/6
-    gem(neck,[.269*cos(a),2.536+.269*sin(a),1.937-.051*sin(a)],[.029,.029,.028],sun,shine,5,3)
-  }
+// The mantle flies backwards in skeins. Vary the fibre length, root
+// height and curl independently so even the rest pose has broken edges.
+function undertow(shop,{body,neck,head,tail},lite){
+  const {sweep}=shop
   for(const s of [-1,1]){
-    for(let i=0;i<3;i++){
-      const y=2.681-.139*i
-      sweep(neck,[[s*.153,y,1.88],[s*.437,y+.041,1.645],[s*.585,y+.151,1.327],
-        [s*.489,y+.245,.914],[s*.32,y+.244,.671]],[.041,.033,.031,.021,.011],i===1?lapis:gold,i===1?enamel:gilt,6,14)
+    function lock(j,points,width,highlight=false){
+      sweep(j,points.map(([x,y,z])=>[s*x,y,z]),[width*.41,width,width*.67,width*.26,0],
+        highlight?snow:ice,stream,highlight?4:lite?5:6,lite?7:9,.53)
     }
-    for(let i=0;i<3;i++){
-      const h=2.529+.051*i
-      sweep(body,[[s*.394,2.719,.872],[s*.628,h,.667],[s*.693,h-.244-.124*i,.181],
-        [s*.599,h-.294-.131*i,-.312],[s*.492,h-.058,-.747],[s*.493,2.597,-1.132]],
-        [.025,.026,.014,.013,.018,.024],i===1?sun:gold,gilt,5,19)
+    for(let i=0;i<(lite?9:12);i++){
+      const t=i/(lite?8:11),h=3.692-.881*t,z=1.174-.927*t
+      const x=.079+.361*(.5+.5*sin(11*i)),k=sin(i*17+s),r=cos(i*19+s)
+      const path=[[.08,h,z+.231],[x,h+.087,z-.074],
+        [x+.204,h-.027+.219*k,z-.718],[x+.446+.168*r,h-.42+.36*k,z-1.31],
+        [x+.724+.342*r,h-.733+.497*k,z-1.996-.43*r]]
+      lock(neck,path,.095-.031*r)
+      if(i%2===0)lock(neck,path.map(([x,y,z],i)=>[x+.092*sin(i),y+.076+.018*i,z-.109*i]),.018,true)
     }
-    for(let i=0;i<5;i++){
-      const z=.383-.169*i,h=1.991-.172*sin(i*PI/4)
-      gem(body,[s*(.654-.018*i),h,z],[.039,.097,.051],mint,crystal,5,2)
+    for(let i=0;i<(lite?7:9);i++){
+      const t=i/(lite?6:8),h=2.637-.964*t,z=.669-.912*t
+      const k=sin(i*12.39+2*s),r=cos(i*17.4+s)
+      const path=[[.32,h,z+.461],[.593,h+.062,z+.167],[.697,h-.023+.091*k,z-.403],
+        [.82+.18*k,h-.336+.213*r,z-.953],[1.014+.284*k,h-.704+.488*r,z-2.233-.48*k]]
+      lock(body,path,.134-.031*r)
+      if(i%2===0)lock(body,path.map(([x,y,z],i)=>[x+.093,y+.023*r*i,z-.121*i]),.017,true)
+    }
+    for(let i=0;i<(lite?4:6);i++){
+      const t=i/(lite?3:5),k=cos(i*4.71+s)
+      lock(tail,[[.045,2.47,-1.538],[.213+.13*t,2.57-.46*t,-1.804],
+        [.391,2.644-.833*t,-2.328],[.497+.32*k,2.218-.977*t,-3.1-.31*k],
+        [.779+.392*k,1.91+.053*k-1.045*t,-4.389+.58*k]],.118+.044*k,i===2)
+    }
+    for(let i=0;i<7;i++){
+      const u=i/6,x=.168+.352*u,h=2.787-.311*u
+      lock(neck,[[x*.62,h+.31,1.403],[x,h,1.723-.404*u],
+        [x+.097,h-.316,1.787-.311*u],[x+.204,h-.638,1.594-.31*u],
+        [x+.487,h-.933-.273*sin(3*i),1.052-.33*u]],i%2?.099:.029,i%2===0)
+      lock(head,[[.099,4.029,1.72],[.13*u,4.103,1.496],[.259*u,4.133+.123*cos(i),1.337],
+        [.465*u,4.223+.177*cos(i),1.113],[.819*u,4.303+.196*cos(i),.726]],.05-.027*u,i%2===0)
     }
   }
-  sweep(neck,[[0,2.292,1.885],[0,2.116,1.876],[0,1.836,1.802]],
-    [.029,.019,.017],gold,gilt,6,5)
-  gem(neck,[0,1.977,1.846],[.089,.228,.082],sun,crystal,6,2)
 }
 
-// Store the opal clouds, fur grain and tiny stars in a repeating field.
+// Store the variegated sea glass and fur grain in a repeating field.
 function stardust(){
   const n=256,cloud=new Float32Array(n*n),pixels=new Uint8Array(n*n*4)
   let seed=11823
@@ -394,7 +436,7 @@ function stardust(){
 
 const paint=`
   float now=pulse.x,wind=pulse.y,sting=pulse.z,dusk=pulse.w;
-  float wake=spirit.x,blink=spirit.y,fire=spirit.z;
+  float wake=spirit.x,fire=spirit.z;
   vec3 viewDir=normalize(vViewPosition);
   float face=clamp(dot(viewDir,normal),0.,1.);
   float rim=pow(1.-face,2.2);
@@ -406,45 +448,40 @@ const paint=`
   vec4 dust=texture2D(ink,p*1.19+.183*clouds);
   vec3 base=diffuseColor.rgb;
   vec3 gleam=vec3(0.);
-  vec3 gold=vec3(1.74,.61,.08),blue=vec3(.178,.956,1.51);
-  if(piece==1.){
-    float hair=texture2D(ink,p*vec2(3.71,.73)+.27*dust.r).b;
-    float galaxy=.41*clouds+.59*dust.r+.121*(hair-.5);
-    // An indigo mantle runs across both flanks and up the nape. Close to
-    // the heart it parts to expose the silver-white guard hairs beneath.
-    float curve=rest.y-2.288+.169*cos(3.72*rest.z)-.32*max(0.,rest.z-.97);
-    float band=abs(curve+.71*(clouds-.5)+.149*(dust.r-.5));
-    float mantle=(1.-smoothstep(.053,.364,band))*(1.-smoothstep(.823,1.54,rest.z));
-    float nape=smoothstep(2.63,3.04,rest.y)*(1.-smoothstep(.56,1.21,rest.z+.46*(clouds-.5)));
-    float leg=1.-smoothstep(1.065,1.917,rest.y+.221*(dust.r-.5));
-    float opal=clamp(max(max(mantle,nape),leg)+.598*smoothstep(.462,.712,galaxy),0.,1.);
-    vec3 sea=mix(vec3(.003,.007,.041),vec3(.013,.144,.273),smoothstep(.422,.626,galaxy));
-    sea=mix(sea,vec3(.106,.046,.257),smoothstep(.48,.718,clouds));
-    base=mix(base,sea,opal)*(.67+.189*hair+.12*dust.r);
-    float thread=127.*p.x+238.*p.y+23.*clouds;
-    base*=.971+.029*sin(thread)*(1.-smoothstep(.48,2.,fwidth(thread)));
-    float edge=exp(-44.*abs(band-.215))*(1.-smoothstep(.827,1.414,rest.z));
-    gleam+=blue*.176*edge;
-    // Star positions are fixed in the coat while the light behind them moves.
-    vec2 cell=p*11.;
-    vec3 id=textureLod(ink,(floor(cell)+.5)/256.,0.).gba;
-    vec2 delta=fract(cell)-.5+.463*(id.xy-.5);
-    float star=step(.747,id.z)*(1.-smoothstep(.027,.124,length(delta)));
-    float rays=step(.99,id.z)*exp(-25.*min(abs(delta.x),abs(delta.y))-6.*length(delta));
-    float beat=.86+.62*sin(now*2.3+id.z*97.);
-    gleam+=mix(blue,vec3(2.,1.2,.39),id.x)*beat*(star+2.31*rays)*(.13+1.37*opal);
-    gleam+=mix(vec3(.146,.277,.586),vec3(.311,.578,.695),clouds)*(.604*rim+.019+.051*wind);
-    gleam+=base*(.083+.079*wake)+.032*opal*blue;
-    specularStrength*=.273;
+  vec3 blue=vec3(.178,.956,1.11);
+  if(piece==1.||piece==9.){
+    float flow=piece==9.?marks.y:0.;
+    vec2 fibre=p*vec2(.71,1.16)+.174*clouds;
+    float hair=texture2D(ink,fibre).r;
+    float silver=smoothstep(.33,.77,hair+.27*(dust.r-.5));
+    float skull=smoothstep(3.2,4.12,rest.y)*smoothstep(1.22,1.83,rest.z);
+    float knee=1.-smoothstep(.84,1.77,rest.y);
+    float light=.136+.48*silver+.71*skull+.49*knee+.32*flow;
+    float strand=abs(hair+.196*dust.r-.605);
+    float foam=1.-smoothstep(.007,.039+fwidth(strand),strand);
+    float wave=.5+.5*sin(now*2.06+rest.z*5.6-7.*rest.y+clouds*9.);
+    base=mix(vec3(.003,.012,.021),vec3(.104,.259,.317),silver)*light;
+    base+=vec3(.146,.207,.22)*skull*(.19+1.24*silver);
+    gleam+=blue*(.013+rim*(.117+.167*light)+.127*foam*wave*light);
+    gleam+=vec3(.46,.696,.721)*(skull*.084+.034*light+flow*(.19+.24*wave));
+    float whorl=abs(dust.r+.52*clouds-.726);
+    gleam+=vec3(.34,.55,.56)*exp(-52.*whorl)*(.146+.46*skull+.227*flow);
+    specularStrength*=.19;
   }else if(piece==2.){
-    float flute=.5+.5*cos(53.48*marks.x+5.2*marks.y+1.35*dust.r);
-    float bloom=smoothstep(3.92,6.,rest.y);
-    float flash=pow(max(0.,dot(ray,normalize(vec3(.64,.26,.78)))),16.);
-    base*=.248+.326*flute+.322*ray.y;
-    gleam+=gold*(.029+.084*flute+.701*water+sun+flash+.223*rim);
-    gleam+=vec3(.67,.327,.062)*smoothstep(-.16,.87,ray.y);
-    gleam+=bloom*gold*(.32+wind*1.42+fire*.71)*(.71+.289*sin(now*5.-rest.y*6.));
-    gleam+=smoothstep(6.14,6.49,rest.y)*vec3(1.76,1.927,1.502);
+    float flute=.5+.5*cos(13.1*clouds+9.2*dust.r+27.*(rest.y-.35*abs(rest.x)));
+    float branch=smoothstep(3.78,5.57,rest.y);
+    float ice=smoothstep(.29,.71,.63*clouds+.37*dust.r+.067*flute);
+    float lace=abs(dust.r+.31*clouds-.641);
+    float glint=exp(-47.*lace);
+    gleam+=blue*branch*(.117+.53*glint)*(.34+.9*ice);
+    float edge=exp(-26.*abs(clouds+.26*dust.r-.691));
+    float wave=.65+.35*sin(now*3.6-5.*abs(rest.x)-.93*rest.y+6.*dust.r);
+    base=mix(vec3(.005,.052,.063),vec3(.204,.44,.426),ice)*(.62+.38*flute);
+    gleam+=blue*(.023+.141*ice+.427*rim+.193*water+.182*edge*wave)*(.31+.74*branch);
+    gleam+=vec3(.674,.825,.798)*(.067*flute+.147*ice+.23*sun+.19*rim);
+    float gold=wind*(1.-smoothstep(.0,.25,spirit.w));
+    base=mix(base,vec3(.73,.29,.035)*(.37+.69*ice),gold);
+    gleam=mix(gleam,vec3(1.82,.678,.113)*(.105+.57*rim+.48*ice*ice+.22*wave+fire),gold);
   }else if(piece==3.){
     gleam+=vec3(.133,.212,.33)*(.11+.82*rim+.43*water+sun);
   }else if(piece==4.||piece==8.){
@@ -452,12 +489,8 @@ const paint=`
     gleam+=base*(.281+.517*wake+wind*1.4+.31*sin(now*4.-7.23*rest.y))*cut+rim*blue*.681;
     base*=cut;
   }else if(piece==5.){
-    vec2 v=marks-vec2(.047*sin(1.1*now),.056);
-    float pupil=length(v*vec2(.932,1.475));
-    float iris=smoothstep(.53,.648,pupil)*(1.-smoothstep(.72,.929,length(v*vec2(1.,.796))));
-    float spec=exp(-87.*dot(v-vec2(.223,.147),v-vec2(.223,.147)));
-    gleam+=vec3(.96,.326,.029)*iris*max(.068,.27-.217*v.y+.065*dust.r)+vec3(5.27)*spec;
-    gleam+=rim*vec3(.049,.129,.208);
+    base=vec3(.023,.222,.31);
+    gleam+=vec3(.43,2.19,2.54)*(.69+.31*face+.27*wind);
   }else if(piece==7.){
     float r=sqrt(max(.0,1.-face*face));
     float cloud=texture2D(ink,p*1.372+vec2(.022*now,.16*dust.r)).r;
@@ -478,11 +511,11 @@ const paint=`
     float foam=exp(-6.*abs(front));
     vec3 glow=vec3(.19,1.,.86);
     float strand=.63+.37*sin(4.3*rest.y+.93*rest.z-2.74*now+clouds*2.);
-    if(piece==1.||piece==6.){
+    if(piece==1.||piece==6.||piece==9.){
       float ripple=1.-smoothstep(.0,.055,abs(dust.r*.53+clouds*.47-.49));
       float spine=smoothstep(2.8,4.4,rest.y);
       base=mix(base,vec3(.003,.018,.027)*(.35+clouds+spine),night);
-      gleam=mix(gleam,.17*gleam+glow*(.75*rim+.063*ripple*strand+.083*spine),night);
+      gleam=mix(gleam,.17*gleam+glow*(.41*rim+.093*ripple*strand+.038*spine),night);
     }else if(piece==7.){
       float moon=1.-smoothstep(.84,.874,length(normal.xy+vec2(.31,.094)));
       float limb=1.-smoothstep(.845,.963,length(normal.xy));
@@ -503,7 +536,7 @@ const paint=`
     gleam+=exp(-27.*diff)*vec3(1.53,1.932,3.27);
   }
   vec3 weld=sunScars(p*.79,clouds,now,wind);
-  if(piece==1.||piece==2.||piece==3.||piece==6.)gleam+=weld;
+  if(piece==1.||piece==2.||piece==3.||piece==6.||piece==9.)gleam+=weld;
   diffuseColor.rgb=base*(.671+.329*wake);
   totalEmissiveRadiance+=gleam*(.41+.59*wake)+vec3(1.73,.351,.183)*sting;
   totalEmissiveRadiance+=mix(vec3(.36,.178,.047),vec3(.007,.087,.073),spirit.w)*fire;
@@ -520,6 +553,11 @@ function pelt(pulse,spirit){
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         marks=uv;piece=coat;rest=position;
+        if(coat==9.){
+          float t=uv.y;
+          float phase=pulse.x*2.91-t*5.+position.x*3.7+position.y*1.93;
+          transformed.xy+=vec2(sin(phase),.63*cos(1.37*phase))*t*t*(.193+.21*pulse.y);
+        }
         if(coat==5.)transformed.y=mix(position.y,3.739,.991*spirit.y);
       `)
     shader.fragmentShader=sunScars+io+'uniform sampler2D ink;\n'+shader.fragmentShader
@@ -641,7 +679,7 @@ export function eclipseHart(scene,lite){
   const trunk=silhouette(shop,base,lite),{body,head,neck,tail}=trunk
   const legs=limbs(shop,base,lite),ears=portrait(shop,head,lite)
   const {pendants,sunJoint}=diadem(shop,head,lite)
-  regalia(shop,trunk)
+  undertow(shop,trunk,lite)
   const pulse={value:new T.Vector4(),turns:{value:0}},spirit={value:new T.Vector4()}
   const root=shop.finish(pelt(pulse,spirit)),shadow=footing(scene)
   root.visible=false;scene.add(root)
@@ -691,8 +729,8 @@ export function eclipseHart(scene,lite){
       .052*walk*cos(phase),.034*walk*sin(phase)+.039*stun)
     neck.rotation.set(.201*fold-.079*toss+.219*slam+.08*stun+.056*walk*cos(2*phase)+.016*breath,
       -.204*fold+.046*sin(now*.9),-.081*rear)
-    head.rotation.set(.182+.572*rear-.238*toss+.088*slam+.142*fold+.143*dead+.11*stun-.092*stagger+.031*sin(now*1.774),
-      -.316*fold+.07*sin(now*.735)+.046*walk*sin(phase),-.146*dead+.075*stun+.031*cos(now*1.91))
+    head.rotation.set(.521+.494*rear-.307*toss+.076*slam-.082*fold+.143*dead+.11*stun-.092*stagger+.031*sin(now*1.774),
+      -.316*fold+.112*sin(now*.735)+.046*walk*sin(phase),-.146*dead+.075*stun+.031*cos(now*1.91))
     tail.rotation.set(.17+.227*walk+.284*rear+.074*sin(now*3.24),.216*sin(now*3.68),0)
     const pitch=body.rotation.x+neck.rotation.x+head.rotation.x
     for(const {j,s} of pendants)j.rotation.set(-pitch+.153*rear+.089*sin(now*3.28+s),0,s*.093*sin(now*2.24))
@@ -700,7 +738,7 @@ export function eclipseHart(scene,lite){
       const flick=max(0,sin(now*2.59+s*1.517))**19
       ear.rotation.set(-.119*fold+.138*rear+.221*flick,s*(.18*rear+.122*stun+.263*flick),s*(-.266*fold-.223*dead+.074*breath))
     }
-    sunJoint.scale.setScalar(.741+.259*wake+.113*charge+.083*flare-.74*dead)
+    sunJoint.scale.setScalar(.394+.237*wake+.46*charge+.063*flare-.39*dead)
     sunJoint.rotation.z=now*.143+charge*.828
     gait(legs,body,shadow.material.uniforms.pads.value,distance,walk,fold,rear,now)
   }

@@ -15,10 +15,16 @@ export function realmScenes(){
       // Follow the face even when the party finished the fight far from
       // the centre. The wheel breaks away and the lens follows its spin.
       const t=d[1857],spread=smoothstep(t,.16,.84),fall=smoothstep(t,.71,1)
-      const a=Math.atan2(d[1853],d[1854])-.32+.53*spread
-      const r=8.4+6.84*spread-10*fall
-      aim.set(d[1851],3.08+spread,d[1852])
-      camera.position.set(aim.x+r*Math.sin(a),3.84+1.85*spread,aim.z+r*Math.cos(a))
+      const facing=Math.atan2(d[1853],d[1854]),wide=1-smoothstep(t,.18,.65)
+      const a=facing-.29*wide+.21*spread
+      const r=10.36+4.88*spread-10*fall
+      // Start on the chained animal and the hand. Rack back to the seal
+      // only after the chain is pulled into the collapsing wheel.
+      aim.set(d[1851]-.89*wide*Math.cos(facing),3.08+spread-.87*wide,
+        d[1852]+.89*wide*Math.sin(facing))
+      const ground=courtHeight(d[1851],d[1852])
+      aim.y+=ground
+      camera.position.set(aim.x+r*Math.sin(a),ground+3.84+1.85*spread,aim.z+r*Math.cos(a))
       camera.lookAt(aim);camera.rotateZ(-.27*spread-.34*fall)
       camera.fov=48+spread*9+fall*16
       camera.updateProjectionMatrix();camera.updateMatrixWorld()
