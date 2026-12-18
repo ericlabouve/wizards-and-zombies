@@ -35,6 +35,31 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode==='wardrobe'){
+      // Check the material bound by the live renderer, including reused
+      // enemy templates after leaving and returning to the Orrery.
+      const swarm=async zone=>{
+        await p.evaluate(z=>siege(z),zone)
+        await p.waitForFunction(()=>drownedWardrobe().length>=16)
+        await p.waitForTimeout(500)
+        const visible=await p.evaluate(()=>drownedWardrobe())
+        assert(visible.length>=16&&visible.every(n=>n===zone))
+      }
+      for(const zone of [0,1,2,3])await swarm(zone)
+      for(const map of [0,1,2,4]){
+        await p.keyboard.press('Escape')
+        await click('home')
+        await click('choose')
+        await click('map'+map)
+        await click('hero0')
+        await click('start')
+        await p.waitForFunction(()=>document.querySelector('#loading').hidden&&!document.querySelector('#menu').childElementCount)
+        await swarm(map===4?1:-1)
+      }
+      assert.deepEqual(errors,[])
+      console.log('Wardrobe follows all four shores and resets on other maps')
+      return
+    }
     await p.evaluate(()=>visitNacre(4.6))
     await p.waitForFunction(()=>orreryProbe().passage>0)
     await snap('whale')
@@ -259,6 +284,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

@@ -16,7 +16,7 @@ void main(){
   gl_Position+=projectionMatrix*viewMatrix[1]*rise;
 }`
 
-export function pyreRelief(scene,rise=null,sight=null){
+export function pyreRelief(scene,rise=null,sight=null,undead=null){
   const bendShader=rise?warp.replace(/float rise=.*?;/,'float rise='+rise+';'):warp
   const suffix=rise?'-orrery':'-pyre'
   const saved=new Map()
@@ -39,6 +39,7 @@ export function pyreRelief(scene,rise=null,sight=null){
       const base=src.replace(/void\s+main\s*\(/,'void levelVertex(')
       if(base!==src){
         shader.vertexShader=base+bendShader
+        if(undead&&signature.startsWith('nightward-photographic-eyes-'))undead(shader)
         if(occluder)sight.weave(shader)
       }
     }

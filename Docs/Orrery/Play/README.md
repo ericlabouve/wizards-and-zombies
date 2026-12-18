@@ -51,3 +51,13 @@ The next wave comes through the wreck. Jump again near the top of a low-gravity 
 After Nacre passes, find one pearl in each of the seven areas. The discoveries belong to the whole party. Walk through the gate at the south end of Manta Quay to ride a ray. Jump in flight to dive.
 
 ![A rider above the court in the Star Passage](fly2.jpg)
+
+## The same horde in four places
+
+Each test puts 44 enemies on the same approach. Look for the copper diving bells, the runners’ swept fins and the broken brass arcs over the pilgrims. A red clock face warns of a coming strike on every shore.
+
+| Salt Wake · lantern eyes | Inverted Sea · moving light |
+| --- | --- |
+| ![The bell lights a patch of the beach red](crowd0.jpg) | ![Blue-green light travels over a crowd of drowned sailors](crowd1.jpg) |
+| **Dead Engine · brass rings** | **White Strand · salt deposits** |
+| ![The clockwork dead cross a copper deck](crowd2.jpg) | ![Salt encrusts the horde as it crosses a dry channel](crowd3.jpg) |

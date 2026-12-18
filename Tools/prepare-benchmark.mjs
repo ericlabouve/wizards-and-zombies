@@ -374,6 +374,13 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     };
     window.jumpView=()=>({height:data[7],body:actors[0].root.position.y,eye:camera.position.y});
     window.handPreviewFrame=()=>renderer?.info.render.frame;
+    window.drownedWardrobe=()=>actors.slice(4).flatMap(a=>{
+      if(!a?.root.visible)return []
+      const body=a.root.children[0]
+      const uniforms=renderer.properties.get(body.material).uniforms
+      if(!uniforms)return []
+      return [uniforms.brineWater?.value.x??-1]
+    });
     window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.courtLoot=()=>core.courtLoot();window.siege=(zone=-1)=>{core.horde(zone+1);noticeTime=0};window.atGate=()=>core.atGate();
     window.meadowProbe=()=>({active:!!data[1980],stage:data[1981],opened:data[1982],started:!!data[1983],remaining:data[1984],
       nearby:data[25],partyHP:[data[36],data[52],data[68],data[84]],position:[data[32],data[33]],shards:data[2],level:data[1960],learned:data[5]});

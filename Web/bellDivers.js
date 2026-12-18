@@ -375,7 +375,7 @@ const gearFragment=`
   varying vec3 n,toEye,tint,locus;
   varying float light;
   varying vec4 controls;
-  uniform float seconds;
+  uniform float seconds,shore;
   void main(){
     vec3 N=normalize(n),V=normalize(toEye);
     vec3 sun=normalize(vec3(.61,.92,-.62));
@@ -385,9 +385,13 @@ const gearFragment=`
     float salt=smoothstep(.41,.91,freckles);
     float nubs=sin(430.*locus.x-137.*locus.z)*sin(396.*locus.y+166.*locus.z);
     vec3 metal=mix(tint,vec3(.014,.18,.152),.76*salt);
-    metal*=.91+.19*freckles+.19*nubs;
+    float worn=dot(metal,vec3(.33,.53,.14));
+    vec3 age=shore==1.?vec3(.31,.87,.82):shore==2.?vec3(1.18,.62,.27):
+      shore==3.?vec3(.87,.96,1.17):vec3(.91,.72,.54);
+    metal=mix(metal,worn*age,shore==3.?.73:shore==2.?.46:.56);
+    metal*=.78+.17*freckles+.21*nubs;
     vec3 color=metal*(.5+.34*N.y+.83*max(0.,dot(sun,N)));
-    color+=vec3(.7,.31,.11)*max(0.,N.y)*rim;
+    color+=age*.32*max(0.,N.y)*rim;
     color+=vec3(.98,.8,.57)*pow(max(0.,dot(H,N)),27.)*(.92+.24*nubs);
     float charge=controls.x;
     vec3 core=mix(vec3(.04,1.32,1.12),vec3(2.42,.064,.045),smoothstep(.0,.35,charge));
@@ -411,8 +415,8 @@ const gearFragment=`
   }
 `
 function diverGear(scene,lite){
-  const seconds={value:0}
-  const metal=new T.ShaderMaterial({uniforms:{seconds},vertexShader:gearVertex,fragmentShader:gearFragment})
+  const seconds={value:0},shore={value:0}
+  const metal=new T.ShaderMaterial({uniforms:{seconds,shore},vertexShader:gearVertex,fragmentShader:gearFragment})
   const helm=new T.InstancedMesh(divingBell(lite),metal,rows)
   const harness=new T.InstancedMesh(cuirass(lite),metal,rows)
   for(const m of [helm,harness]){
@@ -448,7 +452,7 @@ function diverGear(scene,lite){
       count++
     },
     finish(d){
-      seconds.value=d[10]
+      seconds.value=d[10];shore.value=d[3412]
       for(const m of [helm,harness]){
         m.count=count;m.visible=!!count
         if(count){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.signal.needsUpdate=true}

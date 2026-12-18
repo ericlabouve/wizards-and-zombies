@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {brinePatina} from './brinePatina.js'
 
 // The Star Pilgrims carried the court's lost charts. Each wears the remains
 // of a navigation circle, with the last guiding pearl hanging in the break.
@@ -222,6 +223,7 @@ function makeBatch(scene,lite,fast,material){
 // Each family is one draw, with a second rigid transform per instance for
 // everything below the neck. No extra skeletons, shadow passes or textures.
 const vertex=`
+  uniform vec2 brineWater;
   attribute mat4 spine;
   attribute vec3 paint;
   attribute vec4 tag,motion,condition;
@@ -286,6 +288,15 @@ const vertex=`
       tint*=mix(cool,warm,fast);
     }else if(tag.y==2.)tint*=1.14+.28*sin(t*3.+local.y*5.);
     else tint*=.73+.42*fract(seed*37.);
+    float shore=brineWater.x;
+    if(shore>.5){
+      float value=dot(tint,vec3(.3,.6,.1));
+      vec3 plate=shore<1.5?vec3(.35,.94,.9):shore<2.5?vec3(1.2,.63,.24):vec3(.88,1.,1.28);
+      vec3 sail=shore<1.5?vec3(.17,.49,.67):shore<2.5?vec3(.45,.19,.27):vec3(.39,.41,.73);
+      vec3 enamel=shore<1.5?vec3(.09,1.,.81):shore<2.5?vec3(1.,.46,.091):vec3(.43,.64,1.);
+      vec3 dye=tag.y==2.?enamel*(.87+.16*sin(t*3.)):tag.y==1.?sail*value:plate*value;
+      tint=mix(tint,dye,fast>.5?.44:.76);
+    }
     tint=mix(tint,vec3(.19,.57,.96),.64*condition.y);
     tint+=vec3(.34,.061,.012)*condition.x;
     if(condition.z>0.)tint=mix(tint,vec3(.22,1.,.48),.22);
@@ -338,12 +349,14 @@ export function starPilgrims(scene,lite){
     vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
     defines:lite?{LITE:1}:{},fog:true,uniforms:T.UniformsUtils.clone(T.UniformsLib.fog)
   })
+  const water=material.uniforms.brineWater={value:new T.Vector2()}
   const batches=[makeBatch(scene,lite,false,material),makeBatch(scene,lite,true,material)]
   const drift=Array.from({length:slots},(_,i)=>{
     const seed=((i+1)*.618033989)%1
     return {seed,time:seed*turn,speed:0,yaw:0,turn:0,wearer:null}
   })
-  return function update(d,actors,dt){
+  function update(d,actors,dt){
+    water.value.set(d[3412],d[10])
     batches[0].count=batches[1].count=0
     for(let k=0;k<slots;k++){
       const a=actors[4+k],p=96+16*k,s=drift[k]
@@ -381,4 +394,6 @@ export function starPilgrims(scene,lite){
       a.motion.needsUpdate=a.condition.needsUpdate=a.spine.needsUpdate=true
     }
   }
+  update.dress=shader=>brinePatina(shader,water)
+  return update
 }

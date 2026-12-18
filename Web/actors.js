@@ -629,11 +629,12 @@ if (vMapUv.y>0.939 && vMapUv.y<0.982 && vMapUv.x>0.406 && vMapUv.x<0.59) {
   // keeps its photographed veins and the pupil remains distinct up close.
   vec2 orbital=eye*vec2(.23,.15)+vec2(0.,.21);
   float halo=max(0.,1.-dot(orbital,orbital));
+  vec3 irisTint=vec3(${light.r.toFixed(4)},${light.g.toFixed(4)},${light.b.toFixed(4)});
   diffuseColor.rgb*=1.-0.30*socket;
-  totalEmissiveRadiance+=vec3(${light.r.toFixed(4)},${light.g.toFixed(4)},${light.b.toFixed(4)})*halo*halo*(.018+.60*diffuseColor.rgb);
+  totalEmissiveRadiance+=irisTint*halo*halo*(.018+.60*diffuseColor.rgb);
   float iris=(1.-smoothstep(.86-soft*.4,1.+soft,radius))*smoothstep(.17,.38+soft*.45,length(eye*vec2(1.55,1.)));
   float glint=1.-smoothstep(.06,.27+soft*.25,length(eye+vec2(.32,.33)));
-  totalEmissiveRadiance+=vec3(${light.r.toFixed(4)},${light.g.toFixed(4)},${light.b.toFixed(4)})*(2.4*iris+.08*socket)+glint*1.8;
+  totalEmissiveRadiance+=irisTint*(2.4*iris+.08*socket)+glint*1.8;
 }
 #endif
 `;

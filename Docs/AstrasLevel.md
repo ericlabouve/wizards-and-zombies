@@ -131,3 +131,8 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - The radar and pause chart mark the moving front with direction arrows. The chart tracks both halves of the Shears and the Newt's breach. A north tick and the offering symbols help players locate the unclaimed prize mentioned when the Engine opens. Checked all three overlays in Chrome.
 - Glass Halo, Black Iron and False Moon now preserve a stronger or longer active Well shield. Damage that breaks the ward clears its time. Tested all three spells on a second player under address and undefined-behavior sanitizers.
 - Run the expedition pilot with `--sweep --after --late --alone` to turn off CPU companions. Across four routes, four seeds and four heroes, 42/64 solo trials reached dawn and 36 survived the next full Strand wave. With companions those figures were 63 and 62. The early relic route helped most in solo. The pilot has full map awareness, so use these results for relative difficulty.
+
+## The drowned
+
+- The [crowd study](Orrery/Play/README.md#the-same-horde-in-four-places) compares identical approaches across four shores. Moving pools of light, clock markings and salt deposits follow the animated figures. Watch the light on a Bell Diver’s clock for its attack.
+- The 44-enemy local Chrome benchmark ran at 60 FPS with capture off in each six-second sample. Rebuild the benchmark and run `node Tools/verify-orrery-web.mjs wardrobe` to check that the active uniforms follow all four zones and clear in all three original arenas.

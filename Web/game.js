@@ -1755,7 +1755,7 @@ function loadArena(continueAdventure,carry){
       syncActors(.016)
       if(!consoleView)releasePreviews=prepareUndead(scene,meadowScene?[0]:map===3?[0,1,2]:[1,2])
       if(map===4&&localPlayers===1)tideSight=orrerySight(scene)
-      if(map===1||map===4)restoreRelief=pyreRelief(scene,map===4?courtRise:null,tideSight)
+      if(map===1||map===4)restoreRelief=pyreRelief(scene,map===4?courtRise:null,tideSight,pilgrims?.dress)
       stage='audio'
       prepareAudio(map,meadowScene)
       stage='assets'
