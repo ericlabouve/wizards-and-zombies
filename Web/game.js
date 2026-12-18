@@ -1754,7 +1754,7 @@ function loadArena(continueAdventure,carry){
       stage='characters'
       syncActors(.016)
       if(!consoleView)releasePreviews=prepareUndead(scene,meadowScene?[0]:map===3?[0,1,2]:[1,2])
-      if(map===4&&localPlayers===1)tideSight=orrerySight()
+      if(map===4&&localPlayers===1)tideSight=orrerySight(scene)
       if(map===1||map===4)restoreRelief=pyreRelief(scene,map===4?courtRise:null,tideSight)
       stage='audio'
       prepareAudio(map,meadowScene)
@@ -2273,7 +2273,8 @@ function gameplayRay(focus,dt,eyes){
     const rideDistance=map===4?6.17+1.54*wake:5.05
     const desired=riding?(focus?2.68:rideDistance):(focus?2.08:3.7+2.15*surf),shoulder=riding?(focus?.82:1.10):(focus?.62:.86)
     const dx=-s*desired+c*shoulder,dz=c*desired+s*shoulder,height=(focus?2.0:2.46)+(riding?.48+centaur.bob*.36:0)
-    const max=altitude>5?1:cameraClearance(data[32],data[33],dx,dz,height,arena.blocks,map===1?36:23)
+    // At the Orrery the near wall cuts away at the player's shoulder.
+    const max=(altitude>5||tideSight)?1:cameraClearance(data[32],data[33],dx,dz,height,arena.blocks,map===1?36:23)
     view.boom=Math.min(max*desired,boom+dt*8);view.ratio=view.boom/desired
     view.x=dx*view.ratio;view.z=dz*view.ratio
     view.height=height-(1-view.ratio)*.37-pitch*view.boom*.59

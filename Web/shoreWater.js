@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {isWet} from './shoreChannels.js'
 
 // One height field for the entire arena. Footfalls already know the point
 // where each animated sole or hoof touches down. A stone thrown into the
@@ -10,7 +11,7 @@ export function shoreWater(lite){
   const normals=new T.DataTexture(new Uint8Array(data.buffer),n,n)
   normals.magFilter=normals.minFilter=T.LinearFilter
   let a=before,b=current,zone=-1,last=-1,frame=-1,awake=0
-  const {min,max,abs,sin,cos}=Math
+  const {min,max,abs}=Math
   const airborne=new Uint8Array(4)
   function reset(){
     airborne.fill(0)
@@ -34,21 +35,8 @@ export function shoreWater(lite){
       }
     awake=rate*2
   }
-  function isWet(x,z){
-    if(!zone){
-      const u=z-2
-      const path=x-1.82*sin(.393*u)+.48*sin(.71*u)
-      return min(max(path+3.66+.77*sin(u*.364),-13.45-x+2.41*sin(u*.291)),11.36-x-4.11*sin(.28*u-1.19)+1.21*sin(.43*x))<.08
-    }
-    if(zone===1)return abs(x+3.36*sin(.245*z+.871)+.59*sin(.541*z))<2.25
-    if(zone===3){
-      const width=2.067+.59*sin(.392*z-.54)+.297*cos(.757*z)
-      return abs(x-3.56*sin(.304*z-1.84)+.81*sin(.548*z))<width||abs(.526*x+z-2.63*sin(.353*x+1.78)-5.51)<.91
-    }
-    return false
-  }
   function step(x,z,time,width){
-    if(!isWet(x,z))return false
+    if(!isWet(zone,x,z))return false
     disturb(x,z,min(1.21,.26+width*3.5))
     return true
   }

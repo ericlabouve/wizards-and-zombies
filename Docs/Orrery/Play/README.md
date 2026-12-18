@@ -1,0 +1,53 @@
+# The Drowned Orrery in play
+
+Ten frames from Nightward’s WebGL build, captured in Chrome at 1600 × 900. The test harness places Elara at each encounter with the HUD and CPU party turned off. The scenes below reveal the full route. See the [player checklist and concept studies](../README.md) for the original direction.
+
+## I · Follow the shell
+
+[Salt Wake study](../salt-wake.jpg) · The eclipse marks north. Follow the pale strip to the arrival dial or take the shallows toward the Loom. A gate to the north opens for 75 shards.
+
+![Elara on the shell path with the black spiral fossil to the west and a locked gate ahead](shore.jpg)
+
+The Bell Prior’s first strike expands from the bell. Jump the bright lip as it reaches you. A second attack stamps the spot where you stood, so move away when the hammer rises.
+
+![The Bell Prior rings out across the black beach](bell.jpg)
+
+## II · Beneath the tide
+
+[Inverted Sea study](../inverted-sea.jpg) · The party falls through the split in the sea. Look up again after landing to see the ray beneath the surface.
+
+![The sea opens into a falling corridor of green water and rays](after1.jpg)
+
+Asterion’s crown changes with the attack. Run out of the golden ring during Sunbreak. When the stag goes dark, run into the green shelter before Moonfall hits.
+
+![Asterion takes on a dark coat and a crescent forms above the antlers](stage3.jpg)
+
+## III · The Dead Engine
+
+[Observatory study](../dead-engine.jpg) · The spiral opens into a common battlefield. The two rays cut across it from opposite sides. Watch for where the blades will cross.
+
+![The solar and lunar rays prepare the Shears](stage4.jpg)
+
+[First Dawn study](../daybreak.jpg) · The Last Astronomer releases the threads around the sun. The rings keep turning after the eclipse breaks.
+
+![The two halves of the eclipse draw apart against a spiral of brass](dawn.jpg)
+
+[Glass Newt study](../newt.jpg) · After daybreak, the hunter moves beneath the floor. Lead its reflection onto a brass dial and get clear. Its mask cracks when it surfaces there, giving the party a window for double damage.
+
+![The Glass Newt trapped on a dial after breaching](hunt4.jpg)
+
+## IV · The White Strand
+
+[Crash study](../strand.jpg) · The astrolabe breaks free and hits the surface of a salt moon.
+
+![The brass platform falls over the salt flats](smash.jpg)
+
+The next wave comes through the wreck. Jump again near the top of a low-gravity leap to strike the salt and throw enemies back.
+
+![Elara faces the remains of the astrolabe in the shallows](ashore.jpg)
+
+## A route above the waves
+
+After Nacre passes, find one pearl in each of the seven areas. The discoveries belong to the whole party. Walk through the gate at the south end of Manta Quay to ride a ray. Jump in flight to dive.
+
+![A rider above the court in the Star Passage](fly2.jpg)

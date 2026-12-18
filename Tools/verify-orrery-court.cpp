@@ -144,6 +144,30 @@ static void lethalReflection(){
     g.damageDragon(39,true);
     assert(g.xp==reward);
 }
+static void toll(){
+    for(int hz:{30,60,120})for(int stage:{1,2,5})for(float dist:{.5f,2.f,5.f,9.9f,13.f,18.9f}){
+        begin(4);
+        g.crossing.depth=stage==1?0:stage==2?1:2;
+        g.opened=63;g.rebuildMap();g.placeDragon(stage,5);
+        auto& d=g.dragon;
+        for(auto& a:g.party){a.p=d.p+V{0,dist};a.hp=a.maxHp=500;}
+        g.court.serial=stage==1?0:2;
+        g.windCourtAttack();
+        assert(g.court.move==Simulation::Toll);
+        g.party[2].hp=0;g.party[3].p=d.p+V{0,21};
+        int delay=-1;
+        for(int j=0;j<4*hz&&d.state>=4&&d.state<=5;++j){
+            assert(!g.courtJumpDue(2)&&!g.courtJumpDue(3));
+            if(delay<0&&g.courtJumpDue(0))delay=hz/4;
+            if(delay>0)--delay;
+            g.movePlayer(0,1.f/hz,{},{0,-1},0,-1,delay==0,false,false,false,{},false);
+            g.advanceDragon(1.f/hz);
+        }
+        assert(d.state==3&&g.party[0].hp==500);
+        assert((delay==0)==(dist<=g.court.reach));
+        assert((g.party[1].hp<500)==(delay==0));
+    }
+}
 static void shears(){
     for(int hz:{30,60,120})for(int serial:{0,3}){
         begin(4);
@@ -222,7 +246,7 @@ static void finalBlow(){
 }
 int main(){
     finalBlow();
-    shears();
+    toll();shears();
     lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
     for(int stage:{1,2,3,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
     puts("Orrery: 64 seal masks, five guardians, nine attacks with counterplay and continued waves passed");

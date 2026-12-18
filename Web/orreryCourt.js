@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {fallingRelics} from './fallingRelics.js'
 import {saltBreak} from './saltBreak.js'
 import {starDoor} from './starDoor.js'
 import {eclipseHart} from './eclipseHart.js'
@@ -89,10 +90,26 @@ function hazard(scene,lite,moon=false){
           return;
         }
         if(move<1.5){
-          float feature=dist-mix(r*(1.-t),r*t,impact);
-          fill=mix(.27+.25*t,line(feature,.44),impact);
-          edge=line(feature,.17)+line(dist-r,.04);
-          edge+=line(feature-.42,.035)*step(.13,cos(40.*radial));
+          // A fixed dial during the windup. The only moving ring is
+          // the actual outward strike, with its leading lip at +24 cm.
+          float bearing=radial*9.549297;
+          float tick=abs(fract(bearing+.5)-.5);
+          float crown=pow(max(0.,cos(radial*12.)),5.);
+          if(impact<.5){
+            float rim=r-dist;
+            float ray=1.-smoothstep(.018,.052,tick);
+            float etch=line(rim-.08,.038)+.5*line(rim-.65,.013);
+            etch+=ray*step(.10,rim)*step(rim,.44+.68*crown);
+            float thread=sin(dist*8.+.51*cos(12.*radial));
+            fill=.11+.16*t*t+.07*thread*thread;
+            edge=etch+.14*ray*crown+.34*line(dist-1.6+.25*crown,.035);
+          }else{
+            float front=dist-r*t;
+            float lace=sin(24.*radial+time*5.)*.08+sin(49.*radial-time*7.)*.055;
+            float foam=line(front+.39+lace,.043)+.6*line(front+.64-lace,.015);
+            fill=line(front,.235)+.18*line(front+.33,.45);
+            edge=line(front-.16,.048)+.74*foam+line(front+.09+lace,.024);
+          }
         }else if(move==2.||move==5.){
           for(int i=0;i<4;i++){
             vec2 v=pos-marks[i];float d=length(v);
@@ -144,7 +161,11 @@ function hazard(scene,lite,moon=false){
           }
         }
         vec3 hot=mix(vec3(1.6,.10,.05),vec3(.41,1.28,2.8),impact);
-        float opacity=clamp(.72*fill+edge+.36*impact*fill,0.,.98);
+        // Flash along the boundary only. A solid fill over the whole
+        // strike hides the coffer, revive pins and the next safe footing.
+        bool eclipse=move==7.||move==8.;
+        if(eclipse)hot=mix(hot,move==7.?vec3(1.48,.12,.016):vec3(.71,.035,.05),impact);
+        float opacity=clamp(.56*fill+edge+(eclipse?.035:.52)*impact*fill,0.,.98);
         gl_FragColor=vec4(mix(hot,vec3(2.2,1.44,.58),min(edge,1.)),opacity);
         ${finish}
       }`
@@ -162,11 +183,12 @@ function hazard(scene,lite,moon=false){
       void main(){
         float shine=pow(abs(sin(v.x*31.416+v.y*2.-time*4.)),6.);
         vec3 c=mix(vec3(1.6,.26,.06),vec3(.44,1.63,2.7),pulse.w);
-        gl_FragColor=vec4(c+shine,(.21+.75*shine)*(1.-v.y)*(.36+.64*pulse.w));
+        gl_FragColor=vec4(c+shine,(.09+.47*shine)*(1.-v.y)*(.36+.64*pulse.w));
         ${finish}
       }`
   }),4)
   if(shafts){shafts.frustumCulled=false;scene.add(shafts)}
+  const relics=moon?null:fallingRelics(scene,lite)
   const matrix=new T.Matrix4()
   let lastSerial=-1,lastMask=-1,lastStage=-1,lastDepth=-1
   return d=>{
@@ -174,6 +196,7 @@ function hazard(scene,lite,moon=false){
     const marked=kind===2||kind===5
     mesh.visible=!!d[3232]&&(phase===4||strike)&&(!moon||kind===9)
     if(shafts)shafts.visible=mesh.visible&&marked
+    if(relics)relics(shafts.visible?d:null,kind,t,strike)
     if(!mesh.visible)return
     const origin=moon?3415:1851
     const x=d[origin],z=d[origin+1],s=d[3234],gate=d[24]
@@ -219,7 +242,7 @@ function hazard(scene,lite,moon=false){
         if(i>=shafts.count){v.set(100,100);continue}
         const mx=d[3242+2*i],mz=d[3243+2*i]
         v.set(mx-x,mz-z)
-        const height=strike?16*(1-t):1+8*t*t,radius=strike?2*(1-t):.31
+        const height=strike?5*(1-t):2+3*t*t,radius=strike?.51*(1-t):.13
         matrix.makeScale(radius,height,radius).setPosition(mx,height*.5,mz)
         shafts.setMatrixAt(i,matrix)
       }

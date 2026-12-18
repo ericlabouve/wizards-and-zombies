@@ -35,6 +35,7 @@ function surface(){
     if(!options.transparent)geo.computeVertexNormals()
     const mat=new T.ShaderMaterial({...options,side:T.DoubleSide,forceSinglePass:true})
     mat.userData.flat=true
+    mat.userData.shoreline=true
     const mesh=new T.Mesh(geo,mat)
     mesh.name=name
     scene.add(mesh)

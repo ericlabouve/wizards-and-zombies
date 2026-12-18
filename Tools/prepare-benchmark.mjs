@@ -114,7 +114,8 @@ extern "C" void visitCourt(int round,int state,float phase){
     game.opened=63;game.rebuildMap();
     game.invulnerable=600;game.spawn=600;game.pending=18;game.living=0;
     for(auto& e:game.dead)e={};
-    game.nacre={};game.pause=0;game.ink={};game.placeDragon(round,5);
+    game.nacre={};game.pause=0;game.ink={};game.newt={};game.placeDragon(round,5);
+    for(auto& ride:game.manta)ride={};
     for(int i=0;i<game.partySize();i++){
         auto& a=game.party[i];a.attack=i<game.localPlayers?0:600;
         a.p={float(i==1?2:i==2?-3:i==3?3:0),-8.5f};
@@ -186,7 +187,7 @@ extern "C" void visitRegent(){
     snapshot();
 }
 extern "C" void visitNewt(int phase,float progress,int dial){
-    visitCourt(5,8,0);game.wave=12;game.newt={};
+    visitCourt(5,8,0);game.wave=12;
     game.orrery.time=-16;
     for(int i=0;i<game.partySize();i++){
         game.party[i].p={i?(i==1?-5.f:i==2?5.f:7.f):0,dial?2.f:7.f};

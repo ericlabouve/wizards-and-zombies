@@ -64,6 +64,21 @@
         const V moon=court.twin-from,sun=dragon.p-from;
         return moon.dot(dir)>0&&(!clear(from,dragon.p)||moon.unit().dot(dir)>sun.unit().dot(dir));
     }
+    static constexpr float TollDuration=1.35f, JumpLead=.42f;
+    // The front reaches each seat at a different instant. A player behind
+    // cover or behind the crest can save their jump for the next tide.
+    bool courtJumpDue(int who)const{
+        if(map!=4||(dragon.state!=4&&dragon.state!=5))return false;
+        if(court.move!=Toll)return jumpShears(who);
+        if(who>=localPlayers||(court.hits&(1<<who))||party[who].hp<=0||
+           soaring(who)||player(who).jumpHeight>0)return false;
+        const float elapsed=dragon.state==4?dragon.elapsed-dragon.duration:dragon.elapsed;
+        const float dist=(party[who].p-dragon.p).length();
+        return elapsed>=-JumpLead&&dist<=court.reach+.24f&&
+               dist>=elapsed*court.reach/TollDuration-.24f&&
+               dist<=(elapsed+JumpLead)*court.reach/TollDuration+.24f&&
+               clear(dragon.p,party[who].p,.02f);
+    }
     static constexpr float ShearDuration=1.63f;
     // Cue only a rider in the upcoming sweep. Project onto the wedge from
     // the current heading to the blade 0.42s ahead, including its thickness.
@@ -71,9 +86,9 @@
         if(!twinsApart()||who>=localPlayers||(court.hits&(1<<who))||
            party[who].hp<=0||soaring(who)||player(who).jumpHeight>0)return false;
         const float elapsed=dragon.state==4?dragon.elapsed-dragon.duration:dragon.elapsed;
-        if(elapsed<-.42f)return false;
+        if(elapsed<-JumpLead)return false;
         const V side={court.hand.z,-court.hand.x};
-        const float lean=court.slope*(2*low(1,(elapsed+.42f)/ShearDuration)-.12f);
+        const float lean=court.slope*(2*low(1,(elapsed+JumpLead)/ShearDuration)-.12f);
         for(int i=0;i<2;i++){
             const V origin=i?court.twin:dragon.p,delta=party[who].p-origin;
             if(delta.dot(delta)>court.reach*court.reach)continue;
@@ -185,7 +200,7 @@
             }
         }else if(dragon.state==4){
             if(dragon.phase<1)return;
-            const float duration[]={0,1.35f,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f,ShearDuration};
+            const float duration[]={0,TollDuration,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f,ShearDuration};
             dragonPhase(5,duration[c.move]);
             emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==5){

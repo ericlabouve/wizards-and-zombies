@@ -49,6 +49,8 @@ for(const reduced of [false,true]){
   state[3412]=1
   advance(.1)
   assert(idle(),'waves must clear during descent')
+  assert.equal(step(20,-16,1,.15),true,'melt pool')
+  assert.equal(step(11,9,1,.15),false,'chalk shelf')
   for(let i=0;i<4;i++){
     const seat=32+i*16
     state[seat+4]=100

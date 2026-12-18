@@ -186,7 +186,6 @@ export function workshop(scene,name,lite,map){
   const pulse={value:V(1,0,0)}
   const root=new T.Group()
   root.name=name;root.visible=false;scene.add(root)
-  const mat=surface(map,pulse)
   function joint(label,parent){
     const b=new T.Bone()
     b.name=label
@@ -312,7 +311,7 @@ export function workshop(scene,name,lite,map){
       b.rotation.set(.047*cos(wave)*force,.069*sin(wave)*force,.036*sin(wave*1.31)*force)
     }
   }
-  function submit(){
+  function geometry(){
     const geo=new T.BufferGeometry()
     for(const [name,arr,size] of [['position',positions,3],['normal',normals,3],['color',colors,3],
       ['finish',finish,2],['skinWeight',weights,4]]){
@@ -322,7 +321,19 @@ export function workshop(scene,name,lite,map){
     geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(skin,4))
     geo.setIndex(indices)
     indices.length=skin.length=0
-    const mesh=new T.SkinnedMesh(geo,mat)
+    for(const g of Object.values(forms))g.dispose()
+    return geo
+  }
+  function rigid(){
+    const geo=geometry()
+    geo.deleteAttribute('skinIndex')
+    geo.deleteAttribute('skinWeight')
+    root.removeFromParent()
+    return geo
+  }
+  function submit(){
+    const geo=geometry()
+    const mesh=new T.SkinnedMesh(geo,surface(map,pulse))
     mesh.name=name+' • relics and vestments'
     for(const bone of joints)if(!bone.parent)mesh.add(bone)
     const skeleton=new T.Skeleton(joints)
@@ -331,7 +342,6 @@ export function workshop(scene,name,lite,map){
     mesh.castShadow=mesh.receiveShadow=true
     root.add(mesh)
     geo.addEventListener('dispose',()=>skeleton.dispose())
-    for(const g of Object.values(forms))g.dispose()
   }
-  return {joint,part,rim,beam,turn,grid,cable,trail,current,lite,submit,root,pulse}
+  return {rigid,joint,part,rim,beam,turn,grid,cable,trail,current,lite,submit,root,pulse}
 }

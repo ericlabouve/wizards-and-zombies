@@ -81,11 +81,11 @@ const diskFragment=uniforms+`
       float terminator=length(p-vec2(.399,.263));
       float crescent=smoothstep(.874,.899,terminator);
       float mare=.047*sin(8.*p.y+sin(p.x*12.))+.039*sin(19.*p.x+3.*p.y);
-      vec3 night=vec3(.024,.039,.177)+vec3(.057,.11,.27)*(1.-roundness+mare);
+      vec3 night=vec3(.007,.067,.061)+vec3(.028,.169,.162)*(1.-roundness+mare);
       float stars=star(p-vec2(.211,.151))+star((p-vec2(.072,.47))*2.)+
         star((p-vec2(.418,-.215))*1.55)+star((p-vec2(-.173,-.354))*2.6);
-      ink=vec3(1.57,2.4,4.81);
-      disk=mix(night+stars*ink,vec3(1.58,2.71,3.93)*(.91+mare),crescent);
+      ink=vec3(.97,2.4,1.82);
+      disk=mix(night+stars*ink,vec3(1.28,2.71,2.36)*(.91+mare),crescent);
       disk+=vec3(.49,.98,1.71)*ring(terminator-.859,.01);
       float vertex=abs(fract((turn+age*.216)*1.27323954+.5)-.5);
       float gems=1.-smoothstep(.072,.124,abs(r-1.438)*.39+vertex);
@@ -94,7 +94,7 @@ const diskFragment=uniforms+`
       float corona=pow(max(0.,1.-abs(r-1.)*.72),3.);
       outer=gems+arcs+.73*rays;
       atmosphere=.75*corona+outer;
-      plume=mix(vec3(.13,.32,1.37),vec3(.849,1.78,3.77),min(1.,outer));
+      plume=mix(vec3(.09,.54,.47),vec3(.549,1.78,1.77),min(1.,outer));
     }
     vec3 color=mix(plume,disk,shell)+ink*(edge+flash*(bounds.w<.5?.57:.075));
     float alpha=clamp(shell+edge+atmosphere,0.,1.);
@@ -165,22 +165,23 @@ const veilFragment=uniforms+`
     float edge=tint.x,fold=tint.y,a;
     vec3 col;
     if(bounds.w>.5){
-      // A vault of twelve slender ribs. The higher panes shimmer while
-      // the glass at player height is nearly clear.
+      // A medusa bell with a scalloped lip. Leave the path to the
+      // sanctuary transparent so the crossing can be judged from outside.
       float front=1.-smoothstep(.02,.63,phase.x);
       float raised=.163+.837*smoothstep(front-.11,front+.07,v);
-      float side=abs(fract(12.*u+.762+.037*age)-.5);
-      float point=sqrt(side);
-      float rib=thread(side,.0026)*(.21+.36*v);
-      float lace=thread(v-.256-.262*point,.0021)+.62*thread(v-.286-.256*point,.001);
+      float bend=.052*sin(age*2.1+v*5.6+u*18.84956);
+      float frond=12.*u+.762+.037*age+bend;
+      float rib=thread(fract(frond)-.5,.0026)*(.05+.3*v*v);
+      float scallop=.29+.081*cos(frond*6.2831853)+.03*sin(37.699*u+age*3.);
+      float lace=thread(v-scallop,.0021)+.42*thread(v-.036-scallop,.001);
       float line=thread(v-.086,.0034)+.47*thread(v-.102,.0014);
       float cap=thread(v-.878,.0031)+.68*thread(v-.934,.007);
       float flow=.47+.53*cos(v*27.+age*4.+fold*2.);
       float charge=thread(v-front,.012)*(1.-phase.x);
-      float trim=lace*.296+line*.314+cap*.78+rib;
-      float sheen=.034+.056*v+.239*edge+.053*flow*fold;
+      float trim=lace*.16+line*.51+cap*.52+rib;
+      float sheen=.013+.03*v+.229*edge+.036*flow*fold;
       a=raised*(sheen+trim+.057*flash)+charge*.2;
-      col=mix(vec3(.012,.117,1.23),vec3(.592,1.67,4.16),clamp(trim*1.66+edge+.31*flash,0.,1.));
+      col=mix(vec3(.007,.47,.41),vec3(.33,1.91,1.63),clamp(trim*1.66+edge+.31*flash,0.,1.));
     }else{
       float swirl=sin(119.38052*u+.6*fold-4.*v+age*4.9);
       float heat=max(0.,.78+.181*swirl+.29*fold-v);
@@ -232,12 +233,12 @@ const lightVertex=uniforms+`
     float dist=length(eye.xyz);
     float aim=length(eye.xy)/max(.01,-eye.z);
     float fade=smoothstep(.365,2.196,dist)*max(smoothstep(.06,.242,aim),smoothstep(4.,11.,dist));
-    vec3 deep=bounds.w>.5?vec3(.011,.093,1.49):vec3(1.32,.013,.001);
-    vec3 middle=bounds.w>.5?vec3(.152,.916,3.41):vec3(3.15,.376,.007);
-    vec3 high=bounds.w>.5?vec3(1.64,2.9,4.18):vec3(4.13,2.37,.671);
+    vec3 deep=bounds.w>.5?vec3(.011,.294,.369):vec3(1.32,.013,.001);
+    vec3 middle=bounds.w>.5?vec3(.087,1.216,1.18):vec3(3.15,.376,.007);
+    vec3 high=bounds.w>.5?vec3(.69,2.11,1.79):vec3(4.13,2.37,.671);
     vec3 col=mix(deep,middle,min(1.,shade.x));
     col=mix(col,high,max(0.,shade.x-1.));
-    beam=vec4(col,shade.y*fade*phase.w);
+    beam=vec4(col,shade.y*fade*phase.w*(1.-.32*phase.z));
     gl_Position=projectionMatrix*eye;
   }
 `
@@ -456,7 +457,7 @@ function moonfall(light,reach,seg,lite,r,age,wind,release,flash,apex){
     if(extent<=r+.483)continue
     // In danger, a few light drops anticipate the downpour. The lunar
     // meridians inside remain unbroken and much gentler than these shafts.
-    const streaks=lite?3:6
+    const streaks=lite?2:3
     for(let j=0;j<streaks;j++){
       const q=seed+1.697*j
       const fraction=.5+.45*sin(2.17*q)
@@ -466,7 +467,7 @@ function moonfall(light,reach,seg,lite,r,age,wind,release,flash,apex){
       const C=cos(phi),S=sin(phi)
       const y=.406+(1.-t)*(.592+6.*wind)
       const grow=sin(PI*t)
-      const a0=grow*(.372+.242*wind)
+      const a0=grow*(.292+.242*wind)
       const size=.045+.133*grow
       const w=.01+.022*grow
       line(0,d*C,y,d*S,-S*w,0,C*w,1.96,a0)
@@ -487,7 +488,7 @@ function moonfall(light,reach,seg,lite,r,age,wind,release,flash,apex){
         line(1,d*x-z*q,h+.898,d*z+x*q,-z*w,.041,x*w,1.43,sharpen)
         line(2,d*x,h+long,d*z,-z*w*.263,0,x*w*.263,.72,.163*sharpen)
       }
-      const width=.276+.321*flash
+      const width=.226+.18*flash
       line(0,d*x,h,d*z,-z*width,0,x*width,1.96,.44*sharpen,1)
       line(1,d*x,h+long*.481,d*z,-z*width*.783,0,x*width*.783,1.34,.56*sharpen,1)
       line(2,d*x,h+long*2,d*z,-z*width*.34,0,x*width*.34,1.53,0,1)
@@ -495,10 +496,10 @@ function moonfall(light,reach,seg,lite,r,age,wind,release,flash,apex){
     }
     if(release>0||flash>0){
       const d=extent-.156-(extent-.526-r)*fall
-      const width=.263+.683*flash
+      const width=.216+.34*flash
       for(const stroke of [0,1]){
         const size=stroke?.057:width
-        const alpha=(stroke?.81:.32)*(1-smoothstep(release,.436,.916))
+        const alpha=(stroke?.59:.19)*(1-smoothstep(release,.436,.916))
         line(0,x*d,.18,z*d,-z*size,0,x*size,1.84,alpha,1)
         line(1,x*d+.11,3.41,z*d+.07,-z*size*1.13,0,x*size*1.13,1.14,alpha*.63,1)
         line(2,x*d+.317,12.3,z*d+.23,-z*size*.23,0,x*size*.23,.94,0,1)

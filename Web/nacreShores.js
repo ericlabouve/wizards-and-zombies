@@ -276,6 +276,7 @@ function workshop(scene,lite,grain,tide){
     })
     // World heights already include the relief at each footing.
     m.userData.flat=true
+    m.userData.shoreline=true
     m.grain=grain
     return m
   }

@@ -20,8 +20,31 @@ const sieve=`
       if(screenDoor<.915*veil*smoothstep(.07,.65,gap))discard;
     }
 `
-export function orrerySight(){
+// Leave a broad opening behind the player in the near side of a
+// shell wall. Use projected depth, including the actual terrace rise.
+// A wall farther than the caster still blocks the entire view.
+const windowCut=`
+  uniform vec3 lensFocus;
+  void main(){
+    if(lensFocus.z>0.){
+      float gap=lensFocus.z-1./gl_FragCoord.w;
+      if(gap>.02){
+        float mask=smoothstep(.02,.39,gap);
+        float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(grain<mask)discard;
+      }
+    }
+`
+export function orrerySight(scene){
   const point=new T.Vector3(),sight={value:new T.Vector3()}
+  const seen=new Set()
+  scene.traverse(o=>{
+    const m=o.material
+    if(!m?.userData?.shoreline||seen.has(m))return
+    seen.add(m)
+    m.uniforms.lensFocus=sight
+    m.fragmentShader=m.fragmentShader.replace(/void\s+main\s*\(\s*\)\s*\{/,windowCut)
+  })
   function weave(shader){
     shader.uniforms.sight=sight
     // The relief wrapper has already projected the actor at its true

@@ -1,4 +1,5 @@
 import {shoreMap} from './orreryRoutes.js'
+import {pathX,pathWidth,beach,outer,east,current,salt,width,stream,pools} from './shoreChannels.js'
 import heroes from './magic.json'
 
 // The plate uses the very same mask, receding walls and banks as sight
@@ -45,6 +46,74 @@ function compass(g,zone){
     label(g,'NESW'[i],x,z,'600 18px Cinzel',paper)
   }
 }
+// Draw the landmarks that a player can follow with the menu closed.
+// All geometry here is measured in game metres. Only the plate changes
+// with the tides. Moving pins are drawn on a separate pass.
+function landmarks(g,zone){
+  g.save()
+  g.scale(unit,unit)
+  g.beginPath();g.roundRect(-23,-23,46,46,3.9);g.clip()
+  function shore(from,to,color,edge,horizontal=false){
+    const s=new Path2D()
+    const point=(a,b)=>horizontal?s.lineTo(b,a):s.lineTo(a,b)
+    for(let i=-96;i<=96;i++)point(from(i/4),i/4)
+    for(let i=96;i>=-96;i--)point(to(i/4),i/4)
+    s.closePath()
+    g.fillStyle=color;g.fill(s)
+    g.strokeStyle=edge;g.lineWidth=.089;g.stroke(s)
+  }
+  const deep='#03172789',water='#92dada76'
+  if(zone===0){
+    const coast=z=>{
+      const target=east(z)
+      let x=target
+      for(let i=0;i<6;i++)x=target+1.21*Math.sin(.43*x)
+      return x
+    }
+    shore(outer,beach,deep,water)
+    shore(coast,()=>24,deep,water)
+    for(const n of [.27,.6,1]){
+      const stain='#73b9c84a'
+      shore(z=>outer(z)+n,z=>beach(z)-n,'transparent',stain)
+      shore(z=>coast(z)+n,()=>24,'transparent',stain)
+    }
+    // The path of overlapping shell scales from the surf to the Crown.
+    shore(z=>pathX(z)-pathWidth(z),z=>pathX(z)+pathWidth(z),'#dfccaa29','#f5dda76e')
+    for(let z=-24;z<=24;z+=1.06){
+      const x=pathX(z),w=pathWidth(z)
+      g.beginPath();g.moveTo(x-w,z)
+      g.quadraticCurveTo(x,z-.85,x+w,z)
+      g.strokeStyle='#ffebbd3a';g.lineWidth=.068;g.stroke()
+    }
+  }else if(zone===1){
+    for(const [x,z,w,h,a] of pools){
+      g.beginPath();g.ellipse(x,z,w,h,a,0,tau)
+      g.fillStyle=deep;g.fill();g.strokeStyle='#b6e7db52';g.lineWidth=.077;g.stroke()
+      g.beginPath();g.ellipse(x,z,w*.76,h*.76,a,0,tau);g.stroke()
+    }
+    for(const r of [2.25,1.96,1.31])
+      shore(z=>current(z)-r,z=>current(z)+r,r>2?deep:'transparent',r>2?water:'#73cecf45')
+  }else if(zone===2){
+    g.translate(0,2)
+    for(const r of [.42,.77,3.69,5.37]){
+      g.beginPath()
+      for(let j=0;j<832;j++){
+        const t=j/192,a=t*tau-1.16,d=.34+8.25*t+r
+        g.lineTo(Math.cos(a)*d,Math.sin(a)*d)
+      }
+      g.lineWidth=r===3.69?.37:.099
+      g.strokeStyle=r===3.69?'#ebaf5c37':'#ffdc9c66';g.stroke()
+    }
+  }else{
+    for(const shift of [.61,.25,0]){
+      const ink=shift?'transparent':deep
+      shore(z=>salt(z)-width(z)-shift,z=>salt(z)+width(z)+shift,ink,shift?'#b3dbfc50':water)
+      shore(x=>stream(x)-.91-shift,x=>stream(x)+.91+shift,ink,shift?'#b3dbfc50':water,true)
+    }
+  }
+  g.restore()
+}
+
 function dial(g,x,z,used,pearl){
   g.save();g.translate(x,z)
   const line=used?paper:'#7bbbbe'
@@ -66,6 +135,7 @@ function stagePlate(g,d){
   const depth=d[3412]|0,mask=d[24],map=shoreMap(depth,mask)
   g.save()
   compass(g,depth)
+  landmarks(g,depth)
   // The outside coast is traced in several broken hairlines.
   for(let k=0;k<5;k++){
     g.beginPath()
@@ -77,18 +147,21 @@ function stagePlate(g,d){
     g.closePath()
     g.strokeStyle=k?'#b4e1df44':'#f3d899c6';g.lineWidth=k?1:2;g.stroke()
   }
+  // Trace each contiguous shelf once. The inset fill covers internal
+  // joints so the underlying collision boxes don't read as passageways.
+  const shoals=new Path2D(),walls=new Path2D(),pillars=new Path2D()
   for(const b of map.blocks){
-    g.beginPath()
     const x=unit*(b.x-b.w*.5),z=unit*(b.z-b.d*.5)
-    g.roundRect(x,z,b.w*unit,b.d*unit,b.barrier?1:7)
-    g.fillStyle=b.barrier?'#8bb6b9':ink;g.fill()
-    g.lineWidth=1.35;g.strokeStyle=b.bank?'#749499':'#9cc6c0';g.stroke()
-    if(b.bank){
-      g.save();g.clip()
-      for(let j=-b.d*unit;j<b.w*unit;j+=6)stroke(g,x+j,z,x+j+b.d*unit,z+b.d*unit,'#73989355',1.4)
-      g.restore()
-    }
+    const shape=b.barrier?walls:b.bank?shoals:pillars
+    shape.roundRect(x,z,b.w*unit,b.d*unit,b.barrier?4:8)
   }
+  g.strokeStyle='#749499';g.lineWidth=3.2;g.stroke(shoals)
+  g.fillStyle=ink;g.fill(shoals)
+  g.save();g.clip(shoals)
+  for(let j=-624;j<624;j+=7)stroke(g,j-312,-312,j+312,312,'#73989360',1.5)
+  g.restore()
+  g.strokeStyle='#9cc6c0';g.lineWidth=2.6;g.stroke(pillars);g.fill(pillars)
+  g.fillStyle='#8bb6b9';g.stroke(walls);g.fill(walls)
   for(let i=0;i<locations.length;i++){
     const visible=!i||mask&(1<<(i-1))
     g.save();if(!visible)g.globalAlpha=.65
@@ -141,6 +214,12 @@ function pointers(g,d){
     arc(g,0,0,12,'#ffd290',1.7,'#992c2a')
     stroke(g,-4,-8,4,7,paper,2);stroke(g,4,-8,-4,7,paper,2)
     g.restore()
+  }
+  if(d[1970]&&d[1976]&&!d[1971]){
+    const x=d[1972]*unit,z=d[1973]*unit
+    arc(g,x,z,12,silver,1.3,ink)
+    g.beginPath();g.arc(x,z,6,Math.PI*.73,Math.PI*2.27)
+    g.strokeStyle=silver;g.lineWidth=3;g.stroke()
   }
   for(let i=d[2438]-1;i>=0;i--){
     const p=32+i*16,h=heroes[d[p+6]]

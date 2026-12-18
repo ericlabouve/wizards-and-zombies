@@ -2,6 +2,8 @@
 
 This is the running list of the player’s suggestions for Nightward’s fourth Endless arena. Read it with the [playable checkpoint journal](../AstrasLevel.md). The paintings below are design targets. The journal records what runs in the game.
 
+[See ten gameplay captures beside the original studies](Play/README.md) · Contains the complete route and boss reveals.
+
 ## Checklist from the conversation
 
 Keep this list current after playtests and player feedback. A checked item records a delivered feature or study. Artwork alone cannot close a gameplay item.

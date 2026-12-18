@@ -149,6 +149,7 @@ export function ridges(scene,lite,grain,field,clock,depth){
       }`
   })
   mat.map=field
+  mat.userData.shoreline=true
   const mesh=new T.Mesh(geometry,mat)
   mesh.name='The broken shore'
   mesh.frustumCulled=false

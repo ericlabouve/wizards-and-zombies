@@ -316,7 +316,7 @@ function weightedLimbs(w,shell){
   return limbs
 }
 
-function soundingHammer(w,b){
+export function soundingHammer(w,b){
   const {turn,part,rim,beam,lite}=w
   // Long, iron-shod haft and a single massive bronze hammerhead. The
   // flat face still meets the deck in both the kneel and the downswing.

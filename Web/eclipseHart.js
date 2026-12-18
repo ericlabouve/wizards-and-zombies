@@ -469,6 +469,32 @@ const paint=`
     gleam+=vec3(2.94,.66,.043)*flame*corona*(.37+wake+wind);
     gleam+=vec3(2.07,.673,.186)*pow(r,133.);
   }
+  // Moonfall drowns the animal from the crown down. Even with the
+  // ground out of view, the antlers and occluded sun name the safe move.
+  if(spirit.w>0.){
+    float front=rest.y+9.*spirit.w-7.36+.53*(clouds-.5);
+    float night=smoothstep(-.49,.53,front);
+    float foam=exp(-6.*abs(front));
+    vec3 glow=vec3(.19,1.,.86);
+    float strand=.63+.37*sin(4.3*rest.y+.93*rest.z-2.74*now+clouds*2.);
+    if(piece==1.||piece==6.){
+      float ripple=1.-smoothstep(.0,.055,abs(dust.r*.53+clouds*.47-.49));
+      float spine=smoothstep(2.8,4.4,rest.y);
+      base=mix(base,vec3(.003,.018,.027)*(.35+clouds+spine),night);
+      gleam=mix(gleam,.17*gleam+glow*(.75*rim+.063*ripple*strand+.083*spine),night);
+    }else if(piece==7.){
+      float moon=1.-smoothstep(.84,.874,length(normal.xy+vec2(.31,.094)));
+      float limb=1.-smoothstep(.845,.963,length(normal.xy));
+      gleam=mix(gleam,glow*(.013+.54*(1.-moon)*limb+.33*rim),night);
+    }else if(piece==5.){
+      gleam+=night*glow*(2.35+1.8*wind);
+    }else{
+      float energy=dot(gleam,vec3(.33,.56,.11));
+      base=mix(base,vec3(.013,.043,.049)*(1.+clouds),night);
+      gleam=mix(gleam,glow*(.04+.46*rim+.82*energy*strand+.18*water),night);
+    }
+    gleam+=glow*foam*1.3;
+  }
   if(dusk>0.){
     float decay=.123*rest.y+.216*clouds+.127*dust.r;
     float diff=decay-dusk;
@@ -477,7 +503,7 @@ const paint=`
   }
   diffuseColor.rgb=base*(.671+.329*wake);
   totalEmissiveRadiance+=gleam*(.41+.59*wake)+vec3(1.73,.351,.183)*sting;
-  totalEmissiveRadiance+=vec3(.36,.178,.047)*fire;
+  totalEmissiveRadiance+=mix(vec3(.36,.178,.047),vec3(.007,.087,.073),spirit.w)*fire;
 `
 
 function pelt(pulse,spirit){
@@ -485,7 +511,7 @@ function pelt(pulse,spirit){
   mat.dust=stardust()
   mat.onBeforeCompile=shader=>{
     shader.uniforms.ink={value:mat.dust};shader.uniforms.pulse=pulse;shader.uniforms.spirit=spirit
-    const io='varying vec2 marks;varying vec3 rest;flat varying float piece;uniform vec4 pulse;uniform vec3 spirit;\n'
+    const io='varying vec2 marks;varying vec3 rest;flat varying float piece;uniform vec4 pulse;uniform vec4 spirit;\n'
     shader.vertexShader=io+'attribute float coat;\n'+shader.vertexShader
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
@@ -515,7 +541,7 @@ function corona(j,pulse,spirit,ink){
       varying vec2 p;
       uniform sampler2D ink;
       uniform vec4 pulse;
-      uniform vec3 spirit;
+      uniform vec4 spirit;
       void main(){
         float t=pulse.x,charge=pulse.y,flare=spirit.z;
         float r=length(p),a=atan(p.y,p.x);
@@ -528,6 +554,8 @@ function corona(j,pulse,spirit,ink){
         float spike=exp(-76.*min(abs(p.x),abs(p.y)))*.134;
         vec3 col=vec3(2.5,.447,.029)*(fire+.37*glow)
           +vec3(2.7,1.49,.645)*(spike+arc);
+        vec3 cold=vec3(.11,1.46,1.27)*(.64*fire+.19*glow+.71*arc);
+        col=mix(col,cold,smoothstep(.01,.35,spirit.w));
         col*=outer*(.33+spirit.x+.61*charge+flare);
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
@@ -610,7 +638,7 @@ export function eclipseHart(scene,lite){
   const legs=limbs(shop,base,lite),ears=portrait(shop,head,lite)
   const {pendants,sunJoint}=diadem(shop,head,lite)
   regalia(shop,trunk)
-  const pulse={value:new T.Vector4()},spirit={value:new T.Vector3()}
+  const pulse={value:new T.Vector4()},spirit={value:new T.Vector4()}
   const root=shop.finish(pelt(pulse,spirit)),shadow=footing(scene)
   root.visible=false;scene.add(root)
   corona(sunJoint,pulse,spirit,root.material.dust)
@@ -647,7 +675,8 @@ export function eclipseHart(scene,lite){
     const blinkTime=(now+.83)%5.01
     const blink=max(1-wake,smoothstep(blinkTime,0,.067)*(1-smoothstep(blinkTime,.107,.226)))
     pulse.value.set(now,charge,clamp(d[1863]*3.77,0,1),fade*1.233)
-    spirit.value.set(wake,blink,flare+sin(PI*dead))
+    const lunar=d[3233]===8?(state===4?smoothstep(u,0,.38):state===5?1-smoothstep(u,.46,1):0):0
+    spirit.value.set(wake,blink,flare+sin(PI*dead),lunar)
     shadow.material.uniforms.amount.value=.609*(1-fade)*(1-smoothstep(height,0,1.5))
 
     body.position.copy(body.rest)

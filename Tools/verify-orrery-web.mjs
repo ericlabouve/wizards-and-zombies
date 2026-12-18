@@ -132,6 +132,12 @@ async function run(mode,first,duo,lite){
       assert.equal(a.stage,i)
       assert.deepEqual(a.rides,[0,0])
       await snap(i)
+      if(i===1){
+        assert.equal(a.move,1)
+        assert(!a.jumpDue)
+        await p.waitForFunction(()=>orreryProbe().state===5&&orreryProbe().jumpDue)
+        await snap('resonance')
+      }
       if(i===4){
         assert.equal(a.move,9)
         assert(a.twin.every(Number.isFinite))
@@ -144,6 +150,24 @@ async function run(mode,first,duo,lite){
         await p.waitForTimeout(520)
         await snap('moon')
       }
+    }
+    // Replay a sidestep that used to hide Elara against the Crown sill.
+    if(mode==='shoulder'){
+      for(const [x,z,a] of [[4,-8.5,0],[-9,-1,Math.PI/2],[0,22.8,0]]){
+        await p.evaluate(args=>terrace(...args),[x,z,a])
+        await p.waitForTimeout(240)
+        const {camera,position,shown}=await p.evaluate(()=>coopProbe())
+        assert(shown[0]&&Math.hypot(position[0]-camera[0],position[1]-camera[2])>3.6)
+      }
+      await snap('cutaway')
+    }
+    for(const i of [1,5]){
+      await p.evaluate(i=>visitCourt(i,104,.22),i)
+      await p.waitForTimeout(410)
+      assert.equal(await p.evaluate(()=>orreryProbe().move),i===1?2:5)
+      await snap('mark-'+i)
+      await p.waitForFunction(()=>orreryProbe().state===5)
+      await snap('impact-mark-'+i)
     }
     await p.evaluate(()=>visitCourt(4,11,.6))
     await p.waitForFunction(()=>orreryProbe().state===12)

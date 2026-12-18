@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {pools as meltHoles} from './shoreChannels.js'
 import {shoreWater} from './shoreWater.js'
 import {coastTexture,ridges} from './orreryBanks.js'
 import {corruption,courtHeight} from './orreryHeight.js'
@@ -114,14 +115,7 @@ function atlas(lite,rand){
   }
   // Scalloped melt holes merge into one another. Fill the outer ledges
   // before the centres so neighbouring inlets never have an internal rim.
-  const pools=[
-    [5.93,6.4,3.36,2.32,-.71],[7.6,4.13,1.33,1.87,.33],[-10.3,-6.62,4.86,2.35,.67],
-    [-5.25,-5.15,1.75,1.27,-.53],[14.6,-4.08,5.28,2.86,-.51],
-    [-14,10,5.47,2.09,.937],[21.6,10.6,3.85,4.15,.4],
-    [-20.7,-10.8,3.57,1.84,-1.17],[8.36,-17.1,2.92,5.41,.522],
-    [20,-16,2.37,4.22,-.93],[-5.61,-17.75,3.22,2.67,-.6],[-7.32,16,2.67,5.69,-.58],
-    [12.85,18,4.21,2.26,.22],[16.21,17.28,1.83,1.12,-.28]
-  ].map(([x,z,w,d,a])=>{
+  const pools=meltHoles.map(([x,z,w,d,a])=>{
     const phase=rand()*tau,verts=[]
     for(let i=0;i<78;i++){
       const t=tau*i/78,r=.948+.153*cos(3*t+phase)+.118*sin(6*t)+.049*sin(13*t-phase)+rand()*.052
