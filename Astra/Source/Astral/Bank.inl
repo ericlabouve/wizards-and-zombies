@@ -1,9 +1,10 @@
 // Convert each authored mesh once. Animation and the crowd share instances.
 struct FBatch {
     UInstancedStaticMeshComponent *Component=nullptr;
-    TArray<FTransform> Next;
-    void Flush(){
-        auto* C=Component;
+    UInstancedStaticMeshComponent *Distant=nullptr;
+    TArray<FTransform> Next,FarTransforms;
+    TArray<uint8> FarLast;
+    static void Upload(UInstancedStaticMeshComponent* C,TArray<FTransform>& Next){
         int n=C->GetInstanceCount();
         if(!n && Next.IsEmpty())return;
         if(Next.Num()!=n){
@@ -20,15 +21,35 @@ struct FBatch {
         }
         Next.Reset();
     }
+    void Flush(const FVector& Eye=FVector::ZeroVector,double Limit=0){
+        if(Distant){
+            // Partition once, after the final camera pose (including cutscenes).
+            // Keep instance order stable inside each batch. The overlap band
+            // avoids repeated swaps when an idle actor breathes at the seam.
+            if(FarLast.Num()!=Next.Num()) FarLast.Init(0,Next.Num());
+            int NearCount=0;
+            for(int i=0;i<Next.Num();++i){
+                const auto& Pose=Next[i];
+                const double Cut=Limit*(FarLast[i]?.925:1.075)*
+                    FMath::Clamp(Pose.GetScale3D().GetAbsMax(),.9,1.6);
+                FarLast[i]=FVector::DistSquared(Eye,Pose.GetLocation())>Cut*Cut;
+                if(FarLast[i]) FarTransforms.Add(Pose);
+                else {if(i!=NearCount)Next[NearCount]=Pose; ++NearCount;}
+            }
+            Next.SetNum(NearCount,EAllowShrinking::No);
+            Upload(Distant,FarTransforms);
+        }
+        Upload(Component,Next);
+    }
 };
 TMap<FName,FBatch> Batches;
 TSet<FName> Absent;
 UMaterialInterface* Fin[12]{};
 UMaterialInterface* Squall=nullptr;
 UMaterialInterface* Portraits[7]{};
-void Bank(const FString& Label) {
+void Bank(const FString& Label,bool Reduced=false) {
     TArray<uint8> bytes;
-    if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+TEXT(".bank"))))){
+    if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+(Reduced?TEXT(".lod"):TEXT(".bank")))))){
         UE_LOG(LogTemp,Error,TEXT("Missing bank %s"),*Label);return;
     }
     FMemoryReader stream(bytes);
@@ -46,6 +67,7 @@ void Bank(const FString& Label) {
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
         const bool vault=part.StartsWith(TEXT("SVault"));
+        const bool inverted=part==TEXT("SVault1");
         int finish=kind;
         if(part==TEXT("SFloor0")||part==TEXT("SSurf0")||part==TEXT("SSurf1"))finish=8;
         else if(part.StartsWith(TEXT("SFloor")))finish=kind==4?7:5;
@@ -76,7 +98,15 @@ void Bank(const FString& Label) {
                 b.SetInstanceUV(id,{uv[0],uv[1]});
             }else{
                 b.SetInstanceTangentSpace(id,N,T,1);
-                if(vault){
+                if(inverted&&pt.SizeSquared()<FMath::Square(17900.)){
+                    // The turned lip and the underside sit inside 179 metres.
+                    // Project the moving detail along the current, continuous
+                    // across the north seam, leaving the eclipse untextured.
+                    const double Current=pt.X+.45*pt.Z;
+                    const double Drift=pt.Y+610*FMath::Sin(Current*.00068);
+                    b.SetInstanceUV(id,{.5+Drift*.000028,.36+Current*.000030});
+                    c[3]=185;
+                }else if(vault){
                     // Two mirrored quadrants on either side of the eclipse. Keep
                     // the disc, stars, horizon and pole free of texture seams.
                     const double Azi=FMath::Atan2(pt.Y,pt.X);
@@ -105,7 +135,11 @@ void Bank(const FString& Label) {
         // throw shadows onto the playable ground.
         C->SetCastShadow(kind!=3&&kind!=2&&Label!=TEXT("grips")&&!part.StartsWith(TEXT("SSurf"))&&!part.StartsWith(TEXT("SFloor"))&&part!=TEXT("SWheel")&&part!=TEXT("SHull"));
         Root->AddInstanceComponent(C); C->RegisterComponent();
-        Batches.FindOrAdd(FName(key)).Component=C;
+        if(Reduced){
+            auto* Original=Batches.Find(FName(key));
+            if(!Original){UE_LOG(LogTemp,Error,TEXT("Missing near mesh %s"),*part);return;}
+            Original->Distant=C;
+        }else Batches.FindOrAdd(FName(key)).Component=C;
     }
     UE_LOG(LogTemp,Display,TEXT("ASTRA loaded %s: %u meshes"),*Label,count);
 }
@@ -148,6 +182,7 @@ void LoadArt(){
         Portraits[actor]=cloth?static_cast<UMaterialInterface*>(cloth):Fin[0];
     }
     for(auto label:{TEXT("shore"),TEXT("actors"),TEXT("court"),TEXT("light"),TEXT("grips")})Bank(label);
+    if(!FParse::Param(FCommandLine::Get(),TEXT("FullMeshes")))Bank(TEXT("distance"),true);
     Pet=NewObject<USkeletalMeshComponent>(Root);
     Root->AddInstanceComponent(Pet);
     Pet->SetCollisionEnabled(ECollisionEnabled::NoCollision);

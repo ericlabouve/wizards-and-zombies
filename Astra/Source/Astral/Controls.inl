@@ -52,6 +52,35 @@ void Fixture(int idx){
     if(idx==8){G.won=true;G.crossing.depth=3;G.opened=63;G.rebuildMap();return;}
     if(idx==21){G.nacre.serial=1;G.nacre.mask=5;Paused=true;return;}
     if(idx==9){G.opened=63;G.crossing.depth=3;G.rebuildMap();G.openDepth(Sim::Eclipse);return;}
+    if(idx==33||idx==34){
+        G.opened=63;G.crossing.depth=1;G.rebuildMap();
+        G.wave=6;G.placeDragon(1,5);G.dragon.state=8;G.dragon.hp=0;
+        G.invulnerable=600;G.spawn=999;
+        First=idx==34;Look=First?16.f:3.f;Bearing=0;
+        return;
+    }
+    if(idx==31||idx==32){
+        // Real landing wave or final boss. Clear the two opening scouts
+        // from Start() so the boss preview matches a cleared salt wave.
+        for(auto& e:G.dead)e={};
+        G.living=0;G.opened=63;G.crossing.depth=3;G.rebuildMap();
+        G.wave=15;G.crossing.landingWave=13;
+        G.placeDragon(5,5);G.dragon.state=8;G.dragon.hp=0;
+        G.invulnerable=600;G.pending=0;G.spawn=999;G.pause=0;
+        G.party[0].p={0,5};Bearing=0;Look=-4;
+        if(idx==31){
+            G.lastHour();G.dragonPhase(3,1.f);
+        }else{
+            G.pending=10+5*G.wave;
+            for(int i=0;i<G.waveCapacity();i++){
+                V p=V{0,3}+Forward(float(i*137))*(5.f+.85f*i);
+                G.addDead(G.mantaLanding(p),i%7==0?2:i%2);
+                --G.pending;
+            }
+            G.learned=1023;G.castMana=G.maxMana=8000;
+        }
+        return;
+    }
     int boss=FMath::Clamp(idx%10,1,6);
     G.crossing.depth=boss==1?0:boss<4?1:boss<6?2:3;
     G.crossing.revolutions=idx>=10?1:0;G.opened=63;G.rebuildMap();

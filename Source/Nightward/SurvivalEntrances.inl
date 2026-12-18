@@ -133,7 +133,25 @@
             const int column=e.entryLane<-.38f?0:e.entryLane>.38f?2:1;
             occupied[e.entrySlot-1]|=1u<<column;
         }
+        // Prefer the far rim on the salt moon. Keep all usable gates as a
+        // fallback if the far lanes are occupied or the party is dispersed.
         const int first=roll(count);
+        if(nativeShore&&onStrand()){
+            for(int n=0;n<count;n++){
+                const int index=available[(first+n)%count];
+                const V sill=entry(index).sill;
+                bool nearby=false;
+                for(int who=0;who<localPlayers;who++){
+                    const V d=party[who].p-sill;
+                    if(party[who].hp>0&&d.dot(d)<81.f)nearby=true;
+                }
+                if(!nearby&&occupied[index]!=7){
+                    available[0]=index;
+                    count=1;
+                    break;
+                }
+            }
+        }
         for(int n=0;n<count;n++){
             const int index=available[(first+n)%count];
             for(int k=0;k<3;k++){

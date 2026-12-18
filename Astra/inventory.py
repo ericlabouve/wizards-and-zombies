@@ -22,11 +22,13 @@ def sections(path):
 
 
 def report():
+    original = {}
     names = set()
     for bank in sorted(DATA.glob("*.bank")):
         assert (ROOT / "Art" / (bank.stem + ".blend")).is_file()
         parts = list(sections(bank))
-        for name, kind, _ in parts:
+        for name, kind, total in parts:
+            original[name] = (kind, total)
             assert name.lower() not in names, name
             names.add(name.lower())
             if kind >= 5:
@@ -35,6 +37,14 @@ def report():
         print(f"{bank.stem:10} {len(parts):4} sections   {sum(p[2] for p in parts):9,} triangles   "
               f"{sum(p[1]>=5 for p in parts):2} with character UVs")
     print(len(names), "banked mesh sections across all variants")
+    distant = list(sections(DATA / "distance.lod"))
+    assert distant and len(set(n for n, _, _ in distant)) == len(distant)
+    for name, kind, total in distant:
+        near_kind, near_total = original[name]
+        assert near_kind == kind and 0 < total < near_total, name
+    near = sum(original[name][1] for name, _, _ in distant)
+    far = sum(total for _, _, total in distant)
+    print(f"{len(distant)} distance variants of existing sections, {near:,} to {far:,} triangles")
     print(len(list((ROOT / "Art").glob("*.blend"))), "Blender masters")
     packages = list((ROOT / "Content").rglob("*.uasset"))
     print(len(packages), "Unreal asset packages, including",

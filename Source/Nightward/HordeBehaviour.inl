@@ -22,12 +22,21 @@
     bool hordeCanHunt(const Actor& a)const{
         return a.hp>0&&!inMeadowCamp(a.p)&&!(fearLair()&&fearedRoom(a.p));
     }
+    bool finishingWave()const{return nativeShore&&pending==0&&living<=4;}
+    float noticeRadius()const{return onStrand()?5.f:6.f;}
+    bool nearbyTarget(const Actor& e,int target)const{
+        const V delta=party[target].p-e.p;
+        const float radius=noticeRadius()+(e.mind.victim==target?1.5f:0.f);
+        return delta.dot(delta)<=radius*radius&&clear(e.p,party[target].p);
+    }
     void noticeCaster(Actor& e,int caster){
         auto& m=e.mind;
         if(caster<0||caster>=partySize()||!hordeCanHunt(party[caster]))return;
+        // Ranged and lingering spells must not pull a whole distant pack.
+        if(nativeShore&&e.type<2&&!finishingWave()&&!nearbyTarget(e,caster))return;
         // A fresh hit gets a reaction. A lingering field cannot turn the
         // whole crowd around on every damage tick.
-        if(m.grudge>0)return;
+        if(m.grudge>0||m.swipeLeft>0)return;
         m.victim=caster;m.grudge=1.2f+.014f*roll(110);
         m.check=.3f;m.idle=false;m.seen=party[caster].p;m.search=1.25f;
     }
@@ -43,6 +52,18 @@
             if(!hordeCanHunt(a))continue;
             const V delta=a.p-e.p;
             const float dist=delta.length();
+            if(nativeShore&&(e.type<2||finishingWave())){
+                // When the queue is empty, bring stragglers around walls
+                // using the existing navigation graph. Prefer living humans.
+                if(!finishingWave()){
+                    if(!nearbyTarget(e,i))continue;
+                    if(busy[i]>=3&&dist>1.5f)continue;
+                }
+                float score=dist+busy[i]*.85f-(m.victim==i?1.f:0.f);
+                if(finishingWave()&&i>=localPlayers)score+=100.f;
+                if(score<best){best=score;chosen=i;}
+                continue;
+            }
             const bool noisy=a.casting>0||a.moving>.6f;
             const bool seen=dist<19&&clear(e.p,a.p);
             const bool facing=delta.dot(e.dir)>-.18f*dist;
@@ -74,6 +95,7 @@
             m.drift=bearings[roll(12)];m.idle=roll(4)==0;
         }
         m.check=m.victim<0?.7f+roll(80)*.01f:.38f+roll(80)*.008f;
+        if(nativeShore&&e.type<2)m.check=.22f+.003f*roll(40);
     }
     V avoidLair(V from,V to)const{
         return fearLair()&&fearedRoom(to)&&!fearedRoom(from)?from:to;
@@ -106,9 +128,11 @@
         if(e.moving>.01f)e.dir=step.unit();
         e.p=next;
     }
+    static constexpr float SwipeWindup=.36f;
     void shamble(Actor& e,float dt,const V* neighbours,int count){
         e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
         e.casting=decay(e.casting,dt);e.attack=decay(e.attack,dt);e.moving=0;
+        if(e.stun>0||e.mind.shoveLeft>0||hordeFleeing())e.mind.swipeLeft=0;
         if(hordeFleeing()){
             fleeDragon(e,dt);
             return;
@@ -129,9 +153,24 @@
         auto& m=e.mind;
         m.notice=decay(m.notice,dt);m.grudge=decay(m.grudge,dt);m.search=decay(m.search,dt);
         m.check-=dt;
+        // Commit the swing to its original direction. A sidestep, wall,
+        // stun or knockback can save a wizard during the raised-arm pose.
+        if(m.swipeLeft>0){
+            m.swipeLeft=decay(m.swipeLeft,dt);
+            if(m.swipeLeft>0)return;
+            e.casting=.38f;
+            if(m.victim>=0&&hordeCanHunt(party[m.victim])){
+                const V target=party[m.victim].p;
+                const V delta=target-e.p;
+                const float distance=delta.length();
+                if(distance<1.34f&&delta.dot(e.dir)>=.45f*distance&&clear(e.p,target))
+                    wound(m.victim,e.p,14+low(10,wave*.7f));
+            }
+            return;
+        }
         if(m.check<=0||(m.victim>=0&&!hordeCanHunt(party[m.victim])))readHordeAttention(e);
         const float reach=e.type==2||e.type==4?1.95f:1.34f;
-        V desired=m.drift; float stride=m.idle?0.f:.47f;
+        V desired=m.drift; float stride=m.idle?0.f:(nativeShore&&e.type<2?.25f:.47f);
         if(m.victim>=0){
             const auto& a=party[m.victim];
             V delta=a.p-e.p;float distance=delta.length();
@@ -154,7 +193,9 @@
                     }
                 }
                 if(e.attack<=0){
-                    e.attack=(e.type==1?.85f:1.17f)/(m.gait*.7f+.3f);e.casting=.38f;
+                    e.attack=(e.type==1?.85f:1.17f)/(m.gait*.7f+.3f);
+                    if(nativeShore&&e.type<2){m.swipeLeft=SwipeWindup;return;}
+                    e.casting=.38f;
                     wound(m.victim,e.p,e.type==2?35:e.type==4?26:e.type==3?12:14+low(10,wave*.7f));
                 }
                 return;

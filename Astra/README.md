@@ -28,6 +28,12 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 
 Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
+### Escaping a pack
+
+Most zombies patrol until they can see you within 6 m, or 5 m on the salt moon. Break sight or gain another 1.5 m to shake pursuit. When one raises its arms you have 0.36 seconds to step out of reach or move behind it. Brutes and guardians have their own attacks. After all reinforcements arrive the last four enemies seek you out.
+
+Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. Jump the tide as it approaches. The Last Hour begins after the landing wave and the following two waves have been cleared.
+
 ## Menus
 
 - **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins.
@@ -62,6 +68,8 @@ for set in court shore actors light grips
 do
   "$BLENDER" -b --factory-startup --python-exit-code 1 --python "Astra/Art/$set.py"
 done
+# After changing shore or actors, bake distance variants from both masters
+"$BLENDER" -b --factory-startup --python-exit-code 1 --python Astra/Art/distance.py
 # To refresh the original menu paintings, sigils, logo and type
 npx playwright install chromium
 node Astra/Art/menu.mjs
@@ -77,15 +85,21 @@ The native materials and imported textures are checked in. To edit them, use the
 python3 Astra/inventory.py
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
+c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
+.web-build/pressure-test
+c++ -std=c++17 -O2 Tools/verify-orrery-escape.cpp -o .web-build/escape
+.web-build/escape --native
 python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
 python3 Astra/verify.py 23 24 25 26
 node Astra/Relay/menu-probe.mjs
 python3 Astra/verify.py beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour
+python3 Astra/verify.py 33 34 2 sea seafast
+python3 Astra/verify.py hour hourfull hourfast salt saltfast
 python3 Astra/verify.py native fast
 node --test Astra/Relay/party.test.mjs
 c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
 .web-build/cycles
 ```
 
-The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.
+For a comparison with full-detail meshes at every distance, append `-near` to a test key, for example `python3 Astra/verify.py salt salt-near`. The sea profiles capture Sirocco with the stress crowd in the Inverted Sea. The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The hour profiles show the boss after the wave clears. The salt profiles stage a late salt wave with 12 active enemies. The native and fast profiles deliberately surround the wizard with 44 enemies during the boss fight for a stress test that exceeds the gameplay cap. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.

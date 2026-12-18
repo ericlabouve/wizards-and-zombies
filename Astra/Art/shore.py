@@ -8,6 +8,9 @@ from math import sin,cos,tau,pi,exp,sqrt,atan2,hypot
 from mathutils import noise,Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
+import wake_sky
+import inverted_sky
+import inverted_landmarks
 bank=Bank('shore')
 root=Path(__file__).resolve().parents[2]
 ledges=json.loads((root/'Web/orreryShoals.json').read_text())
@@ -85,6 +88,11 @@ SKY=[
  ('b78588','131627','ffbc98','5e667f','18273f'),
  ('ffe6aa','2d6593','ffe6ae','eaf4ee','fff9cc')]
 def firmament(j):
+    if j == 0: return wake_sky.firmament(Mesh, pat, mix, color, R)
+    if j==1:
+        inverted_sky.firmament(Mesh, pat, mix, color, R)
+        inverted_landmarks.torus(Mesh, mix)
+        return
     dusk,deep,fire,cloud,disc=SKY[j]
     a=Mesh();stars=Mesh()
     def sweep(u,v):
@@ -93,7 +101,6 @@ def firmament(j):
         x,y,z=sin(az)*cos(phi),cos(az)*cos(phi),sin(phi)
         X,Y=x/(.26+abs(z)),y/(.26+abs(z))
         vapour=pat(X,Y,2)+.46*pat(X,Y,6)+.21*pat(X,Y,16)+.14*pat(X,Y,26)
-        if j==1:vapour+=.23*sin(29*az+5*z+3*vapour)
         w=.21+.77*ease(3.5*z)+.23*vapour
         c=mix(dusk,deep,min(1,max(0,w)))
         c=mix(c,cloud,.8*ease(.38+1.9*vapour))
@@ -129,13 +136,92 @@ def firmament(j):
     a.shell('Vault'+str(j),'sky')
     stars.ring(x,191.89,z,r*1.002,.10 if j==3 else .21,fire,96,True)
     stars.shell('Corona'+str(j),'glow')
-    if j==1:
-        # Curving illuminated ribs on the inverted surface.
-        f=Mesh()
-        for i in range(24):
-            r=4+i*3.21
-            f.grid(65,2,lambda u,v:(((r+v*.89)*cos(tau*u),(r+v*.89)*sin(tau*u),18+r*.21+2*sin(u*9*tau+r*.28)),mix('143d52','5ba7b5',.32+.24*sin(tau*u*5)+.20*sin(u*tau*7+v*3))))
-        f.shell('Torus','sky')
+
+# Both the sand stain and the raised foam follow this edge. The eastern
+# and western tides break at different distances from the Pearlway.
+def strand(side,y):
+    return (3.86+.87*sin(.47*y+1.8*side)+.46*sin(.92*y-side)
+            +.53*abs(sin(1.34*y+side+.43*sin(2.1*y)))+.122*sin(5.6*y+side))
+
+def wash(m):
+    # A narrow lip fading back under the floor. Fade sections of it out
+    # completely, leaving short runs of spray and flecks on the strand.
+    roll=random.Random(416).random
+    for side in (-1,1):
+        def foam(u,v):
+            y=48*u-24
+            foaminess=ease(.52+.56*sin(2.1*y+side)+.31*sin(6.4*y)+pat(side,y,4))
+            w=.043+.13*foaminess
+            offset,height,c=((-1,-.032,'213641'),(-.28,.008,'d3e6df'),
+                           (.1,.017,'eff4e2'),(1.7,-.029,'498185'))[round(v*3)]
+            d=strand(side,y)+.046*sin(21*y)+w*offset
+            x=1.99*sin(.4*y)+side*d
+            return (x,y,ground(x,y)+height-.026*(1-foaminess)),color(c,.16+.84*foaminess)
+        m.grid(432,3,foam,rev=side>0)
+        for _ in range(138):
+            y0=47*roll()-23.5
+            for k in range(6):
+                y=y0+.57*(roll()-.5)
+                d=strand(side,y)+.68*roll()**2-.075
+                x=1.99*sin(.4*y)+side*d
+                r=.008+.039*roll()**2
+                c=mix('669597','f3ebd9',roll()**2)
+                m.f.append(tuple(m.pt((x+i*r,y+j*r,ground(x+i*r,y+j*r)+.004),c)
+                                 for i,j in ((-.72,-.4),(.23,-1),(.83,.36),(-.1,1.31))))
+
+def pearlway(m):
+    # The curving lips share a profile across the width of the road.
+    # Closely packed samples near the leading edge catch the eclipse.
+    def plate(x,y,z):
+        return x+1.99*sin(.4*y),y,z
+    for i in range(62):
+        def valve(u,v):
+            t=2*u-1
+            q,z=((0,.012),(.026,.044),(.069,.05),(.27,.054),
+                 (.57,.049),(.86,.035),(1,.012))[round(6*v)]
+            bow=(1-t*t)*(.62+.12*sin((i+q)*.48)+.16*t)
+            y=-24+(i+q)*48/62+bow
+            x=1.793*t
+            flute=cos(49*t+1.75*t*q+.41*i)
+            phase=5.5*t+2.1*q+i*.89+1.14*sin(8*t-.55*i)
+            c=mix('718fa6','c3add1',.5+.49*cos(phase))
+            c=mix(c,'77ceb9',.57*ease(.53+sin(phase*1.41)))
+            c=mix(c,'ffc595',.74*ease(.22+.88*cos(phase+2.1)))
+            c=mix(c,'ffe6b9',.88*exp(-((q-.034)*25)**2))
+            gleam=.5+.5*sin(i*7+12*t+3*flute)
+            shade=(.13+.87*ease(q*35))*(1-.64*q**3)
+            shade*=.77+.12*flute+.18*gleam+.24*exp(-4*t*t)
+            return plate(x,y,z+.003*flute*sin(pi*q)),color(c,shade)
+        m.grid(34,6,valve)
+    for side in (-1,1):
+        def trim(u,v):
+            x,z,c=((1.786,.008,'1a232e'),(1.812,.045,'eab476'),
+                   (1.84,.036,'785337'),(1.926,.034,'152839'),
+                   (1.958,.046,'d2a16c'),(1.977,-.046,'2b2528'))[round(v*5)]
+            return plate(side*x,48*u-24,z),c
+        m.grid(240,5,trim,rev=side>0)
+        for i in range(62):
+            y=-24+(i+.5)*48/62
+            m.bulb(side*1.884+1.99*sin(.4*y),y,.039,.035,.019,'ffd9a1',5)
+
+def drowned_shelf(x,y,w,n,t,grain,ripple):
+    # Threads of reflected sky follow the black current. The pale, broken
+    # shelves beside it enclose shallow pools, all on the same walkable bed.
+    d=abs(w)-2.51-.34*sin(1.23*y+.54*w)-.49*t-.36*n
+    flow=sin(6.3*w+1.6*t+1.2*sin(.69*y+.28*w)+.42*grain)
+    stream=mix('09171e','24414a',ease(.47+.45*flow+.29*n))
+    stream=mix(stream,'7ea9aa',.29*ease((flow+.39*grain-.92)*5))
+    salt=mix('48595a','b5b4a6',ease(.62+.74*n+.28*grain+.42*t))
+    fissure=sin(2.15*x+.66*y+2*n)+.68*sin(2.83*y-1.3*x+1.4*t)
+    salt=color(salt,.66+.34*ease(abs(fissure)*3))
+    pool=min(hypot((x-cx)/a,(y-cy)/b) for cx,cy,a,b in
+             ((8,-6,4.6,3.5),(-10,8,5.2,4),(-8,-13,3.3,5),(14,13,5.8,4.7)))
+    rim=min(d,3.6*(pool-1)+.56*n+.31*grain)
+    water=mix('09232d','26938a',ease(.94-pool+.26*ripple+.55*t))
+    water=mix(water,'8ecfc4',.32*ease(4*(ripple+.34*grain-.85)))
+    c=mix(stream,water,ease(d+.38))
+    c=mix(c,salt,ease((rim+.09)*2.6))
+    return mix(c,'d4e1d1',.58*ease(1-abs(rim-.33)*3))
 
 # Floor inlaid with mother-of-pearl, inverted surf, brass sectors, salt or grass.
 def floor(j):
@@ -155,14 +241,21 @@ def floor(j):
         z=ground(x,y)
         light=.88+.39*n+.21*t+R()*.13+.57*texture
         if j==0:
-            h=abs(sin(.33*x+.1*y+1.2*t))+.11*n
-            base=mix('101925','47454a',.57+.32*n)
-            c=mix('102736',base,ease((h-.36)*4))
-            c=mix(c,'b0d5c2',ease(1-abs(h-.435)*5)*(.46+.26*n))
+            d=abs(w)-strand(1 if w>0 else -1,y)
+            # Black sand, receding wash and broken teal wavelets.
+            sand=mix('111922','564a48',ease(.48+.52*n+.28*t))
+            sea=mix('0d2230','30717a',ease(.51+.62*t+.47*n+.36*texture))
+            c=mix(sand,sea,ease(.53+d+.24*grain))
+            c=mix(c,'82babb',.52*ease(1-abs(d-.16+.17*n)*2.2))
+            swell=sin(2.9*d+.8*sin(1.72*y)+2.8*n)
+            c=mix(c,'92bfbd',.34*ease((swell+.51*grain-.83)*4)*ease(d))
+            # The warm broken reflection narrows into the path.
+            glint=exp(-.095*x*x)*ease((ripple+.82*grain-.89)*3.3)
+            c=mix(c,'f8b088',glint*.37)
+            light*=.35+.65*ease((abs(w)-1.92)*2.8)
         elif j==1:
-            d=abs(w+2*t+1.6*sin(x*.36)*cos(y*.44))
-            c=mix('0a293b','62959a',ease((d-1.3)*.84))
-            c=mix(c,'b2ead9',ease(.43+2*n+.42*t)*.39)
+            c=drowned_shelf(x,y,w,n,t,grain,ripple)
+            light=.63+.31*light
         elif j==2:
             r=hypot(x,y)
             k=sin(r*7+3*t)*.084
@@ -179,31 +272,10 @@ def floor(j):
         relief=(.027,.042,.007,.039,.065)[j]
         return (x,y,z-.018+relief*texture),color(c,light)
     a.grid(144,144,patch)
-    a.shell('Floor'+str(j),('ice','matte','metal','matte','matte')[j])
+    if j==0:wash(a)
+    a.shell('Floor'+str(j),('ice','ice','metal','matte','matte')[j])
     if j==0:
-        # Pearlway. Each course is a fan of fluted, overlapping shell scales.
-        def plate(x,y,z):
-            return x+1.99*sin(.4*y),y,z
-        for i in range(62):
-            for k in range(-3,4):
-                def tile(u,v):
-                    x=(k+.98*(u-.5))*.515
-                    y=-24+(i+.983*v)*48/62+.26*cos(x*1.6)+.042*sin(u*pi)
-                    rim=min(u,v,1-u,1-v)
-                    wave=.5+.5*cos(12*pi*u+.46*v)
-                    base=mix('143741','6899a3',.48+.23*sin(19*k+37*i)+.11*wave)
-                    sheen=mix(base,'dfba83',.82*exp(-42*rim)+.14*wave)
-                    return plate(x,y,.028+.035*ease(rim*10)+.006*wave),color(sheen,.67+.37*v)
-                seams.grid(8,5,tile)
-        for sign in (-1,1):
-            for off,r,col in [(1.806,.045,'b39464'),(1.86,.08,'0e1d28'),(1.958,.022,'d1ae6b')]:
-                seams.grid(250,1,lambda u,v:(plate(sign*(off+v*r),48*u-24,.044),col))
-        for i in range(32):
-            y=-23.25+i*1.5
-            for sign in (-1,1):
-                for k in range(2):
-                    x=sign*(1.902+.036*k)+1.99*sin(.4*y)
-                    seams.bulb(x,y,.052,.046-k*.019,.024,'e6c48e',6)
+        pearlway(seams)
     elif j==2:
         for k,r in enumerate([3.7,7.45,14.6,20.9]):
             for i in range(3):
@@ -242,12 +314,37 @@ def dress(j,m):
             n=11 if j!=3 else 8
             def trace(x,y,angle,length,width,n):
                 start=len(m.v)
+                if j==1:
+                    # Stagger reflected filaments on either side of the path.
+                    side=1 if i%2 else -1
+                    y=-24+48*(i//2+.5)/63-length*.5
+                    reach=(1.52,.64,1.63,.94,1.44)[i%5]+.12*sin(x)
+                if j==0:
+                    side=1 if x>0 else -1
+                    reach=.36+3.8*(abs(x)/22)**2
+                    y-=length*.5
                 for step in range(n+1):
                     t=step/n;g=width*(.08+sin(t*pi))*(.65+.98*R())
                     turn=angle+(.55*R()-.28)*(2 if j==3 else 1)+.66*sin(t*4)
-                    dx,dy=cos(turn),sin(turn)
-                    x+=dx*length/n; y+=dy*length/n
-                    for h,c in enumerate(accents):
+                    if j==0:
+                        # Dropped crescents of lace parallel to the wet edge.
+                        y+=length/n
+                        d=strand(side,y)+reach*(1-.79*sin(t*pi))+.115*sin(turn)
+                        x=1.99*sin(.4*y)+side*d
+                        dx,dy=0,1
+                        g*=.72
+                    elif j==1:
+                        y+=length/n
+                        x=1.99*sin(.4*y)+side*(reach+.16*sin(.9*y+angle)+.035*sin(turn))
+                        dx,dy=0,1
+                        g*=.49
+                    else:
+                        dx,dy=cos(turn),sin(turn)
+                        x+=dx*length/n; y+=dy*length/n
+                    palette=('56858b','dae4d6','77a3ab') if j==0 else accents
+                    if j==1:
+                        palette=('16333e','55cfca' if reach>1.2 else '537b81','1a3740')
+                    for h,c in enumerate(palette):
                         w=g*(h-1)
                         m.pt((x-dy*w,y+dx*w,.007+(.014+.021*R() if h==1 else 0)),color(c,.72+.36*R()))
                     if step:
@@ -270,7 +367,7 @@ def dress(j,m):
                     a=len(m.v)
                     for k in range(3):
                         for sign in (-1,1):
-                            m.pt((x+dx*k+sign*w*(1-k*.476),y+dy*k,k*.5*h-.03),('133844','268477','7fd6b3')[k])
+                            m.pt((x+dx*k+sign*w*(1-k*.476),y+dy*k,k*.36*h-.03),('102b31','296666','97b5a9')[k])
                     m.f.extend([(a,a+1,a+3,a+2),(a+2,a+3,a+5,a+4)])
                 else:
                     a=len(m.v)
@@ -299,9 +396,32 @@ def dress(j,m):
                 m.f.append(tuple(m.pt((x+cos(t+r)*d,y+sin(t+r)*d,h),c) for r,d,h,c in
                     [(0,0,-.021,'285637'),(-.36,u,.069,'4f8b45'),(.039,u*1.82,.176,'aacf5a'),(.32,u,.079,'78a448')]))
 
+def breaker(t,v,l,strata):
+    # A concave wall of water. The final five rows roll back over the
+    # rising face, catching a broken ribbon of light under the lip.
+    roll=max(0,3*v-2)*2.64
+    face=min(1,1.5*v)
+    swell=strata(5)+.47*strata(13)
+    flume=strata(39,2)+.39*strata(107,5)
+    spray=strata(153,19)
+    opening=ease((abs(cos(t))-.09)*3.2)
+    size=(.13+.87*opening)*(.75 if l==55 else 1.14)
+    height=size*max(9,22+11*swell+3*flume)
+    reach=size*(5.7+2.1*swell+flume)
+    r=l-11*(1-face)**2+3*swell+1.4*flume-reach*(1-cos(roll))
+    z=-6+face*(6+height)+reach*sin(roll)+size*(.35+v*v)*spray
+    streak=ease(.29+.85*flume+.32*spray)
+    c=mix('082128','278781',.09+.79*streak+.11*v)
+    c=mix(c,'92d9c5',ease(.15+flume+.5*spray)*(.13+.42*v))
+    foam=ease(6*(v-.78+.11*flume+.13*spray))
+    c=mix(c,'dfefe3',foam*ease(.59+.39*flume+.54*spray))
+    c=mix(c,'52797a',.24 if l==78 else .04)
+    t+=.14*v*v*sin(3*t+l)
+    return (r*cos(t),r*sin(t),z),c
+
 def outliers(j):
     a=Mesh();m=Mesh()
-    dark,light=[('132436','c3dbd9'),('103942','9edde3'),('241823','d57547'),('666881','ffdcb3'),('418456','90d974')][j]
+    dark,light=[('14242a','bec9c3'),('103942','9edde3'),('241823','d57547'),('666881','ffdcb3'),('418456','90d974')][j]
     # Polar apron with a square inner coastline. Match the same sloping shore lip as the playable patch.
     def apron(u,v):
         p=u*tau
@@ -318,6 +438,19 @@ def outliers(j):
             high=(1,2,1,4,1)[j]
             z=edge+min(1,7*v)*(.21+(n-.79)*high)-2*v
             w=min(1,.105+.72*ease((n-.86)*2)+.13*k+.21*v)
+        if j==0:
+            ridge=cos(.82*(r-d)+1.7*k+1.18*sin(12*p))
+            swell=ease(6*v)
+            z+=swell*(.48*ridge+.45*ridge**5)
+            c=mix('10242d','3e7473',ease(.41+.35*k+.28*ridge))
+            c=mix(c,'cbdad3',swell*ease(4*(ridge-.79+.26*k))*.74)
+            return (x,y,z),mix(c,'db9471',.43*exp(-.008*x*x)*ease(.38+ridge+2*k))
+        if j==1:
+            wave=cos(.71*(r-d)+1.45*sin(10*p)+1.2*k)
+            surge=ease(7*v)
+            z=edge+surge*(.57*wave+.53*wave**7+.42*k)-v
+            c=mix('0c292e','347c78',ease(.48+.39*wave+.52*k))
+            return (x,y,z),mix(c,'b9dcd3',.67*surge*ease((wave+.35*k-.86)*5))
         return (x,y,z),mix(dark,light,w)
     a.grid(152,41,apron,closed=True)
     for k in range(116):
@@ -330,14 +463,13 @@ def outliers(j):
             m.band(r*x,r*y,height-5,w*.85,.02,.8,'d9a072',8)
         else:
             if j==1 and k%9==0 and abs(x)>.26:
-                x,y=x*r,y*r
-                for l in range(9):
-                    m.ring(x,y,l*4.2,1.55,.28,'2d3c42',12,True)
-                    m.branch((x,y,l*4.2+1.47),(x,y,l*4.2+2.75),.31,.31,'516468',6)
+                # Leave clearings for the hanging chains.
                 continue
             distort=1-.76*exp(-42*x*x)
             x,y=x*r,y*r
             height*=distort
+            if j==0:height*=.62+.23*sin(t*8)
+            if j==1:height*=.36
             radius=1.8+R()*2.6
             def crag(u,v):
                 s=radius*(1-.56*v-.28*v**6)*(.79+.19*sin(u*tau*3)+.24*R())
@@ -354,6 +486,7 @@ def outliers(j):
                 q=l*.179
                 def strata(f,z=0):
                     return noise.noise((x*f+q,y*f-q,v*z+q),noise_basis='PERLIN_ORIGINAL')
+                if j==1:return breaker(t,v,l,strata)
                 mantle=strata(4,1.5)
                 fold=strata(23,2.5)
                 cut=abs(strata(62,5)+.22*strata(124,10))
@@ -361,17 +494,25 @@ def outliers(j):
                 crest=14+14*mantle+7*strata(11,1)+4.8*fold-3*cut+1.4*seam
                 gap=1-.84*exp(-28*x*x)
                 crest*=gap*(.56 if j==3 else 1.)*(.87 if l==55 else 1.22)
+                if j==0:
+                    # A drowned headland, with lower shelves facing the eclipse.
+                    crest*=.48+.13*ease(.54+2*mantle)
                 r=l+v*16+5*mantle+2*fold+1.2*cut
                 z=-7+v*(9+crest)+.23*seam
                 cap=ease((v-.83+.092*fold+.075*seam+.046*mantle)*6)
                 flute=.43+.23*fold-.55*cut+.11*seam
                 mist=.09 if l==78 else .026
                 tint=mist+.16*max(0,flute)+(.34 if j in (0,3) else .14)*cap*max(.13,flute+.25)
+                if j==0:
+                    c=mix('17232d','635e62',ease(.24+flute*.62))
+                    c=mix(c,'d0a48d',cap*.17*max(0,flute+.31))
+                    return (r*x,r*y,z),mix(c,'968489',mist*1.8)
                 return (r*x,r*y,z),mix(dark,light,tint)
             a.grid(768,15,ridge,True,True)
             # Preserve the deterministic distribution of the later groups.
             for _ in range(381*7):R()
     a.shell('Surf'+str(j),'ice' if j<2 else 'matte')
+    if j==1:inverted_landmarks.bastion(m, mix)
     if len(m.f):m.shell('Bastion'+str(j),'metal')
 
 def banks(j):
@@ -398,6 +539,31 @@ def banks(j):
                     scale=(.675+.18*R())*min(1,.012+(1-v)*4.65)
                     dz=min(1.0,1.235*v)
                     layer=.174*sin(18*v+1.21*cos(t)+px*.61)+.148*R()+.16*sin(4*t+px)
+                    if j==1:
+                        # Scoured bone rising out of dark shale. Keep each
+                        # rib inside its shoal and turn its tip seaward.
+                        top=-.55+dz*(.55+crest)+.17*R()-.215*cos(t)*dz*(1-v**14)
+                        side=1 if x>0 else -1
+                        scale*=1-.32*dz**3
+                        X=px+cos(t)*w/nx*scale+side*(.19*dz**3-.07)
+                        Y=py+sin(t)*h/ny*scale-.13*(dz-.5)
+                        c=mix('0b1c25','365052',ease(.36+layer+.36*v))
+                        c=mix(c,'498d87',.54*exp(-13*(top-.09)**2))
+                        c=mix(c,'bbb497',ease((v-.55+.22*layer)*2.9)*ease(.52+.66*layer+.19*cos(3*t)))
+                        return (X,Y,top),color(c,.59+.45*v)
+                    if j==0:
+                        # Dark waterline and bands of iron in the split basalt.
+                        # Keep the same footprint and summit profile as the shoal.
+                        top=-.55+dz*(.55+crest)+.17*R()-.215*cos(t)*dz*(1-v**14)
+                        seam=sin(8*top+px+.35*py+1.1*cos(t))
+                        scale*=.97+.06*seam
+                        X=px+cos(t)*w/nx*scale+.13*(dz-.5)
+                        Y=py+sin(t)*h/ny*scale-.13*(dz-.5)
+                        c=mix('101b23','59616b',ease(.18+layer+.41*v))
+                        c=mix(c,'b38565',.38*ease((seam-.78)*5)*ease(v*2))
+                        c=mix(c,'437579',.43*exp(-18*(top-.045)**2))
+                        c=mix(c,'c3bba5',.32*ease(6*(v-.75))*ease(.36+layer))
+                        return (X,Y,top),color(c,.56+.47*v)
                     return (px+cos(t)*w/nx*scale+.13*(dz-.5),py+sin(t)*h/ny*scale-.13*(dz-.5),
                             -.55+dz*(.55+crest)+.17*R()-.215*cos(t)*dz*(1-v**14)),mix(dark,light,ease(.08+layer+.74*v**2))
                 start=len(a.v)
@@ -468,24 +634,8 @@ def monuments():
                 hoop.branch((cos(t)*.899,0,sin(t)*.899),(cos(t)*.622,0,sin(t)*.622),.021,.012,'674448',7)
                 hoop.bulb(cos(t)*.903,0,sin(t)*.903,.038,.038,'ffce93',7)
         hoop.shell('Hull' if fractured else 'Wheel','metal')
-    ray=Mesh()
-    def wings(u,v):
-        x=(u-.5)*2;t=abs(x);w=1-t**.9
-        y=(.48-v)*2.3*w+sin(t*pi)*.54-t*.82
-        z=.32*t*t+.37*w*sin(v*pi)
-        return (x*2.6,y,z),mix('133141','7fc8c9',.41+.34*sin(27*v+8*t)+.16*t)
-    ray.grid(28,12,wings)
-    ray.branch((0,-.2,.19),(.21,-3.52,-.45),.203,.01,'42888d')
-    ray.shell('Ray','ice')
-    # Sunken watchtowers, each still carrying its oil lamp.
-    a=Mesh();m=Mesh()
-    for r,b,z,h,c in [(2.71,2.13,-5,8,'132436'),(2.14,1.43,3,1,'b87f4b'),(1.38,1.15,4,4,'26313e'),(1.4,.045,8,2.7,'d69a5e')]:
-        a.band(0,0,z,r,b,h,c,28,.14)
-    for i in range(9):
-        x,y=cos(tau*i/9),sin(tau*i/9)
-        a.branch((x*1.88,y*1.88,3),(x*1.24,y*1.24,8),.29,.14,'b6824e')
-    m.band(0,0,4.4,1.38,1.29,3.21,'ffa44c',16)
-    a.shell('Belfry','metal');m.shell('Lamp','glow')
+    inverted_landmarks.ray(Mesh, mix)
+    wake_sky.belfry(Mesh, turn, mix)
 
 # Tideworks castings. Studies/tideworks.png and Studies/relics.png share a
 # vocabulary of moon phases, hooked fins, black basalt and oxidised gold.

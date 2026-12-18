@@ -104,7 +104,7 @@ bool PartyBoot(bool FromMenu=false){
     if(FromMenu){Wish=Hero;if(!Alias.IsEmpty())Name=Alias;}
     else FParse::Value(FCommandLine::Get(),TEXT("PartySize="),PartyCount);
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-2"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-3"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -121,7 +121,7 @@ bool PartyBoot(bool FromMenu=false){
     PartySocket->OnConnected().AddLambda([this,Name,Wish](){
         auto Msg=MakeShared<FJsonObject>();
         Msg->SetStringField(TEXT("t"),TEXT("join"));
-        Msg->SetStringField(TEXT("build"),TEXT("astral-2"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-3"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);

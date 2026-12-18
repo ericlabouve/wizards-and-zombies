@@ -116,7 +116,11 @@ struct FExpedition {
         Camera(dt);
         if(Test&&GFrameCounter%90==0)UE_LOG(LogTemp,Display,TEXT("ASTRA BENCH t=%.2f living=%d boss=%.0f mana=%.0f"),Time,G.living,G.dragon.hp,G.castMana);
 
-        for(auto& kv:Batches)kv.Value.Flush();
+        const FVector Eye=Lens->GetActorLocation();
+        // 12 m at the normal 80-degree field of view. Keep the detailed
+        // models farther out when aiming or looking through a narrow lens.
+        const double Limit=1000./FMath::Tan(FMath::DegreesToRadians(.5*Lens->GetCameraComponent()->FieldOfView));
+        for(auto& kv:Batches)kv.Value.Flush(Eye,Limit);
     }
 };
 AExpeditionMode::AExpeditionMode(){DefaultPawnClass=nullptr; HUDClass=AExpeditionHUD::StaticClass();PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.bStartWithTickEnabled=true;}

@@ -1,5 +1,6 @@
 // clang++ -O2 -std=c++17 Tools/verify-orrery-escape.cpp -o .web-build/escape
 // A runner at half health, no casts, ward, jumping or CPU companions.
+// --native also measures the late salt wave with a timed jump at the tide.
 // Spawn the pack behind the runner, then leave its pursuit to normal AI.
 #include "../Source/Nightward/Simulation.h"
 #include <cstdio>
@@ -23,14 +24,17 @@ const Path routes[]={
 int main(int argc,char** argv){
     const bool sweep=argc>1&&std::strcmp(argv[1],"--sweep")==0;
     const bool chart=argc>1&&std::strcmp(argv[1],"--chart")==0;
+    const bool native=argc>1&&std::strcmp(argv[1],"--native")==0;
     int failures=0;
     for(auto& route:routes){
+        if(native&&route.depth!=3)continue;
         const auto& points=route.points;
         for(int n:{0,12,44}){
+          if(native&&n>12)continue;
           int laps=0,healed=0,hits=0;
-          const int trials=sweep&&n?12:1;
+          const int trials=(sweep||native)&&n?12:1;
           for(int seed=0;seed<trials;seed++){
-            g.start(0,4,99+seed);
+            g.start(0,4,99+seed,native);
             g.configureParty(1,false,1,false);
             g.opened=route.mask;
             g.crossing.depth=route.depth;
@@ -51,14 +55,18 @@ int main(int argc,char** argv){
             g.pause=0;g.spawn=600;g.pending=18;g.invulnerable=0;
             for(auto& e:g.dead)e={};
             g.living=0;
-            if(n==44)g.restoreProgress(totalXPForLevel(10),0);
+            if(native){
+                g.crossing.landingWave=13;
+                g.placeDragon(5,5);g.dragon.state=8;g.dragon.hp=0;
+            }
+            if(n==44||native)g.restoreProgress(totalXPForLevel(10),0);
             const float start=g.party[0].hp=g.party[0].maxHp/2;
-            g.wave=n==44?15:3;
+            g.wave=n==44||native?15:3;
             g.party[0].p=points.front();
             const V dir=(points[1]-points[0]).unit(),side={dir.z,-dir.x};
             for(int i=0;i<160&&g.living<n;i++){
                 const V p=points[0]-dir*(3.25f+float(i/7)*.81f)+side*(float(i%7-3)*.84f);
-                if(g.accessible(p)&&g.clear(p,p,.44f))g.noticeCaster(*g.addDead(p,i%3),0);
+                if(g.accessible(p)&&g.clear(p,p,.44f))g.noticeCaster(*g.addDead(p,native?(i==0?2:i%2):i%3),0);
             }
             if(g.living!=n){printf("spawn %d of %d\n",g.living,n);return 2;}
             float length=0,clearance=5;
@@ -81,7 +89,13 @@ int main(int argc,char** argv){
                 if(delta.length()<.14f){next++;continue;}
                 const V dir=delta.unit();
                 const float hp=a.hp;
-                g.step(1.f/60,dir,dir,0,-1,false,false,false,true);
+                bool jump=false;
+                if(native&&g.orrery.time>0&&!(g.orrery.crossed&1)){
+                    const V normal=g.tideHeading();
+                    const float gap=a.p.dot(normal)-g.tideFront();
+                    jump=gap>0&&gap<.22f*(g.orrery.speed-normal.dot(dir)*7);
+                }
+                g.step(1.f/60,dir,dir,0,-1,jump,false,false,true);
                 damage+=std::max(0.f,hp-a.hp);
                 tick++;
             }
@@ -89,7 +103,7 @@ int main(int argc,char** argv){
             if(a.hp>start)healed++;
             if(damage>0)hits++;
             if(n==0&&(clearance<1.2f||a.hp<=start))failures++;
-            if(sweep)continue;
+            if(sweep||(native&&n))continue;
             printf("%s, pack %d, %.1fm, %.2fs, %.1f HP left, %.1f lost, completed %zu/%zu",route.name,n,length,tick/60.f,a.hp,damage,next-1,points.size());
             if(!n)printf(", margin %.2fm",clearance-.41);
             puts("");
@@ -97,8 +111,9 @@ int main(int argc,char** argv){
           if(chart)break;
           // A crowd can legitimately cut off a runner. Report the spread
           // separately from the invariant that each path is traversable.
-          if(sweep)printf("%s x %d, %d/%d laps, %d healed, %d hit\n",route.name,n,laps,trials,healed,hits);
+          if(sweep||native)printf("%s x %d, %d/%d laps, %d healed, %d hit\n",route.name,n,laps,trials,healed,hits);
           if(!laps)failures++;
+          if(native && n && (laps<trials||healed<trials))failures++;
         }
     }
     return failures!=0;

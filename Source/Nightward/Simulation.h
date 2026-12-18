@@ -88,7 +88,7 @@ struct HordeMind {
     int victim,favourite;
     bool idle;
     V shove;
-    float shoveLeft,stampedeAfter;
+    float shoveLeft,stampedeAfter,swipeLeft;
 };
 struct Actor {
     HordeMind mind;
@@ -138,6 +138,12 @@ struct Simulation : PlayerState {
     float assistLeft[4]{};
     void participate(int who){
         if(nativeShore&&who>=0&&who<localPlayers)assistLeft[who]=12.f;
+    }
+    // Stage reinforcements in the wings. No wave budget or special enemy
+    // is discarded. Use the salt limit one crossing early for the landing.
+    int waveCapacity()const{
+        if(nativeShore)return crossing.depth>=2?12:16;
+        return MaxDead-(map==4&&belowGlass());
     }
     float arrivalInterval()const{
         // Longer early waves, converging to a sustained horde on the return.
@@ -500,6 +506,7 @@ struct Simulation : PlayerState {
             e.speed=hordePace(wave,type);
             if(type==3){e.speed=3.15f;e.hp=e.maxHp=63+chapter*5;}
             if(type==4){e.speed=1.05f;e.hp=e.maxHp=190+chapter*14;}
+            if(nativeShore&&type<2)e.speed=low(e.speed,type==1?2.25f:1.85f);
             awaken(e);e.speed*=e.mind.gait;
             e.attack=.25f+roll(70)*.01f;living++;
             if(map==4&&!training){
@@ -1278,7 +1285,7 @@ struct Simulation : PlayerState {
         if(adventure){advanceAdventure(dt);return;}
         advanceDragon(dt*(1-dragonSlow));advanceEruption(dt);
         if(hordeFrozen()||hordeFleeing()||daybreakScene())return;
-        if(pending>0&&living<MaxDead-(map==4&&belowGlass())){
+        if(pending>0&&living<waveCapacity()){
             spawn-=dt;
             if(spawn<=0){
                 const bool heavy=(wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);

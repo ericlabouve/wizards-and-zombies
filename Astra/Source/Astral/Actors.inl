@@ -115,6 +115,7 @@ void Actors()
         const float breath=FMath::Sin(anim*(brute?2.7f:2.1f));
         const float effortHit=FMath::Clamp(a.hurt*7.4f,0.f,1.f);
         const float release=fallen?0.f:FMath::Clamp(a.casting/(walker?.38f:.31f),0.f,1.f);
+        const float windup=walker&&a.mind.swipeLeft>0?1.f-a.mind.swipeLeft/Sim::SwipeWindup:0.f;
         const float charge=human&&G.player(index).windup>0.f?G.player(index).castPhase():0.f;
         const float spell=human&&G.player(index).gestureSlot>2?1.25f:1.f;
         const float climb=walker&&a.entryPhase==3?FMath::Sin(PI*a.entryT):0.f;
@@ -177,7 +178,7 @@ void Actors()
             lift+(jump>.005f||climb>.05f?0.:FMath::Clamp(-sole,-.27,.14))+.004*breath;
         const FVector base=Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
-        const float lean=walker?-(runner?17.f:6.f)*pace-release*11.f-7.f*toll-24.f*climb:
+        const float lean=walker?-(runner?17.f:6.f)*pace+windup*9.f-release*11.f-7.f*toll-24.f*climb:
             -3.9f*pace+5.8f*charge-4.2f*release-(riding?6.f:0.f);
         const float twist=riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
         const float castTurn=walker?release*variation*14.f:(release*12.f-charge*9.f)*spell;
@@ -208,10 +209,10 @@ void Actors()
             const float snap=FMath::Sin(release*PI);
             const float pull=charge*(k?12.f:22.f)*spell;
             const float shoulder=walker?(runner?28.f:49.f)+swing*side*13.f+side*variation*11.f+
-                release*47.f+14.f*climb+37.f*toll:16.f+side*swing*10.f+flick*32.f-pull+breath*1.8f;
-            const float elbow=walker?29.f+side*variation*8.f+12.f*snap-24.f*release:
+                release*47.f+windup*27.f+14.f*climb+37.f*toll:16.f+side*swing*10.f+flick*32.f-pull+breath*1.8f;
+            const float elbow=walker?29.f+side*variation*8.f+12.f*snap+windup*38.f-24.f*release:
                 44.f+pull*1.86f-flick*11.f+6.f*snap+breath*3.f;
-            const float spread=walker?11.f+5.f*variation:4.2f+charge*(k?28.f:16.f)+(soaring?22.f:0.f);
+            const float spread=walker?11.f+5.f*variation+windup*18.f:4.2f+charge*(k?28.f:16.f)+(soaring?22.f:0.f);
             const FQuat arm=chest*Rotary(shoulder,-side*release*10.f,-side*spread);
             const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);

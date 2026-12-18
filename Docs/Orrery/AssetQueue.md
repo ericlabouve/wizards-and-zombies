@@ -1,10 +1,10 @@
 # Astra’s World · Native art queue
 
-Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **528 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
+Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **530 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
 
 Ordering estimates screen time in a run starting on Salt Wake with a full party. The four wizards tie, with menu order breaking the tie. Move the selected pair of grips to the top in first person. Shared items rank before scenery specific to one crossing. Early encounters usually reach more players than the return trip. These are estimates from [spawn rules](../../Source/Nightward/Simulation.h), [scene placement](../../Astra/Source/Astral/Shore.inl) and the [story](Story.md), without player telemetry.
 
-**Current pass.** Rows 1–27 have received their first Blender detail pass. The sky study also informed the animated cloud layer on all crossings and the new ridge profiles. Next, inspect row 28 at ground level in both views, then move around the horizon. Further passes on terrain, landmarks and the court remain open. The [native report](../AstraNative.md) distinguishes modeled detail from actual play tests.
+**Current pass.** Rows 1–34 have received their first Blender detail pass. **34 of 66 through their first pass, 32 remaining.** Salt Wake now has a shell path, a broken wet tide edge, a lower basalt horizon, seven lanterns and an eclipse with a detailed inner rim. The 25 lighter versions for distance share their source rows. The sky study also informed the animated cloud layer on all crossings and the new ridge profiles. The Inverted Sea has a suspended ocean with a foam lip, churning currents, rib arches, hanging chains and six rays with independently hinged fins. Next, inspect the Dead Engine ground and the brass seams of row 35. Further passes on terrain, landmarks and the court remain open. The [native report](../AstraNative.md) distinguishes modeled detail from actual play tests.
 
 **Review each row in Unreal.** Compare the linked painting to a close shot and the normal gameplay camera. Check silhouette, contact with the ground or hands, materials in shadow, then movement through a whole action. Capture a matching before and after and check frame time in a crowded fight before advancing. Use the [wizard lineup](../../Web/Art/Source/wizards.jpg), [undead profiles](../../Web/Art/Source/undead-profiles.jpg), [hand study](../Illustrated%20Hands.jpg) and [boss comparisons](Bosses/README.md) as additional angles.
 
@@ -17,7 +17,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | A | [actors](../../Astra/Art/actors.blend) | 102 |
 | Grip | [grips](../../Astra/Art/grips.blend) | 16 |
 | L | [light](../../Astra/Art/light.blend) | 35 |
-| S | [shore](../../Astra/Art/shore.blend) | 52 |
+| S | [shore](../../Astra/Art/shore.blend) | 54 |
 | C | [court](../../Astra/Art/court.blend) | 323 |
 | Separate skeletal mesh | [Rime](../../Astra/Art/Rime.blend) → [mesh](../../Astra/Content/Rime/Rime.uasset) and [Prowl animation](../../Astra/Content/Rime/Prowl.uasset) | — |
 
@@ -77,7 +77,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | 31 | [Inverted Sea ground](inverted-sea.jpg) | `SFloor1 SLine1 SSurf1 SBank1` | 4 | Distinguish upward surf from walkable floor. |
 | 32 | [Inverted Sea sky](inverted-sea.jpg) | `SVault1 SCorona1` | 2 | Show the suspended ocean without obscuring threats. |
 | 33 | [Sea bastion](inverted-sea.jpg) | `SBastion1 STorus` | 2 | Keep the moving ribs separate from the arena. |
-| 34 | [Distant ray](Studies/passage.png) | `SRay` | 1 | Ambient school only. Distinguish from the rideable ray. |
+| 34 | [Distant ray](Studies/passage.png) | `SRay SRayL SRayR` | 3 | Ambient school only. Distinguish from the rideable ray. |
 | 35 | [Dead Engine ground](dead-engine.jpg) | `SFloor2 SLine2 SSurf2 SBank2` | 4 | Preserve brass seams under moving shadow. |
 | 36 | [Dead Engine sky](dead-engine.jpg) | `SVault2 SCorona2` | 2 | Separate the corona from the moving gears. |
 | 37 | [Engine bastion](dead-engine.jpg) | `SBastion2` | 1 | Frame the arena without obscuring the route. |

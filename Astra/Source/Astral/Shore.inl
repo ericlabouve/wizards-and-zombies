@@ -69,12 +69,31 @@ void Shore()
         {
             Put("SBastion1",Zero);
             Put("STorus",Zero,FRotator(0,T*1.26f,0));
-            for(int k=0;k<9;++k)
+            // One large ray crosses the open channel. Its calves follow
+            // slightly behind, with a second school under the distant surf.
+            for(int k=0;k<6;++k)
             {
-                const float a=T*(.045f+.012f*(k%4))+k*2.41f;
-                const float r=27.f+6.f*(k%3);
-                Put("SRay",FVector(r*FMath::Cos(a),r*FMath::Sin(a),9.+2.65*FMath::Sin(k*2.1f+T*.5f)),
-                    FRotator(5*FMath::Sin(a*3),90+a*57.29578f,12*FMath::Sin(T+k)),FVector(.62+.55*(k%3)));
+                const bool Outer=k>=3;
+                const int Rank=k%3;
+                const float Trail=Rank==0?0.f:Rank==1?1.f:-1.f;
+                const float Phase=T*(Outer?.089f:.125f)+.82f*k;
+                const float Course=(Outer?2.91f:-.52f)+T*(Outer?.069f:.119f)-Rank*.38f;
+                const float Radius=(Outer?29.f:15.f)+Trail*3.3f;
+                const float Size=(Rank==0?2.07f:1.09f)*(Outer?.75f:1.f);
+                const FVector Center(Radius*FMath::Cos(Course),Radius*FMath::Sin(Course),
+                    (Outer?13.2f:9.1f)+1.2f*FMath::Sin(Phase*2.6f)+Trail*.74f);
+                const FQuat Turn=FRotator(7.f*FMath::Cos(Phase*2.6f),
+                    90+FMath::RadiansToDegrees(Course),-11+5*FMath::Sin(Phase*2)).Quaternion();
+                Put("SRay",Center,Turn.Rotator(),FVector(Size));
+                // Use the modeled shoulder pivots and let the smaller rays
+                // beat their fins faster before drifting back into a glide.
+                const float Beat=T*(Rank==0?1.95f:2.65f)-.73f*k;
+                const float Stroke=21.f*FMath::Sin(Beat)*(.68f+.31f*FMath::Cos(.33f*Beat));
+                for(int Side : {-1,1}){
+                    const FVector RootPoint=Center+Turn.RotateVector(FVector(0,Side*.24*Size,0));
+                    const FQuat Wing=Turn*FRotator(0,0,Side*Stroke).Quaternion();
+                    Put(Side<0?"SRayL":"SRayR",RootPoint,Wing.Rotator(),FVector(Size));
+                }
             }
         }
     }

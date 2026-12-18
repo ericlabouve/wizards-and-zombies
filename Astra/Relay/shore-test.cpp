@@ -48,6 +48,10 @@ int main(){
     assert(g.xp==40);
     g.returnToWake();
     assert(g.opened==3&&area()>720&&g.assistLeft[0]==0);
+    g.opened=63;g.crossing.depth=3;g.rebuildMap();
+    const float strand=area();
+    printf("Last Hour contiguous walking area %.1f m2\n",strand);
+    assert(strand>720);
     for(int w=1;w<=20;w++){
         g.wave=w;
         assert(g.arrivalInterval()>Night::high(.24f,.8f-w*.06f));

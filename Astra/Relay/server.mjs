@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 
-const build='astral-2'
+const build='astral-3'
 class Expedition extends Room {
   command(peer,msg){
     if(msg?.t==='join'&&!peer.player){
