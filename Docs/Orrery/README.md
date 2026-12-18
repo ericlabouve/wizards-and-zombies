@@ -1,0 +1,78 @@
+# Astra’s level · creative brief
+
+This is the running list of the player’s suggestions for Nightward’s fourth Endless arena. Read it with the [playable checkpoint journal](../AstrasLevel.md). The paintings below are design targets. The journal records what runs in the game.
+
+## Checklist from the conversation
+
+Keep this list current after playtests and player feedback. A checked item records a delivered feature or study. Artwork alone cannot close a gameplay item.
+
+- [x] **Original pitch** Give Astra control of an entire fourth Endless stage, from objectives and easter eggs to bosses, terrain, level dynamics, graphics and cutscenes. Create a reusable [project skill](../../.agents/skills/work-on-astras-level/SKILL.md) with optional parallel agents and either a time or weekly allowance budget.
+- [x] **Project decisions** Stay on the existing branch, isolate development in this level and keep escalating survival waves. Experiment freely with new mechanics.
+- [ ] **Launch and autonomy** Work independently while the player is away. Try ambitious visual experiments and polish them against actual gameplay. For this run, stop with 40% of the weekly allowance remaining, allowing for reporting delay. A future run needs its own budget.
+- [x] **Boss variety** Give the level its own mini-bosses and bosses. Dragons remain possible, but the earlier levels already feature them heavily. The current cast includes a crab, manta, stag and clockwork guardians.
+- [ ] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages.
+- [x] **Floor and movement** Vary textures and topography. The court has sloping shell terraces, covered galleries, open water, skiff riding and airborne manta dives.
+- [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana.
+- [ ] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
+- [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
+- [x] **Plot studies** Create several frames for each proposed sequence. The three sheets below show nine key frames. Repeat this process for any new sequence.
+- [ ] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
+- [ ] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine.
+- [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
+
+## Creative direction
+
+1. Build a complete original stage from scratch. Own the terrain, assets, art direction, map, enemies, bosses, objectives, twists, secrets and cutscenes. Take ambitious risks and aim for something beautiful.
+2. Keep survival against escalating waves central, including after the story’s last boss.
+3. Make it feel dystopian and paranormal, in the same world as the other levels. The initial celestial, heavenly and mythical imagery can become something sinister.
+4. Keep characters, monsters, environments and effects consistent. Carry recognizable shapes and materials through changes of location.
+5. Reduce visual clutter. Leave quiet space around threats, spell effects, paths and a single strong landmark.
+6. Give the place an identity distinct from Vesper Abbey. Avoid repeating its arcades, cathedral arches and stone courts.
+7. Generate concept art, explore several alternatives and make a dark counterpart to each. Paint several moments of every plot sequence before building it.
+
+## Terrain and encounters
+
+8. Avoid predictable grids of square rooms. A few rectangles are fine. Vary the actual playable routes, sizes, bends, shortcuts and sight lines.
+9. Vary surface textures and elevation. Consider slopes, ledges, drops and contrasting materials.
+10. Alternate outdoors and enclosed spaces. Make sure ceilings leave the action readable in every camera.
+11. Let characters leave the ground. Explore gliding, free fall, flight and changes of gravity.
+12. Design original mini-bosses and bosses. Dragons have carried other maps already. Give these enemies their own movement and combat rules.
+13. Give pearls a clear purpose. Spread them out, hide them and reward exploration. Consider opening a secret door when the party finds them all. Avoid another mana drop or more floor clutter.
+14. Consider multiple themed zones. Let a story event carry the party from one into the next and change how they survive.
+
+## Possible journey suggested by the player
+
+Each step below is an optional direction to explore. A shorter sequence can keep the strongest connections.
+
+| Beat | Possible experiment |
+| --- | --- |
+| Start on the beach | Read a crescent of black sand from a distant landmark. |
+| Move into the ocean | Let the surf reveal paths between waves. |
+| Ocean splits open | A boss’s final blow tears the water apart. |
+| Fall toward the planet’s core | Steer in free fall between chains and fossils. |
+| Land on an alien mothership observatory | Discover who built the machine controlling the tides. |
+| Fly into the sky | Turn the hidden flight reward into a new route. |
+| Teleport through a wormhole | Carry the shell spiral into the transition. |
+| Fight a space lizard | Test a climbing predator that can attack from below the deck. |
+| Crash on a planet | A wreck becomes the cover for the next endless waves. |
+
+## First studies
+
+| Study | Original | Dark opposite |
+| --- | --- | --- |
+| Shell | [Nacre](shell.jpg) | [The watching shell](evil-shell.jpg) |
+| Sails | [The fleet](sails.jpg) | [The drowned fleet](evil-sails.jpg) |
+| Machine | [The observatory](machine.jpg) | [The dead machine](evil-machine.jpg) |
+
+## Current proposal · three connected sequences
+
+One impossible machine has trapped the sun. Follow its spiral from the shore to its center. The eclipse and shell are navigational landmarks throughout.
+
+| The Salt Wake | The Inverted Sea | The Dead Engine |
+| --- | --- | --- |
+| [![Black beach, Bell Prior and parting surf](salt-wake.jpg)](salt-wake.jpg) | [![Descent, seabed and antlered guardian](inverted-sea.jpg)](inverted-sea.jpg) | [![Spiral fall, observatory and six-armed clockmaker](dead-engine.jpg)](dead-engine.jpg) |
+| Wet black sand, bronze and pearl. The bell splits the sea. | Suspended ocean, chalk and cold light. Follow the stag into the shell. | Broken bronze spiral and a captive sun. Break the clock and survive the aftermath. |
+
+## Working agreement
+
+Work autonomously on the existing branch within the authorized budget. Independent contributors can develop and review separate parts. Keep changes isolated to this expansion. Check gameplay, visual clarity, performance and multiplayer before publishing playable checkpoints. Keep future ideas here so another funded run can pick them up.
