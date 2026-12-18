@@ -7,9 +7,10 @@ import ironMap from './Art/rusty-iron.jpg'
 const TAU=Math.PI*2
 const Y=new T.Vector3(0,1,0)
 const clamp=T.MathUtils.clamp
-const mapNames=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest']
+const mapNames=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest',null,'The Drowned Orrery']
 const fireColors=[
-  [0xffc662,0xff681b,0x92310c], [0xffda81,0xff5418,0x96230c], [0xe0f596,0xcba52e,0x846c19]
+  [0xffc662,0xff681b,0x92310c], [0xffda81,0xff5418,0x96230c], [0xe0f596,0xcba52e,0x846c19],
+  null, [0xffe69e,0x74f5ff,0x7041c6]
 ]
 function seeded(n){
   return ()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296)
@@ -60,7 +61,7 @@ function treasureSkin(forge){
 // A single merged batch per surface. The coins have one shared instanced die.
 function scenery(index){
   const root=new T.Group(),rand=seeded(761+index*89),buffers=new Map(),materials=[],maps=[]
-  root.name=['Giltmaw — abbey hoard','Kilnspine — chained forge heart','Hollowbough — brood nest'][index]
+  root.name=['Giltmaw — abbey hoard','Kilnspine — chained forge heart','Hollowbough — brood nest',null,'Asterion — the moon crèche'][index]
   const mat=(name,metalness,roughness,image=null,emission=null)=>{
     const options={vertexColors:true,metalness,roughness}
     if(image){
@@ -70,12 +71,12 @@ function scenery(index){
     if(emission!==null){options.emissive=emission;options.emissiveIntensity=.36}
     const m=new T.MeshStandardMaterial(options);m.name=name;materials.push(m);return m
   }
-  const stone=mat('Old masonry',.02,.94,stoneMap)
-  const metal=mat('Weathered iron',.54,.54,ironMap)
-  const brass=mat('Hammered gold',.71,.36)
-  const wood=mat('Ancient wood',.01,.89,barkMap)
-  const living=mat(['Enamel','Furnace veins','Translucent eggshell'][index],.08,.47,null,[0x39280d,0xcf3f0a,0x55775e][index])
-  if(index>0){
+  const stone=index===4?mat('Moonstone',.09,.38,null,0x14355d):mat('Old masonry',.02,.94,stoneMap)
+  const metal=index===4?null:mat('Weathered iron',.54,.54,ironMap)
+  const brass=index===4?mat('Solar gold',.45,.28,null,0x7b410d):mat('Hammered gold',.71,.36)
+  const wood=index===4?null:mat('Ancient wood',.01,.89,barkMap)
+  const living=mat(['Enamel','Furnace veins','Translucent eggshell',null,'Star nursery'][index],.08,.47,null,[0x39280d,0xcf3f0a,0x55775e,null,0x31d5df][index])
+  if(index===1||index===2){
     const skin=treasureSkin(index===1);maps.push(skin);living.map=skin;living.bumpMap=skin
     living.bumpScale=index===1?.022:.007
     if(index===1)living.emissiveMap=skin
@@ -109,7 +110,7 @@ function scenery(index){
   }
   // A broken back and a low footprint shelter the valuables without enclosing
   // the approach. The opening faces the dragon's initial look direction.
-  for(let i=0;i<15;i++){
+  if(index!==4)for(let i=0;i<15;i++){
     const a=Math.PI*.46+i*Math.PI*1.08/14,rx=Math.sin(a),rz=Math.cos(a)
     const height=.22+.26*rand()+.13*Math.max(0,-rz)
     part('stone',stone,index===2?0x8a947b:0xb3aba3,rx*2.57,height*.41,rz*2.18,.62+rand()*.5,height,.54+rand()*.44,rand()*.4,a,rand()*.33)
@@ -172,6 +173,53 @@ function scenery(index){
     for(let i=0;i<29;i++){
       const x=(rand()-.5)*3.5,z=-1.28+(rand()-.5)*1.4,s=.06+rand()*.13
       part('stone',i%6?stone:living,i%6?0x514c49:0xc16636,x,.027,z,s,.038+s*.28,s*.82,0,rand()*TAU,.23)
+    }
+  }else if(index===4){
+    // A crescent crèche behind the forefeet, deliberately open on the player's
+    // side. Its vertical brass orbits keep it distinct from a usable tide dial.
+    const moon=0xb7dfef,ink=0x233862,teal=0x3e988e,gold=0xffc36b,pale=0xffdf96
+    forms.orbit=new T.TorusGeometry(.5,.012,5,36)
+    forms.pearl=new T.IcosahedronGeometry(.5,0)
+    forms.needle=new T.CylinderGeometry(.012,.5,1,6)
+    const cz=-1.94
+    part('taper',stone,ink,0,.12,cz,1.69,.24,1.)
+    part('rod',brass,gold,0,.27,cz,1.31,.07,.81)
+    part('taper',stone,moon,0,.37,cz,1.32,.18,.79)
+    // Three satellites around the unhatched moon.
+    part('orbit',brass,gold,0,.91,cz,1.58,1.56,1.48,.06,.08)
+    part('orbit',brass,pale,0,.91,cz,1.39,1.39,1.1,-.34,-.27)
+    part('orbit',brass,gold,0,.91,cz,1.77,1.77,1.8,1.23,0,-.19)
+    part('sphere',living,0xc9ffff,0,.85,cz,.67,.94,.67,.12)
+    part('ring',brass,gold,0,.91,cz,.685,.685,.26,Math.PI*.5)
+    for(let i=0;i<3;i++){
+      const a=i*TAU/3,r=.79,x=Math.sin(a)*r,y=.91+Math.cos(a)*r
+      part('pearl',brass,pale,x,y,cz,.165,.165,.165)
+      part('pearl',living,moon,x,y,cz+.048,.112,.112,.112)
+    }
+    for(let i=-5;i<=5;i++){
+      const a=i*.225
+      limb(brass,gold,[.78*Math.sin(a),.91+.78*Math.cos(a),cz],[.9*Math.sin(a),.91+.9*Math.cos(a),cz],.048,'needle')
+    }
+    // Fanned enamel vanes resemble the swept fins of the sleeping guardian.
+    for(const s of [-1,1]){
+      for(let i=0;i<10;i++){
+        const f=i/9,a=.23+f*1.52,x=s*Math.sin(a)*2.25,z=-.48-Math.cos(a)*1.55
+        const tip=[x*1.17,.13+.78*(1-f)+.085*Math.sin(13*f),z-.32]
+        const root=[x*.90,.035,z+.04]
+        part('pearl',stone,i%2?teal:ink,x,.104,z,.72,.36,.54,.14,a*s,0)
+        limb(stone,i%2?moon:0x7fa5dd,root,tip,.43,'needle')
+        limb(brass,gold,[root[0],.12,root[2]+.14],tip,.089,'needle')
+        part('pearl',living,moon,tip[0],tip[1],tip[2],.07,.128,.07)
+      }
+      for(let i=0;i<3;i++){
+        const x=s*(1.1+i*.32),z=-1.31+i*.37,h=i===1?.51:.36
+        part('pearl',brass,gold,x,.134,z,.52,.24,.43)
+        part('pearl',living,moon,x,.17+h*.5,z,.30,h,.30,0,0,-s*.23)
+      }
+      for(let i=0;i<39;i++){
+        const a=.14+rand()*1.91,r=1.9+rand()*.67,sz=.042+rand()**3*.097
+        part('pearl',i%3?stone:brass,[pale,teal,moon][i%3],s*Math.sin(a)*r,.29*sz,-.49-Math.cos(a)*r*.69,sz,sz*.67,sz,.21,a,rand())
+      }
     }
   }else{
     // Coiled loose branches taper out into the space around the egg clutch.
@@ -442,11 +490,11 @@ function embers(u){
 }
 
 export function createDragonLair(scene,map){
-  const id=typeof map==='number'?map:mapNames.indexOf(typeof map==='string'?map:map?.name)
-  const index=clamp(id|0,0,2),palette=fireColors[index]
+  const id=typeof map==='number'?map:mapNames.indexOf(typeof map==='string'?map:map?.name||'')
+  const index=id===4?4:clamp(id|0,0,2),palette=fireColors[index]
   const root=new T.Group();root.name='Dragon encounter environment';root.visible=false;scene.add(root)
   const sweep=new T.Mesh(new T.RingGeometry(8.15,8.5,96).rotateX(-Math.PI/2),
-    new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:0xff732d,side:T.DoubleSide}))
+    new T.MeshBasicMaterial({transparent:true,depthWrite:false,color:index===4?0xffbe52:0xff732d,side:T.DoubleSide}))
   sweep.frustumCulled=false;root.add(sweep)
   const treasure=scenery(index);root.add(treasure.root)
   const vec=()=>({value:new T.Vector3()})
@@ -530,6 +578,7 @@ export function createDragonLair(scene,map){
     }
     const breath=.5+.5*Math.sin(time*1.2)
     treasure.living.emissiveIntensity=index===1?.58+breath*.37:index===2?.21+breath*.17:.10
+    if(index===4)treasure.living.emissiveIntensity=.5+breath*.42
     if(state===2)treasure.living.emissiveIntensity+=Math.sin(phase*Math.PI)*.51
     practical.color.copy(u.flame.value)
     if(father&&(state===12||state===2)){
@@ -557,6 +606,10 @@ export function createDragonLair(scene,map){
       }
       if(index===2)practical.color.setHex(0xb1e5ad)
       if(index===0)practical.color.setHex(0xefbd78)
+      if(index===4){
+        practical.color.setHex(0x89dbff)
+        practical.intensity+=state===1?5.6:1.5
+      }
     }
     if(!nearby)practical.intensity=0
     last=state

@@ -356,7 +356,7 @@ export class Room {
       case 'mode':
         if (!host) return peer.error('Only the host can choose a level.')
         if (this.step === 'gather') return peer.error('Lock the party first.')
-        if (!between(msg.map, 0, 3) || !between(msg.chapter, 1, 4)) return peer.error('Unknown level.')
+        if (!between(msg.map, 0, 4) || !between(msg.chapter, 1, 4)) return peer.error('Unknown level.')
         this.step = 'choose'
         this.map = msg.map
         this.chapter = msg.chapter

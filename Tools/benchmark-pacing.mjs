@@ -8,7 +8,7 @@ const file=args.find(a=>!a.startsWith('--')) || '.web-build/benchmark.html'
 const seconds=Number(args.find(a=>a.startsWith('--seconds='))?.slice(10) || 12)
 assert(Number.isFinite(seconds)&&seconds>=5)
 const mounted=args.includes('--mounted')
-const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary']
+const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary','The Drowned Orrery']
 const faults=[]
 for(const [map,name] of names.entries()){
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
@@ -27,7 +27,7 @@ for(const [map,name] of names.entries()){
     await page.goto(pathToFileURL(resolve(file)).href)
     if(mounted&&map===1){await click('settings');await click('perspective');await click('back')}
     await click(map===3?'adventure':'choose');await click('hero0')
-    if(map<3)await click('map'+map)
+    if(map!==3)await click('map'+map)
     const launch=await page.evaluate(async()=>{
       const start=performance.now()
       document.querySelector('[data-action=start]').click()
@@ -52,7 +52,7 @@ for(const [map,name] of names.entries()){
       await page.keyboard.up('z')
     },900)
     let firstGate
-    if(map<3){
+    if(map!==3){
       const gate=await page.evaluate(()=>atGate())
       assert(gate>=0)
       firstGate=await measure(async()=>{

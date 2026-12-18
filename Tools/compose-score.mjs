@@ -6,6 +6,7 @@ import {arrangeBroodmother} from './arrange-broodmother.mjs'
 import {arrangeWayfarer} from './arrange-wayfarer.mjs'
 import {arrangeStormflight} from './arrange-stormflight.mjs'
 import {arrangeTempest} from './arrange-tempest.mjs'
+import {orrery,arrangeOrrery} from './arrange-orrery.mjs'
 import {packScore} from '../Web/scoreCodec.mjs'
 
 const rate=24000,tau=2*Math.PI
@@ -14,10 +15,14 @@ const arrangements=[...realms.map((realm,index)=>({...realm,seed:271+index,bars:
   {name:'wayfarer',bpm:138,meter:4,bars:16,seed:274},
   {name:'broodmother',title:'When the Mountain Takes Wing',bpm:156,meter:4,bars:32,seed:803},
   {name:'stormflight',title:'Run the Thunderhead',bpm:178,meter:4,bars:48,seed:971},
-  {name:'tempest',title:'Crown of Lightning',bpm:188,meter:4,bars:32,seed:972}]
-mkdirSync('Web/Audio',{recursive:true});mkdirSync('Content/Data/Score',{recursive:true})
+  {name:'tempest',title:'Crown of Lightning',bpm:188,meter:4,bars:32,seed:972},
+  orrery]
+// To render just the Orrery soundtrack: node Tools/compose-score.mjs orrery --web-only
+const selection=process.argv.slice(2).find(arg=>arg!=='--web-only'),webOnly=process.argv.includes('--web-only')
+mkdirSync('Web/Audio',{recursive:true})
+if(!webOnly)mkdirSync('Content/Data/Score',{recursive:true})
 for(const score of arrangements){
-  if(process.argv[2]&&score.name!==process.argv[2])continue
+  if(selection&&score.name!==selection)continue
   const beat=60/score.bpm, frames=Math.round(score.bars*score.meter*beat*rate)
   const bed=new Float32Array(frames), drums=new Float32Array(frames)
   let seed=score.seed
@@ -115,6 +120,7 @@ for(const score of arrangements){
   else if(score.name==='broodmother')arrangeBroodmother(voice,bed,drums)
   else if(score.name==='stormflight')arrangeStormflight(voice,bed,drums)
   else if(score.name==='tempest')arrangeTempest(voice,bed,drums)
+  else if(score===orrery)arrangeOrrery(voice,bed,drums,rate,random)
   else arrangeRealm(score,voice,bed,drums)
   // Circular echoes carry ringing notes across the loop seam.
   const PCM=Buffer.alloc(frames*4)
@@ -126,7 +132,7 @@ for(const score of arrangements){
     PCM.writeInt16LE(Math.round(seam*30000*Math.tanh(bed[i]+.22*echo(.181)+.13*echo(.322)+.08*echo(.478))),i*4)
     PCM.writeInt16LE(Math.round(seam*30000*Math.tanh(drums[i])),i*4+2)
   }
-  writeFileSync('Content/Data/Score/'+score.name+'.pcm',PCM)
+  if(!webOnly)writeFileSync('Content/Data/Score/'+score.name+'.pcm',PCM)
   writeFileSync('Web/Audio/'+score.name+'.adpcm',packScore(PCM))
   console.log(score.title||score.name, (frames/rate).toFixed(1)+' seconds')
 }

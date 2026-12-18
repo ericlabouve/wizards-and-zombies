@@ -26,18 +26,20 @@ import {buildAdventureDungeon} from './adventureDungeon.js'
 import {createAdventureMonster,createNecromancer} from './adventureCast.js'
 import {createMirrorBolts} from './mirrorBolts.js'
 import {chambers,clues,caption,storyCamera} from './adventureStory.js'
+import {orreryCourt} from './orreryCourt.js'
+import {bellDivers} from './bellDivers.js'
 import {createDragon} from './dragon.js'
 import {createCentaur} from './centaur.js'
 import {createDragonLair} from './dragonLair.js'
 import {preview,warmPortraits} from './selection.js'
 import {loading} from './loading.js'
-import {dragonNames,guardianName} from './hud.js'
+import {guardianName} from './hud.js'
 import {arenaGraphics,consoleView,worldScale} from './graphics.js'
 import {Film,bakeReflections} from './film.js'
 import {createFrameBudget,shadowBudget} from './frameBudget.js'
 import {createGpuBudget} from './gpuBudget.js'
 import {buildArena} from './arenas.js'
-import maps from './layouts.json'
+import maps from './endlessMaps.js'
 import heroes from './magic.json'
 import {createWizard,createZombie,prepareUndead} from './actors.js'
 import {createCastArt} from './castArt.js'
@@ -73,7 +75,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):0
 function keeperPoint(out,id){
@@ -132,12 +134,12 @@ try{firstPerson=localStorage.nightwardView==='first';illustratedHands=localStora
 const perspective=()=>button('View &nbsp;·&nbsp; '+(localPlayers===2?(firstPerson?'First person · Split screen':'Third person · Shared overhead'):(firstPerson?'First person':'Third person')),'perspective','perspective')+button('First-person hands &nbsp;·&nbsp; '+(illustratedHands?'Illustrated':'Modeled'),'hand-style')
 // Preserve per-arena wave records from previous releases. Boss records
 // count encounters in one run, including both guardian retreats.
-const record=[0,0,0],bossRecord={reached:0,defeated:0,map:0}
+const record=[0,0,0,0,0],bossRecord={reached:0,defeated:0,map:0}
 try{
   const waves=JSON.parse(localStorage.getItem('nightwardV1'))
   record.forEach((_,i)=>{if(Number.isSafeInteger(waves?.[i])&&waves[i]>0)record[i]=waves[i]})
   const b=JSON.parse(localStorage.getItem('nightwardBossRecord'))
-  if(b&&[b.reached,b.defeated,b.map].every(Number.isInteger)&&b.reached<=5&&b.reached>=b.defeated&&b.defeated>=0&&b.map>=0&&b.map<3)
+  if(b&&[b.reached,b.defeated,b.map].every(Number.isInteger)&&b.reached<=5&&b.reached>=b.defeated&&b.defeated>=0&&maps[b.map])
     Object.assign(bossRecord,{reached:b.reached,defeated:b.defeated,map:b.map})
 }catch{}
 function updateEndlessRecord(){
@@ -347,7 +349,7 @@ function openSection(name,seat=0){
   const parent=screen==='play'?'pause':screen
   if(parent==='home'||parent==='pause'||parent==='room'){
     menuTrail.length=0;returnTo=parent
-    guideMap=map<3?map:0
+    guideMap=maps[map]?map:0
   }
   menuTrail.push({parent,action:name})
   if(name==='help'){
@@ -649,7 +651,7 @@ function playable(){
 }
 function sharedMovie(){
   return flight?flight.cinematic:screen==='story'||screen==='pursuit'||
-    (map===1&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])
+    ((map===1||map===4)&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])
 }
 function networkFrame(dt,time){
   const n=online,r=n.room
@@ -755,8 +757,8 @@ function page(name,selected=0){
     name==='room'||name==='home'||name==='choose'||sectionPages.includes(name)&&returnTo==='home'?localPlayers:0
   warmPortraits(portraitCount,warming?online.ids:lobbyPicks,warming?.step==='gather')
   if(room?.step==='choose'&&!manageParty&&kickTarget===null){
-    preview(true,online.ids,room.map===3&&room.chapter===2?4:room.map,room.players)
-  }else preview(name==='choose',lobbyPicks.slice(0,localPlayers),map===3&&chapter===2?4:map)
+    preview(true,online.ids,room.map===3&&room.chapter===2?5:room.map,room.players)
+  }else preview(name==='choose',lobbyPicks.slice(0,localPlayers),map===3&&chapter===2?5:map)
   if(name!=='help'){pendingBind=null;bindStatus=''}
   resetInput()
   if(name==='play'){
@@ -804,7 +806,8 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>'+
+      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
       '<p>The altar, relic and centaur are free to use once you reach them. Shards last for the current run. Casting uses a separate mana pool.</p>'+
@@ -1518,6 +1521,7 @@ function release(){
   restoreRelief?.();restoreRelief=null
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
+  court=divers=null
   dragonRig?.dispose();dragonRig=null
   dragonLair?.dispose();dragonLair=null
   schoolMagic?.clear();schoolMagic=null
@@ -1703,11 +1707,11 @@ function loadArena(continueAdventure,carry){
       else if(map!==3){
         if(map===0)mirrors=abbeyMirrors(scene,arena.environmentTexture)
         if(map===2)guardians=forestGuardians(scene)
+        court=map===4?orreryCourt(scene,consoleView):null
+        divers=map===4?bellDivers(scene,consoleView):null
         realmMovie=realmScenes()
         dragonRig=createDragon(scene,map);dragonLair=createDragonLair(scene,map)
-        dragonRig.update(data,0)
-        dragonRig.mouth.getWorldPosition(dragonMouth)
-        dragonLair.update(data,0,dragonMouth)
+        syncGuardian(0)
         if(map===1){
           prepareMountainActor(dragonRig.root)
           // A dedicated cast keeps this reaction visible even between waves.
@@ -1800,6 +1804,18 @@ function loadArena(continueAdventure,carry){
     }finally{releasePreviews?.();if(id===session&&!online)get('loading').hidden=true}
   }))
 }
+const absentGuardian=new Float32Array(1991)
+function syncGuardian(dt){
+  court?.(data,dt)
+  if(court&&data[1990]!==3){
+    dragonRig.root.visible=false
+    dragonLair.update(absentGuardian,0,dragonMouth)
+    return
+  }
+  dragonRig.update(data,dt)
+  if(dragonRig.root.visible)dragonRig.mouth.getWorldPosition(dragonMouth)
+  dragonLair.update(data,dt,dragonMouth)
+}
 function syncActors(dt){
   centaur?.update(data,dt)
   for(let i=0;i<48;i++){
@@ -1871,6 +1887,7 @@ function syncActors(dt){
     if(i>=4&&(data[p+10]>0||data[p+11]>0)&&Math.random()<dt*4)
       effects.sparks(data[p],1.4,data[p+1],data[p+10]>0?0x88eeff:0xd666ff,2)
   }
+  divers?.(data,actors,dt)
   if(!wandTrails)wandTrails=summonTrails(scene,ground)
   if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
   divineView(data,actors)
@@ -1903,6 +1920,12 @@ function events(){
           const actor=96+j*16;
           if(Math.abs(tx-data[actor])<.15 && Math.abs(tz-data[actor+1])<.15){end.y+=data[e+2];break;}
         }
+      }
+      if(map===4&&who===-1&&size===1.75){
+        origin.y=.38
+        effects.ray(origin,end,'#ffcd70',.055,0)
+        effects.sparks(end.x,end.y,end.z,'#79faff',10)
+        break
       }
       if(who===0&&(data[1971]&&data[2451]===0||data[7]>0)&&data[8]<0&&(firstPerson||!partnerCamera))
         mountedSightPoint(end,Math.hypot(tx-x,tz-z))
@@ -1994,19 +2017,32 @@ function events(){
     case 32:notify('The path is clear',id<3?'+'+size+' shards for '+meadow.gates[id].name:'Enter the dungeon at the ruined arch',3.1);break
     case 27:aster?.reflect();sound('mirrorReturn');break
     case 33:sound('jump');break
-    case 16:notify(guardianName(map,data[1990])+' roars','',size||1.65);sound(data[1990]===5?'fatherWake':data[1990]===4?'motherWake':'dragonWake',map);shake=Math.max(shake,.21);break
-    case 17:sound('dragonInhale',map,size);break
-    case 18:sound('dragonFire',map,size);shake=.07;break
+    case 16:
+      if(map===4&&data[1990]!==3){
+        notify(guardianName(4,data[1990]),'Court of the eclipse  ·  '+data[1990]+' / 5',1.9)
+        sound('bell');shake=.16;break
+      }
+      notify(guardianName(map,data[1990])+' roars','',size||1.65);sound(data[1990]===5?'fatherWake':data[1990]===4?'motherWake':'dragonWake',map);shake=Math.max(shake,.21);break
+    case 17:
+      if(map===4&&data[3232]){
+        const cue=['','Jump the shockwave','Escape the hammer','Leave the tide lane','Dodge the sweeping hand','Move out of the stars','Shelter on a brass dial']
+        notify(cue[data[3233]],'',size)
+        sound('bell');break
+      }
+      sound('dragonInhale',map,size);break
+    case 18:sound(map===4&&data[3232]?'quake':'dragonFire',map,size);shake=.07;break
     case 19:if(!who){if(hitMark<=.06)sound('contact');hitMark=.16}break
     case 20:notify(guardianName(map,data[1990])+' slain',size+' shards dropped',3);sound('dragonSlain',map);shake=.16;break
-    case 34:notify(dragonNames[map]+' takes flight',size+' shards  ·  Returns next wave',3.5);sound('dragonFled',map);break
-    case 35:notify('Wingbeats over '+maps[map].gates[id].name,'Guardian encounter '+size+' of 3',4);break
+    case 34:notify(guardianName(map,data[1990])+(map===4?' vanquished':' takes flight'),size+(map===4?' shards  ·  Next guardian next wave':' shards  ·  Returns next wave'),3.5);sound('dragonFled',map);break
+    case 35:notify((map===4?guardianName(4,size)+' in ':'Wingbeats over ')+maps[map].gates[id].name,'Guardian encounter '+size+' of '+(map===4?5:3),4);break
     case 36:
+      if(map===4){sound('bell');sound('quake');break}
       if(map===1){sound('quake');sound('hordeScream',map);break}
       if(data[1990]===4)notify('The horde flees','A shadow sweeps over the lair',size)
       else notify('The horde screams','The ground is shaking',size)
       sound('hordeScream',map);break
-    case 37:if(map===1){sound('eruption',data[1990]);break}
+    case 37:if(map===4){sound('motherArrival',map);break}
+      if(map===1){sound('eruption',data[1990]);break}
       notify(data[1990]===5?'Big Daddy swoops in':'Big Mamma descends','Watch the sky',size);sound('motherArrival',map);break
     case 41:{
       const distance=Math.hypot(x-data[32],z-data[33])
@@ -2248,11 +2284,7 @@ function render(dt,focus){
     if(data[1878]>0&&!mirrorWarning)sound('mirrorOpen')
     mirrorWarning=data[1878]>0
   }
-  else if(dragonRig){
-    dragonRig.update(data,dt)
-    if(dragonRig.root.visible)dragonRig.mouth.getWorldPosition(dragonMouth)
-    dragonLair.update(data,dt,dragonMouth)
-  }
+  else if(dragonRig)syncGuardian(dt)
   const duo=Boolean(partnerCamera),split=duo&&firstPerson,shared=duo&&!firstPerson
   const reveal=data[3505]>0&&!duo
   const eyes=firstPerson&&!reveal

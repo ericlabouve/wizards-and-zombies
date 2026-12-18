@@ -99,6 +99,25 @@ extern "C" void adventureCrowd(){
     for(auto& e:game.dead)if(e.hp>0)e.hp=e.maxHp=9000;
     game.dragon.maxHp=game.dragon.hp=99999;game.invulnerable=10000;snapshot();
 }
+// Stage the actual Orrery simulation in the clear north court. No fixture
+// or privileged controls are linked into a release or an online room.
+extern "C" void visitCourt(int round,int state,float phase){
+    if(game.map!=4||round<1||round>5)return;
+    game.opened=63;game.rebuildMap();
+    game.invulnerable=600;game.spawn=600;game.pending=18;game.living=0;
+    for(auto& e:game.dead)e={};
+    game.placeDragon(round,5);
+    for(int i=0;i<game.partySize();i++){
+        auto& a=game.party[i];a.attack=600;
+        a.p={float(i==1?2:i==2?-3:i==3?3:0),-8.5f};
+        a.dir={0,-1};
+    }
+    if(state==4&&round!=3)game.windCourtAttack();
+    else game.dragonPhase(state,state==11?2.15f:state==12?3.f:1.65f);
+    game.dragon.phase=phase;game.dragon.elapsed=phase*game.dragon.duration;
+    game.orrery.time=-8;game.orrery.speed=8;game.orrery.serial=1;
+    snapshot();
+}
 extern "C" void openDragonRoom(int all){
     game.opened|=all?((1<<game.arena().roomCount)-1):(1<<game.dragon.room);
     game.rebuildMap();game.invulnerable=10000;
@@ -203,7 +222,7 @@ extern "C" void horde(){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -246,6 +265,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.caveProbe=()=>({ready:!meadowScene&&screen==='play',height:camera.position.y,
       clips:(scene?.children||[]).filter(m=>m.isInstancedMesh&&m.material?.clippingPlanes?.length).map(m=>m.material.clippingPlanes.length)});
     window.tribunal=()=>{core.tribunal();yaw=Math.PI;pitch=.025;noticeTime=0};window.adventureCrowd=()=>core.adventureCrowd();
+    window.visitCourt=(stage,state=2,t=0)=>{core.visitCourt(stage,state,t);yaw=0;pitch=.1;noticeTime=0}
     window.openDragonRoom=all=>core.openDragonRoom(Number(all));
     window.watchDragon=(dist=6,tilt=.08)=>{core.watchDragon(dist);yaw=Math.atan2(data[34],-data[35]);pitch=tilt};
     window.defeatGuardian=()=>{core.defeatGuardian();events()};

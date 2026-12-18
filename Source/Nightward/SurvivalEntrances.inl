@@ -7,7 +7,7 @@
     };
     struct EntryWard { float hp,flash; };
     static constexpr int EntryCount=7;
-    static constexpr Entry entries[3][EntryCount+1]={
+    static constexpr Entry entries[5][EntryCount+1]={
         {
             {{-4.8f,-.9f},{1,0},-1,false},{{4.8f,11.9f},{-1,0},-1,false},
             {{-20.75f,-8.4f},{1,0},0,false},{{-20.75f,13},{1,0},2,false},
@@ -23,6 +23,11 @@
             {{-10,-20.75f},{0,1},0,false},{{-20.75f,2},{1,0},2,false},
             {{20.75f,10},{-1,0},3,false},{{-3,20.75f},{0,-1},4,false},
             {{20.5f,-18},{0,1},1,true}
+        },{},{
+            {{-6.75f,-3},{1,0},-1,false},{{6.75f,10},{-1,0},-1,false},
+            {{-20.75f,0},{1,0},0,false},{{20.75f,6},{-1,0},1,false},
+            {{-16,-20.75f},{0,1},2,false},{{16,-20.75f},{0,1},3,false},
+            {{6,-20},{0,1},5,true}
         }
     };
     EntryWard entryWards[EntryCount+1];

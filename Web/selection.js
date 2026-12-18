@@ -3,6 +3,7 @@ import starling from './Art/Selection/starling.webp'
 import meadow from './adventureMeadowLayout.json'
 import abbey from './Art/Selection/level0.webp'
 import mountPyre from './Art/Selection/level1.webp'
+import orrery from './Art/Selection/level4.webp'
 import grove from './Art/Selection/level2.webp'
 import elara from './Art/Selection/hero0.webp'
 import orren from './Art/Selection/hero1.webp'
@@ -20,8 +21,8 @@ import trio023 from './Art/Selection/trio023.webp'
 import trio123 from './Art/Selection/trio123.webp'
 import quartet from './Art/Selection/quartet.webp'
 import heroes from './magic.json'
-import maps from './layouts.json'
-const levels=[abbey,mountPyre,grove,starling,stormflight]
+import maps from './endlessMaps.js'
+const levels=[abbey,mountPyre,grove,starling,orrery,stormflight]
 const art=document.getElementById('selectionArt'),scene=document.getElementById('selectionLevel')
 let figure=document.getElementById('selectionHero')
 const party=document.getElementById('selectionParty')
@@ -110,7 +111,7 @@ export function preview(active,picks,map,players=null){
   if(!active)return
   if(map!==previousMap){scene.src=levels[map];previousMap=map}
   const ids=picks.filter(id=>id>=0&&id<heroes.length)
-  const place=map===4?'Storm Peak':map===3?meadow.name:maps[map].name
+  const place=map===5?'Storm Peak':map===3?meadow.name:maps[map].name
   party.hidden=ids.length<2
   figure.hidden=ids.length!==1
   if(ids.length<2){

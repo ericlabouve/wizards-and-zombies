@@ -1,0 +1,304 @@
+import * as T from 'three'
+import {sound,tideWash} from './audio.js'
+
+// The renderer consumes the same crest plane, pad coordinates, radius and
+// outcomes as the simulation. Moving the camera never advances the tide.
+const base=2140, pads=base+11
+const directions=[[0,1],[-1,0],[0,-1],[1,0]]
+const heading=d=>directions[(d[base+2]-1)&3]
+const front=d=>d[base]*d[base+1]-26
+const open=(d,j)=>j===0||(d[24]&(1<<(j-1)))
+const clamp=v=>Math.max(0,Math.min(1,v))
+function arrival(d,i){
+  const [x,z]=heading(d),a=32+16*i
+  return (d[a]*x+d[a+1]*z-front(d))/d[base]
+}
+function shelter(d,i){
+  const a=32+16*i
+  for(let j=0;j<7;j++)if(open(d,j)){
+    const p=pads+3*j
+    if((d[a]-d[p])**2+(d[a+1]-d[p+1])**2<=d[base+6]**2)return j
+  }
+  return -1
+}
+
+const finish=`
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+`
+
+// A gridded curling sheet, including its receding wash on the paving. The
+// contact line stays on local z=0 regardless of the moving cap and spray.
+const sea=`
+  uniform float clockTime;
+  float crest(float x){
+    return .84+.13*sin(x*1.7+clockTime*4.3)
+      +.087*sin(x*4.43-clockTime*6.2)+.055*sin(x*8.18+clockTime*8.);
+  }
+`
+const waveVertex=sea+`
+  varying vec2 coord;
+  void main(){
+    float x=position.x;
+    float h=uv.y*1.5-.5;
+    float lip=h*h*h;
+    float z=h<0.?h*7.5:-h*1.1+lip*1.26;
+    float y=.057+max(0.,h)*crest(x);
+    coord=vec2(x,h);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(x,y,z,1.);
+  }
+`
+const waveFragment=`
+  uniform float clockTime;
+  varying vec2 coord;
+  void main(){
+    float x=coord.x,h=coord.y,t=clockTime;
+    float swirl=sin(x*2.18-h*8.+sin(x*2.7+t*5.)+t*3.);
+    float lace=sin(x*6.24+h*14.-t*4.6+swirl*1.6);
+    float wave=h+.025*lace+.036*swirl;
+    float cap=smoothstep(.78,1.,wave)+.67*smoothstep(.93,1.,h);
+    float caustic=1.-smoothstep(.02,.14,abs(1.-abs(lace+.69*swirl)));
+    float band=1.-smoothstep(.0,.05,abs(wave-.658));
+    float edge=1.-smoothstep(.0,.063,abs(h));
+    vec3 water=mix(vec3(.048,.018,.28),vec3(.0,.73,.82),smoothstep(.02,.82,h));
+    vec3 glow=water+vec3(.02,.55,.68)*caustic+vec3(.7,.16,.38)*band;
+    glow+=vec3(1.24,2.8,2.)*cap+vec3(1.85,.2,.36)*edge;
+    float opacity=.78+.14*caustic+.27*cap+.33*edge;
+    if(h<0.)opacity*=smoothstep(-.5,0.,h)*.51;
+    gl_FragColor=vec4(glow,min(1.,opacity));
+    ${finish}
+  }
+`
+
+const sprayVertex=sea+`
+  varying float light;
+  void main(){
+    float life=fract(position.y+clockTime*(1.2+position.z*.6));
+    float x=position.x+.22*sin(position.z*44.)*life;
+    vec3 p=vec3(x,crest(x)+life*(1.-life)*(1.+position.z*1.45),.18-life*1.34);
+    vec4 view=modelViewMatrix*vec4(p,1.);
+    gl_Position=projectionMatrix*view;
+    gl_PointSize=clamp((36.+position.z*57.)/max(.5,-view.z),2.,16.);
+    light=(1.-life)*(.5+position.z);
+  }
+`
+const sprayFragment=`
+  varying float light;
+  void main(){
+    vec2 p=abs(gl_PointCoord*2.-1.);
+    float shape=1.-smoothstep(.02,1.,length(p)+1.65*min(p.x,p.y));
+    gl_FragColor=vec4(1.2,2.4,2.7,shape*light);
+    ${finish}
+  }
+`
+
+// One draw for the seven engraved circles and the floating, broken halos
+// above them. Changing room permissions only changes the vertex uniforms.
+function padGeometry(lite){
+  const positions=[],ids=[],indices=[]
+  const steps=lite?40:72
+  for(let j=0;j<7;j++){
+    const start=ids.length
+    for(let k=0;k<=steps;k++){
+      const a=2*Math.PI*k/steps,x=Math.cos(a),z=Math.sin(a)
+      positions.push(0,0,0,x*1.12,0,z*1.12, x,1,z,x,2,z)
+      ids.push(j,j,j,j)
+      if(k){
+        const i=start+4*k
+        indices.push(i-4,i-3,i+1, i-2,i-1,i+3, i+3,i+2,i-2)
+      }
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('padNumber',new T.Float32BufferAttribute(ids,1))
+  geo.setIndex(indices)
+  return geo
+}
+
+const padVertex=`
+  attribute float padNumber;
+  uniform vec4 sites[7];
+  uniform float radius;
+  uniform float clockTime;
+  varying vec3 localPoint;
+  varying vec2 energy;
+  void main(){
+    vec4 site=sites[int(padNumber)];
+    float charge=site.z;
+    float pulse=site.w;
+    float rim=step(.5,position.y);
+    vec2 p=position.xz*radius*(1.+.26*pulse*rim);
+    float y=.042+rim*((position.y-1.)*(.25+.9*charge+1.8*pulse));
+    localPoint=position;
+    energy=site.zw;
+    gl_Position=charge<0.?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(p.x+site.x,y,p.y+site.y,1.);
+  }
+`
+const padFragment=`
+  varying vec3 localPoint;
+  varying vec2 energy;
+  uniform float clockTime;
+  void main(){
+    float power=energy.x,pulse=energy.y;
+    vec2 p=localPoint.xz;
+    float r=length(p),a=atan(p.y,p.x);
+    float t=clockTime;
+    float shine=.55+.45*sin(4.*a-t);
+    vec3 brass=mix(vec3(.56,.15,.008),vec3(1.44,.59,.083),shine);
+    vec3 water=mix(vec3(.005,.39,.62),vec3(.008,1.1,.83),power);
+    if(localPoint.y>.5){
+      float height=localPoint.y-1.;
+      float arc=sin(a*12.+t*.68);
+      float rays=pow(.5+.5*cos(a*16.-t),7.);
+      float ribbon=1.-smoothstep(.0,.035,abs(height-.16-.046*arc));
+      float alpha=(1.-height)*(1.-height)*(.26+rays*.6)+ribbon*.73;
+      gl_FragColor=vec4(water+brass*pulse,alpha*(.13+.8*power+pulse));
+    }else{
+      float blur=clamp(fwidth(r),.006,.055);
+      float line=1.-smoothstep(.026,.026+blur,abs(r-.979));
+      float ticks=(1.-smoothstep(.038,.038+blur,abs(r-.9)))*smoothstep(.65,.84,cos(a*48.));
+      float inner=1.-smoothstep(.01,.01+blur,abs(r-.806));
+      float lobes=.7-.19*sqrt(abs(sin(a*4.-t*.195)));
+      float star=1.-smoothstep(.008,.008+blur,abs(r-lobes));
+      float spoke=pow(abs(cos(a*4.-t*.195)),26.)*(1.-smoothstep(.16,.73,r));
+      float halo=exp(-12.*abs(1.-r));
+      float blade=max(max(star,spoke),inner);
+      float sweep=1.-smoothstep(.0,.12,abs(r-(1.-pulse)*1.23));
+      float charge=power*(1.-smoothstep(.86,.998,r));
+      vec3 color=mix(water*(blade+halo+charge*.21),brass,max(ticks,line));
+      color+=pulse*vec3(1.8,.72,.48);
+      float opacity=max(max(blade*(.36+.64*power),ticks),line)+.5*halo+.33*charge+pulse*sweep;
+      gl_FragColor=vec4(color,min(1.,opacity));
+    }
+    ${finish}
+  }
+`
+
+export function orreryTide(scene,lite){
+  const clockTime={value:0}
+  function shader(vertexShader,fragmentShader,extra={}){
+    return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{clockTime},
+      transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,...extra})
+  }
+  const sites=Array.from({length:7},()=>new T.Vector4()),radius={value:2}
+  const rings=new T.Mesh(padGeometry(lite),shader(padVertex,padFragment,{uniforms:{clockTime,sites:{value:sites},radius}}))
+  rings.frustumCulled=false
+  const wall=new T.Mesh(new T.PlaneGeometry(48,1,lite?228:396,lite?12:18),shader(waveVertex,waveFragment))
+  wall.frustumCulled=false
+  const droplets=new T.BufferGeometry(),points=[]
+  for(let i=0;i<(lite?248:630);i++)points.push((i*.618033989%1-.5)*48,i*.23145%1,i*.87689%1)
+  droplets.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  const spray=new T.Points(droplets,shader(sprayVertex,sprayFragment,{blending:T.AdditiveBlending}))
+  spray.frustumCulled=false
+  wall.add(spray)
+  wall.renderOrder=4;spray.renderOrder=5;rings.renderOrder=3
+  rings.visible=wall.visible=false
+  scene.add(rings,wall)
+  let serial=0,fired=0,chart=0,warned=false,jumpCues=0,lastJump=-1
+  return function update(d,dt){
+    if(!d?.[base]){rings.visible=wall.visible=false;tideWash(Infinity);return}
+    const [x,z]=heading(d),edge=front(d)
+    clockTime.value=d[10]
+    radius.value=d[base+6]
+    rings.visible=true
+    wall.visible=edge>=-26&&edge<=29
+    if(wall.visible){
+      wall.position.set(edge*x,0,edge*z)
+      wall.rotation.y=Math.atan2(x,z)
+    }
+    let burst=0
+    for(let j=0;j<7;j++){
+      const p=pads+3*j,sec=(d[p]*x+d[p+1]*z-edge)/d[base]
+      const warning=clamp((5-sec)*.6)*clamp(1+sec*2)
+      const charge=.08+warning*(.71+.21*Math.sin(sec*8))
+      sites[j].set(d[p],d[p+1],open(d,j)?charge:-1,d[p+2])
+      burst=Math.max(burst,d[p+2])
+    }
+    if(!dt||d[9]){tideWash(Infinity);return}
+    if(d[base+2]!==serial){
+      serial=d[base+2];warned=false;jumpCues=fired=0
+    }
+    let soon=Infinity,jumpNow=0
+    const localDuo=d[2438]===2&&!(d[base+3]&(1<<18))
+    for(let i=0;i<(localDuo?2:1);i++){
+      if(d[36+16*i]<=0||d[base+7+i])continue
+      const eta=arrival(d,i)
+      soon=Math.min(soon,eta)
+      if(eta<=.5)jumpNow|=1<<i
+    }
+    tideWash(soon)
+    const struck=(d[base+3]>>4)&127
+    if((struck&~fired)&&burst>0)sound('orreryChord',chart!==127&&d[base+5]===127?5:d[base+4])
+    fired|=struck;chart=d[base+5]
+    if(!warned&&soon<=4){
+      if(soon>.5)sound('orreryWake')
+      warned=true
+    }
+    // Each local player can be several seconds apart on the same crossing.
+    if((jumpNow&~jumpCues)&&d[10]-lastJump>.21){
+      sound('orreryJump');lastJump=d[10]
+    }
+    jumpCues|=jumpNow
+  }
+}
+
+export function orreryRadar(g,d,unit){
+  if(!d[base])return
+  g.save()
+  for(let j=0;j<7;j++)if(open(d,j)){
+    const p=pads+3*j
+    g.beginPath();g.arc(d[p]*unit,d[p+1]*unit,d[base+6]*unit,0,Math.PI*2)
+    g.strokeStyle=d[base+5]&(1<<j)?'#ffce83':'#74ffff';g.lineWidth=1.8;g.stroke()
+  }
+  const [x,z]=heading(d),q=front(d)*unit
+  g.beginPath();g.moveTo(x*q-z*68,z*q+x*68);g.lineTo(x*q+z*68,z*q-x*68)
+  g.strokeStyle='#4ffaff';g.lineWidth=2.6;g.stroke()
+  g.restore()
+}
+
+const results=['','Tide turned','Double chord','Triple chord','Full chord','Seven stars · Party shield','Shared shelter']
+export function orreryHUD(g,d,x,y,half=0){
+  if(!d[base]||d[9])return
+  g.save()
+  g.font='600 16px Barlow';g.textAlign='left'
+  for(let i=0;i<(half?2:1);i++){
+    if(d[36+i*16]<=0)continue
+    const eta=arrival(d,i),pad=shelter(d,i),outcome=d[base+7+i]
+    if(outcome===-4)continue // down during the crossing, later revived
+    const prefix=half?'P'+(i+1)+'  ·  ':''
+    let label='',color='#a9ffff'
+    if(outcome){
+      if(outcome>0){
+        label=results[outcome]+(outcome>=5?'':'   +'+outcome+' ◆')
+        color='#ffe099'
+      }else if(outcome===-2)label='Crest cleared'
+      else if(outcome===-3)label='Tide blocked'
+      else{label='Swept away';color='#ff9ea9'}
+    }else if(eta<=5){
+      if(pad>=0){label='Resonator ready';color='#ffe099'}
+      else if(eta<=.5){label='Jump now';color='#ffb8b0'}
+      else label='Jump or stand on a gold dial'
+      label+='   '+Math.max(0,eta).toFixed(1)+' s'
+    }else if(pad>=0){
+      const previous=d[base+3]>>11
+      label=d[base+4]&&previous&(1<<pad)?'Try another dial for a bonus':'Hold this dial at high tide'
+      color='#ffe099'
+    }else continue
+    // Keep local alerts outside the central wave and guardian labels.
+    const width=half?Math.min(half-96,282):270
+    const left=i?2*half-x-width+12:x
+    g.fillStyle='#08132bd9';g.fillRect(left-6,y-18,width,27)
+    g.fillStyle=color;g.fillText(prefix+label,left,y,width-12)
+    if(!outcome&&eta<=5){
+      g.fillStyle='#ff968d';g.fillRect(left-6+width*.9,y+6,width*.1,3)
+      g.fillStyle='#4ae1ff';g.fillRect(left-6,y+6,width*clamp(1-eta/5),3)
+    }else if(outcome>0||pad>=0){
+      for(let j=0;j<7;j++){
+        g.fillStyle=d[base+5]&(1<<j)?'#ffe18a':'#557087'
+        g.fillRect(left-6+width*j/7,y+6,width/7-2,3)
+      }
+    }
+  }
+  g.restore()
+}

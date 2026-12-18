@@ -1,0 +1,136 @@
+import * as T from 'three'
+import {sight} from './bellDivers.js'
+import {starMantas} from './starMantas.js'
+import {orreryIcons} from './orreryIcons.js'
+
+const finish=`
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+`
+
+// The warning and the strike share the same clipped fan. Keep the spaces
+// behind pillars dark even during a full-screen cast.
+function hazard(scene,lite){
+  const n=lite?160:320
+  const geometry=new T.BufferGeometry(),indices=[]
+  const verts=new T.BufferAttribute(new Float32Array((n+2)*3),3)
+  for(let i=1;i<=n;i++)indices.push(0,i,i+1)
+  geometry.setAttribute('position',verts);geometry.setIndex(indices)
+  const u={
+    move:{value:0},hand:{value:new T.Vector2()},pulse:{value:new T.Vector4()},
+    time:{value:0},sign:{value:1},marks:{value:Array.from({length:4},()=>new T.Vector2())}
+  }
+  const mesh=new T.Mesh(geometry,new T.ShaderMaterial({
+    side:T.DoubleSide,forceSinglePass:true,depthWrite:false,transparent:true,uniforms:u,
+    vertexShader:`varying vec2 pos;
+      void main(){pos=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`
+      varying vec2 pos;
+      uniform vec4 pulse;
+      uniform float time,sign,move;
+      uniform vec2 hand,marks[4];
+      float line(float f,float w){return 1.-smoothstep(w,w+.045,abs(f));}
+      void main(){
+        float t=pulse.x,r=pulse.y,w=pulse.z;
+        float dist=length(pos);
+        float along=dot(pos,hand);
+        float across=dot(pos,vec2(hand.y,-hand.x));
+        float fill=0.,edge=0.,impact=step(.5,pulse.w);
+        float radial=atan(pos.x,pos.y);
+        if(move<1.5){
+          float feature=dist-mix(r*(1.-t),r*t,impact);
+          fill=mix(.27+.25*t,line(feature,.44),impact);
+          edge=line(feature,.17)+line(dist-r,.04);
+          edge+=line(feature-.42,.035)*step(.13,cos(40.*radial));
+        }else if(move==2.||move==5.){
+          for(int i=0;i<4;i++){
+            vec2 v=pos-marks[i];float d=length(v);
+            float a=atan(v.x,v.y)+time;
+            fill=max(fill,step(d,w)*(.32+.44*t));
+            edge+=line(d-w,.07)+line(d-w*(1.-t),.079)+
+                  line(d-w*.8,.069)*step(.3,sin(12.*a));
+            edge+=line(d*(.88+.29*cos(a*6.))-.78,.04);
+          }
+        }else if(move==3.){
+          float lane=abs(across);
+          fill=step(lane,w)*(.44+.25*sin(3.*along-13.*time));
+          edge=line(lane-w,.057)+line(lane-w+.22,.022);
+          edge+=line(fract(along*.52+.28*lane-time)-.5,.045)*step(lane,w);
+          if(along<-.25)discard;
+        }else{
+          float lane=move==6.?min(abs(across),abs(along)):abs(across);
+          if(move!=6.&&along<0.)discard;
+          fill=step(lane,w)*.64;
+          edge=line(lane-w,.088)+line(lane,.04);
+          if(impact<.5){
+            float sector=move==6.?atan(across,along)*4.:atan(across,along);
+            float teeth=line(fract(sector*7.-sign*time)-.5,.03);
+            float dir=move==6.?1.:step(0.,across*sign);
+            fill+=dir*(.12+.3*line(dist-r*.86,.65)*teeth);
+          }
+        }
+        vec3 hot=mix(vec3(1.6,.10,.05),vec3(.41,1.28,2.8),impact);
+        float opacity=clamp(.72*fill+edge+.36*impact*fill,0.,.98);
+        gl_FragColor=vec4(mix(hot,vec3(2.2,1.44,.58),min(edge,1.)),opacity);
+        ${finish}
+      }`
+  }))
+  mesh.name='The dial of judgment';mesh.frustumCulled=false;mesh.renderOrder=3
+  scene.add(mesh)
+  const shafts=new T.InstancedMesh(new T.CylinderGeometry(1,.15,1,lite?8:18,1,true),new T.ShaderMaterial({
+    depthWrite:false,transparent:true,side:T.DoubleSide,forceSinglePass:true,uniforms:u,blending:T.AdditiveBlending,
+    vertexShader:`varying vec2 v;
+      void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform vec4 pulse;
+      uniform float time;
+      void main(){
+        float shine=pow(abs(sin(v.x*31.416+v.y*2.-time*4.)),6.);
+        vec3 c=mix(vec3(1.6,.26,.06),vec3(.44,1.63,2.7),pulse.w);
+        gl_FragColor=vec4(c+shine,(.21+.75*shine)*(1.-v.y)*(.36+.64*pulse.w));
+        ${finish}
+      }`
+  }),4)
+  shafts.frustumCulled=false;scene.add(shafts)
+  const matrix=new T.Matrix4()
+  let lastSerial=-1,lastMask=-1,lastStage=-1
+  return d=>{
+    const phase=d[1850],kind=d[3233],t=d[1857],strike=phase===5
+    const marked=kind===2||kind===5
+    mesh.visible=!!d[3232]&&(phase===4||strike)
+    shafts.visible=mesh.visible&&marked
+    if(!mesh.visible)return
+    const x=d[1851],z=d[1852],s=d[3234],gate=d[24],r=marked?68:d[3237]
+    if(lastSerial!==s||gate!==lastMask||lastStage!==d[1990]){
+      for(let i=0;i<=n;i++){
+        const a=2*Math.PI*i/n,dx=Math.sin(a),dz=Math.cos(a)
+        const length=sight(x,z,dx,dz,r,d)
+        verts.setXYZ(i+1,dx*length,0,dz*length)
+      }
+      verts.needsUpdate=true
+      lastSerial=s;lastMask=gate;lastStage=d[1990]
+    }
+    mesh.position.set(x,.095,z)
+    u.move.value=kind;u.hand.value.set(d[3240],d[3241]);u.sign.value=s%2?1:-1
+    u.time.value=d[10];u.pulse.value.set(t,r,marked?d[3239]:d[3238],strike?1:0)
+    if(marked){
+      shafts.count=d[3236]
+      for(let i=0;i<4;i++){
+        const v=u.marks.value[i]
+        if(i>=shafts.count){v.set(100,100);continue}
+        const mx=d[3242+2*i],mz=d[3243+2*i]
+        v.set(mx-x,mz-z)
+        const height=strike?16*(1-t):1+8*t*t,radius=strike?2*(1-t):.31
+        matrix.makeScale(radius,height,radius).setPosition(mx,height*.5,mz)
+        shafts.setMatrixAt(i,matrix)
+      }
+      shafts.instanceMatrix.needsUpdate=true
+    }
+  }
+}
+
+export function orreryCourt(scene,lite){
+  const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite)
+  return (d,dt)=>{icons(d,dt);rays(d);cast(d)}
+}

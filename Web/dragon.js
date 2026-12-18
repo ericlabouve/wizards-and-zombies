@@ -12,7 +12,9 @@ const lerp=T.MathUtils.lerp
 const themes=[
   {hide:0x9e9697,belly:0xbbaca2,bone:0xe7cf99,horn:0xad957b,wing:0x997e79,ridge:0x9b8262,trim:0xeec778,fire:0xffd87c,eye:0xffedb0},
   {hide:0x8b7973,belly:0x98877f,bone:0xb4a394,horn:0x7c7776,wing:0x97716c,ridge:0x86685c,trim:0xb18d75,fire:0xff6d27,eye:0xffbb66},
-  {hide:0x899e83,belly:0xadba9c,bone:0xd7d2ac,horn:0x987f65,wing:0x899a83,ridge:0x777c58,trim:0xaa9b70,fire:0x8ef7c9,eye:0xc3ffcc}
+  {hide:0x899e83,belly:0xadba9c,bone:0xd7d2ac,horn:0x987f65,wing:0x899a83,ridge:0x777c58,trim:0xaa9b70,fire:0x8ef7c9,eye:0xc3ffcc},
+  null,
+  {hide:0x92bfd8,belly:0xc9f9fc,bone:0xe9a348,horn:0xffe4a8,wing:0x6359ce,ridge:0x6eeee1,trim:0xffc766,fire:0x6bffed,eye:0xff9c32}
 ]
 const colorCache=new Map()
 function color(code){
@@ -36,8 +38,11 @@ function skeletonPlan(){
 }
 const unitX=V(1,0,0),unitY=V(0,1,0)
 export function buildDragonGeometry(map){
-  const t=themes[map]||themes[0],rig=skeletonPlan(),indices=Object.fromEntries(rig.map((b,i)=>[b.name,i]))
+  if(!themes[map])map=0
+  const celestial=map===4
+  const t=themes[map],rig=skeletonPlan(),indices=Object.fromEntries(rig.map((b,i)=>[b.name,i]))
   const eyeSpans=[]
+  let handStart=0,handEnd=0
   const vertices=[],normGlow=[],uv=[],skin=[],weight=[],colors=[],faces=[]
   // Four quadrants of a common material atlas: scale, horn, membrane, plain.
   function vert(p,bone,tint,kind,u,v,glow=0,value=1,other=bone,w=0){
@@ -117,7 +122,7 @@ export function buildDragonGeometry(map){
   const tail=[[-1.56,1.80,.45,.41,'body','tail1',.56,0],[-1.93,1.73,.40,.34,'tail1','tail1',0,.015],[-2.32,1.65,.31,.29,'tail1','tail2',.16,.04],[-2.69,1.52,.26,.22,'tail2','tail1',.32,.09],[-3.04,1.44,.21,.18,'tail2','tail2',0,.15],[-3.40,1.37,.17,.145,'tail2','tail2',0,.21],[-3.79,1.34,.13,.115,'tail2','tail3',.47,.26],[-4.14,1.35,.10,.09,'tail3','tail3',0,.30],[-4.55,1.41,.066,.061,'tail3','tail3',0,.38],[-4.92,1.52,.03,.03,'tail3','tail3',0,.48],[-5.17,1.63,.006,.006,'tail3','tail3',0,.60]]
   loft(tail.reverse(),t.hide,0,22,t.belly)
   // Skull has a heavy brow, keeled nasal bridge, flared nostrils and a separately hinged mandible.
-  loft([[1.19,3.05,.10,.14,'head'],[1.31,3.11,.28,.25,'head'],[1.47,3.15,.39,.30,'head'],[1.62,3.16,.41,.26,'head'],[1.78,3.13,.34,.20,'head'],[1.93,3.095,.29,.145,'head'],[2.08,3.09,.248,.13,'head'],[2.21,3.075,.19,.105,'head'],[2.27,3.077,.035,.04,'head']],[0xc1b184,0xb2a7aa,0x9fae8c][map],0,30)
+  loft([[1.19,3.05,.10,.14,'head'],[1.31,3.11,.28,.25,'head'],[1.47,3.15,.39,.30,'head'],[1.62,3.16,.41,.26,'head'],[1.78,3.13,.34,.20,'head'],[1.93,3.095,.29,.145,'head'],[2.08,3.09,.248,.13,'head'],[2.21,3.075,.19,.105,'head'],[2.27,3.077,.035,.04,'head']],[0xc1b184,0xb2a7aa,0x9fae8c,0,0xafe7fa][map],0,30)
   loft([[1.49,2.965,.16,.10,'jaw'],[1.61,2.92,.31,.115,'jaw'],[1.76,2.885,.30,.09,'jaw'],[1.94,2.875,.258,.074,'jaw'],[2.09,2.89,.21,.065,'jaw'],[2.22,2.925,.13,.058,'jaw'],[2.25,2.94,.03,.028,'jaw']],t.horn,0,26)
   oval([0,2.94,1.91],.244,.047,.29,'jaw',0x421e26,3)
   // Overlapping keeled scutes run from the nasal bridge to the horn roots.
@@ -128,7 +133,7 @@ export function buildDragonGeometry(map){
     const crest=vert(V(x,y+.032+width*.25,z-.08*length),'head',tint,0,.51,.58,0,1.35);
     for(let i=0;i<rim.length;i++)tri(rim[i],rim[(i+1)%rim.length],crest)
   }
-  const high=[0xc2b49b,0xb6afb2,0xb3b69a][map],low=[0xaca38b,0x978d8c,0x8a9a7e][map];
+  const high=[0xc2b49b,0xb6afb2,0xb3b69a,0,0xe0e8ff][map],low=[0xaca38b,0x978d8c,0x8a9a7e,0,0x76aecc][map];
   const plates=[[1.39,3.418,.078,.185],[1.53,3.428,.082,.182],[1.67,3.385,.074,.162],[1.80,3.295,.064,.151],[1.94,3.231,.054,.135],[2.065,3.20,.043,.128]];
   for(const [z,y,w,l] of plates){
     browScute(0,y,z,w,l,0,high)
@@ -139,9 +144,17 @@ export function buildDragonGeometry(map){
     oval([s*.238,3.143,2.066],.048,.029,.078,'head',0x281e21,3)
     const eyeStart=vertices.length/3
     oval([s*.316,3.188,1.73],.054,.092,.125,'head',0x211a1d,3)
-    oval([s*.352,3.192,1.768],.029,.034,.060,'head',[0xc79b40,0xe49333,0x8fc770][map],3,14,7,1.08)
-    oval([s*.380,3.192,1.776],.008,.029,.010,'head',0x201b15,3,8,6)
-    oval([s*.383,3.205,1.788],.004,.005,.005,'head',0xffeab0,3,7,4,.72)
+    if(celestial){
+      // The amber limbus surrounds a white-hot iris and a narrow black pupil.
+      oval([s*.351,3.192,1.78],.041,.052,.082,'head',0xff5519,3,14,7,1.65)
+      oval([s*.365,3.192,1.798],.035,.041,.06,'head',t.eye,3,12,6,3.8)
+      oval([s*.395,3.192,1.819],.01,.039,.011,'head',0x170d20,3,8,6)
+      oval([s*.399,3.21,1.83],.007,.01,.012,'head',0xfff2cc,3,7,4,5)
+    }else{
+      oval([s*.352,3.192,1.768],.029,.034,.060,'head',[0xc79b40,0xe49333,0x8fc770][map],3,14,7,1.08)
+      oval([s*.380,3.192,1.776],.008,.029,.010,'head',0x201b15,3,8,6)
+      oval([s*.383,3.205,1.788],.004,.005,.005,'head',0xffeab0,3,7,4,.72)
+    }
     curved([[s*.29,3.225,1.84],[s*.35,3.239,1.79],[s*.374,3.244,1.736],[s*.362,3.221,1.66]],
       [.009,.025,.027,.008],'head',t.ridge,1,8)
     curved([[s*.317,3.155,1.84],[s*.35,3.150,1.773],[s*.36,3.162,1.705]],
@@ -208,7 +221,11 @@ export function buildDragonGeometry(map){
     curved([[s*1.31,2.96,-.11],[s*1.71,3.13,-.28],[s*2.12,3.55,-.1],[s*2.49,3.86,.04]],
       [.053,.095,.051,.056],wing,t.bone,1,10)
     curved([[s*2.46,3.82,.03],[s*2.55,3.99,.13],[s*2.51,4.11,.24],[s*2.43,4.14,.27]],[.083,.050,.024,.001],sail,t.horn)
-    const rays=[[4.87,2.50,-.64],[4.51,1.95,-1.55],[3.76,1.69,-2.28],[2.77,1.57,-2.73],[1.91,1.51,-2.66],[.79,1.79,-1.40]]
+    // Long swept points and an intact trailing edge give Asterion
+    // a manta silhouette without changing the wing or flight joints.
+    const rays=celestial?
+      [[5.37,3.12,-1.13],[4.55,2.34,-1.8],[3.69,1.93,-2.51],[2.82,1.66,-2.98],[1.89,1.51,-2.69],[.79,1.79,-1.40]]:
+      [[4.87,2.50,-.64],[4.51,1.95,-1.55],[3.76,1.69,-2.28],[2.77,1.57,-2.73],[1.91,1.51,-2.66],[.79,1.79,-1.40]]
     function finger(j,r){
       const e=rays[j],q=hub.clone().lerp(V(s*e[0],e[1],e[2]),r)
       q.y+=Math.sin(Math.PI*r)*(.18+.13*j/5)
@@ -223,7 +240,7 @@ export function buildDragonGeometry(map){
       for(let v=0;v<=rows;v++){
         const r0=v/rows,row=[]
         for(let u=0;u<=cols;u++){
-          const f=u/cols,wave=Math.sin(f*Math.PI),r=r0-wave*(.100+.034*j)*r0**4
+          const f=u/cols,wave=Math.sin(f*Math.PI),r=r0-wave*(celestial?.069:.100+.034*j)*r0**4
           const q=finger(j-1,r).lerp(finger(j,r),f)
           q.y-=wave*Math.sin(Math.PI*r)*(.05+.012*j)
           const edgeW=j===5?smooth((f-.37)/.63)*smooth((r-.39)/.61):0
@@ -234,7 +251,7 @@ export function buildDragonGeometry(map){
             const cx=.44+.13*Math.sin(j*4+map),cy=.66+.10*Math.cos(1.77*j+s)
             const hole=((ss-cx)/(.078+.034*(j%2)))**2+((rr-cy)/(.079+.041*(j%2)))**2<1
             const fray=rr>.82+.3*Math.abs(ss-(j%2?.32:.68))*2&&Math.abs(ss-(j%2?.32:.68))<(.085+.045*(j%2))
-            if(!hole&&!fray){
+            if(celestial||!hole&&!fray){
               const a=grid[v-1][u-1],b=grid[v-1][u],c=row[u-1],d=row[u]
               if(s>0){tri(a,b,c);tri(b,d,c)}else{tri(b,a,c);tri(d,b,c)}
             }
@@ -283,6 +300,61 @@ export function buildDragonGeometry(map){
         const x=s*(.38+i*.034),y=3.03+i*.045,z=1.34-i*.11
         curved([[x,y,z],[x+s*.13,y-.15,z-.03],[x+s*.19,y-.24,z-.09]], [.078,.048,.009],'head',t.trim,1,8)
       }
+    }else if(celestial){
+      // Swept gill fins with luminous veins, hung from the temporal horns.
+      // Their roots sit behind the eyelids so they never follow the blink.
+      const rays=[
+        [.855,3.61,.96],[1.072,3.26,.88],[.977,2.993,.85],[.725,2.714,1.01],[.463,2.636,1.29]
+      ]
+      function gill(i,f){
+        const [x,y,z]=rays[i]
+        const pt=V(s*.31,3.26-i*.047,1.55).lerp(V(s*x,y,z),f)
+        pt.x+=s*.096*Math.sin(Math.PI*f)
+        pt.z+=.085*Math.sin(Math.PI*f)
+        return pt
+      }
+      for(let i=0;i<rays.length;i++){
+        const spine=Array.from({length:7},(_,j)=>gill(i,j/6))
+        tube(spine,[.037,.033,.029,.023,.018,.012,.001],'head',i%2?t.horn:t.trim,1,6,.27)
+        if(!i)continue
+        let last
+        for(let j=0;j<=4;j++){
+          const q=j/4,wave=Math.sin(Math.PI*q),row=[]
+          for(let k=0;k<=6;k++){
+            const f=k/6-.203*wave*(k/6)**3
+            const p=gill(i-1,f).lerp(gill(i,f),q)
+            p.z-=wave*f*.028
+            row.push(vert(p,'head',0x3fbfc7,2,.1+(i-1+q)*.104,.22+f*.68,0,.84))
+            if(last&&k){
+              tri(last[k-1],row[k-1],last[k])
+              tri(last[k],row[k-1],row[k])
+            }
+          }
+          last=row
+        }
+      }
+      // Paired cephalic fins curl up from the jaws into a gold-edged hook.
+      const tendril=[[s*.244,3.081,1.94],[s*.39,3.015,1.913],[s*.56,2.984,1.84],
+        [s*.73,3.01,1.76],[s*.91,3.089,1.72],[s*1.09,3.29,1.66]]
+      curved(tendril,[[.032,.047],[.061,.05],[.068,.046],[.056,.042],.023,.001],'head',t.trim,1,8,.32)
+      curved(tendril.slice(1).map(([x,y,z],j)=>[x,y+.009,z+[.044,.041,.033,.013,0][j]]),[.016,.018,.009,.005,.001],'head',0xffeeae,3,5,.77)
+      for(let i=0;i<3;i++){
+        const z=.54-.124*i,y=2.46-.054*i
+        curved([[s*.26,y+.21,z-.23],[s*.397,y+.047,z],[s*.366,y-.19,z+.09],[s*.22,y-.35,z+.14],[0,y-.45,z+.166]],
+          [.026,.042,.037,.024,.025],'neck',i%2?t.ridge:t.trim,1,7,.25)
+      }
+      // Enamel cuffs follow the wrists through foot planting and claw swipes.
+      for(let j=0;j<3;j++){
+        const r=[.132,.147,.138][j],z=[.284,.277,.241][j],y=.642+j*.073
+        const loop=Array.from({length:11},(_,i)=>V(s*.687+r*Math.sin(i*tau/10),y+.046*Math.cos(i*tau/10),z+.92*r*Math.cos(i*tau/10)))
+        tube(loop,loop.map(()=>j===1?.027:.019),'wrist'+k,j===1?t.ridge:t.trim,1,5,.25)
+      }
+      // A tapered, forked fluke on the tail's final joint.
+      const fluke=[[.34,1.39,-4.29],[.47+s*.28,1.45,-4.52],[.51+s*.6,1.60,-4.99],[.55+s*.26,1.53,-4.82],[.61,1.62,-5.19]]
+      const keel=vert(V(.46+s*.14,1.55,-4.71),'tail3',0x4a87de,3,.5,.5,.42)
+      const edge=fluke.map((p,i)=>vert(V(...p),'tail3',t.ridge,3,i/5,.4,.7))
+      for(let i=0;i<edge.length;i++)tri(keel,edge[i],edge[(i+1)%edge.length])
+      curved(fluke.slice(0,3),[.066,.046,.002],'tail3',t.trim,1,7,.35)
     }else{
       for(let j=0;j<5;j++){
         const z=.25-j*.30,x=s*(.46+.11*Math.sin(j)),y=2.60+.08*Math.cos(j)
@@ -291,6 +363,53 @@ export function buildDragonGeometry(map){
         oval([x+s*.24,y+.39,z-.11],.038,.065,.022,'body',t.trim,0,8,5)
       }
     }
+  }
+  if(celestial){
+    // An openwork eclipse diadem. Its broad rim, minute teeth, and dark
+    // sun are part of the head skin, including in a frozen fallen pose.
+    const dial=(a,r,z)=>V(Math.sin(a)*r,3.735+Math.cos(a)*r,z)
+    for(const [r,z,width,tint,glow] of [
+      [.574,1.18,.019,t.trim,.47],[.525,1.182,.009,t.horn,.68],
+      [.20,1.473,.019,t.bone,.77],[.155,1.479,.016,0xffb347,2.87]
+    ]){
+      const count=r>.3?48:32
+      const points=Array.from({length:count+1},(_,j)=>dial(tau*j/count,r,z))
+      tube(points,points.map(()=>width),'head',tint,3,5,glow)
+    }
+    oval([0,3.735,1.47],.155,.155,.066,'head',0x170c2a,3,18,10)
+    oval([.09,3.61,1.498],.024,.024,.024,'head',0xffdfa6,3,8,4,3.9)
+    for(let j=0;j<40;j++){
+      const a=tau*j/40
+      const peak=j%5===0?.72:j%2===0?.621:.588
+      const left=vert(dial(a-.037,.541,1.184),'head',0xe58b36,3,0,0,.33)
+      const right=vert(dial(a+.037,.541,1.184),'head',0xffcb78,3,1,0,.52)
+      const tip=vert(dial(a,peak,1.157),'head',0xffefa7,3,.5,1,1.)
+      tri(left,right,tip)
+      if(j%5===0){
+        tube([dial(a,.547,1.18),dial(a,.618,1.19),dial(a,peak,1.15)],[.029,.027,.001],'head',t.trim,3,5,.46)
+        tube([dial(a,.193,1.47),dial(a,.265,1.395),dial(a,.34,1.32)],[.022,.016,.001],'head',t.trim,3,5,.62)
+      }
+    }
+    // The hour hand and its counterweight pivot in head space before skinning.
+    handStart=vertices.length/3
+    tube([dial(0,.21,1.482),dial(0,.409,1.312),dial(0,.531,1.221)],[.012,.027,.005],'head',t.trim,3,6,.87)
+    for(let i=0;i<3;i++){
+      const pos=dial(i*tau/3,.542,1.209)
+      oval(pos.toArray(),.046,.046,.036,'head',i?t.ridge:t.horn,3,8,5,1.63)
+    }
+    handEnd=vertices.length/3
+    for(const side of [-1,1]){
+      curved([[0,3.43,1.735],[side*.116,3.474,1.61],[side*.31,3.53,1.43],
+        [side*.47,3.64,1.23],[side*.554,3.76,1.155],[side*.55,3.99,1.13]],
+        [.028,.038,.057,.049,.025,.002],'head',t.trim,1,7,.57)
+      curved([[side*.2,3.47,1.54],[side*.235,3.626,1.50],[side*.22,3.77,1.47],
+        [side*.21,3.89,1.41],[side*.29,4.07,1.28],[side*.387,4.18,1.175]],
+        [.047,.036,.028,.02,.014,.003],'head',t.horn,1,6,.32)
+      oval([side*.31,3.518,1.46],.05,.075,.053,'head',0x7cfff5,3,8,5,1.33)
+    }
+    oval([0,3.448,1.68],.066,.093,.063,'head',0x25b9ed,3,10,5,.96)
+    oval([0,2.017,.761],.123,.164,.072,'neck',0xf3b85f,1,10,6,.6)
+    oval([0,2.017,.796],.103,.125,.069,'neck',0x38efe6,3,10,6,1.08)
   }
   // The saw-backed silhouette changes along the spine and the tail narrows to a barbed tip.
   const spines=[[.52,2.68,.20,'neck'],[.31,2.78,.28,'body'],[.05,2.86,.36,'body'],[-.22,2.87,.44,'body'],[-.51,2.78,.45,'body'],[-.82,2.64,.38,'body'],[-1.14,2.56,.33,'body'],[-1.44,2.42,.28,'body'],[-1.8,2.16,.22,'tail1'],[-2.13,1.98,.18,'tail1'],[-2.48,1.86,.15,'tail1'],[-2.9,1.69,.14,'tail2'],[-3.34,1.56,.12,'tail2'],[-3.8,1.47,.10,'tail2'],[-4.21,1.46,.09,'tail3']]
@@ -306,6 +425,11 @@ export function buildDragonGeometry(map){
   const lid=new Uint8Array(vertices.length/3)
   for(const [start,end] of eyeSpans)lid.fill(1,start,end)
   geometry.setAttribute('aLid',new T.Uint8BufferAttribute(lid,1))
+  if(celestial){
+    const hand=new Uint8Array(lid.length)
+    hand.fill(1,handStart,handEnd)
+    geometry.setAttribute('aHand',new T.BufferAttribute(hand,1))
+  }
   for(const [name,array,size] of [['position',vertices,3],['color',colors,3],['uv',uv,2],['skinWeight',weight,4],['aGlow',normGlow,1]])geometry.setAttribute(name,new T.Float32BufferAttribute(array,size))
   geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(skin,4));geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere()
   return {geometry,rig}
@@ -356,14 +480,67 @@ function broodCrown(father=false){
   mesh.visible=false;mesh.name=father?'Big Daddy • hooked horns':'Brood crown';return mesh
 }
 
+// Folded wing coordinates follow the membrane around every articulated spar.
+// The star map and nacre are confined to the Orrery's material variant.
+function astralScales(shader,skyTime){
+  shader.uniforms.skyTime=skyTime
+  shader.vertexShader='varying vec2 chart; attribute float aHand; uniform float skyTime;\n'+shader.vertexShader
+    .replace('#include <uv_vertex>','#include <uv_vertex>\nchart=uv*2.;')
+    .replace('#include <begin_vertex>',`#include <begin_vertex>
+      if(aHand>.5){
+        float a=-.46*skyTime;
+        vec2 origin=vec2(0.,3.735);
+        transformed.xy=origin+mat2(cos(a),sin(a),-sin(a),cos(a))*(position.xy-origin);
+      }`)
+  shader.fragmentShader='varying vec2 chart; uniform float skyTime;\n'+shader.fragmentShader
+    .replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      float face=clamp(abs(dot(normal,normalize(vViewPosition))),.0,1.);
+      float pearl=(1.-face)*(1.-face);
+      if(chart.x<1.&&chart.y<1.){
+        // Aurora and constellations in the dark silk between the gold ribs.
+        vec2 p=(chart-.025)/.95;
+        vec2 sky=p*vec2(48.,26.);
+        vec2 cell=floor(sky);
+        vec3 seed=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+        seed+=dot(seed,seed.yzx+33.33);
+        vec3 stars=fract((seed.xxy+seed.yzz)*seed.zyx);
+        vec2 delta=abs(fract(sky)-.22-.56*stars.xy);
+        float spark=1.-smoothstep(.017,.106,length(delta));
+        float crossRay=1.-smoothstep(.03,.28,length(delta)+4.*min(delta.x,delta.y));
+        float twinkle=smoothstep(.64,.93,stars.z)*(spark+.71*crossRay);
+        twinkle*=.77+.23*cos(2.93*skyTime+seed.y*12.);
+        float f=p.y+.093*sin(p.x*12.+.3)+.04*sin(p.x*28.);
+        float fogBand=1.-smoothstep(.0,.26,abs(f-.57));
+        vec3 veil=mix(vec3(.051,.023,.194),vec3(.035,.32,.39),fogBand);
+        veil+=vec3(.155,.04,.113)*sin(p.x*7.+p.y*2.)*sin(p.x*7.+p.y*2.);
+        float wavelet=abs(f-.62);
+        float stripe=1.-smoothstep(.002,.008,min(wavelet,abs(wavelet-.044)));
+        float dash=1.-smoothstep(.005,.016,abs(p.y-.869+.088*abs(sin(p.x*15.708))));
+        vec3 ink=vec3(.62,.317,.08)*(dash+.56*stripe);
+        diffuseColor.rgb=veil*.63+ink;
+        totalEmissiveRadiance+=veil*(.62+pearl*.95)+ink*.66+
+          twinkle*vec3(.93,1.37,1.54)*min(dragonHeat+.46,1.32);
+      }else if(chart.x<1.){
+        // Scales flash turquoise at the grazing angle, violet near the root.
+        diffuseColor.rgb*=vec3(1.82,1.92,1.71);
+        float sea=sin(31.*chart.y+5.*sin(6.28*chart.x));
+        totalEmissiveRadiance+=mix(vec3(.027,.023,.061),vec3(.105,.268,.32),pearl);
+        totalEmissiveRadiance+=vec3(.013,.089,.072)*max(.0,sea)*gap;
+      }else if(chart.y>1.){
+        diffuseColor.rgb*=1.24;
+        totalEmissiveRadiance+=vec3(.11,.052,.019)*(.52+pearl);
+      }`)
+}
+
 export function createDragon(scene,map){
-  map=clamp(map|0,0,2)
+  map=map===4?4:clamp(map|0,0,2)
   const {geometry,rig}=buildDragonGeometry(map)
   const texture=typeof document==='undefined'?null:new T.TextureLoader().load(dragonAtlas)
   if(texture){texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4}
   const relief=typeof document==='undefined'?null:new T.TextureLoader().load(dragonRelief)
   const heat={value:1},eyeOpen={value:0},material=new T.MeshPhongMaterial({map:texture,normalMap:relief,vertexColors:true,side:T.DoubleSide,shininess:26,specular:0x484844})
-  const furnace=[0xea772c,0xff551b,0x86ab49][map],throatFire={value:new T.Color(furnace)}
+  const furnace=[0xea772c,0xff551b,0x86ab49,0,0x42e2ff][map],throatFire={value:new T.Color(furnace)}
   material.onBeforeCompile=shader=>{
     shader.uniforms.eyeOpen=eyeOpen;shader.uniforms.dragonHeat=heat;shader.uniforms.throatFire=throatFire
     shader.vertexShader='uniform float eyeOpen;attribute float aLid;attribute float aGlow;varying float dgGlow,throat;\n'+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
@@ -386,8 +563,16 @@ export function createDragon(scene,map){
         totalEmissiveRadiance+=diffuseColor.rgb*(.088+dgGlow*dragonHeat);
         totalEmissiveRadiance+=throatFire*(.05+2.4*max(0.,dragonHeat-.73))*gap*throat;`)
   }
+  const skyTime={value:0}
+  if(map===4){
+    const dragonMaterial=material.onBeforeCompile
+    material.onBeforeCompile=shader=>{dragonMaterial(shader);astralScales(shader,skyTime)}
+    material.customProgramCacheKey=()=>'Asterion'
+    material.shininess=47
+    material.specular.setHex(0x789fa7)
+  }
   const mesh=new T.SkinnedMesh(geometry,material),root=new T.Group(),bones={}
-  mesh.name=['Giltmaw','Kilnspine','Hollowbough'][map];root.name=mesh.name+' encounter'
+  mesh.name=['Giltmaw','Kilnspine','Hollowbough',null,'Asterion'][map];root.name=mesh.name+' encounter'
   mesh.castShadow=true;mesh.receiveShadow=true
   for(const def of rig){
     const bone=new T.Bone();bone.name=def.name;bone.position.set(...def.p)
@@ -528,6 +713,7 @@ export function createDragon(scene,map){
     const wake=state===1?0:state===2?smooth(p/.74):1
     const dead=(state===8||state===11)?1:state===7?smooth(p):0
     const asleep=1-wake
+    if(map===4)skyTime.value+=dt*(.2+.8*wake)*(1-dead)
     const inhale=state===4?smooth(p):0,exhale=state===5?1:0,stagger=state===6?Math.sin(Math.PI*p)*(1-.54*p):0
     const step=walk*Math.sin(tau*stride),raise=state===2?Math.sin(Math.PI*p):0
     const roar=state===2?smooth((p-.16)/.23)*(1-smooth((p-.70)/.24)):0

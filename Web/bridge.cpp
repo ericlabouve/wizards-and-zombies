@@ -237,6 +237,9 @@ static float* snapshot(){
     }
     output[8192]=(p-output-8193)/17;
     g.forestSnapshot(output);
+    g.snapshotOrrery(output+2140,viewSeat);
+    g.snapshotBellDivers(output+3200);
+    g.courtSnapshot(output+3232);
     g.divineSnapshot(output);
     output[3300]=g.craterOpen;
     if(g.craterOpen){

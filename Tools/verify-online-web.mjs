@@ -336,7 +336,7 @@ async function step(expected) {
       const {map, players: roster} = p.room
       const options = map === 3 ? 'chapter' : 'map'
       const controls = p.page.locator('[data-action^=' + options + ']')
-      assert.equal(await controls.count(), map === 3 ? 4 : 3)
+      assert.equal(await controls.count(), 4)
       assert.equal(await controls.first().isEnabled(), p === players[0])
       for (const {hero, name} of roster) {
         const owner = await p.page.locator('[data-action=pick' + hero + '] .wizard-owner').textContent()
@@ -456,13 +456,13 @@ function verifyCombat(results, map, volleys) {
       if (actor[4] < previous[4]) damaged = true
     }
   }
-  if (map < 3) assert.ok(peak > 0 && moved, 'No moving enemy observed')
+  if (map !== 3) assert.ok(peak > 0 && moved, 'No moving enemy observed')
   if (map === 0) assert.ok(damaged || baseline.at(-1).kills > 0, 'No enemy lost health')
   assert.equal(releases.length, volleys.length * 4)
   const remoteDraws = []
   for (const viewer of results) {
     assert.equal(viewer.sceneError, null)
-    if (map < 3) assert.ok(viewer.enemyUpdates > 0, 'No active enemy model updates in seat ' + viewer.seat)
+    if (map !== 3) assert.ok(viewer.enemyUpdates > 0, 'No active enemy model updates in seat ' + viewer.seat)
     const primary = releases.filter(e=>e.slot===0)
     assert.equal(viewer.beams.length, primary.length, 'Missing or duplicate basic attack')
     for(const e of primary){
@@ -662,7 +662,7 @@ try {
     '--disable-backgrounding-occluded-windows', '--disable-background-timer-throttling'
   ]})
   await gather()
-  for (const map of [0, 1, 2]) await exercise(map)
+  for (const map of [0, 1, 2, 4]) await exercise(map)
   for (const chapter of [1, 2, 3, 4]) await exercise(3, chapter)
 } catch (err) {
   console.error(errors, players.map(p => ({

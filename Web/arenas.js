@@ -1,5 +1,9 @@
 import * as THREE from 'three';
-import layouts from './layouts.json';
+import {orrerySky} from './orrerySky.js'
+import {orreryPalace} from './orreryPalace.js'
+import {orreryTide} from './orreryTide.js'
+import {consoleView} from './graphics.js'
+import layouts from './endlessMaps.js';
 import {breachCameraBlocks,breachFrame,breachWards,dragonGate,furnaceArcs,roamingPortal} from './breachArt.js';
 import {woodlandParts} from './woodlandTrees.js';
 import {fallenLeaves} from './groundDebris.js';
@@ -558,7 +562,7 @@ function sigilCurtain(scene, gate, row, capacity, dragon=-1) {
   const ctx = makeCanvas(1024);
   ctx.canvas.height = 656;
   const color = maps[1].gates.includes(gate)&&dragon<0 ? '#ffdc88' : dragon<0 ? ['#a6cec9', '#b0a9cf', '#a1bcc8', '#b8c7bf', '#c5b395', '#ffbb77'][row]
-    : ['#ffd072','#ff7335','#84ffad'][dragon];
+    : ['#ffd072','#ff7335','#84ffad',null,'#82ffeb'][dragon];
   const pyre=maps[1].gates.includes(gate);
   if(pyre){
     const veil=ctx.createLinearGradient(0,0,0,656);
@@ -737,7 +741,10 @@ function unsealing(scene,index){
 
 export function buildArena(scene, index, interior, snapshot) {
   const map = interior?.layout ?? maps[index];
-  const theme = themes[index];
+  const celestial=index===4;
+  const style=celestial?0:index;
+  const theme = celestial ? {...themes[0],fog:0x817caa,key:0xffe1ce,fill:0xc8e2ff,ground:0x9973a6,
+    stone:0xdcdee8,trim:0xffcc79,metal:0xfbc673,glass:0x7dfff4,light:0x7effed,dark:0x415778} : themes[index];
   let seed = 457 + index;
   const random = () => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
@@ -745,10 +752,13 @@ export function buildArena(scene, index, interior, snapshot) {
   };
   const abbey = index === 0, forge = index === 1, grove = index === 2;
   scene.background = new THREE.Color(theme.fog);
-  scene.fog = new THREE.FogExp2(theme.fog, [0.021, 0.017, 0.026][index]);
+  scene.fog = new THREE.FogExp2(theme.fog, celestial?.013:[0.021, 0.017, 0.026][index]);
   const {part, beam, local, glow, flame, fires, points, submit, windTime} = architecture(scene, theme);
   const pyre=forge?mountPyre(scene,map,{part,local,beam,glow,flame},random,texture(theme.paving,true,16),texture(theme.relief,false,16)):null;
-  const panorama=pyre?.panorama??skyDome(scene,theme);
+  const sky=celestial&&orrerySky(scene,consoleView)
+  const palace=celestial&&orreryPalace(scene,map,consoleView)
+  const tide=celestial&&orreryTide(scene,consoleView)
+  const panorama=celestial?null:pyre?.panorama??skyDome(scene,theme);
   const moonlight = new THREE.DirectionalLight(theme.key, 2.35);
   moonlight.position.set(19, 30, -17);
   moonlight.castShadow = true;
@@ -763,7 +773,7 @@ export function buildArena(scene, index, interior, snapshot) {
   scene.add(moonlight, fill, new THREE.HemisphereLight(theme.fill, theme.ground, 1.18));
   // Two practical pools give the caster and nearby paths motivated fill light.
   const practicals = [];
-  const lanterns = [ [[-5.05,1.15,3.75,0xf1b680,19],[4.9,3.1,-4.5,0x9daec8,30]],
+  const lanterns = celestial ? [[-5,2,4,0x63e7ff,26],[5,2,-6,0xffb267,23]] : [ [[-5.05,1.15,3.75,0xf1b680,19],[4.9,3.1,-4.5,0x9daec8,30]],
          [[.2,1.45,-2,0xff6e21,35],[-3.8,1.6,24,0xff762a,21]],
          [[-4.8,2.1,-1.3,0x93c8ba,34],[5.1,2.4,8.5,0xa2bad2,14]] ][index];
   for (const [x, y, z, radiance, power] of lanterns) {
@@ -772,7 +782,7 @@ export function buildArena(scene, index, interior, snapshot) {
     scene.add(source);
     practicals.push({source,power});
   }
-  if(!forge)courtyard(scene, theme, map.blocks, index);
+  if(!forge&&!celestial)courtyard(scene, theme, map.blocks, index);
   const {stone, dark, trim, metal, light, glass, shadow} = theme;
   const box = (...args) => part('box', ...args);
   const lit = (shape, c, x, y, z, w, h, d, roll = 0) => part(shape, c, x, y, z, w, h, d, 0, 0, roll, true);
@@ -850,7 +860,7 @@ export function buildArena(scene, index, interior, snapshot) {
     }
   }
 
-  if (!interior&&!forge) for (let side = 0; side < 4; side++) local(0, 0, side * Math.PI / 2, boundary);
+  if (!interior&&!forge&&!celestial) for (let side = 0; side < 4; side++) local(0, 0, side * Math.PI / 2, boundary);
 
   // The surviving choir gable rises behind the northern cloister. The rose is
   // open tracery: the skyline and stained glass show through the stone ribs.
@@ -951,9 +961,9 @@ export function buildArena(scene, index, interior, snapshot) {
   const breaches=entries.filter(entry=>!entry.portal);
   const wards=breaches.length?breachWards(scene,breaches):null;
   for (const site of breaches)
-    local(site.x,site.z,site.yaw,()=>breachFrame(index,theme,{part,beam},site.width));
+    local(site.x,site.z,site.yaw,()=>breachFrame(style,theme,{part,beam},site.width));
   const portalIndex=entries.findIndex(entry=>entry.portal)
-  const portal=portalIndex>=0?roamingPortal(scene,index):null
+  const portal=portalIndex>=0?roamingPortal(scene,style):null
   const portalSites=interior?map.spawns:[];
   for (const {x, z} of portalSites) {
     local(x, z, random() * tau, () => {
@@ -987,13 +997,13 @@ export function buildArena(scene, index, interior, snapshot) {
       if(!interior && (row===lairRow || from===lairRow))lairGates.push({cx,cz,w,yaw});
       local(cx, cz, yaw, () => {
         archway(w);
-        if (!interior && (row===lairRow || from===lairRow)) dragonGate(index,theme,{part,beam,flame,glow},w);
+        if (!interior && (row===lairRow || from===lairRow)) dragonGate(style,theme,{part,beam,flame,glow},w);
       });
     }
   }
   const updateArcs=forge && lairGates.length?furnaceArcs(scene,lairGates):null;
   let currentMask = -1;
-  const sealBreak=unsealing(scene,index);
+  const sealBreak=unsealing(scene,style);
   function setGates(mask) {
     if (currentMask === mask) return;
     const previous=currentMask,added=mask&~previous;
@@ -1194,7 +1204,7 @@ export function buildArena(scene, index, interior, snapshot) {
   shrine(map.relic, true);
 
   if (interior) interior.dress({scene, local, part, beam, glow, flame, brazier, theme, practicals});
-  else if(!forge)for (const {x, z, w, d, h, barrier} of map.blocks) {
+  else if(!forge&&!celestial)for (const {x, z, w, d, h, barrier} of map.blocks) {
     const width = Math.max(w, d), depth = Math.min(w, d);
     local(x, z, w < d ? Math.PI / 2 : 0, () => {
       if (barrier) {
@@ -1273,12 +1283,12 @@ export function buildArena(scene, index, interior, snapshot) {
   const spring=grove && !interior ? moonwell(scene,panorama,{local,part,beam,glow},theme) : null;
   submit();
   const fireTime = hearths(scene, fires);
-  const drift = motes(scene, points, random, theme, index);
+  const drift = motes(scene, points, random, theme, style);
   return {
     environmentTexture: panorama,
     erupt:pyre?.erupt,
     printStrength(x,z){
-      if(pyre)return .09;
+      if(pyre||celestial)return .09;
       const column=Math.max(0,Math.min(112,Math.round((x+27)*112/54)));
       const row=Math.max(0,Math.min(112,Math.round((z+27)*112/54)));
       const wet=floorFields.get(map.blocks).weather[(row*113+column)*4];
@@ -1286,7 +1296,8 @@ export function buildArena(scene, index, interior, snapshot) {
     },
     blocks: breaches.length ? map.blocks.concat(breachCameraBlocks(breaches)) : map.blocks, spawns: map.spawns, chest: map.chest,
     setGates,
-    update(time) {
+    update(time,dt=0) {
+      if(celestial){sky(time);palace(time,currentMask);tide(snapshot,dt)}
       pyre?.update(time);
       windTime.value=time;
       if(portal){
@@ -1319,7 +1330,7 @@ export function buildArena(scene, index, interior, snapshot) {
     },
     dispose() {
       pyre?.dispose();
-      panorama.dispose();
+      panorama?.dispose();
       moonlight.shadow.dispose();
     }
   };

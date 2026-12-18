@@ -7,12 +7,14 @@ import starling from './Audio/starling.adpcm'
 import broodmother from './Audio/broodmother.adpcm'
 import stormflight from './Audio/stormflight.adpcm'
 import tempest from './Audio/tempest.adpcm'
+import orrery from './Audio/orrery.adpcm'
 import {embeddedBytes} from './embeddedBytes.js'
 import {unpackStems} from './scoreCodec.mjs'
 
 export const menuTrack=3, motherTrack=6, flightTrack=7, tempestTrack=8
-export const realmTrack=(map,meadow=false)=>map===3?(meadow?5:4):map
-const library=[vesper,cinder,moonwell,wayfarer,reliquary,starling,broodmother,stormflight,tempest],buffers=[]
+const orreryTrack=9
+export const realmTrack=(map,meadow=false)=>map===3?(meadow?5:4):map===4?orreryTrack:map
+const library=[vesper,cinder,moonwell,wayfarer,reliquary,starling,broodmother,stormflight,tempest,orrery],buffers=[]
 let voice,retiring,mode=2
 try{const saved=localStorage.getItem('nightwardMusic');if(saved!==null&&['0','1','2'].includes(saved))mode=Number(saved)}catch{}
 export const musicName=()=>['Off','Soft','Full'][mode]
@@ -107,7 +109,9 @@ export function scoreFrame(ctx,bus,map,playing,paused,intensity){
   if((!voice||voice.map!==map)&&prepareScore(ctx,map))play(ctx,bus,map)
   if(!voice)return
   const volume=[0,.40,.78][mode]*(paused?.35:playing?1:.80)
-  const levels=[volume,voice.map===menuTrack?volume*.55:playing&&!paused?volume*(.40+.47*intensity):0]
+  // The Orrery carries the low string ostinato on the percussion stem.
+  const rhythm=voice.map===orreryTrack?.23+.68*intensity:.40+.47*intensity
+  const levels=[volume,voice.map===menuTrack?volume*.55:playing&&!paused?volume*rhythm:0]
   voice.lanes.forEach((lane,i)=>{
     if(lane.target===levels[i])return
     lane.target=levels[i]

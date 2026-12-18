@@ -13,7 +13,8 @@ static void tick(Simulation& s,bool hold=false){
     s.step(.02f,{0,0},s.party[0].dir,0,-1,false,false,false,false,{},hold);
 }
 int main(){
-    for(int map=0;map<3;map++){
+    for(int map=0;map<=4;map++){
+        if(map==3)continue;
         Simulation s{};s.start(0,map,17);
         const int all=(1<<s.arena().roomCount)-1, portal=s.entryCount()-1;
         assert(s.entryCount()==(map==1?8:7)&&s.living==6);
@@ -26,7 +27,7 @@ int main(){
                 assert(s.entryActive(i)==(site.region<0||(mask&(1<<site.region))));
                 if(!s.entryActive(i))continue;
                 if(site.portal){
-                    assert((site.sill-s.dragon.lair).length()<(map==1?11.f:5.f)&&s.inLair(site.sill));
+                    assert((site.sill-s.dragon.lair).length()<(map==1?11.f:map==4?7.5f:5.f)&&s.inLair(site.sill));
                     assert(s.clear(site.sill,site.sill,.41f));
                     continue;
                 }
@@ -99,5 +100,5 @@ int main(){
         assert(s.spawnAtEntry(portal,2,1,0)&&s.dead[0].entrySlot==0&&s.wardSite()<0);
     }
     Simulation solo{};solo.start(0,3,11);assert(solo.entryCount()==0&&solo.wardSite()==-1);
-    std::puts("Layout, approach, spell targeting, wall channel, claws, vault and lair portal passed for all three survival maps.");
+    std::puts("Layout, approach, spell targeting, wall channel, claws, vault and lair portal passed for all four survival maps.");
 }

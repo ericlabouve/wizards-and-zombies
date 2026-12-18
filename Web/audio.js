@@ -99,7 +99,83 @@ function ringBell(delay){
   note(2170,2160,.28,.046,delay)
   note(3700,1210,.089,.15,delay,'noise')
 }
+// The volume follows time to contact, including when the player changes
+// direction. Only one filter and source are needed for a whole crossing.
+let wash
+export function tideWash(seconds){
+  if(!audio)return
+  const time=audio.currentTime
+  if(!(seconds>0&&seconds<4)||muted||document.hidden){
+    if(wash){
+      wash.level.gain.setTargetAtTime(0,time,.102)
+      wash.source.stop(time+.64)
+      wash=null
+    }
+    return
+  }
+  if(!wash){
+    const source=audio.createBufferSource(),filter=audio.createBiquadFilter(),level=audio.createGain()
+    level.gain.value=0;filter.frequency.value=160
+    source.buffer=noise;source.loop=true
+    source.connect(filter).connect(level).connect(fieldBus)
+    source.onended=()=>{source.disconnect();filter.disconnect();level.disconnect()}
+    source.start()
+    wash={source,filter,level,next:0}
+  }
+  if(time<wash.next)return
+  const amount=(1-seconds*.25)**2
+  wash.next=time+.045
+  wash.level.gain.setTargetAtTime(.214*amount,time,.087)
+  wash.filter.frequency.setTargetAtTime(160+2180*amount,time,.095)
+}
 export function sound(event,tone=0,duration=.25,kind='bolt'){
+  if(event==='diverGather'){
+    const span=Math.max(.12,duration)
+    note(69,139,span,.19,0,'triangle')
+    note(103,208,span,.15,0)
+    note(310,3400,span,.22,0,'noise')
+    return
+  }
+  if(event==='diverRelease'){
+    // Bronze bell with a low, flexing rim, distinct from the jump signal.
+    note(152,135,1.42,.26)
+    note(289,277,1.17,.15)
+    note(413,406,.85,.13)
+    note(1720,119,.69,.34,0,'noise')
+    return
+  }
+  if(event==='diverReverse'){
+    note(112,36,.96,.23,.045)
+    note(260,2200,.37,.26,0,'noise')
+    for(const [i,f] of [370,554,740,1109].entries())note(f*.83,f,.71,.156,i*.064,'triangle')
+    return
+  }
+  if(event==='orreryWake'){
+    note(186,185,1.65,.211)
+    note(371,369,1.21,.118)
+    note(555,554,.96,.151,.128)
+    note(2640,230,.22,.12,0,'noise')
+    return
+  }
+  if(event==='orreryJump'){
+    note(1109,1109,.246,.181)
+    note(1480,1480,.32,.173,.088)
+    note(3800,2150,.097,.184,0,'noise')
+    return
+  }
+  if(event==='orreryChord'){
+    // A successful catch always sounds the open fifth. Each consecutive
+    // dial adds a voice until all seven stars ring together.
+    const tones=[185,277.18,440,554.37,739.99,880,1108.73]
+    const count=tone===5?7:Math.min(5,1+tone)
+    for(let i=0;i<count;i++){
+      const f=tones[i],at=i*(tone===5?.083:.051)
+      note(f,f*.999,tone===5?1.74:.97,.18-i*.009,at)
+      note(2.01*f,2*f,.41,.056,at+.011)
+    }
+    note(750,3770,.35,.185,0,'noise')
+    return
+  }
   if(event==='quake'||event==='eruption'||event==='rootSnap'){
     if(!audio||muted)return
     if(event==='rootSnap'){
@@ -264,7 +340,7 @@ function sample(name){
   }
   const groan=name==='groan',bird=name.startsWith('bird'),step=name.startsWith('step'),hoof=name.startsWith('hoof'),map=Number(name.at(-1))||0
   const punch=name==='jab'||name==='hook'
-  const duration=punch?.19:bird?(map?1.12:1.38):groan?1.32:hoof?.28:step?.32:map===3?3.2:map===1?1.75:2.55,rate=24000
+  const duration=punch?.19:bird?(map?1.12:1.38):groan?1.32:hoof?.28:step?.32:map===4?4.2:map===3?3.2:map===1?1.75:2.55,rate=24000
   const buffer=audio.createBuffer(1,Math.round(rate*duration),rate),out=buffer.getChannelData(0)
   let seed=293+map,low=0,slower=0,phase=0
   for(let i=0;i<out.length;i++){
@@ -303,6 +379,12 @@ function sample(name){
       const click=(.46*Math.sin(2*Math.PI*(map===2?570:790)*t)+.54*noise)*Math.exp(-t*91)
       const ring=map===1?.24*Math.sin(2*Math.PI*421*t)*Math.exp(-t*24):0
       y=.72*clop+(map===2?.34:.66)*click+ring
+      if(map===4)y+=.33*(low-slower)*Math.exp(-27*Math.abs(t-.058))
+    }else if(step&&map===4){
+      const heel=Math.sin(2*Math.PI*(67*t+.69*(1-Math.exp(-t*29))))*Math.exp(-t*29)
+      const splash=(low-.87*slower)*Math.exp(-23*Math.abs(t-.059))
+      const drop=Math.sin(2*Math.PI*(575*t+660*t*t))*Math.exp(-82*Math.abs(t-.119))
+      y=.68*heel+.55*splash+.088*drop
     }else if(step&&map===3){
       const heel=Math.sin(2*Math.PI*(54*t+.45*(1-Math.exp(-t*22))))*Math.exp(-t*30)
       const stalks=(noise-low)*(.40+.60*Math.sin(420*t)**2)*Math.exp(-Math.abs(t-.094)*28)
@@ -312,6 +394,13 @@ function sample(name){
       const grit=(map===2?noise-low:low)*Math.exp(-t*(map===2?16:32))
       const ring=map===1?Math.sin(2*Math.PI*287*t)*Math.exp(-t*26)*.22:0
       y=.7*body+.53*grit+ring
+    }else if(map===4){
+      // A slow wash on the outer steps. The distant chime is a C sharp,
+      // the shared note of the score's opening harmonies.
+      const swell=Math.sin(Math.PI*q)**2
+      const surf=(slower*2.7+.33*low)*(.82+.14*Math.sin(t*6.5)+.04*Math.sin(t*23))
+      const ring=Math.sin(2*Math.PI*277.18*t)+.45*Math.sin(2*Math.PI*555.6*t)
+      y=surf*swell+.095*ring*(1-Math.exp(-9*t))*Math.exp(-1.35*t)
     }else if(map===3){
       const gust=(.5+.28*Math.sin(3.8*t)+.15*Math.sin(8.1*t+.6))*(slower*2.3+.55*low)
       y=gust*Math.sin(Math.PI*q)**1.3
@@ -347,8 +436,11 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(!audio||!master||document.hidden)return
   const time=audio.currentTime,playing=screen==='play',meadow=!flight&&map===3&&!!data?.[1980]
   const surface=meadow?3:map===3?0:map
-  if(fieldAudible!==(meadow&&playing)){
-    fieldAudible=meadow&&playing
+  const waters=map===4&&playing
+  if(wash&&!waters)tideWash(Infinity)
+  const ambience=waters||meadow&&playing
+  if(fieldAudible!==ambience){
+    fieldAudible=ambience
     fieldBus.gain.setTargetAtTime(fieldAudible?1:0,time,fieldAudible?.18:.08)
     nextBird=time+1.1;birdSide=0
   }
@@ -395,7 +487,7 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
       birdSide=(birdSide+1)%3
     }
     if(time>nextRoom){
-      spatial('room'+surface,meadow?.135:.17,Math.random()*1.8-.9,.72+Math.random()*.35,0,meadow?fieldBus:master)
+      spatial('room'+surface,meadow?.135:.17,Math.random()*1.8-.9,waters?1:.72+Math.random()*.35,0,ambience?fieldBus:master)
       nextRoom=time+4+Math.random()*4
     }
   }
@@ -412,6 +504,6 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden)pauseVoice(true)
+  if(document.hidden){pauseVoice(true);tideWash(Infinity)}
   if(master)master.gain.setTargetAtTime(document.hidden||muted?0:.55,audio.currentTime,.025)
 })

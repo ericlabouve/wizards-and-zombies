@@ -1,6 +1,6 @@
 export const wizards=['Elara','Orren','Ivara','Sable']
 export const grounds={
-  'Endless Survival':['Vesper Abbey','Mount Pyre','Cursed Elvin Forest'],
+  'Endless Survival':['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','The Drowned Orrery'],
   Adventure:['1 · The Drowned Reliquary','2 · Stormflight','3 · The Last Draw','4 · Beyond the Veil']
 }
 export function readIdea(input){

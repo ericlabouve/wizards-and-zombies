@@ -187,7 +187,7 @@ function verify(map,seed) {
   }
   return peakLiving
 }
-for(const map of [0,1,2,3]){
+for(const map of [0,1,2,3,4]){
   let peak=verify(map,0x71ca928c)
   if(map===3)continue
   // Fast kills can keep a wave below the concurrency target. Exercise

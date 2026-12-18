@@ -55,7 +55,7 @@ try{
   await page.keyboard.press('m');await page.keyboard.press('n')
   await page.waitForTimeout(500)
   const resumed=await measure();assert(resumed.rms>.005)
-  const tracks=['vesper','cinder','moonwell','starling']
+  const tracks=['vesper','cinder','moonwell','starling','orrery']
   function checkTrack(name){
     const frames=statSync('Web/Audio/'+name+'.adpcm').size
     return page.waitForFunction(expected=>{
@@ -67,7 +67,7 @@ try{
   for(let map=0;map<tracks.length;map++){
     if(map>0){
       await click(map===3?'adventure':'choose')
-      if(map<3)await click('map'+map)
+      if(map!==3)await click('map'+map)
       await checkTrack('wayfarer')
       await click('hero0');await click('start')
       await page.waitForFunction(()=>document.getElementById('loading').hidden)

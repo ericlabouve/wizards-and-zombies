@@ -147,13 +147,18 @@ struct Simulation : PlayerState {
 #include "AbbeyMirrors.inl"
 #include "ForestGuardians.inl"
 #include "Invocations.inl"
+#include "OrreryTide.inl"
+#include "BellDivers.inl"
+#include "OrreryCourt.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
     struct CentaurSite { V home, direction; int region; };
     static constexpr CentaurSite CentaurSites[]={
         {{-16,15},{.6f,-.8f},2},        // Behind the West Crypt sarcophagi
         {{-29,32},{.6f,-.8f},2},       // Sulfur Steps
-        {{-20.2f,7.0f},{.8f,-.6f},2}   // Beyond the ash trunk in Briar Hollow
+        {{-20.2f,7.0f},{.8f,-.6f},2},  // Beyond the ash trunk in Briar Hollow
+        {}, // 3 is Adventure
+        {{-19,9},{.8f,-.6f},0}
     };
     struct { V parked,dir; bool riding,discovered; } centaur;
     AimRay riderSight;
@@ -464,7 +469,9 @@ struct Simulation : PlayerState {
             if(type==3){e.speed=3.15f;e.hp=e.maxHp=63+chapter*5;}
             if(type==4){e.speed=1.05f;e.hp=e.maxHp=190+chapter*14;}
             awaken(e);e.speed*=e.mind.gait;
-            e.attack=.25f+roll(70)*.01f;living++;return &e;
+            e.attack=.25f+roll(70)*.01f;living++;
+            if(map==4&&!training)assignBellDiver(e);
+            return &e;
         }
         return nullptr;
     }
@@ -1063,6 +1070,7 @@ struct Simulation : PlayerState {
             return;
         }
         age+=dt;
+        if(courtScene()){advanceDragon(dt);return;}
         if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);advanceEruption(dt);return;}
         for(int i=0;i<partySize();i++){
             Actor& a=party[i];
@@ -1130,6 +1138,7 @@ struct Simulation : PlayerState {
         }
         if(storyMoving())return;
         if(map==2&&!training)tickForest(dt);
+        if(map==4&&!training){tickOrrery(dt);tickBellDivers(dt);}
         for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.
@@ -1163,7 +1172,8 @@ struct Simulation : PlayerState {
         if(pending>0&&living<MaxDead){
             spawn-=dt;
             if(spawn<=0){
-                const int kind=wave>=3&&pending%13==0?2:wave>=10&&roll(100)<30?1:0;
+                const bool heavy=(wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);
+                const int kind=heavy?2:wave>=10&&roll(100)<30?1:0;
                 if(spawnSurvivorWaveEnemy(kind))--pending;
                 spawn=high(0.24f,0.8f-wave*0.06f);
             }

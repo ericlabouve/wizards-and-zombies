@@ -40,6 +40,20 @@ export function realmScenes(){
         eye.set(-12+3*t,1.7+2*t+quake(age,.085*shock),9+4.7*t)
         aim.set(-16,2.4+3.05*t,4)
       }
+    }else if(map===4&&(d[1850]===11||d[1850]===12)){
+      // Cut from a bird's-eye view of the broken seal to the eclipsed sun.
+      // Both players see the same track even when the last hit was offsite.
+      const arrival=d[1850]===12,t=d[1857]
+      if(!arrival){
+        const rise=smoothstep(t,0,1)
+        eye.set(3.5*Math.sin(2*t),9+12*rise,-11-3*rise)
+        aim.set(0,.2,-16)
+      }else{
+        const drop=1-t,y=d[1993]+2.5*d[1992],arc=.49*drop
+        const tremor=.12*smoothstep(t,.81,1)
+        eye.set(10*Math.sin(arc)+quake(t*3,tremor),4+23*drop*drop+quake(t*3+.8,tremor),-8.15+drop*4)
+        aim.set(0,y,-16)
+      }
     }else if(volcano){
       const erupt=d[1850]===12,daddy=d[1990]===(erupt?5:4)
       const p=d[1857],t=erupt?2.15+p*3.6:p*2.15
@@ -59,7 +73,7 @@ export function realmScenes(){
         aim.set(0,7.19+quake(t,.019),.72-4.2*retreat)
       }
     }else return
-    camera.fov=map===2&&phase===2?59:53
+    camera.fov=map===4?68:map===2&&phase===2?59:53
     camera.position.copy(eye);camera.lookAt(aim)
     camera.updateProjectionMatrix();camera.updateMatrixWorld()
     return true

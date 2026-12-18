@@ -1,3 +1,5 @@
+import {bellDiverHUD} from './bellDivers.js'
+import {orreryHUD,orreryRadar} from './orreryTide.js'
 import {consoleView} from './graphics.js'
 import {pyreHeight} from './pyreHeight.js'
 import {mirrorSites} from './abbeyMirrors.js'
@@ -5,10 +7,11 @@ import heroes from './magic.json'
 import dungeon from './adventureLayout.json'
 import meadow from './adventureMeadowLayout.json'
 import {chambers} from './adventureStory.js'
-import maps from './layouts.json'
+import maps from './endlessMaps.js'
 import {bindings,keyboardId,padId,keyLabel} from './controls.js'
-export const dragonNames=['Giltmaw','Kilnspine','Hollowbough']
-export const guardianName=(map,round)=>round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
+export const dragonNames=['Giltmaw','Kilnspine','Hollowbough',null,'Asterion']
+const court=['','The Bell Prior','Sirocco','Asterion','The Syzygy','The Last Astronomer']
+export const guardianName=(map,round)=>map===4?court[round]:round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
 const canvas=document.getElementById('hud'),g=canvas.getContext('2d')
 const clamp01=v=>Math.min(1,Math.max(0,v))
 const gold='#f6d28e',ivory='#fff3db',dark='#030c18cc'
@@ -152,6 +155,7 @@ function radar(d,yaw,map,x,y){
   g.save();g.translate(-d[32]*unit,-d[33]*unit)
   g.fillStyle='#a7bbce40';g.fill(paths.walls)
   g.fillStyle='#72e6ff';g.fill(paths.gates[d[24]])
+  if(map===maps[4])orreryRadar(g,d,unit)
   if(map===maps[0])for(const [mx,mz,,room] of mirrorSites){
     const pair=room===2||room===3?12:18
     if((d[24]&pair)===pair)circle(mx*unit,mz*unit,4,pair===12?'#adfaff':'#dfadff')
@@ -276,6 +280,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:map.name,130,56,20,ivory,'left','Cinzel')
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
+  if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat)}
   radar(d,yaw,map,w-98,96)
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
   if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
@@ -374,7 +379,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   if(spellNotice && spellNoticeTime>0)drawSpellNotice(spellNotice,spellNoticeTime,c,H-(action?192:134),w-32)
   if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]>=13)){
     const barWidth=Math.min(340,w*.31),left=c-barWidth/2
-    const cue=adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const cue=m===4&&d[3232]?['','','Awakening','Pursuing',['','Resonance','Pendulum','Undertow','Meridian','Starfall','Midnight'][d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
     const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
     text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
     rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
@@ -493,6 +498,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
     if(notice?.time>0)drawSpellNotice(notice.spell,notice.time,pane+half/2,H-(promptText?120:92),half-28)
   }
   groveStatus(d,19,60,true)
+  if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2)}
   const top=split?48:30
   text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
   if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
