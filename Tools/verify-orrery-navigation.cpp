@@ -11,6 +11,9 @@ int main(int argc,char** argv){
     int reachable=0,failed=0;
     for(int depth=0;depth<3;depth++)for(int mask=depth==2?63:32;mask<=63;mask++){
         g.crossing.depth=depth;
+        // Before the ocean splits, the Well opens exclusively via the
+        // Arcade. There is no legal route to the isolated Well in these masks.
+        if(depth==0&&(mask&8)&&!(mask&2))continue;
         const bool partial=mask!=32&&mask!=63;
         if(argc<2&&partial)continue;
         g.opened=mask;

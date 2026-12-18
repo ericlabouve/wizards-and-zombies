@@ -72,9 +72,9 @@ struct Arena { const char* name; V chest; int count; Block walls[64]; int gates;
 #include "AdventureData.inl"
 #include "MeadowData.inl"
 constexpr int maxCorners(){
-    int count=meadowArena.count*4;
-    for(const auto& level:arenas)if(level.count*4>count)count=level.count*4;
-    return count+4*24;
+    // Seals, galleries and changing terrain also contribute corners.
+    // Cover the full active wall array in every pathfinding scratch buffer.
+    return 4*int(sizeof(Arena::walls)/sizeof(Block));
 }
 inline float low(float a,float b){return a<b?a:b;}
 inline float high(float a,float b){return a>b?a:b;}
@@ -238,6 +238,10 @@ struct Simulation : PlayerState {
         }
     }
     bool accessible(V p)const{
+        if(map==4){
+            int room=shoreRoom(p);
+            return room<0||(opened&(1<<room));
+        }
         if(craterOpen&&(p-ventCenter).length()<craterRadius)return false;
         for(int i=0;i<arena().roomCount;i++){
             const auto& region=arena().regions[i];

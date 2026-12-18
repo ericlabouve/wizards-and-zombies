@@ -9,7 +9,7 @@ Watch the courtyard walls. Zombies approach the sills from outside and expose th
 | Vesper Abbey | The entrance court faces a straight cloister and the sanctum beyond it. | Enter the Cloister, pass a side tomb, then return through the West Crypt or East Chapel. The Bell Court offers space behind the starting area. | 200 |
 | Mount Pyre | Follow the ash trail up to Basalt Rise. | Open Sulfur Steps, enter the Caldera through the western gate and return to Basalt Rise through the southern gate. Entering the Caldera wakes Kilnspine. | 350 |
 | Cursed Elvin Forest | Five glades surround a central clearing. | Leave through Moonwell, travel south into Root Court, then return directly to the clearing. The full outer ring connects Root Court, Briar Hollow, Whispering Glade, Elder Shrine and Moonwell. | 150 |
-| The Drowned Orrery | The Arrival Court faces the eclipse. | Pass through the Indigo Loom to Manta Quay, then return through the south gate. | 40 |
+| The Drowned Orrery | The Arrival Court faces the eclipse. | Pass through the Pearl Arcade to Manta Quay, then return through the south gate. | 40 |
 
 A gate opens when you own both areas beside it. Approach from either side to buy the adjoining area. The interaction prompt shows the name and shard price of the area you can buy from your side.
 
@@ -32,7 +32,7 @@ The chest stands near the starting formation. A cyan altar in Basalt Rise on Mou
 
 The eclipse always marks north. The **Salt Wake** has a sheltered starting court. The Bell Prior’s defeat parts the sea and drops everyone into the **Inverted Sea**. Previously separated areas join as you open the gates on both sides. When Asterion falls, the spiral takes you to the **Dead Engine**, where the last seals break. The rising banks change cover in each zone. Personal loot, the seven pearls and party upgrades travel with you. Each blue bead here marks a group of mana pickups. Walk through it to collect what you need.
 
-Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and wakes the first of five guardians. For a safer approach, turn left into the **Indigo Loom** (15), then go north to the **Star Archive** (30). Take the relic for +50% spell damage. The eastern route through the **Pearl Arcade** (15) leads to the **Well of Hours** (30), which holds the party shield. **Manta Quay** (25) links the galleries to the south.
+Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and wakes the first of five guardians. For a safer approach, turn left into the **Indigo Loom** (15), then go north to the **Star Archive** (30). Take the relic for +50% spell damage. The eastern route through the **Pearl Arcade** (15) leads to the **Well of Hours** (30), which holds the party shield. **Manta Quay** (25) connects the starting court with the Arcade. The first descent lets you cross straight from the Loom to the Quay and from the Crown to the Well when both sides are open.
 
 - **Star tide** — Jump over the crest, or stand on a brass dial and let it hit you. The dial strikes nearby enemies and restores mana and shards to the party. Change dials on consecutive tides to build a chord. Watch for seven lights on the chart.
 - **Bell Diver** — Jump through the expanding ring. Jumping on a dial sends the sound back into its helm.

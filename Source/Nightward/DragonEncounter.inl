@@ -46,6 +46,7 @@
         placeDragon(1,room);
     }
     bool inLair(V p)const{
+        if(map==4)return (opened&(1<<dragon.room))&&shoreRoom(p)==dragon.room;
         const auto& room=arena().regions[dragon.room];
         return (opened&(1<<dragon.room))&&absVal(p.x-room.x)<=room.w*.5f&&absVal(p.z-room.z)<=room.d*.5f;
     }
@@ -80,6 +81,7 @@
     bool fearLair()const{return hordeFleeing();}
     V panicOrigin()const{return map==1?ventCenter:dragon.p;}
     int dragonRegion(V p)const{
+        if(map==4)return shoreRoom(p);
         for(int i=0;i<arena().roomCount;i++){
             const auto& r=arena().regions[i];
             if(absVal(p.x-r.x)<=r.w*.5f&&absVal(p.z-r.z)<=r.d*.5f)return i;

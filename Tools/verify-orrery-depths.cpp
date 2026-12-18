@@ -85,11 +85,21 @@ static void checkBorders(){
             }
         }
     }
-    for(const V p:g.Pearls){
-        int x=int(p.x*4+mid+.5f),y=int(p.z*4+mid+.5f);
-        // An isolated unlocked annex can only be reached via its neighbour.
-        if((g.opened&3)==3&&g.accessible(p))assert(seen[y*edge+x]);
+    // Check paths to every room independently. Synthetic masks can leave
+    // a room open with no legal approach. The lower sea adds a Crown shortcut.
+    for(int slot=0;slot<7;slot++){
+        bool reachable=!slot||(g.opened&(1<<(slot-1)));
+        if(slot==3&&!(g.opened&(1|32)))reachable=false;
+        if(slot==4&&!(g.opened&2)&&!(g.crossing.depth&&g.opened&32))reachable=false;
+        for(const V p:{g.Pearls[slot],g.Resonators[slot]}){
+            const int x=int(p.x*4+mid+.5f),y=int(p.z*4+mid+.5f);
+            assert(g.dragonRegion(p)==slot-1);
+            assert(seen[y*edge+x]==reachable);
+        }
     }
+    // The two free crossings appear only after the first descent.
+    if((g.opened&17)==17)assert(g.clear({-16,11},{-16,13},.41f)==(g.crossing.depth>0));
+    if((g.opened&40)==40)assert(g.clear({9,-15},{11,-15},.41f)==(g.crossing.depth>0));
 }
 int main(){
     travel();

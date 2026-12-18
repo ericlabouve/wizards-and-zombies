@@ -5,14 +5,15 @@
 An abandoned machine keeps the sun in eclipse. Its spiral leads from a black shore through an inverted ocean into a dead observatory. Look north for the eclipsed sun. When the tide comes, jump it or risk standing still on a dial to turn it against the horde.
 
 ```
-   Star Archive ←→ Crown of Noon ←→ Well of Hours
-         ↕                ↕                ↕
-    Indigo Loom ←→ Arrival court ←→ Pearl Arcade
-         ↕                ↕                ↕
-         └────────── Manta Quay ───────────┘
+              Star Archive ── Crown of Noon
+                   │               │
+              Indigo Loom ── Arrival court ─── Pearl Arcade ── Well of Hours
+                                   │                │
+                                   └── Manta Quay ──┘
 ```
 
-This is the lock graph. Banks bend the playable paths, and walls recede when both sides open. Players begin in the court with a chest and a protected southern approach. The first two galleries flank the party. A cheap side gate opens a new route and another threat. The north vault houses the guardian. Further victories and the returning tide keep the palace changing after the vault falls.
+At low tide, two loops meet in the court. The Loom offers a longer route to the Crown. The Quay has a second entrance through the Arcade. The Inverted Sea opens shortcuts between the Loom and the Quay and between the Crown and the Well once both sides are open. The Dead Engine removes all the partitions. The secret flight crosses the whole arena.
+
 
 ## First expedition
 
@@ -67,3 +68,8 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - New shore silhouettes, twin manta models, matched eclipses and guardian entrances. In the fourth battle, the two rays sweep blades through a target from different angles. Both are vulnerable during the split. A blast covering both can damage them only once. The personal jump cue predicts the next 0.42 seconds of the sweep.
 - Verified with a timed dodge at 30, 60 and 120 Hz under sanitizers. Four WebAssembly seats agreed through 98 ticks of the sweep. Tested multiplayer via loopback and all four camera profiles in Chrome. At 1440 × 900 the 44-actor pacing sample averaged 59.8 FPS. The closest shoulder view can crop the upper mask while both lanes stay visible.
 - Next, break up the original unlock grid and give the final victory a lasting dawn. Investigate ally survivability in the last two fights.
+
+## Low tide routes
+
+- Staggered the east and west entrances and moved the eastern breach. Offset bays cut into the Crown, Loom and Quay. The Well now has a single entrance before the first descent. Changed the route buffer to fit the entire active wall array after a sanitizer caught overflow with the new shore.
+- Tested the eight seals in 97 layouts. Flood fills checked every pearl, dial and both late shortcuts. No failures in 110,883 guardian paths in legal Crown-open layouts. Verified all 64 ownership masks for the pearl hunt, a 30.3-second simulated collecting route, eight sanitized fixtures and a four-seat replay to wave 14 with 44 active enemies.

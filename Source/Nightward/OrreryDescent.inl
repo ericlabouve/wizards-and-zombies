@@ -8,6 +8,18 @@
         crossing.destination=next;
         crossing.left=FallDuration;
     }
+    // The bays transfer a strip of shoreline to its neighbour, bending
+    // the original room boundaries. A negative index is the open beach.
+    int shoreRoom(V p)const{
+        for(const auto& bay:tideBays){
+            if(p.x>=bay.x0&&p.x<=bay.x1&&p.z>=bay.z0&&p.z<=bay.z1)return bay.room;
+        }
+        for(int i=0;i<arena().roomCount;i++){
+            const auto& r=arena().regions[i];
+            if(absVal(p.x-r.x)<=r.w*.5f&&absVal(p.z-r.z)<=r.d*.5f)return i;
+        }
+        return -1;
+    }
     void rebuildShore(){
         int count=0;
         for(int i=0;i<activeMap.count;i++){

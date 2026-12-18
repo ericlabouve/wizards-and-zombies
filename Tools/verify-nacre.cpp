@@ -59,7 +59,7 @@ static void locations(){
             const bool open=j==0||(mask&(1<<(j-1)));
             assert(g.dragonRegion(p)==j-1&&g.accessible(p)==open);
             assert(g.clear(p,p,g.PearlReach));
-            const bool westDoor=(mask&1)||(mask&32),eastDoor=(mask&2)||(mask&32);
+            const bool westDoor=(mask&1)||(mask&32),eastDoor=(mask&2);
             const bool isolated=(j==3&&!westDoor)||(j==4&&!eastDoor);
             const float distance=distanceFromSpawn(p);
             if(open&&!isolated){
@@ -97,7 +97,7 @@ static void locations(){
 static void walk(){
     setup();beginHunt();g.party[0].boost=1;
     int frames=0;
-    for(int j:{0,1,3,6,4,2,5}){
+    for(int j:{0,1,3,6,2,4,5}){
         if(j){g.opened|=1<<(j-1);g.rebuildMap();}
         for(int k=0;k<1200&&!(g.nacre.mask&(1<<j));k++){
             const V start=g.party[0].p;
