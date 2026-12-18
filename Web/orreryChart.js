@@ -309,7 +309,7 @@ export function addChart(menu,d,watch=null,witness){
       stagePlate(base,d)
       const stage=d[3412]===3?'The White Strand':d[3426]===1?'First Dawn':stages[d[3412]]
       const pearls=d[3283].toString(2).split('1').length-1
-      const clue=d[3284]?'Cross Manta Quay’s south gate to take flight.':d[3280]?
+      const clue=d[3283]===127&&!d[3284]?'Reopen Manta Quay and the Crown of Noon to take flight.':d[3284]?'Cross Manta Quay’s south gate to take flight.':d[3280]?
         'Pearls   '+pearls+' / 7   ·   Search areas with hollow dials.':'Jump the tide or stand on a brass dial to turn it.'
       sheet.querySelector('.kicker').textContent=stage
       sheet.querySelector('p').textContent=clue

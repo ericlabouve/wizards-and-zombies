@@ -43,13 +43,16 @@
         // run can clear the party's discoveries or close the passage.
         if(nacre.mask==127){nacre.trial=0;nacre.chorus=1;}
     }
+    // The collection survives a rewind. Both ends must be open again
+    // before a flight can land behind the northern seal.
+    bool passageReady()const{return nacre.chorus&&(!crossing.revolutions||(opened&48)==48);}
     void snapshotNacre(float* out)const{
         if(map!=4||training||!nacre.serial){
             for(int i=0;i<20;i++)out[i]=0;
             return;
         }
         out[0]=nacre.serial;out[1]=nacre.introduction;out[2]=nacre.trial;
-        out[3]=nacre.mask;out[4]=nacre.chorus;
+        out[3]=nacre.mask;out[4]=passageReady();
         for(int i=0;i<7;i++){
             out[5+i*2]=Pearls[i].x;out[6+i*2]=Pearls[i].z;
         }

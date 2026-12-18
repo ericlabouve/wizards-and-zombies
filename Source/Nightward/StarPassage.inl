@@ -19,7 +19,7 @@
     // Test the actual step at the arch. No proximity trigger when a gate
     // forms around a wizard, on a side approach or on the way back north.
     bool enterPassage(int who,V before,bool jump){
-        if(map!=4||training||!nacre.chorus||mounted(who)||soaring(who))return false;
+        if(map!=4||training||!passageReady()||mounted(who)||soaring(who))return false;
         auto& ride=manta[who];
         auto& a=party[who];
         if(ride.cooldown>0||a.hp<=0||before.z>PassageZ||a.p.z<PassageZ||a.p.z<=before.z)return false;
@@ -85,7 +85,7 @@
         return elapsed<0?0:1+int(elapsed/1.25f);
     }
     bool flyPassage(int who,float dt,V move,V facing,bool jump){
-        if(map!=4||training||!nacre.chorus)return false;
+        if(map!=4||training||!passageReady())return false;
         auto& ride=manta[who];
         ride.cooldown=decay(ride.cooldown,dt);
         ride.burst=decay(ride.burst,dt/.75f);
@@ -129,7 +129,7 @@
         for(int i=0;i<4;i++){
             const int id=i==0?viewSeat:i==viewSeat?0:i;
             float* row=out+i*8;
-            if(map!=4||training||id>=localPlayers||!nacre.chorus){
+            if(map!=4||training||id>=localPlayers||!passageReady()){
                 for(int j=0;j<8;j++)row[j]=0;
                 continue;
             }

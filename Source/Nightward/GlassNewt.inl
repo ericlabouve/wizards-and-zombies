@@ -31,7 +31,7 @@
         const int serial=newt.serial;
         newt={};newt.serial=serial;
         newt.waveDue=wave+3;
-        newt.capacity=newt.life=(2700+110.f*low(wave,60))*(1+.32f*(localPlayers-1));
+        newt.capacity=newt.life=(2700+110.f*low(wave,60))*(1+.32f*(localPlayers-1))*(1+.5f*echoPower());
         newt.from={0,-21};
         newt.point=party[0].p;
         newt.facing={0,1};

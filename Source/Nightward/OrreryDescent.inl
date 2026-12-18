@@ -1,6 +1,19 @@
 // A full party travels together. The world stops for the crossings, and
 // the new collision map becomes live on exactly the same tick for all seats.
-    struct Crossing {int depth,destination;float left;} crossing;
+    struct Crossing {
+        int depth,destination;
+        float left;
+        int revolutions,landingWave,returnWave;
+    } crossing;
+    static constexpr int Eclipse=4;
+    static constexpr float RewindDuration=8.f;
+    float crossingDuration()const{return crossing.destination==Eclipse?RewindDuration:FallDuration;}
+    bool lastSaltWave()const{
+        return onStrand()&&crossing.landingWave>0&&wave>=crossing.landingWave+2;
+    }
+    // Keep the wave number climbing. Each passage through the eclipse
+    // also strengthens the guardians and makes the star tide turn sooner.
+    float echoPower()const{return map==4?float(crossing.revolutions):0.f;}
     static constexpr float FallDuration=5.2f;
     // One mechanical consequence of reaching the salt moon. Press jump
     // again in the air to trade height for a close-range shockwave.
@@ -29,7 +42,7 @@
     void openDepth(int next){
         if(map!=4||training||crossing.depth>=next||descending())return;
         crossing.destination=next;
-        crossing.left=FallDuration;
+        crossing.left=crossingDuration();
     }
     // The bays transfer a strip of shoreline to its neighbour, bending
     // the original room boundaries. A negative index is the open beach.
@@ -55,7 +68,52 @@
         activeMap.count=count;
     }
     bool nextTwinReveal()const{return crossing.depth==2&&dragon.round==3&&dragon.state==11;}
+    void returnToWake(){
+        const int cycle=crossing.revolutions+1;
+        crossing={};crossing.revolutions=cycle;crossing.returnWave=wave+1;
+        // Retain the run, including its RNG streams, earned spells, keys,
+        // collected shards, pearl memories, XP and permanent spell damage.
+        // Active magic and corpses belong to the world that just collapsed.
+        opened=blessings=arrivalSequence=0;
+        pause=bellRest=dragonSlow=0;
+        pending=living=fallenCursor=0;
+        clearShardPiles();
+        for(auto& a:dead)a={};
+        for(auto& a:fallen)a={};
+        for(auto& a:calls)a={};
+        for(auto& a:creations)a={};
+        for(auto& a:zones)a={};
+        for(auto& a:divers)a={};
+        for(auto& a:entryWards)a={};
+        ink={};newt={};orrery={};centaur={};mountOwner=0;
+        centaur.parked=CentaurSites[map].home;
+        centaur.dir=CentaurSites[map].direction;
+        rebuildMap();
+        resetDragon();
+        for(int i=0;i<partySize();i++){
+            auto& a=party[i];
+            const int type=a.type;
+            a={};a.type=type;a.dir={0,-1};a.boost=1;a.attack=1.4f+i*.3f;
+            a.hp=a.maxHp=100;
+            a.p=OpeningPlaces[i];
+            if(i>=localPlayers)continue;
+            const auto earned=player(i);
+            prepareHuman(i,type);
+            restoreProgress(earned.xp,earned.learned,i);
+            auto& ps=player(i);
+            ps.mana=earned.mana;
+            ps.powerScale=earned.powerScale;
+            ps.invulnerable=2;
+            ps.jumpHeld=true;
+            manta[i]={};lostGuardians[i]={};
+            reflectStrength[i]=terrainReturnRest[i]=rescueRest[i]=0;
+        }
+        nextWave();
+    }
     void arriveBelow(){
+        // Eclipse is a cutscene identifier, never a terrain index.
+        if(crossing.destination==Eclipse){returnToWake();return;}
+        if(crossing.destination==3)crossing.landingWave=wave;
         crossing.depth=crossing.destination;
         // The last shell shatters, removing any seals the party left intact.
         if(crossing.depth>=2)opened=63;

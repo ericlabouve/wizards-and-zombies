@@ -8,7 +8,7 @@
 // --late    add a Crown rush that collects both offerings in Dead Engine
 // --steady  choose inputs every 200 ms instead of 100 ms
 // --after   keep playing through the landing and one full new wave on the White Strand
-// --six     play six more waves after the crash (includes --after)
+// --six     play through the rewind and beyond (six waves after the crash)
 // --rapid   test repeated quick taps when surrounded on the Strand
 // --apex    wait near the top of each jump before striking instead
 // --trace   print the wave and gate timeline for each run
@@ -252,17 +252,17 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
         for(int i=0;i<g.eventCount;i++){
             const auto& e=g.events[i];
             if(e.type==SaltBreak)++impacts;
-            if(e.type==Opened){
+            if(!r.clear&&e.type==Opened){
                 const auto& gate=g.arena().seals[e.slot-1];
                 note=gate.name;
                 r.paid+=gate.cost;
                 if(e.slot==6){r.crown=r.time;r.crownWave=g.wave;}
-            }else if(e.type==Offering){
+            }else if(!r.clear&&e.type==Offering){
                 if(e.slot==6){note="shield";r.shield=r.time;}
                 if(e.slot==7){note="relic";r.relic=r.time;}
             }
         }
-        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":g.onStrand()?"White Strand":"Dead Engine";
+        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":g.onStrand()?"White Strand":g.crossing.depth==0?"Salt Wake again":"Dead Engine";
         if(!note&&lastWave!=g.wave)note="new wave";
         if(engage)note="engaged";
         if(defeat)note="defeated";
@@ -274,7 +274,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
         if(g.onStrand()&&!r.landed)r.landed=g.wave;
         if(r.clear&&r.landed&&g.wave>=r.landed+more&&g.pause>0&&!g.over){
             r.continued=true;
-            note="Strand wave cleared";
+            note=g.crossing.revolutions?"Second cycle wave cleared":"Strand wave cleared";
         }
         if(g.over)note="party lost";
         if(trace&&note)std::printf(" %6.1fs w%02d L%02d %3.0f hp %3d shards G%d (%5.0f hp) %s\n",
@@ -288,7 +288,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
         r.wave,r.crown,r.crownWave,r.paid,r.relic,r.shield,r.kills,r.catches,r.tideJumps,r.hits,r.slain);
     for(int i=0;i<r.slain;i++)std::printf(" %.1f/%.1f",r.fallen[i],r.fight(i));
     if(after&&r.clear)std::printf(" | post-daybreak %s at %.1fs wave=%d kills=%d impacts=%d",
-        r.continued?"Strand wave cleared":g.over?"died":"timeout",elapsed,g.wave,g.kills,impacts);
+        r.continued?"Survival target met":g.over?"died":"timeout",elapsed,g.wave,g.kills,impacts);
     std::puts("");
     return r;
 }
@@ -304,7 +304,7 @@ struct Sample {
     }
     void summary(Route route,bool after)const{
         std::printf("%-6s %zu/%d clear",routes[route],wins.size(),count);
-        if(after)std::printf(", %d survived on the Strand",continued);
+        if(after)std::printf(", %d met the survival target",continued);
         if(!wins.empty()){
             std::printf(" | clear medians %.1fs, wave %.1f, Crown %.1fs, fights(s)",
                 median([](const Result& r){return r.time;}),median([](const Result& r){return r.wave;}),

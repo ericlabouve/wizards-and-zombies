@@ -831,7 +831,7 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      (guideMap===4?'<p>Follow the gold marker to the Crown of Noon. Spend 75 shards to wake the Bell Prior. Find Brine in the Indigo Loom and jump the tide while riding to double your stampede damage.</p><p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      (guideMap===4?'<p>Follow the gold marker to the Crown of Noon. Spend 75 shards to wake the Bell Prior. Find Brine in the Indigo Loom and jump the tide while riding to double your stampede damage.</p><p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. Survive two full waves on the salt moon to begin a harder cycle. Your spells, levels, keys, pearls and shards carry over. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
       '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
@@ -2035,7 +2035,13 @@ function events(){
     case 5:{
       let hint=size===1?'Survive together  ·  Earn shards to open the seals':'The dead return'
       if(map===4){
-        if(size===1)hint='Jump the star tide or stand on a brass dial'
+        if(data[3456]&&size===data[3458]){
+          yaw=secondYaw=0;pitch=secondPitch=-.12;shake=0
+          notify('Cycle '+(data[3456]+1)+'  ·  The Salt Wake','Stronger enemies  ·  Faster tides  ·  Your magic remains',4.3)
+          sound('round');break
+        }
+        if(data[3412]===3&&data[3457])hint=size===data[3457]+1?'Survive two waves on the salt':'Last wave before the dial turns back'
+        else if(size===1)hint='Jump the star tide or stand on a brass dial'
         else if(size===2)hint='Beyond the Indigo Loom, a relic strengthens every spell'
         else if(data[3412]===3&&size%3===2)hint='Jump twice to slam into the salt'
         else if(size===6)hint='Release focus to sprint out of a swarm'

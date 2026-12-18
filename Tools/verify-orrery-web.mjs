@@ -39,6 +39,23 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode.startsWith('eclipse')){
+      await p.evaluate(()=>visitDescent(4))
+      for(const t of [.12,.30,.5,.625,.8,.93]){
+        await p.waitForFunction(t=>orreryProbe().fraction>=t,t)
+        await snap('return-'+Math.round(t*100))
+      }
+      await p.waitForFunction(()=>orreryProbe().cycle===1)
+      const a=await p.evaluate(()=>orreryProbe())
+      assert.deepEqual([a.wave,a.mask,a.stage,a.state,a.depth,a.fall],[16,0,1,0,0,0])
+      assert.deepEqual(a.at,[0,9])
+      assert.equal(a.bossHP,duo?8400:4800)
+      await p.waitForTimeout(330)
+      await snap('shore')
+      assert.deepEqual(errors,[])
+      console.log(mode,'back at the starting beach, wave 16, all gates closed, Bell Prior HP',a.bossHP)
+      return
+    }
     if(mode.startsWith('banner')){
       // Confirm what each viewer actually reads. A single fixed strike
       // marks both nearby seats. Only one player sidesteps at first.
@@ -455,6 +472,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false],['eclipse',false,false,false],['eclipse-eyes',true,false,false],['eclipse-shared',false,true,false],['eclipse-split',true,true,true]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

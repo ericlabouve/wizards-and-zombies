@@ -138,6 +138,14 @@ extern "C" void visitCourt(int round,int state,float phase){
     snapshot();
 }
 extern "C" void visitDescent(int which,float t){
+    if(which==4){
+        visitDescent(3,1);
+        game.wave+=2;game.pending=0;game.nacre.serial=1;
+        game.openDepth(4);
+        game.crossing.left=game.RewindDuration*(1.f-t);
+        if(t>=1.f)game.arriveBelow();
+        snapshot();return;
+    }
     if(which==3){
         const auto discoveries=game.nacre;
         visitCourt(5,8,0);game.wave=13;
@@ -418,7 +426,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
     window.tideProbe=()=>({serial:data[2142],x:data[3449],z:data[3450],outcome:data[2147],
       arrival:(data[32]*data[3449]+data[33]*data[3450]+data[3451])/data[2140]-data[2141]})
-    window.orreryProbe=()=>({footing:[data[3452],data[3453]],newt:Array.from(data.slice(3427,3447)),bite:Array.from(data.slice(3447,3449)),keys:data[3274],coffer:opening,shards:data[2],dawn:data[3426],jumpDue:data[3424],move:data[3233],twin:Array.from(data.slice(3415,3422)),phase:data[1857],depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
+    window.orreryProbe=()=>({cycle:data[3456],wave:data[0],mask:data[24],at:[data[32],data[33]],bossHP:data[1856],footing:[data[3452],data[3453]],newt:Array.from(data.slice(3427,3447)),bite:Array.from(data.slice(3447,3449)),keys:data[3274],coffer:opening,shards:data[2],dawn:data[3426],jumpDue:data[3424],move:data[3233],twin:Array.from(data.slice(3415,3422)),phase:data[1857],depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
     window.wardProbe=()=>({
       site:data[2049],progress:data[2050],target:data[2051],health:data[2062],
       eyes:scene.getObjectByName('Nacre • drowned galleries').material.uniforms.pools.value.map(v=>v.x*(1-v.z))

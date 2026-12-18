@@ -171,6 +171,13 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - The [pause chart](Orrery/Play/README.md#the-watching-shells) shows all six solid shell wells. A gold eye means an active breach. The pale blue line shows remaining ward strength. The final eight seconds of chart playback preserve each ward independently.
 - `node --experimental-default-type=module Tools/verify-orrery-watch.mjs` checked four players and six changing wards at 30, 60 and 120 Hz, including gate and shore resets. The Chrome suite passed split-screen, normal and reduced graphics ward tests, Pearl Voices and the defeat replay. Checked the key down to a 393 × 852 viewport.
 
+## The first shadow
+
+- The second full wave after landing on the Strand triggers an eight-second reversal. The [storyboard](Orrery/eclipse.jpg) informed the sun, the wheel and the spiral return. The same eclipse now binds the opening and ending together. See [cycle rules](Arenas.md#the-drowned-orrery). Slot 4 is a cinematic destination only. Hardware, party, account and wave state stay in one simulation. Snapshots 3456–3458 carry the return count and the two wave markers.
+- With the benchmark prepared, run `node Tools/verify-orrery-web.mjs eclipse eclipse-eyes eclipse-shared eclipse-split` for four Chrome views. The staged wave 16 return restored the original positions and six locks. The solo Prior came back with 4,800 HP, up from 3,200. The reduced split profile uses emulated pads.
+- `node Tools/verify-ground-sync.mjs --cycles --descents` tests the actual release gameplay with simulated input and a separate staged replay. Seed 113 returned two, three and four wizards on waves 15, 14 and 12. Four wizards completed the entire route a second time, returning on wave 20. On an extended test the three-wizard party died to the second Astronomer. All four clients replayed the scripted return at tick 241.
+- `Tools/verify-orrery-return.cpp` passed 90 returns with address and undefined behavior sanitizers. Ten existing co-op, progression and encounter fixtures and 18 pre-return party routes passed. With the pilot's `--sweep --late --apex --six`, 13/64 solo and 34/64 CPU-assisted routes survived six full waves beyond the landing wave. These are bots with full knowledge of the map.
+
 ## Next expedition
 
 Play the opening with a human party on separate machines, including Xbox Edge. See whether players can read the tide, find their first dial and distinguish an active shell from a sealed one without coaching. The next terrain experiment is a narrow inlet extending past the northeast edge. Test actual walking, climbing, navigation, boss placement and camera framing before changing the current square outer limit.

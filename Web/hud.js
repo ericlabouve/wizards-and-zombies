@@ -85,16 +85,22 @@ export function courtTitle(d){
     return
   }
   if(d[3413]){
-    const t=d[3414],abyss=d[3413]===1,strand=d[3413]===3
+    const t=d[3414],rewind=d[3413]===4,abyss=d[3413]===1,strand=d[3413]===3
     const w=innerWidth,h=innerHeight,s=Math.min(w/1200,h/760)
     g.save()
     g.fillStyle='#010608';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
-    g.globalAlpha=clamp01((t-.48)*6)*clamp01((1-t)*9)
+    const reveal=rewind&&t>=.49
+    g.globalAlpha=rewind?clamp01((t-(reveal?.49:.04))*10)*clamp01(((reveal?1:.49)-t)*12):clamp01((t-.48)*6)*clamp01((1-t)*9)
     const shade=g.createLinearGradient(0,h*.64,0,h*.95)
     shade.addColorStop(0,'#01030500');shade.addColorStop(1,'#010305ed')
     rect(0,h*.64,w,h*.31,shade)
     g.translate(w*.5,h*.83);g.scale(s,s)
     g.shadowColor='#020421';g.shadowBlur=9
+    if(rewind){
+      text(reveal?'You cast the first shadow':'The sky runs backward',0,0,41,ivory,'center','Cinzel')
+      text(reveal?'Your return began the eclipse. The dead remember.':'Above the broken dial hangs the world you left.',0,34,23,gold,'center')
+      g.restore();return
+    }
     text(strand?'The White Strand':abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
     const hint=!(d[26]&2)?'Northwest · Star Archive relic · +50% spell damage':
       !(d[26]&1)?'Northeast · Well of Hours · Heal and shield the party':'The last seals yield to the eclipse.'
@@ -390,6 +396,15 @@ function teammateLabels(d,map,w,h,online){
   }
 }
 const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine','The White Strand']
+function shoreTitle(d){
+  const name=shoreNames[d[3412]|0]
+  return d[3456]?name+' · Cycle '+(d[3456]+1):name
+}
+function waveHint(d){
+  const wait=Math.ceil(d[6])+'s'
+  const last=d[3412]===3&&d[3457]&&d[0]-d[3457]>=2
+  return d[6]>0?(last?'Time reverses in ':'Next wave in ')+wait:d[1]+' undead left'
+}
 export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online,witness){
   clearHUD()
   const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
@@ -410,8 +425,8 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?'T R A I L':adventure?'C H A M B E R':'W A V E',36,41,14,gold)
   text(String(outside?d[1981]+1:d[0]).padStart(2,'0'),33,91,51,ivory,'left','Cinzel')
   line(113,36,113,90,'#ebce9177')
-  text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:m===4?shoreNames[d[3412]|0]:map.name,130,56,20,ivory,'left','Cinzel')
-  text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
+  text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:m===4?shoreTitle(d):map.name,130,56,20,ivory,'left','Cinzel')
+  text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):waveHint(d),131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
   if(m===4){orreryHUD(g,d,36,119,0,witness);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
   if(m===4){
@@ -606,7 +621,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   const k=Math.max(.65,Math.min(innerWidth/1150,innerHeight/720,1.35))
   const w=innerWidth/k,H=innerHeight/k,half=w/2
   const outside=map===3&&d[1980],adventure=map===3
-  const name=outside?meadow.name:adventure?chambers[d[1869]]:map===4?shoreNames[d[3412]|0]:maps[map].name
+  const name=outside?meadow.name:adventure?chambers[d[1869]]:map===4?shoreTitle(d):maps[map].name
   g.save();g.scale(k,k);g.shadowColor='#020912';g.shadowBlur=5
   const fade=g.createLinearGradient(0,H-124,0,H)
   fade.addColorStop(0,'#03071600');fade.addColorStop(1,'#030716dd');rect(0,H-124,w,124,fade)
@@ -659,7 +674,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
     rect(bx,42,bw,5,'#3b3443');rect(bx,42,bw*clamp01(d[1855]/d[1856]),5,'#ff765b')
   }else{
     text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
-    if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
+    if(!adventure)text(waveHint(d),w*.5,top+21,14,'#cddfea','center')
     if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]>=13){
       const y=top+48,bw=Math.min(250,w*.3)
       text(adventure?'Aster':guardianName(map,d[1990]),w*.5,y,17,gold,'center')

@@ -20,6 +20,7 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **Plot studies** Create several frames for each proposed sequence. Six sheets below show eighteen key frames, including the aftermath. Repeat this process for any new sequence.
 - [x] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
 - [x] **Layout** Break up the predictable square grid. Check [actual routes from above](Play/README.md#four-shores-from-above), collision and enemy paths. The outer footprint remains square. Some square rooms are fine. Two loops meet at the beach, two shortcuts open under the sea, then the walls fall.
+- [x] **Close the loop** Give the last shore a twist that takes the party back through time and space to its exact starting positions. Let players replay every stage with greater danger each cycle, then invest remaining effort in visuals.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
 
 ## Creative direction
@@ -86,6 +87,12 @@ The [Glass Newt study](newt.jpg) takes the player’s space lizard idea into the
 ### The White Strand
 
 The [crash study](strand.jpg) carries the broken ring from the machine to the salt flats below. The first Glass Newt’s death tears the astrolabe loose. Look for a copper arc against the crescent planet to find north again. Salt beds and meltwater replace the glass. The lower gravity changes how the party can jump and attack.
+
+### The first shadow
+
+[![Reassembling clock, shadow crossing the sun, return to black sand](eclipse.jpg)](eclipse.jpg)
+
+The planet above the wreck is home. Time runs backwards. The party eclipses its own sun on the way back and causes the opening scene. In the game the seven broken segments of the dial wind together. A return takes eight seconds, then play resumes at the original spawn on the next numbered wave.
 
 ## Working agreement
 

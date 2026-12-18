@@ -250,7 +250,10 @@ static float* snapshot(){
     g.snapshotPassage(output+3380,viewSeat);
     output[3412]=g.crossing.depth;
     output[3413]=g.descending()?g.crossing.destination:0;
-    output[3414]=g.descending()?1-g.crossing.left/g.FallDuration:0;
+    output[3414]=g.descending()?1-g.crossing.left/g.crossingDuration():0;
+    output[3456]=g.crossing.revolutions;
+    output[3457]=g.crossing.landingWave;
+    output[3458]=g.crossing.returnWave;
     output[3415]=g.court.twin.x;output[3416]=g.court.twin.z;
     for(int i=0;i<2;i++){
         output[3417+2*i]=g.court.blade[i].x;

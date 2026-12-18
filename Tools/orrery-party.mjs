@@ -85,10 +85,11 @@ function controls(frame,tick,c){
   frame.setUint16(p+8,flags,true)
 }
 
-export function expedition(clients,advance,compare){
+export function expedition(clients,advance,compare,cycles=0){
   const d=clients[0].d,seen=new Set(),battles=new Set()
   const seconds=[0,0,0,0,0],moves=seconds.map(()=>new Set())
-  let after=0,depth=0,falling=0
+  let after=0,depth=0,falling=0,lap=0,inventory
+  const inventoryBySeat=()=>clients.map(({d})=>[d[2],d[3],d[4],d[5],d[11],d[38],d[1960],d[3274],d[3283]])
   for(let tick=1;tick<=30*60*24&&!d[9];tick++){
     const frame=new DataView(new ArrayBuffer(4+10*clients.length))
     frame.setUint32(0,tick,true)
@@ -104,6 +105,21 @@ export function expedition(clients,advance,compare){
       for(const c of clients.slice(1))assert.equal(c.history.digest(),digest)
       if(depth!==d[3412])assert.ok(clients.at(-1).history.repair(tick,digest))
     }
+    if(cycles&&d[3413]===4&&falling!==4)inventory=inventoryBySeat()
+    if(cycles&&lap!==d[3456]){
+      assert.deepEqual(inventoryBySeat(),inventory)
+      assert.equal(d[3456],++lap)
+      assert.equal(falling,4)
+      assert.equal(d[0],after+1)
+      assert.deepEqual([...seen],[0,1,2,3])
+      assert.deepEqual([...battles],[1,2,3,4,5])
+      assert.deepEqual([d[24],d[26],d[1850],d[1990],d[3412]],[0,0,0,1,0])
+      assert.equal(d[1856],3200*(1+.75*(clients.length-1))*(1+.5*lap))
+      assert.deepEqual(clients.map(c=>c.d[32]),[0,-1.5,1.5,0].slice(0,clients.length))
+      console.log(clients.length,'players returned on wave',d[0],'cycle',lap+1,'HP',d[1856])
+      if(lap===cycles)return
+      battles.clear();seen.clear();after=0
+    }
     depth=d[3412];falling=d[3413]
     const index=d[1990]-1
     if(d[1850]>=3&&d[1850]<=6)seconds[index]+=1/30
@@ -112,9 +128,10 @@ export function expedition(clients,advance,compare){
     if(d[1850]===4)battles.add(d[1990])
     if(d[3412]===3){
       if(!after)after=d[0]+2
-      if(d[0]>=after)break
+      if(!cycles&&d[0]>=after)break
     }
   }
+  if(cycles)assert.fail('Stopped on wave '+d[0]+', cycle '+(lap+1)+', stage '+d[3412]+', boss '+d[1990]+', over '+d[9])
   const last=clients.at(-1)
   // Payload only for simulated inputs. Excludes WebSockets, TLS and transport.
   const rate=Math.round(30*last.bytes/last.history.tick)

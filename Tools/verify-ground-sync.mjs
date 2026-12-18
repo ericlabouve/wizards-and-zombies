@@ -211,12 +211,13 @@ for(const map of [0,1,2,3,4]){
   assert.ok(peak>=25,'Insufficient horde load')
 }
 
-if(process.argv.includes('--voyage')){
+const cycles=process.argv.includes('--cycles')
+if(process.argv.includes('--voyage')||cycles){
   const party=await build({entryPoints:['Tools/orrery-party.mjs'],format:'esm',platform:'node',bundle:true,write:false})
   const {expedition}=await import('data:text/javascript;base64,'+Buffer.from(party.outputFiles[0].contents).toString('base64'))
-  for(const count of [4,3,2])for(const seed of [113,441,908,7,9911,317]){
+  for(const count of [4,3,2])for(const seed of cycles?[113]:[113,441,908,7,9911,317]){
     const clients=Array.from({length:count},(_,i)=>player(4,i,seed,wasm,count))
-    expedition(clients,advance,compare)
+    expedition(clients,advance,compare,cycles?(count===4?2:1):0)
   }
 }
 if(process.argv.includes('--descents')){
@@ -232,10 +233,11 @@ if(process.argv.includes('--descents')){
     assert.equal(c.history.digest(),views[0].history.digest())
   }
   console.log('Four personal Undertow warnings, one shared digest')
-  for(const chapter of [1,2,0,3,4,5]){
+  for(const chapter of [1,2,0,3,4,5,6]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      if(chapter===5)c.core.visitNewt(7,0,0)
+      if(chapter===6)c.core.visitDescent(4,0)
+      else if(chapter===5)c.core.visitNewt(7,0,0)
       else if(chapter===4)c.core.visitNewt(1,0,0)
       else if(chapter===3)c.core.visitCourt(5,7,0)
       else if(chapter)c.core.visitDescent(chapter,0)
@@ -243,7 +245,7 @@ if(process.argv.includes('--descents')){
       c.history.reset()
     }
     const d=clients[0].d
-    assert.equal(d[3413],chapter>=3?0:chapter)
+    assert.equal(d[3413],chapter===6?4:chapter>=3?0:chapter)
     let landed=0,twinTicks=0,breachTicks=0,divers=0,saltReplayed=false
     const crossing=chapter===1||chapter===2||chapter===5
     let swept=0
@@ -293,6 +295,12 @@ if(process.argv.includes('--descents')){
       assert.equal(divers,15)
       assert(saltReplayed)
       console.log('White Strand on tick',landed,'including Salt Break for all four seats')
+    }else if(chapter===6){
+      assert.equal(d[3456],1)
+      assert.equal(d[3458],16)
+      assert.equal(d[3412],0)
+      assert.ok(landed>=240&&landed<=241)
+      console.log('Rewound to the Salt Wake on tick',landed,'on all four clients including replay')
     }else if(chapter===4){
       assert.ok(breachTicks>0)
       console.log('Matched Glass Newt across all four seats including',breachTicks,'breach ticks')

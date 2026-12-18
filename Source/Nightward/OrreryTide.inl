@@ -25,7 +25,7 @@
         // points per turn. The Strand reverses the original procession.
         constexpr float d=.70710678f;
         constexpr V currents[]={{0,1},{-d,d},{-1,0},{-d,-d},{0,-1},{d,-d},{1,0},{d,d}};
-        const int step=crossing.depth==0?2:crossing.depth==1?1:crossing.depth==2?3:7;
+        const int step=crossing.depth==0?(crossing.revolutions?3:2):crossing.depth==1?1:crossing.depth==2?3:7;
         return currents[((orrery.serial-1)&7)*step&7];
     }
     // Cover both far corners before clearing the hit mask. Changing
@@ -92,7 +92,7 @@
     void tickOrrery(float dt){
         if(map!=4||training||over||hordeFrozen()||hordeFleeing())return;
         auto& t=orrery;
-        if(!t.serial){t.serial=1;t.speed=8;t.time=-8;}
+        if(!t.serial){t.serial=1;t.speed=crossing.revolutions?13:8;t.time=-8;}
         for(auto& f:t.flash)f=decay(f,dt*1.5f);
         // Never start a new warning during the between-wave respite. A
         // visible crest keeps moving, so a jump timed for it still works.
@@ -100,7 +100,7 @@
         t.time+=dt;
         if(tideFront()>=tideExtent()+6.f){
             ++t.serial;
-            t.time-=high(18,25-.5f*(wave-1));
+            t.time-=high(18,25-.5f*(wave-1))-low(5,echoPower()*2);
             t.speed=low(13,8+.45f*(wave-1));
             if(!t.fired)t.streak=0;
             t.lastPads=t.fired;

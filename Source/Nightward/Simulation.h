@@ -492,7 +492,10 @@ struct Simulation : PlayerState {
             if(type==4){e.speed=1.05f;e.hp=e.maxHp=190+chapter*14;}
             awaken(e);e.speed*=e.mind.gait;
             e.attack=.25f+roll(70)*.01f;living++;
-            if(map==4&&!training){appointRegent(e);assignBellDiver(e);}
+            if(map==4&&!training){
+                appointRegent(e);assignBellDiver(e);
+                e.hp=e.maxHp*=1+.25f*echoPower();
+            }
             return &e;
         }
         return nullptr;
@@ -510,6 +513,7 @@ struct Simulation : PlayerState {
             }
         }
     }
+    static constexpr V OpeningPlaces[]={{0,9},{-2.7f,8},{2.7f,8},{0,11.6f}};
     void start(int hero,int level,unsigned randomSeed){
         *this={}; localPlayers=1;fillParty=true;handsReady=1; alertHandsFor=1.15f; seed=randomSeed; lootSeed=randomSeed^0xc53e394du; map=level; learned=7; powerScale=1;target=-1;
         adventure=level==3;meadowActive=adventure;
@@ -520,12 +524,9 @@ struct Simulation : PlayerState {
             centaur.parked=CentaurSites[map].home;
             centaur.dir=CentaurSites[map].direction;
         }
-        V place[]={{0,9},{-2.7f,8},{2.7f,8},{0,11.6f}};
-        if(meadowActive)place[0]=meadowStart;
-        if(map==1)for(auto& p:place)p.z+=23;
         for(int i=0;i<partySize();i++){
             Actor& a=party[i]; a.type=(hero+i)%4; a.hp=a.maxHp=100;
-            a.p=place[i]; a.dir={0,-1}; a.attack=1.4f+i*0.3f;
+            a.p=meadowActive&&!i?meadowStart:OpeningPlaces[i]; if(map==1)a.p.z+=23; a.dir={0,-1}; a.attack=1.4f+i*0.3f;
         }
         if(map==2)resetForest();
         restoreProgress(0,0);
@@ -1013,6 +1014,7 @@ struct Simulation : PlayerState {
     void wound(int victim,V origin,float amount,bool continuous=false){
         if(victim<0||victim>=partySize()||soaring(victim)||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
         Actor& a=party[victim];
+        if(map==4)amount*=1+.15f*echoPower();
         if(victim<localPlayers&&a.hp>0&&reflectStrength[victim]>0){
             amount=reflectIncoming(victim,origin,amount);
             if(amount<=0)return;
@@ -1271,7 +1273,11 @@ struct Simulation : PlayerState {
                 if(map==4)callNacre();
                 revivePartnerOnClear();
                 for(auto& a:party){a.hp=a.maxHp;a.returnTime=0;}
-            }else if((pause-=dt)<=0){pause=0;nextWave();}
+            }else if((pause-=dt)<=0){
+                pause=0;
+                if(lastSaltWave())openDepth(Eclipse);
+                else nextWave();
+            }
         }
     }
 };

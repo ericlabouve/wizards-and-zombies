@@ -29,7 +29,7 @@
         if(dragon.round<1||dragon.round>5)return;
         constexpr float life[]={3200,4200,9200,15750,24000};
         const float extra=dragon.round==1?.75f:.5f;
-        dragon.hp=dragon.maxHp=life[dragon.round-1]*(1.f+extra*(localPlayers-1));
+        dragon.hp=dragon.maxHp=life[dragon.round-1]*(1.f+extra*(localPlayers-1))*(1+.5f*echoPower());
     }
     bool twinsApart()const{
         return map==4&&court.move==Shears&&(dragon.state==4||dragon.state==5);
