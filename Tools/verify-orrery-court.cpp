@@ -95,6 +95,60 @@ static void sequence(int seats){
     for(int i=0;i<seats;i++)assert(g.player(i).xp>=totalXPForLevel(19));
     g.nextWave();assert(d.state==8&&g.dragonsSlain()==5);
 }
+static void partyLife(){
+    const float life[]={3200,4200,9200,15750,24000};
+    for(int n=1;n<=4;n++){
+        begin(n);
+        for(int r=1;r<=5;r++){
+            if(r>1)g.placeDragon(r,5);
+            const float expected=life[r-1]*(1+(n-1)*(r==1?.75f:.5f));
+            assert(g.dragon.hp==expected&&g.dragon.maxHp==expected);
+            g.dragonPhase(3,1);
+            g.damageDragon(100,true);
+            g.party[n-1].hp=0;
+            assert(g.dragon.maxHp==expected&&g.dragon.hp==expected-100);
+            g.party[n-1].hp=100;
+        }
+    }
+    begin();g.configureParty(1,true,0,false);
+    assert(g.dragon.hp==3200);
+    g.configureParty(2,true,1,true);
+    assert(g.dragon.hp==5600);
+    g.party[0].p={0,-9};
+    g.opened=63;g.rebuildMap();
+    g.dragonPhase(3,.1f);
+    g.orrery.speed=8;g.orrery.time=.1f;
+    g.orrery.serial=1;
+    g.advanceDragon(.2f);
+    assert(g.dragon.state==3);
+    g.orrery.crossed=3;
+    g.advanceDragon(.1f);
+    assert(g.dragon.state==4);
+}
+static void footing(){
+    begin(4);g.opened=63;g.rebuildMap();
+    for(int stage=1;stage<=5;stage++)for(int j=0;j<5;j++){
+        g.placeDragon(stage,5);g.court.serial=j;
+        for(int i=0;i<4;i++){
+            g.party[i].hp=100;
+            g.party[i].p={float(i),-9};
+            assert(g.courtFooting(i)==0);
+        }
+        g.windCourtAttack();
+        const int m=g.court.move;
+        for(int i=0;i<4;i++){
+            auto& a=g.party[i];
+            for(const V p:{V{0,-9},V{6,-9},g.Resonators[6],V{0,4}}){
+                a.p=p;
+                if(m==Simulation::Toll||m==Simulation::Shears)assert(!g.courtFooting(i));
+                else if(m==Simulation::Midnight||m==Simulation::Meridian)
+                    assert(g.courtFooting(i)==(g.resonatorAt(p)>=0?1:0));
+                else assert(g.courtFooting(i)==(g.courtContact(i,0)?-1:1));
+            }
+            a.hp=0;assert(!g.courtFooting(i));
+        }
+    }
+}
 static void moves(int stage,int serial,bool dodge){
     begin();g.opened=63;g.rebuildMap();
     g.placeDragon(stage,5);g.court.serial=serial;
@@ -246,7 +300,7 @@ static void finalBlow(){
 }
 int main(){
     finalBlow();
-    toll();shears();
+    toll();shears();footing();partyLife();
     lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
     for(int stage:{1,2,3,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
     puts("Orrery: 64 seal masks, five guardians, nine attacks with counterplay and continued waves passed");

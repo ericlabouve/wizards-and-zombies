@@ -61,13 +61,11 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - Built new masked guardian rigs, a black sand shoreline, an ocean overhead with ray silhouettes, the captive eclipse and a broken bronze spiral. The Orrery groups spare mana from one drop into one bead, retaining individual pickup values. In the horde fixture, 68 shards sit beside 15 beads.
 - The second review fixed stale post-landing tide cues, false danger on safe dials, a duplicate 2.15-second reveal and a potential blank frame on resolution changes. The camera test now checks flight image contrast. Both ascents and dives stay under player control.
 - Physical boundary tests cover 97 wall layouts and 102,675 landing points. Guardian navigation passed 111,578 routes. The court and depth tests passed under address and undefined behavior sanitizers. Four-seat WebAssembly replay matched through wave 11 with separate forced descents landing at tick 157. Checked both falls, the five guardians and secret passage in shoulder, eyes, shared and split views in isolated Chrome with simulated pads.
-- Next pass should give the twin mantas a coordinated attack that rewards reading both bodies. Keep the action visible from behind and above. The current routes bend around raised shelves, but the underlying unlock topology still has straight boundaries.
 
 ## The Shears
 
 - New shore silhouettes, twin manta models, matched eclipses and guardian entrances. In the fourth battle, the two rays sweep blades through a target from different angles. Both are vulnerable during the split. A blast covering both can damage them only once. The personal jump cue predicts the next 0.42 seconds of the sweep.
 - Verified with a timed dodge at 30, 60 and 120 Hz under sanitizers. Four WebAssembly seats agreed through 98 ticks of the sweep. Tested multiplayer via loopback and all four camera profiles in Chrome. At 1440 × 900 the 44-actor pacing sample averaged 59.8 FPS. The closest shoulder view can crop the upper mask while both lanes stay visible.
-- Next, break up the original unlock grid and give the final victory a lasting dawn. Investigate ally survivability in the last two fights.
 
 ## Low tide routes
 
@@ -78,7 +76,6 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - When the Last Astronomer falls, his six threads unwind at the spot where he died. The sky splits, daylight reaches the floor and seven stars remain. Combat and pending wave starts wait 6.8 seconds. New floor materials change from iron sand to chalk and copper. Companions now sidestep the ink, bells and marked blows and seek a safe dial.
 - A lethal shot, a queued wave and the four camera profiles passed. Four seats returned to play on tick 205. The sky following a restart matched the original pixels in both graphics profiles. The 44-enemy local Chrome sample held 60 FPS at 1555 × 972. In a scripted late encounter the party lost at most 5.3% of its ally time to knockdowns. Real player results will vary.
-- Next, review the prop silhouettes across the three stages and test a full expedition with normal input.
 
 ## Expedition review
 
@@ -152,3 +149,10 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - The reverse of the pause chart holds [seven engraved memories](Orrery/Play/README.md#inside-a-pearl). Each begins as a compass clue. Party discoveries replace the clues with fragments of the catastrophe. The panel uses the existing shared mask, with no network message, saved file or combat overlay.
 - Replayed the whale, exchanged pickups between two seats and checked all seven etchings after the crash. Verified D-pad, B and mouse navigation in Chrome and reviewed a phone-sized layout. The C++ Nacre and depth tests passed under address and undefined-behavior sanitizers. The 147 Node server tests passed.
+
+## A whole expedition with friends
+
+- Run `node Tools/verify-ground-sync.mjs --voyage` after building. Two, three and four simulated players each use their own release WebAssembly game, with focus lock enabled. They choose inputs from their snapshots every 200 ms. All 18 runs across six seeds defeated five guardians, survived the crash and completed the next full wave. The tests compare each tick, check hashes on event frames and replay from prior checkpoints at each landing. These are local codec and simulation tests. Actual internet latency and human difficulty are unmeasured.
+- Four coordinated wizards originally ended the Bell Prior fight in 4.4–5.1 seconds, sometimes before a single strike. Health now increases by 75% of base per additional human in that fight and 50% in later fights. The first three guardians check the tide approaching their target. The Prior attacked with the bell and hammer in all 18 runs. Four-player fights with the Prior took 11.4–11.7 seconds. Solo and CPU health settings are unchanged. In the separate 64-run pilot, 45 solo and 62 CPU-assisted runs reached dawn. Of these, 39 and 61 cleared a full wave on the White Strand.
+- The boss banner confirms a successful sidestep during windup and identifies the local player still in danger. The two banner tests read the text drawn by Chrome. The four-seat Undertow fixture verifies one warning, three clear signals and one shared digest.
+- A digest taken on the exact Salt Break frame used the client’s local caster number. Added canonical seat mapping for event 42. Reproduced the mismatch at tick 218, then verified the four clients agree and can replay through the impact with `--descents`.

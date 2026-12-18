@@ -4,7 +4,9 @@ import {groundTick} from './online.js'
 // boundaries. Recovery only reads this instance's own private memory and the
 // server's ordered input frames. No state received from a peer is installed.
 const interval=150, slots=4, capacity=interval*slots
-const playerEvents=new Set([0,1,3,4,6,7,8,9,10,11,12,13,14,15,19,27,28,29,30,33,40])
+// Match eventOwner in bridge.cpp. Salt Break (42) carries a wizard,
+// while the adjacent BoulderImpact (41) is a world event.
+const playerEvents=new Set([0,1,3,4,6,7,8,9,10,11,12,13,14,15,19,27,28,29,30,33,40,42])
 
 // Hash float bits in canonical seat order. The local wizard always appears
 // in renderer slot zero, but profiles stay in network order. Ignore local

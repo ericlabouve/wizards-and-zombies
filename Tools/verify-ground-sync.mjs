@@ -1,5 +1,6 @@
 // Run after npm run build. Four independent instances of the browser's WASM
 // core, no WebGL or network required. Standard runs start from a clean game.
+// --voyage uses only the release game and simulated controller input.
 // --descents adds scripted setups using Tools/prepare-benchmark.mjs.
 import {build} from 'esbuild'
 import {readFileSync} from 'node:fs'
@@ -11,12 +12,12 @@ const js = await build({banner:{js:'const document={querySelector:()=>null}'},en
 const {GroundHistory} = await import('data:text/javascript;base64,' + Buffer.from(js.outputFiles[0].contents).toString('base64'))
 const wasm = await WebAssembly.compile(readFileSync('.web-build/game.wasm'))
 const heroes = [3,2,0,1]
-function player(map, seat, seed, source=wasm) {
+function player(map, seat, seed, source=wasm, count=4) {
   const core = new WebAssembly.Instance(source).exports
   core.beginRun(heroes[0], map, seed)
-  const ptr = core.onlineParty(4, ...heroes, seat, 1)
+  const ptr = core.onlineParty(count, ...heroes, seat, 1)
   const d = new Float32Array(core.memory.buffer, ptr, 8192)
-  return {core,d,history:new GroundHistory(core,d,seat,4),seat,waypoint:0,duelTicks:0,simMs:0}
+  return {core,d,history:new GroundHistory(core,d,seat,count),count,seat,waypoint:0,duelTicks:0,simMs:0}
 }
 
 // Walk through every door of the meadow and the dungeon in order. A sealed
@@ -82,15 +83,16 @@ function advance(client, raw, tick) {
   if (seat) {
     // One client consumes raw frames. The others decode the first two
     // codecs and the current codec with full baselines on reconnect.
-    const version = seat===3 ? WIRE : seat
-    if (seat===3 && tick%137===0) {
+    const version = seat===client.count-1 ? WIRE : seat
+    if (version===WIRE && tick%137===0) {
       client.previousRaw = client.prev = undefined
       core.setSharedCamera(tick&1) // extra snapshot from a local settings change
     }
     const rawBytes = new Uint8Array(raw.buffer)
     const bytes = packFrame(rawBytes,client.previousRaw,version)
     client.previousRaw = rawBytes
-    client.prev = unpackFrame(bytes,client.prev,tick,4,version)
+    client.bytes=(client.bytes||0)+bytes.byteLength
+    client.prev = unpackFrame(bytes,client.prev,tick,client.count,version)
     for (let i=0;i<rawBytes.length;i++) if (client.prev[i]!==rawBytes[i])
       assert.fail('Wire '+version+' decoded tick '+tick+' byte '+i+' incorrectly')
     frame = new DataView(client.prev.buffer)
@@ -209,8 +211,27 @@ for(const map of [0,1,2,3,4]){
   assert.ok(peak>=25,'Insufficient horde load')
 }
 
+if(process.argv.includes('--voyage')){
+  const party=await build({entryPoints:['Tools/orrery-party.mjs'],format:'esm',platform:'node',bundle:true,write:false})
+  const {expedition}=await import('data:text/javascript;base64,'+Buffer.from(party.outputFiles[0].contents).toString('base64'))
+  for(const count of [4,3,2])for(const seed of [113,441,908,7,9911,317]){
+    const clients=Array.from({length:count},(_,i)=>player(4,i,seed,wasm,count))
+    expedition(clients,advance,compare)
+  }
+}
 if(process.argv.includes('--descents')){
   const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
+  // The four windows share the same fight. Only slot zero stands
+  // inside Sirocco's Undertow. Each other window must see itself clear.
+  const views=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
+  for(const c of views){
+    c.core.visitCourt(2,4,0)
+    c.history.reset()
+    assert.equal(c.d[3233],3)
+    assert.equal(c.d[3452],c.seat?1:-1)
+    assert.equal(c.history.digest(),views[0].history.digest())
+  }
+  console.log('Four personal Undertow warnings, one shared digest')
   for(const chapter of [1,2,0,3,4,5]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
@@ -223,7 +244,7 @@ if(process.argv.includes('--descents')){
     }
     const d=clients[0].d
     assert.equal(d[3413],chapter>=3?0:chapter)
-    let landed=0,twinTicks=0,breachTicks=0,divers=0
+    let landed=0,twinTicks=0,breachTicks=0,divers=0,saltReplayed=false
     const crossing=chapter===1||chapter===2||chapter===5
     let swept=0
     for(let tick=1;tick<=(crossing?600:480);tick++){
@@ -250,7 +271,14 @@ if(process.argv.includes('--descents')){
       if(d[3233]===9&&d[1850]===5)twinTicks++
       if(d[3427]===3)breachTicks++
       if(chapter===5)for(let j=800;j<800+8*d[12];j+=8){
-        if(d[j]===42)divers|=1<<d[j+1]
+        if(d[j]===42){
+          divers|=1<<d[j+1]
+          // A checkpoint can land on the exact tick a remote wizard slams.
+          // Verify canonical ownership on the event itself.
+          const expected=clients[0].history.digest()
+          for(const {history} of clients.slice(1))assert.equal(history.digest(),expected,'Salt Break at tick '+tick)
+          if(!saltReplayed){assert.ok(clients[2].history.repair(tick,expected));saltReplayed=true}
+        }
       }
       if(tick%75===0||tick===landed){
         const digest=clients[0].history.digest()
@@ -263,6 +291,7 @@ if(process.argv.includes('--descents')){
       assert.equal(d[3412],3)
       assert.ok(landed>=193&&landed<=196)
       assert.equal(divers,15)
+      assert(saltReplayed)
       console.log('White Strand on tick',landed,'including Salt Break for all four seats')
     }else if(chapter===4){
       assert.ok(breachTicks>0)

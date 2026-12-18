@@ -20,9 +20,16 @@
         court={};
         constexpr float size[]={1,1,1,1.38f,1.85f};
         dragon.scale=size[dragon.round-1];
-        // The opening seal is accessible earlier than the old dragon gates.
+        fitCourt();
+    }
+    // The opening guardian exists before the player count is known.
+    // Scale once while asleep and on later summons. A fallen wizard,
+    // a revived one or a CPU companion must never move a live health bar.
+    void fitCourt(){
+        if(dragon.round<1||dragon.round>5)return;
         constexpr float life[]={3200,4200,9200,15750,24000};
-        dragon.hp=dragon.maxHp=life[dragon.round-1];
+        const float extra=dragon.round==1?.75f:.5f;
+        dragon.hp=dragon.maxHp=life[dragon.round-1]*(1.f+extra*(localPlayers-1));
     }
     bool twinsApart()const{
         return map==4&&court.move==Shears&&(dragon.state==4||dragon.state==5);
@@ -173,18 +180,35 @@
         if(c.move==Midnight)return side<c.width||absVal(along)<c.width;
         return along>=0&&side<c.width;
     }
+    // Mirror only hazards whose footprint is fixed during the warning.
+    // A rotating hand can still reach someone outside its starting line.
+    // For that move only an occupied dial guarantees shelter.
+    int courtFooting(int who)const{
+        if(map!=4||dragon.state!=4||who>=localPlayers||party[who].hp<=0)return 0;
+        switch(court.move){
+            case Sunbreak:case Moonfall:case Hammer:case Starfall:case Undertow:
+                return courtContact(who,0)?-1:1;
+            case Midnight:case Meridian:
+                return resonatorAt(party[who].p)>=0?1:0;
+            default:return 0;
+        }
+    }
     float courtRange()const{return dragon.round==1?8.4f:dragon.round==2?13.f:dragon.round==3?11.4f:16.f;}
     void tickCourt(float dt){
         auto& c=court;
         const int stage=dragon.round;
         if(dragon.state==3){
-            const V prey=party[closestHuman(dragon.p)].p;
+            const int target=closestHuman(dragon.p);
+            const V prey=party[target].p;
             const V to=prey-dragon.p;
             const float dist=to.length();
             if(dist>.01f)dragon.dir=to.unit();
             const bool visible=clear(dragon.p,prey,.04f);
             const float range=courtRange();
-            const bool nearCrest=orrery.time>-.45f&&tideFront()<tideExtent()-2.f;
+            // Avoid cueing a jump and a strike together. A diagonal tide
+            // at the far end of the map shouldn't silence the whole court.
+            const bool nearCrest=orrery.speed>0&&!(orrery.crossed&(1<<target))&&
+                prey.dot(tideHeading())-tideFront()<orrery.speed*3.6f;
             if(dragon.phase>=1&&visible&&dist<range&&(!nearCrest||stage>=4)){
                 windCourtAttack();return;
             }

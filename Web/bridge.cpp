@@ -267,6 +267,7 @@ static float* snapshot(){
         const auto& a=g.party[seat];
         output[3447+i]=g.newt.phase==Simulation::Snap&&g.newt.elapsed<.75f&&a.hp>0&&g.snapThreat(a.p);
         output[3424+i]=g.courtJumpDue(seat);
+        output[3452+i]=g.courtFooting(seat);
         output[3422+i]=g.twinsApart()&&!g.player(seat).autoLocked&&g.moonInSight(a.p,a.dir);
     }
     output[3300]=g.craterOpen;

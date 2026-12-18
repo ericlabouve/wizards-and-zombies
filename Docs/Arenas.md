@@ -30,6 +30,8 @@ The chest stands near the starting formation. A cyan altar in Basalt Rise on Mou
 
 ## The Drowned Orrery
 
+Guardian health scales with the number of people playing. Each extra wizard adds 75% of the Bell Prior’s base health and 50% for each later guardian. CPU allies have no effect on this scale. The warning beneath a boss’s name turns green when you’ve cleared a fixed strike or reached a dial that blocks the clock hands. In local co-op it identifies the player still in danger.
+
 The eclipse marks north until sunrise. On the salt moon, look for the broken ring. The **Salt Wake** has a sheltered starting court. The Bell Prior’s defeat parts the sea and drops everyone into the **Inverted Sea**. Previously separated areas join as you open the gates on both sides. When Asterion falls, the spiral takes you to the **Dead Engine**, where the last seals break. The rising banks change cover in each zone. Personal loot, the seven pearls and party upgrades travel with you. Each blue bead here marks a group of mana pickups. Walk through it to collect what you need.
 
 Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and wakes the first of five guardians. For a safer approach, turn left into the **Indigo Loom** (15), then go north to the **Star Archive** (30). Take the relic for +50% spell damage. The eastern route through the **Pearl Arcade** (15) leads to the **Well of Hours** (30), which holds a 100-point party shield for up to three minutes. **Manta Quay** (25) connects the starting court with the Arcade. The first descent lets you cross straight from the Loom to the Quay and from the Crown to the Well when both sides are open.

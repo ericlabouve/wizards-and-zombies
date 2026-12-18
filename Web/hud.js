@@ -14,6 +14,20 @@ import maps from './endlessMaps.js'
 import {bindings,keyboardId,padId,keyLabel} from './controls.js'
 export const dragonNames=['Giltmaw','Kilnspine','Hollowbough',null,'Asterion']
 const courtCue=['','Resonance · Jump the ring','Pendulum · Leave the mark','Undertow · Sidestep','Meridian · Stand on a dial','Starfall · Leave the marks','Midnight · Stand on a dial','Sunbreak · Get out','Moonfall · Get in','The Shears · Jump the blades']
+const moveNames=courtCue.map(cue=>cue.split(' · ')[0])
+function courtSafe(d,duo=false){
+  const alive=d[36]>0,other=duo&&d[52]>0
+  return (alive||other)&&(!alive||d[3452]===1)&&(!other||d[3453]===1)
+}
+const courtState=['','','Awakening','Pursuing','','Striking','Staggered']
+function courtWarning(d,duo=false){
+  if(d[1850]!==4)return courtState[d[1850]]
+  const move=d[3233]
+  if(courtSafe(d,duo))return moveNames[move]+(move===4||move===6?' · On the dial':' · Clear')
+  if(duo&&d[36]>0&&d[52]>0&&(d[3452]===1||d[3453]===1))
+    return (d[3452]===1?'P2':'P1')+' · '+courtCue[move].split(' · ')[1]
+  return courtCue[move]
+}
 const court=['','The Bell Prior','Sirocco','Asterion','The Syzygy','The Last Astronomer']
 export const guardianName=(map,round)=>map===4?court[round]:round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
 const canvas=document.getElementById('hud'),g=canvas.getContext('2d')
@@ -510,11 +524,11 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]>=13)){
     const barWidth=Math.min(340,w*.31),left=c-barWidth/2
     const jump=m===4&&d[3424]
-    const cue=jump?'Jump now':m===4&&d[3232]?['','','Awakening','Pursuing',courtCue[d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const cue=jump?'Jump now':m===4&&d[3232]?courtWarning(d):adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
     const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
     text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
     rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
-    if(jump||mirror||!message||d[1850]>=13||(!adventure&&d[1850]===4))text(mirror||cue,c,message?123:68,jump?21:15,jump?gold:mirror?'#a9edff':d[1850]===4?'#ffe2a4':'#e8d6ca','center')
+    if(jump||mirror||!message||d[1850]>=13||(!adventure&&d[1850]===4))text(mirror||cue,c,message?123:68,jump?21:15,jump?gold:mirror?'#a9edff':m===4&&courtSafe(d)?'#91ffe2':d[1850]===4?'#ffe2a4':'#e8d6ca','center')
   }
   if(message){
     g.save();g.globalAlpha=clamp01(noticeTime*3.7)
@@ -656,11 +670,11 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   if(route)text(route.hint,w*.5,top+42,14,gold,'center')
   const jump=map===4&&(d[3424]||d[3425])
   const warning=jump?(d[3424]===d[3425]?'Jump now':(d[3424]?'P1':'P2')+' · Jump now'):
-    map===4&&d[1850]===4?courtCue[d[3233]]:''
+    map===4&&d[1850]===4?courtWarning(d,true):''
   if(warning){
     const y=compact?top:top+84
     rect(w*.5-131,y-18,262,25,dark)
-    text(warning,w*.5,y,15,'#ffe2a4','center')
+    text(warning,w*.5,y,15,courtSafe(d,true)?'#91ffe2':'#ffe2a4','center')
   }
   if(message&&remaining>0){const y=(compact?top:top+97)+(warning?29:0)
     text(message[0],w*.5,y,21,gold,'center','Cinzel');if(message[1])text(message[1],w*.5,y+21,14,ivory,'center')}

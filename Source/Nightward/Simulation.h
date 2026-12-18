@@ -547,6 +547,7 @@ struct Simulation : PlayerState {
     void configureOnline(int count,const int* heroes){
         online=true;sharedCamera=false;fillParty=false;
         localPlayers=count<1?1:count>4?4:count;
+        if(map==4&&!dragon.state)fitCourt();
         int used=0;
         for(int who=0;who<localPlayers;who++){
             int hero=heroes[who];
@@ -561,6 +562,7 @@ struct Simulation : PlayerState {
     }
     void configureParty(int humans,bool fill,int hero2,bool shared){
         online=false;localPlayers=humans==2?2:1;fillParty=fill;sharedCamera=shared;
+        if(map==4&&!dragon.state)fitCourt();
         int used=1<<party[0].type;
         if(localPlayers==2){
             const int requested=(hero2>=0&&hero2<4)?hero2:(party[0].type+1)%4;

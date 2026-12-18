@@ -39,6 +39,36 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode.startsWith('banner')){
+      // Confirm what each viewer actually reads. A single fixed strike
+      // marks both nearby seats. Only one player sidesteps at first.
+      await p.evaluate(()=>{
+        window.tells=[]
+        const g=document.querySelector('#hud').getContext('2d'),draw=g.fillText
+        g.fillText=function(s,...args){
+          if(/Pendulum|Leave the mark/.test(s)&&tells.at(-1)!==s)tells.push(s)
+          draw.call(this,s,...args)
+        }
+        visitCourt(1,104,0)
+      })
+      await p.waitForFunction(()=>tells.includes('Pendulum · Leave the mark'))
+      const step=(seat,amount)=>p.evaluate(([i,a])=>{navigator.getGamepads()[i].axes[0]=a},[seat,amount])
+      assert.equal(await p.evaluate(()=>orreryProbe().footing[0]),-1)
+      if(duo){
+        await step(1,1)
+        await p.waitForFunction(()=>tells.includes('P1 · Leave the mark'),null,{timeout:1500})
+        await step(1,0)
+        assert.deepEqual(await p.evaluate(()=>orreryProbe().footing),[-1,1])
+        await snap('one')
+      }
+      await step(0,-1)
+      await p.waitForFunction(()=>tells.includes('Pendulum · Clear'),null,{timeout:1500})
+      await step(0,0)
+      await snap('clear')
+      assert.deepEqual(errors,[])
+      console.log(mode,await p.evaluate(()=>tells))
+      return
+    }
     if(mode==='voices'){
       const pause=async()=>{
         await p.keyboard.press('Escape')
@@ -378,6 +408,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['recap',false,true,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}
