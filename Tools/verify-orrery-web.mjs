@@ -39,7 +39,29 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode.startsWith('breaker')){
+      for(let z=0;z<4;z++){
+        await p.evaluate(z=>visitBreaker(z),z)
+        await p.waitForFunction(()=>tideProbe().arrival<.65)
+        await snap('surf-'+z)
+        await p.waitForFunction(()=>tideProbe().arrival<.36)
+        await p.keyboard.press('Space',{delay:82})
+        await p.waitForFunction(()=>tideProbe().outcome!==0)
+        assert.equal(await p.evaluate(()=>tideProbe().outcome),-2)
+      }
+      assert.deepEqual(errors,[])
+      console.log(mode,'four crests drawn and jumped')
+      return
+    }
     if(mode.startsWith('eclipse')){
+      if(!first&&!duo){
+        await p.keyboard.down('w')
+        await p.waitForFunction(()=>orreryProbe().at[1]<4)
+        await p.keyboard.up('w')
+        await p.evaluate(()=>visitStrand(0,9,0,.23))
+        await p.waitForTimeout(380)
+        await snap('home')
+      }
       await p.evaluate(()=>visitDescent(4))
       for(const t of [.12,.30,.5,.625,.8,.93]){
         await p.waitForFunction(t=>orreryProbe().fraction>=t,t)
@@ -52,6 +74,11 @@ async function run(mode,first,duo,lite){
       assert.equal(a.bossHP,duo?8400:4800)
       await p.waitForTimeout(330)
       await snap('shore')
+      if(!first&&!duo){
+        await p.evaluate(()=>lookDown())
+        await p.waitForTimeout(620)
+        await snap('footsteps')
+      }
       assert.deepEqual(errors,[])
       console.log(mode,'back at the starting beach, wave 16, all gates closed, Bell Prior HP',a.bossHP)
       return
@@ -472,6 +499,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false],['eclipse',false,false,false],['eclipse-eyes',true,false,false],['eclipse-shared',false,true,false],['eclipse-split',true,true,true]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false],['breaker',false,false,false],['breaker-lite',true,false,true],['eclipse',false,false,false],['eclipse-eyes',true,false,false],['eclipse-shared',false,true,false],['eclipse-split',true,true,true]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

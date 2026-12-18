@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {echoPrints,impressions} from './echoPrints.js'
 import {pools as meltHoles} from './shoreChannels.js'
 import {shoreWater} from './shoreWater.js'
 import {coastTexture,ridges} from './orreryBanks.js'
@@ -446,6 +447,7 @@ const surface=`
   metal=mix(metal,.231+.36*brass,dial);
   relief=mix(relief,.012*brass,dial);
   slope=mix(slope,.17*micro,dial);
+  ${impressions}
   diffuseColor.rgb=ambient*body;
 `
 
@@ -494,14 +496,16 @@ export function makeFloor(scene,layout,lite,texture,clock,rand,water=shoreWater(
     normal.setXYZ(i,.376*dx*scale,scale,.376*dz*scale)
   }
   geo.setAttribute('shore',new T.BufferAttribute(field,3))
+  const echoes=echoPrints(lite)
   const mat=new T.MeshStandardMaterial({map:atlas(lite,rand)})
+  mat.addEventListener('dispose',echoes.dispose)
   const eclipseShade={value:0},depthIndex={value:0},morning={value:0},coastMap={value:coastTexture()}
   const setBanks=ridges(scene,lite,texture,coastMap.value,clock,depthIndex)
   mat.saltMap=texture
   mat.addEventListener('dispose',()=>water.normals.dispose())
   mat.customProgramCacheKey=()=>'daughter of the tide'
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{waveMap:{value:water.normals},coastMap,depthIndex,tideClock:clock,eclipseShade,morning,saltMap:{value:texture}})
+    Object.assign(s.uniforms,{echoMap:echoes.map,echoAge:echoes.age,waveMap:{value:water.normals},coastMap,depthIndex,tideClock:clock,eclipseShade,morning,saltMap:{value:texture}})
     s.vertexShader=`
       attribute vec3 shore;
       varying vec3 coast,terrain;
@@ -545,7 +549,8 @@ export function makeFloor(scene,layout,lite,texture,clock,rand,water=shoreWater(
       .replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = -mvPosition.xyz-viewMatrix[1].xyz*shore.y;')
     s.fragmentShader=`
       varying vec3 coast,terrain;
-      uniform sampler2D saltMap,waveMap;
+      uniform sampler2D saltMap,waveMap,echoMap;
+      uniform float echoAge;
       uniform float depthIndex,eclipseShade,tideClock,morning;
     `+s.fragmentShader
       .replace('#include <map_fragment>',surface)
@@ -561,6 +566,7 @@ export function makeFloor(scene,layout,lite,texture,clock,rand,water=shoreWater(
     eclipseShade.value=corruption(d)
     depthIndex.value=d?.[3412]|0
     morning.value=depthIndex.value===2?T.MathUtils.smoothstep(d?.[3426]||0,.28,1):0
+    echoes.update(d)
     water.update(d)
     setBanks(depthIndex.value,morning.value)
   }

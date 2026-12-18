@@ -106,6 +106,33 @@ const common=`
 `
 
 const heavens=`
+  uniform float cycle;
+  // Brass limb of the machine, seen edge-on in the eclipse. Seven
+  // settings turn against the minute scale. Only visible after returning.
+  vec3 meridian(vec3 air,float radius,float angle,float aa){
+    float a=angle+.0031*clockTime;
+    float hand=fract(a*7.+.5)-.5;
+    vec2 p=vec2(radius-.097,hand*.086);
+    float light=.5+.5*cos(a*6.283185+.28*clockTime);
+    float edge=abs(radius-.087);
+    float index=abs(fract(56.*(angle-.0018*clockTime)+.5)-.5)*.0097;
+    float etch=max(index*.64,abs(radius-.086)-.0024);
+    float bow=abs(radius-.092-.005*cos(hand*6.283185));
+    float pin=min(abs(edge-.005),min(bow,etch));
+    float stone=length(p);
+    float seat=abs(stone-.0055);
+    pin=min(seat,pin);
+    float stroke=1.-smoothstep(.00021,.00061+aa,pin);
+    float eclipse=1.-smoothstep(.004,.004+aa,edge);
+    vec3 brass=mix(vec3(.089,.041,.018),vec3(1.53,.784,.286),light);
+    float glint=exp(-123.*stone);
+    float hot=1.-smoothstep(.002,.0029+aa,stone);
+    air=mix(air,vec3(.034,.019,.022),.82*eclipse);
+    air=mix(air,brass,stroke);
+    air+=vec3(.19,.51,.55)*glint+.93*hot*vec3(1.,.93,.61);
+    return air;
+  }
+
   varying vec3 ray;
 
   // Three scales of rolling banks, with the smaller eddies eroding the
@@ -303,6 +330,7 @@ const heavens=`
       float limit=.796+.82*edge;
       sky*=limit/max(limit,energy);
     #endif
+    if(cycle>0.&&r<.16)sky=meridian(sky,r,a,aa);
     return mix(disc,sky,smoothstep(-1.09*aa,.08*aa,e));
   }
 
@@ -603,11 +631,11 @@ function constellation(paint){
 }
 
 export function orrerySky(scene,lite){
-  const flow=currents(lite),clockTime={value:0},night={value:0},dawn={value:0},curse={value:0}
+  const cycle={value:0},flow=currents(lite),clockTime={value:0},night={value:0},dawn={value:0},curse={value:0}
   function paint(name,geometry,vertexShader,fragmentShader,options={}){
     const material=new T.ShaderMaterial({
       defines:lite?{LIGHT_SKY:1}:{},
-      uniforms:{flow:{value:flow},clockTime,night,dawn,curse},
+      uniforms:{flow:{value:flow},clockTime,night,dawn,curse,cycle},
       vertexShader,fragmentShader:common+fragmentShader,...options
     })
     material.map=flow
@@ -632,6 +660,7 @@ export function orrerySky(scene,lite){
   let litAt,seen=false
   const {smoothstep}=T.MathUtils
   return (time,d)=>{
+    cycle.value=d?.[3456]||0
     clockTime.value=time
     curse.value=corruption(d)
     const state=d?.[1850],progress=d?.[1857]||0

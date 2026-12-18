@@ -29,10 +29,13 @@ const finish=`
 // A gridded curling sheet, including its receding wash on the paving. The
 // contact line stays on local z=0 regardless of the moving cap and spray.
 const sea=`
-  uniform float clockTime;
+  uniform float clockTime,shore;
   float crest(float x){
-    return .84+.13*sin(x*1.7+clockTime*4.3)
-      +.087*sin(x*4.43-clockTime*6.2)+.055*sin(x*8.18+clockTime*8.);
+    float t=clockTime;
+    float height=.86+.111*sin(x*1.7+t*4.3)+.079*sin(x*4.43-t*6.2);
+    if(shore==2.)return .865+.16*step(.17,fract(x*1.21))+.041*sin(7.*x-t*3.);
+    if(shore==3.)return height+.24*(1.-2.*abs(fract(x*1.7)-.5));
+    return height+.074*sin(x*8.18+t*8.)+.105*sin(x*.81+t*1.3);
   }
 `
 const waveVertex=sea+`
@@ -42,8 +45,15 @@ const waveVertex=sea+`
     float x=position.x;
     float h=uv.y*1.5-.5;
     float lip=h*h*h;
-    float z=h<0.?h*7.5:-h*1.1+lip*1.26;
+    float z=h<0.?h*7.5:-h*1.15+lip*1.27;
     float y=.057+max(0.,h)*crest(x);
+    if(h>0.&&shore<1.5){
+      // The top curls toward the camera while the contact line stays put.
+      float curl=smoothstep(.76,1.,h);
+      float tongue=.5+.5*sin(3.7*x+clockTime*4.1+sin(6.42*x));
+      z+=curl*(.065+.136*tongue);
+      y-=curl*curl*(.16+.162*tongue);
+    }
     coord=vec2(x,h);
     vec4 point=modelMatrix*vec4(x,y,z,1.);
     reach=max(abs(point.x),abs(point.z));
@@ -51,6 +61,7 @@ const waveVertex=sea+`
   }
 `
 const waveFragment=`
+  uniform sampler2D currentMap;
   uniform float clockTime,shore;
   varying float reach;
   varying vec2 coord;
@@ -59,7 +70,15 @@ const waveFragment=`
     float swirl=sin(x*2.18-h*8.+sin(x*2.7+t*5.)+t*3.);
     float lace=sin(x*6.24+h*14.-t*4.6+swirl*1.6);
     float wave=h+.025*lace+.036*swirl;
-    float cap=smoothstep(.78,1.,wave)+.67*smoothstep(.93,1.,h);
+    // Reuse the sky's erosion field. Long streaks follow the curl,
+    // with much finer bubbles torn away from the breaking lip.
+    vec2 stream=vec2(x*.087+.0013*t,h*.173-t*.085);
+    vec3 froth=texture2D(currentMap,stream+vec2(.013*swirl,.016*lace)).rgb;
+    vec3 grain=texture2D(currentMap,stream*vec2(5.4,2.7)+froth.rg*.16).rgb;
+    float bubbly=.43*froth.r+.24*froth.g+.33*grain.r;
+    float cap=smoothstep(.731,.948,wave+.483*(bubbly-.5));
+    float fizz=smoothstep(.32,.84,wave)*smoothstep(.45,.74,bubbly);
+    float filigree=1.-smoothstep(.005,.047,abs(.61*grain.r+.39*froth.g-.47));
     float caustic=1.-smoothstep(.02,.14,abs(1.-abs(lace+.69*swirl)));
     float band=1.-smoothstep(.0,.05,abs(wave-.658));
     float edge=1.-smoothstep(.0,.063,abs(h));
@@ -74,9 +93,41 @@ const waveFragment=`
       float tooth=1.-smoothstep(.013,.061,abs(h-.24-scale*.5));
       glow=water+vec3(.76,.42,.128)*tooth;
     }
-    glow+=vec3(1.24,2.8,2.)*cap+vec3(1.85,.2,.36)*edge;
-    float opacity=.78+.14*caustic+.27*cap+.33*edge;
-    if(h<0.)opacity*=smoothstep(-.5,0.,h)*.51;
+    if(shore<1.5){
+      vec3 shadow=shore==0.?vec3(.005,.051,.126):vec3(.009,.043,.061);
+      vec3 crestLight=shore==0.?vec3(.075,.558,.702):vec3(.048,.673,.465);
+      float depth=smoothstep(.05,.86,h+.28*(bubbly-.46));
+      glow=mix(shadow,crestLight,depth)*(.58+.53*froth.g);
+      float laceLight=caustic*.32+filigree*.33*froth.r+.46*fizz;
+      if(shore==1.){
+        float spine=fract(x*.86+.05*swirl);
+        float fan=abs(spine-.5);
+        float rib=exp(-64.*abs(h-.28-.47*sqrt(max(.0,1.-4.*fan*fan))));
+        laceLight+=rib*.78+.048*sin(84.*fan/(1.2-h));
+      }
+      glow+=crestLight*laceLight;
+      glow+=vec3(.75,1.08,1.18)*(cap*(.4+.77*grain.g)+fizz+filigree*.53*cap);
+    }else if(shore==2.){
+      float slot=fract(x*1.21);
+      float face=smoothstep(.15,.17,slot);
+      float bevel=1.-smoothstep(.01,.046,abs(slot-.19));
+      float stripe=abs(h-.68+.42*abs(slot-.58));
+      glow=mix(vec3(.062,.008,.006),glow*(.29+.6*grain.r),face);
+      glow+=vec3(1.5,.57,.076)*(bevel*.61+exp(-76.*stripe)+cap*(.58+grain.g));
+    }else{
+      float facet=fract(1.7*x-.23*h+.046*froth.g);
+      float split=abs(facet-.5);
+      float prism=.43+.68*step(.5,facet)+.36*grain.r;
+      glow*=prism;
+      glow+=vec3(.74,.99,1.47)*(cap*prism+exp(-33.*split)*.49+filigree*.23);
+    }
+    glow+=vec3(1.85,.2,.36)*edge;
+    float opacity=.691+.15*caustic+.32*cap+.35*edge+.12*fizz;
+    if(h<0.){
+      float pool=smoothstep(-.5,.01,h+.24*(froth.g-.5));
+      glow+=vec3(.48,.74,.82)*filigree*pool;
+      opacity*=pool*(.31+.46*filigree);
+    }
     gl_FragColor=vec4(glow,min(1.,opacity)*(1.-smoothstep(23.52,24.6,reach)));
     ${finish}
   }
@@ -197,7 +248,9 @@ export function orreryTide(scene,lite){
   const sites=Array.from({length:7},()=>new T.Vector4()),radius={value:2}
   const rings=new T.Mesh(padGeometry(lite),shader(padVertex,padFragment,{uniforms:{clockTime,sites:{value:sites},radius}}))
   rings.frustumCulled=false
-  const wall=new T.Mesh(new T.PlaneGeometry(48,1,lite?228:396,lite?12:18),shader(waveVertex,waveFragment))
+  const currentMap={value:scene.getObjectByName('The eclipsed meridian').material.map}
+  const wall=new T.Mesh(new T.PlaneGeometry(48,1,lite?264:464,lite?14:20),
+    shader(waveVertex,waveFragment,{uniforms:{clockTime,shore,currentMap}}))
   wall.frustumCulled=false
   const droplets=new T.BufferGeometry(),points=[]
   for(let i=0;i<(lite?248:630);i++)points.push((i*.618033989%1-.5)*48,i*.23145%1,i*.87689%1)

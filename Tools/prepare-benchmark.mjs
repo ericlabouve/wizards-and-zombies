@@ -226,6 +226,16 @@ extern "C" void visitCoffer(int useKey){
     game.ivoryKeys[0]=useKey;game.mana=useKey?0:400;game.buyDelay=0;
     snapshot();
 }
+extern "C" void visitBreaker(int shore){
+    if(game.map!=4||shore<0||shore>3)return;
+    visitCourt(1,0,0);
+    game.crossing.depth=shore;
+    game.opened=63;game.rebuildMap();
+    game.orrery.serial=1;game.orrery.speed=10;
+    game.orrery.time=(game.tideExtent()+9.f)/10-2.1f;
+    for(int i=0;i<game.partySize();i++)game.party[i].p=Simulation::OpeningPlaces[i];
+    snapshot();
+}
 extern "C" void visitSurf(){
     visitCourt(3,1,0);
     game.opened=31;game.rebuildMap();
@@ -358,7 +368,7 @@ extern "C" void horde(int chapter){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=loseCourt','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=rideCrest','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=loseCourt','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=rideCrest','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitBreaker','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -423,6 +433,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitRegent=()=>{core.visitRegent();yaw=0;pitch=-.08;noticeTime=0}
     window.visitNewt=(phase=1,t=0,dial=0)=>{core.visitNewt(phase,t,dial);yaw=0;pitch=-.18;noticeTime=0}
     window.visitCoffer=key=>{core.visitCoffer(key);yaw=.33;pitch=-.35;noticeTime=0}
+    window.visitBreaker=z=>{core.visitBreaker(z);yaw=0;pitch=-.23;noticeTime=0}
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
     window.tideProbe=()=>({serial:data[2142],x:data[3449],z:data[3450],outcome:data[2147],
       arrival:(data[32]*data[3449]+data[33]*data[3450]+data[3451])/data[2140]-data[2141]})

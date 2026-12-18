@@ -94,6 +94,8 @@ The [crash study](strand.jpg) carries the broken ring from the machine to the sa
 
 The planet above the wreck is home. Time runs backwards. The party eclipses its own sun on the way back and causes the opening scene. In the game the seven broken segments of the dial wind together. A return takes eight seconds, then play resumes at the original spawn on the next numbered wave.
 
+[Follow the final reversal in gameplay](Play/README.md#the-first-shadow). The next beach shows traces of the last trip.
+
 ## Working agreement
 
 Work autonomously on the existing branch within the authorized budget. Independent contributors can develop and review separate parts. Keep changes isolated to this expansion. Check gameplay, visual clarity, performance and multiplayer before publishing playable checkpoints. Keep future ideas here so another funded run can pick them up.

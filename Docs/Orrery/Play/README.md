@@ -91,3 +91,17 @@ Each test puts 44 enemies on the same approach. Look for the copper diving bells
 After the whale passes, open **Pause → Pearl voices**. Each empty setting carries a compass clue. The brief seal you see on pickup and the note you hear both belong to that witness. Open the page again to read the latest account. The chart always shows your total. Use left and right on the D-pad or click a pearl. B returns to the chart.
 
 ![The pearl diver’s story and the engraved spiral on the back of the tide chart](voices.jpg)
+
+## The first shadow
+
+The ocean overhead is the one you left. In the final seconds its silhouette fits into the broken wheel. On the beach the eclipse now wears the repaired dial. Look down to see where your party walked the first time.
+
+| The White Strand | Pieces of the dial fly back into place |
+|---|---|
+| ![A blue ocean planet hangs just above the wreck](eclipse-home.jpg) | ![The planet crosses the sun](eclipse-return-30.jpg) |
+| **The first shadow** | **The same beach, one turn later** |
+| ![The wizard falls towards the eclipse through an engraved dial](eclipse-return-63.jpg) | ![The wheel now turns in the sky over the Salt Wake](eclipse-shore.jpg) |
+
+![Gold footprints in the wet ground trace the opening walk](eclipse-footsteps.jpg)
+
+These are staged Chrome captures. The test skips directly to wave 13 with a fresh wizard and forces the transition to wave 16. In play the wave count depends on your route and you keep your earned levels.

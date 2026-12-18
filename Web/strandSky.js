@@ -235,7 +235,27 @@ const skyFragment=shared+`
     planet+=vec3(.051,.036,.058)*pow(1.-depth,3.);
     planet+=vec3(.137,.075,.081)*exp(-h*9.618)*(.632+.473*clouds);
     planet+=apricot*gloam*.171*pow(1.-depth,4.);
+    // On the last shore the planet overhead is the ocean we fell
+    // through. Pick out its shelves, storm systems and an atmospheric
+    // crescent. Use the same current atlas as the return flight.
+    vec2 globe=vec2(dot(d,normalize(vec3(-north.z,0.,north.x))),
+                    dot(d,normalize(cross(north,vec3(north.z,0.,-north.x)))))/.607;
+    vec2 uv=globe*vec2(.261,.484)+vec2(.031+tick,.24*depth);
+    vec3 shelf=texture2D(flow,uv).rgb;
+    vec3 curl=texture2D(flow,uv*2.82+.17*shelf.rg+tick).rgb;
+    float coast=shelf.r*.58+curl.g*.42;
+    float foam=band(coast-.52,82.);
+    float sunward=sat(dot(vec3(globe,depth),normalize(vec3(-.88,-.4,-.28))));
+    float lightEdge=pow(sunward,4.);
+    vec3 ocean=mix(vec3(.009,.026,.054),vec3(.052,.153,.179),smoothstep(.33,.56,coast));
+    vec3 continent=mix(ocean,vec3(.075,.127,.146),smoothstep(.52,.59,coast));
+    vec3 vapour=vec3(.267,.348,.419)*smoothstep(.523,.74,curl.g*.57+bands.r*.43);
+    planet+=(continent+vapour+vec3(.08,.143,.16)*foam)*(.22+2.8*lightEdge);
+    planet+=vec3(.053,.199,.318)*pow(1.-depth,3.)*(.29+sunward);
+    planet+=vec3(.85,.394,.136)*pow(sunward,13.)*(.54+.83*silk);
     vec3 color=mix(sky,planet,inside);
+    color+=vec3(.189,.55,.831)*band(disc,307.)*(.45+.68*lightEdge);
+    color+=vec3(.95,.37,.097)*band(disc,85.)*lightEdge;
     // Strands of high-altitude ice pick up rose light in the west and
     // are silhouetted against the blue-green night on the far horizon.
     float fray=band(billow-.473,23.)*smoothstep(.108,.294,h)*(1.-inside);
