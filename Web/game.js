@@ -28,6 +28,7 @@ import {createMirrorBolts} from './mirrorBolts.js'
 import {chambers,clues,caption,storyCamera} from './adventureStory.js'
 import {surfLift} from './starMantas.js'
 import {orreryCourt} from './orreryCourt.js'
+import {procession} from './inkStroke.js'
 import {starPilgrims} from './starPilgrims.js'
 import {bellDivers} from './bellDivers.js'
 import {createDragon} from './dragon.js'
@@ -77,7 +78,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):0
 function keeperPoint(out,id){
@@ -808,7 +809,7 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. Every fourth wave the Ink Regent carries an ivory key for each wizard. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
       '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
@@ -1523,7 +1524,7 @@ function release(){
   restoreRelief?.();restoreRelief=null
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
-  pilgrims=court=divers=null
+  regent=pilgrims=court=divers=null
   dragonRig?.dispose();dragonRig=null
   dragonLair?.dispose();dragonLair=null
   schoolMagic?.clear();schoolMagic=null
@@ -1710,6 +1711,7 @@ function loadArena(continueAdventure,carry){
         if(map===0)mirrors=abbeyMirrors(scene,arena.environmentTexture)
         if(map===2)guardians=forestGuardians(scene)
         court=map===4?orreryCourt(scene,consoleView):null
+        regent=map===4?procession(scene,consoleView):null
         pilgrims=map===4?starPilgrims(scene,consoleView):null
         divers=map===4?bellDivers(scene,consoleView):null
         realmMovie=realmScenes()
@@ -1893,6 +1895,7 @@ function syncActors(dt){
   }
   divers?.(data,actors,dt)
   pilgrims?.(data,actors,dt)
+  regent?.(data,actors,dt)
   if(!wandTrails)wandTrails=summonTrails(scene,ground)
   if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
   divineView(data,actors)
@@ -1966,7 +1969,12 @@ function events(){
       if(type===10){effects.ray(new T.Vector3(x,22,z),origin,color,.27);shake=.14}
       if(size>2&&!['storm','vortex','sanctuary'].includes(heroes[school].spells[id].kind))sound('boom')
       break
-    case 2:effects.sparks(x,1,z,0xabff71,13);sound('fall');break
+    case 2:
+      if(map===4&&size===2){
+        effects.sparks(x,1,z,0xffcb6e,33);sound('learn')
+        notify('Ivory key','One free chest draw for each wizard',3.5)
+      }else{effects.sparks(x,1,z,0xabff71,13);sound('fall')}
+      break
     case 3:if(!who){shake=.1;sound('hurt')}break
     case 4:
       if(online&&who>0)break
@@ -1981,7 +1989,16 @@ function events(){
       else notify('Level '+data[1960]+'  ·  '+heroes[hero].spells[id].name+' learned','Health and mana restored',3.6)
       if(id>=7){opening=1;sound('chest')}
       break
-    case 5:notify('Wave '+size,size===1?'Survive together  ·  Earn shards to open the seals':'The dead return');sound('round');break
+    case 5:{
+      let hint=size===1?'Survive together  ·  Earn shards to open the seals':'The dead return'
+      if(map===4){
+        if(size===1)hint='Jump the star tide or stand on a brass dial'
+        else if(size===2)hint='Beyond the Indigo Loom, a relic strengthens every spell'
+        else if(size%4===0)hint='Lure the horde across the Ink Regent’s brushstroke'
+        else if(size===3)hint='Jump a Bell Diver’s ring on a dial to return it'
+      }
+      notify('Wave '+size,hint);sound('round');break
+    }
     case 6:if(id<0){mirrors?.cross(x,z,tx,tz);effects.sparks(tx,1,tz,0x9efaff,18)}else effects.ray(origin,end,color,.09);sound('blink');break
     case 7:
       effects.circle(x,z,color,1.2);sound('revive')
@@ -1994,7 +2011,8 @@ function events(){
     case 9:if(id&&who>=0&&who<(online?data[2438]:localPlayers))break;effects.runes.add(x,z,size,color,Math.max(.65,heroes[school].spells[id].duration),school);effects.circle(x,z,color,size);break
     case 11:{
       const gates=maps[map].gates,other=map===0?[0,0,5,4,3,2][id]:0
-      const hint=other&&(data[24]&(1<<(other-1)))?'Walk through the mirror to '+gates[other-1].name:'New routes and spawn points'
+      const tip=map===4&&['','Follow the loom north to the Star Archive','The Well of Hours lies north','Claim the relic for +50% spell damage','Claim a shield for the party'][id]
+      const hint=tip||(other&&(data[24]&(1<<(other-1)))?'Walk through the mirror to '+gates[other-1].name:'New routes and spawn points')
       notify(gates[id-1].name+' opened',hint);sound('gate');effects.circle(x,z,color,4);break
     }
     case 21:notify(chambers[id],id?'The broken seal restores 35 health':'Find Aster before the drowned bell tolls',3);break
@@ -2025,36 +2043,38 @@ function events(){
     case 16:
       if(map===4&&data[1990]!==3){
         notify(guardianName(4,data[1990]),'Court of the eclipse  ·  '+data[1990]+' / 5',1.9)
-        sound('bell');shake=.16;break
+        sound('courtEntry',data[1990]);shake=.16;break
       }
       notify(guardianName(map,data[1990])+' roars','',size||1.65);sound(data[1990]===5?'fatherWake':data[1990]===4?'motherWake':'dragonWake',map);shake=Math.max(shake,.21);break
     case 17:
       if(map===4&&data[3232]){
-        const cue=['','Jump the shockwave','Escape the hammer','Leave the tide lane','Dodge the sweeping hand','Move out of the stars','Shelter on a brass dial']
+        const cue=['','Jump the shockwave','Escape the hammer','Leave the tide lane','Dodge the hand or stand on a dial','Move out of the stars','Shelter on a brass dial']
         notify(cue[data[3233]],'',size)
-        sound('bell');break
+        sound('courtTell',data[3233],size);break
       }
       sound('dragonInhale',map,size);break
-    case 18:sound(map===4&&data[3232]?'quake':'dragonFire',map,size);shake=.07;break
+    case 18:if(map===4&&data[3232])sound('courtStrike',data[3233],size);else sound('dragonFire',map,size);shake=.07;break
     case 19:if(!who){if(hitMark<=.06)sound('contact');hitMark=.16}break
     case 20:{
       const reward=map===4?['','','','Starfire doubles your skiff’s impact','Dials rewind spell cooldowns','Dawn breaks  ·  3 metre pickup range'][data[1990]]:''
       notify(guardianName(map,data[1990])+' slain',size+' shards'+(reward?'  ·  '+reward:' dropped'),3.6)
-      sound('dragonSlain',map);shake=.16;break
+      if(map===4)sound('courtClear',data[1990]);else sound('dragonSlain',map)
+      shake=.16;break
     }
     case 34:{
       const gift=data[1990]===1?'Dials stun nearby enemies':'Jump a tide to ride a star skiff'
       notify(guardianName(map,data[1990])+(map===4?' vanquished':' takes flight'),size+' shards  ·  '+(map===4?gift:'Returns next wave'),3.5)
-      sound('dragonFled',map);break
+      if(map===4)sound('courtClear',data[1990]);else sound('dragonFled',map)
+      break
     }
     case 35:notify((map===4?guardianName(4,size)+' in ':'Wingbeats over ')+maps[map].gates[id].name,'Guardian encounter '+size+' of '+(map===4?5:3),4);break
     case 36:
-      if(map===4){sound('bell');sound('quake');break}
+      if(map===4){sound('courtStir',data[1990]);break}
       if(map===1){sound('quake');sound('hordeScream',map);break}
       if(data[1990]===4)notify('The horde flees','A shadow sweeps over the lair',size)
       else notify('The horde screams','The ground is shaking',size)
       sound('hordeScream',map);break
-    case 37:if(map===4){sound('motherArrival',map);break}
+    case 37:if(map===4){sound('courtRise',data[1990]);break}
       if(map===1){sound('eruption',data[1990]);break}
       notify(data[1990]===5?'Big Daddy swoops in':'Big Mamma descends','Watch the sky',size);sound('motherArrival',map);break
     case 41:{
@@ -2063,7 +2083,7 @@ function events(){
       break
     }
     case 38:if(data[1850]===14)notify('Tail whip','Get clear of the ring',1);sound('dragonClaw',map,size,data[1990]===5?'father':'mother');break
-    case 39:sound('motherLanded',map,size,data[1990]===5?'father':'mother');shake=Math.max(shake,data[1990]===5?.48:.37);break
+    case 39:if(map===4)sound('courtLand',data[1990]);else sound('motherLanded',map,size,data[1990]===5?'father':'mother');shake=Math.max(shake,data[1990]===5?.48:.37);break
     case 14:sound('gather',school,size);break
     case 40:schoolMagic.event(data,p,null,firstPerson&&(!online||!who));break
     case 15:{
@@ -2127,8 +2147,8 @@ function simulate(dt,time){
   const slot=pending>=0?pending:basic?0:held('primary')&&!(wardClickAt>=0&&keyboard.primary==='Mouse0')?(keyboardId==='laptop'?laptopSpell:0):-1
   let action=(focus&&overrideFocus?256:0)|(map!==3&&data[2051]>=0?flags&~2:flags)|(wardHeld?128:0)|(focus?4:0)|(padHeld('sprint')||held('sprint')?8:0)
   if(action&2&&data[25]>=0&&(data[25]<=5||data[25]===13)&&map!==3){
-    const cost=data[25]===0?400:maps[map].gates[data[25]===13?5:data[25]-1].cost
-    if(data[2]<cost)notify('Need '+(cost-data[2])+' more shards','Collect teal shards or finish a wave',1.5)
+    const cost=data[25]===0?(map===4&&data[3274]?0:400):maps[map].gates[data[25]===13?5:data[25]-1].cost
+    if(data[2]<cost)notify('Need '+(cost-data[2])+' more shards',map===4?'Collect teal shards or catch a tide on a dial':'Collect teal shards',1.5)
   }
   flags=0
   if(online){

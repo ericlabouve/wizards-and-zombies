@@ -124,6 +124,15 @@ function compare(ref, {d,seat}, map, tick) {
   check(2200,44*4)
   check(2540,16)
   check(3100,90)
+  if(map===4){
+    check(2140,7);check(2151,21)
+    check(3200,50);check(3262,12)
+    for(let i=0;i<4;i++){
+      check(2147+i,1,2147+swap(i))
+      check(3250+3*i,3,3250+3*swap(i))
+      check(3274+i,1,3274+swap(i))
+    }
+  }
   if (d[1971]) assert.equal(swap(d[2451]),ref[2451])
   for (let i=0;i<4;i++) {
     check(32+16*i,16,32+16*swap(i))

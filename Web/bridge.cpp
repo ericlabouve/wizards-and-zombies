@@ -241,6 +241,8 @@ static float* snapshot(){
     g.snapshotBellDivers(output+3200);
     g.courtSnapshot(output+3232);
     g.snapshotSurfers(output+3250,viewSeat);
+    g.snapshotRegent(output+3262);
+    for(int i=0;i<4;i++)output[3274+i]=g.ivoryKeys[swapSeat(i)];
     g.divineSnapshot(output);
     output[3300]=g.craterOpen;
     if(g.craterOpen){

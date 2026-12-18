@@ -21,7 +21,7 @@
             if(b.slot&&(b.slot==slot||dead[b.slot-1].hp<=0))b={};
             if(!b.slot&&!freeSlot)freeSlot=&b;
         }
-        if(e.type!=2||!freeSlot)return;
+        if(e.type!=2||!freeSlot||regent(e))return;
         freeSlot->slot=slot;
         freeSlot->cooldown=.65f;
         // The first two waves introduce the helm before normal brutes

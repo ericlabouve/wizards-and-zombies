@@ -1,3 +1,4 @@
+import {createOrreryAudio} from './orreryAudio.js'
 import {connectVoices,pauseVoice} from './storyVoices.js'
 import {scoreFrame,prepareScore,menuTrack,realmTrack,motherTrack,flightTrack,tempestTrack} from './score.js'
 import dragonCall from '../Content/Data/dragon-wake.pcm'
@@ -12,6 +13,10 @@ const encounterSamples={dragonWake:dragonCall,dragonFled:ascent,hordeScream:scre
   motherArrival:descent,motherLanded:landing,dragonClaw:claw}
 const encounterLevel={dragonWake:.96,dragonFled:.78,hordeScream:.87,
   motherArrival:.76,motherLanded:.83,dragonClaw:.73}
+let courtAudio,courtDucker
+function orrery(){
+  return courtAudio??=createOrreryAudio(audio,master,reflections,noise,courtDucker.gain)
+}
 let nearestThreat=0
 let muted=false
 export function wake(){
@@ -24,7 +29,10 @@ export function wake(){
     mix.threshold.value=-13;mix.knee.value=12;mix.ratio.value=3
     master.connect(mix);mix.connect(audio.destination)
     const musicDucker=audio.createGain()
-    musicBus=audio.createGain();musicBus.connect(musicDucker).connect(master)
+    // Independent envelopes keep a wand release or line of dialogue
+    // from cancelling the musical dip underneath an attack warning.
+    courtDucker=audio.createGain()
+    musicBus=audio.createGain();musicBus.connect(courtDucker).connect(musicDucker).connect(master)
     fieldBus=audio.createGain();fieldBus.gain.value=0;fieldBus.connect(master)
     reflections=audio.createGain();reflections.gain.value=.14
     // Short, decorrelated room reflections leave the direct spell transient intact.
@@ -48,6 +56,8 @@ export function prepareFlightAudio(){
 }
 export function prepareAudio(map,meadow=false){
   if(!audio)return
+  courtAudio?.stop()
+  if(map===4)orrery()
   prepareScore(audio,realmTrack(map,meadow))
   const surface=meadow?3:map===3?0:map
   sample('step'+surface);sample('room'+surface);sample('groan')
@@ -60,6 +70,7 @@ export function prepareAudio(map,meadow=false){
 }
 export function mute(){
   muted=!muted
+  if(muted){courtAudio?.stop();tideWash(Infinity)}
   if(master)master.gain.setTargetAtTime(muted||document.hidden?0:.55,audio.currentTime,.025)
   return muted
 }
@@ -129,51 +140,8 @@ export function tideWash(seconds){
   wash.filter.frequency.setTargetAtTime(160+2180*amount,time,.095)
 }
 export function sound(event,tone=0,duration=.25,kind='bolt'){
-  if(event==='diverGather'){
-    const span=Math.max(.12,duration)
-    note(69,139,span,.19,0,'triangle')
-    note(103,208,span,.15,0)
-    note(310,3400,span,.22,0,'noise')
-    return
-  }
-  if(event==='diverRelease'){
-    // Bronze bell with a low, flexing rim, distinct from the jump signal.
-    note(152,135,1.42,.26)
-    note(289,277,1.17,.15)
-    note(413,406,.85,.13)
-    note(1720,119,.69,.34,0,'noise')
-    return
-  }
-  if(event==='diverReverse'){
-    note(112,36,.96,.23,.045)
-    note(260,2200,.37,.26,0,'noise')
-    for(const [i,f] of [370,554,740,1109].entries())note(f*.83,f,.71,.156,i*.064,'triangle')
-    return
-  }
-  if(event==='orreryWake'){
-    note(186,185,1.65,.211)
-    note(371,369,1.21,.118)
-    note(555,554,.96,.151,.128)
-    note(2640,230,.22,.12,0,'noise')
-    return
-  }
-  if(event==='orreryJump'){
-    note(1109,1109,.246,.181)
-    note(1480,1480,.32,.173,.088)
-    note(3800,2150,.097,.184,0,'noise')
-    return
-  }
-  if(event==='orreryChord'){
-    // A successful catch always sounds the open fifth. Each consecutive
-    // dial adds a voice until all seven stars ring together.
-    const tones=[185,277.18,440,554.37,739.99,880,1108.73]
-    const count=tone===5?7:Math.min(5,1+tone)
-    for(let i=0;i<count;i++){
-      const f=tones[i],at=i*(tone===5?.083:.051)
-      note(f,f*.999,tone===5?1.74:.97,.18-i*.009,at)
-      note(2.01*f,2*f,.41,.056,at+.011)
-    }
-    note(750,3770,.35,.185,0,'noise')
+  if(event.startsWith('court')||event.startsWith('diver')||event.startsWith('orrery')){
+    if(audio?.state==='running'&&!muted&&!document.hidden)orrery().cue(event,tone,duration)
     return
   }
   if(event==='quake'||event==='eruption'||event==='rootSnap'){
@@ -438,6 +406,8 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   const surface=meadow?3:map===3?0:map
   const waters=map===4&&playing
   if(wash&&!waters)tideWash(Infinity)
+  if(waters&&data&&!data[9]&&!muted&&audio.state==='running')orrery().frame(data,yaw,online)
+  else courtAudio?.stop()
   const ambience=waters||meadow&&playing
   if(fieldAudible!==ambience){
     fieldAudible=ambience
@@ -450,7 +420,8 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(playing&&data&&!flight){
     const x=data[32],z=data[33],riding=map!==3&&data[1971]===1
     if(riding!==wasRiding){travel=0;wasRiding=riding}
-    if(lastX!==undefined&&data[7]===0){
+    if(waters&&data[3250]>0)travel=0
+    else if(lastX!==undefined&&data[7]===0){
       const stride=Math.hypot(x-lastX,z-lastZ)
       if(stride<1)travel+=stride
       // Three closely spaced hoof strikes and a longer suspension produce a canter.
@@ -504,6 +475,6 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pauseVoice(true);tideWash(Infinity)}
+  if(document.hidden){pauseVoice(true);tideWash(Infinity);courtAudio?.stop()}
   if(master)master.gain.setTargetAtTime(document.hidden||muted?0:.55,audio.currentTime,.025)
 })

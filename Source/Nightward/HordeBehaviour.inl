@@ -125,7 +125,7 @@
         }
         if(e.stun>0)return;
         if(e.entrySlot){advanceEntry(e,dt);return;}
-        if(map==4&&e.type==2&&bellBraced(e))return;
+        if(map==4&&e.type==2&&(bellBraced(e)||(ink.phase&&regent(e))))return;
         auto& m=e.mind;
         m.notice=decay(m.notice,dt);m.grudge=decay(m.grudge,dt);m.search=decay(m.search,dt);
         m.check-=dt;

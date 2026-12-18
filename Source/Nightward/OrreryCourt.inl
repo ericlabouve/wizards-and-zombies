@@ -43,7 +43,7 @@
             }
         }
         if(c.move==Undertow)c.reach=fireLength(dragon.p,dragon.aim);
-        dragonPhase(4,stage==5?1.12f:1.52f);
+        dragonPhase(4,stage==5&&c.move!=Hammer?1.12f:1.52f);
         emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
     }
     bool courtContact(int who,float before)const{
@@ -114,6 +114,9 @@
                 if(c.move==Toll&&i<localPlayers&&player(i).jumpHeight>=.2f)continue;
                 const float amount=stage==1?24.f:stage==2?36.f:stage==4?76.f:112.f;
                 wound(i,dragon.p,amount);
+                // Reflect can start a departure or death even on the last
+                // frame of a sweep. Preserve that transition and its XP.
+                if(dragon.state!=5)return;
             }
             if(t>=1)dragonPhase(3,stage==5?.75f:stage==4?1.f:1.5f);
         }else if(dragon.phase>=1)dragonPhase(3,.6f);

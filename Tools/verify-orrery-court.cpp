@@ -106,8 +106,21 @@ static void pursuit(){
         }
     }
 }
+static void lethalReflection(){
+    begin();g.opened=63;g.rebuildMap();
+    g.placeDragon(1,5);
+    g.windCourtAttack();g.advanceDragon(1.6f);
+    auto& d=g.dragon;
+    d.hp=6;g.reflectStrength[0]=1;g.party[0].p={0,-5.8f};
+    d.elapsed=d.duration-.01f;
+    g.advanceDragon(1.f/60);
+    const int reward=g.xp;
+    assert(!g.dragonTarget()&&d.state==9&&reward>0);
+    g.damageDragon(39,true);
+    assert(g.xp==reward);
+}
 int main(){
-    pursuit();access();for(int seats:{1,2,4})sequence(seats);
+    lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
     for(int stage:{1,2,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
     puts("Orrery: 64 seal masks, five guardians, six attacks with counterplay and continued waves passed");
 }

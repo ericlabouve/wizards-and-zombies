@@ -36,8 +36,8 @@ function digest(words,d,seat,count,tick,storyTicks){
   // Tidal state excludes the four per-view outcomes, which swap with the camera.
   if(d[2140]||d[2141]){row(2140,7);row(2151,21)}
   if(d[3200]){
-    row(3200,32)
-    for(let i=0;i<count;i++)row(3250+3*swap(i),3)
+    row(3200,32);row(3262,12)
+    for(let i=0;i<count;i++){row(3250+3*swap(i),3);add(words[3274+swap(i)])}
   }
   if(d[3232])row(3232,18)
   row(3600,52)

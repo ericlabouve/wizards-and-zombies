@@ -1,3 +1,4 @@
+import {regentHUD} from './inkStroke.js'
 import {bellDiverHUD} from './bellDivers.js'
 import {orreryHUD,orreryRadar} from './orreryTide.js'
 import {consoleView} from './graphics.js'
@@ -304,7 +305,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:map.name,130,56,20,ivory,'left','Cinzel')
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
-  if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat)}
+  if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
   radar(d,yaw,map,w-98,96)
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
   if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
@@ -374,7 +375,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   prompt([keys.pause],id,online?'Menu':'Pause',w-35,H-28,'right')
   const near=d[25]
   let action=''
-  if(near===0)action=((d[5]&896)===896?'Empower spells +15%':'Draw a rare spell')+'   ·   400 shards'
+  if(near===0)action=((d[5]&896)===896?'Empower spells +15%':'Draw a rare spell')+(m===4&&d[3274]?'   ·   Use ivory key':'   ·   400 shards')
   else if(near>0&&(near<=5||near===13)){
     const gate=map.gates[near===13?5:near-1]
     action=outside?(d[1984]?'Clear the trail first':'Open '+gate.name+'   ·   '+gate.cost+' shards'):adventure?(d[1872]?'Defeat the chamber guardians':'Unseal '+gate.name):'Open '+gate.name+'   ·   '+gate.cost+' shards'
@@ -384,7 +385,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   else if(near===10)action='Dismount'
   else if(near===11)action=d[1984]?'Clear the trail first':'Enter the Drowned Reliquary'
   else if(near===7)action='Claim relic   ·   +50% spell damage'
-  else if(!adventure&&d[6]>0)action='◆   Mystery chest   ·   '+Math.round(Math.hypot(map.chest.x-d[32],map.chest.z-d[33]))+' m   ·   400 shards'
+  else if(!adventure&&d[6]>0)action='◆   Mystery chest   ·   '+Math.round(Math.hypot(map.chest.x-d[32],map.chest.z-d[33]))+' m   ·   '+(m===4&&d[3274]?d[3274]+' free draw'+(d[3274]>1?'s':''):'400 shards')
   const wardSite=near!==12&&!adventure&&d[2049]>=0
   const aimedSite=adventure?-1:d[2051]
   const wardHealth=aimedSite>=0?d[2062+8*aimedSite]:0
@@ -470,7 +471,7 @@ function playerTarget(glyph,camera,d,index,w,h,project,map){
 function coopPrompt(d,p,m){
   const near=p[25],adventure=m===3,map=d[1980]?meadow:adventure?dungeon:maps[m]
   if(!adventure&&p[2049]>=0)return p[2050]>0?'Weaving wall  '+Math.floor(p[2050]*100)+'%':'Hold to weave a wall'
-  if(near===0)return ((p[5]&896)===896?'Empower spells':'Draw a rare spell')+'  ·  400 shards'
+  if(near===0)return ((p[5]&896)===896?'Empower spells':'Draw a rare spell')+(m===4&&d[p===d?3274:3275]?'  ·  Use ivory key':'  ·  400 shards')
   if(near>0&&(near<=5||near===13)){
     const gate=map.gates[near===13?5:near-1]
     if(!gate)return ''
@@ -523,7 +524,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
     if(notice?.time>0)drawSpellNotice(notice.spell,notice.time,pane+half/2,H-(promptText?120:92),half-28)
   }
   groveStatus(d,19,60,true)
-  if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2)}
+  if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2);regentHUD(g,d,19,144,w/2)}
   const top=split?48:30
   const compact=map===4&&!split&&d[1850]>=2&&d[1850]<=6
   if(compact){

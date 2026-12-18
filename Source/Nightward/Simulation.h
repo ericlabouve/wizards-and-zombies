@@ -149,6 +149,7 @@ struct Simulation : PlayerState {
 #include "Invocations.inl"
 #include "OrreryTide.inl"
 #include "BellDivers.inl"
+#include "InkRegent.inl"
 #include "OrreryCourt.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
@@ -476,7 +477,7 @@ struct Simulation : PlayerState {
             if(type==4){e.speed=1.05f;e.hp=e.maxHp=190+chapter*14;}
             awaken(e);e.speed*=e.mind.gait;
             e.attack=.25f+roll(70)*.01f;living++;
-            if(map==4&&!training)assignBellDiver(e);
+            if(map==4&&!training){appointRegent(e);assignBellDiver(e);}
             return &e;
         }
         return nullptr;
@@ -643,7 +644,8 @@ struct Simulation : PlayerState {
     void damage(Actor& e,float amount,bool personal,int caster=-1){
         if(e.hp<=0||e.pact)return;
         const int who=caster>=0&&caster<localPlayers?caster:0;
-        const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1);
+        const bool openShell=map==4&&ink.phase==Unbound&&regent(e);
+        const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1)*(openShell?2:1);
         e.hp-=harm;
         if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
         e.hurt=0.14f;
@@ -667,13 +669,17 @@ struct Simulation : PlayerState {
             // zero or one mana orb as the walkers in their chamber.
             dropLoot(e.p,commonDrop,false);
         }
-        emit(Fall,e.type,e.p,{},personal?1.f:0.55f);
+        const bool ivory=map==4&&regent(e);
+        if(ivory)for(int i=0;i<localPlayers;i++)++ivoryKeys[i];
+        emit(Fall,e.type,e.p,{},ivory?2.f:personal?1.f:0.55f);
         if(adventure)finishEncounter();
     }
     void draw(int who=0){
         auto& ps=player(who);
-        if(ps.buyDelay>0||(party[who].p-arena().chest).length()>2.65f||ps.mana<400)return;
-        ps.buyDelay=0.5f; ps.mana-=400;
+        const bool key=map==4&&ivoryKeys[who]>0;
+        if(ps.buyDelay>0||(party[who].p-arena().chest).length()>2.65f||(!key&&ps.mana<400))return;
+        ps.buyDelay=.5f;
+        if(key)--ivoryKeys[who];else ps.mana-=400;
         int pool[3],count=0;
         for(int i=7;i<10;i++)if(!(ps.learned&(1<<i)))pool[count++]=i;
         if(count)unlock(pool[roll(count)],who);
@@ -1151,7 +1157,7 @@ struct Simulation : PlayerState {
         }
         if(storyMoving())return;
         if(map==2&&!training)tickForest(dt);
-        if(map==4&&!training){tickOrrery(dt);tickBellDivers(dt);}
+        if(map==4&&!training){tickOrrery(dt);tickRegent(dt);tickBellDivers(dt);}
         for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.

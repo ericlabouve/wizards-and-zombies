@@ -33,4 +33,10 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - Portal tableaux introduce the last two fights. The shared camera gives a nearby guardian extra room while keeping living players in frame. Four Chrome profiles in `Tools/verify-orrery-web.mjs` passed the five fight setups, final entrance and ride expiry, including simulated controllers and reduced split-screen graphics. Captures under `.web-build/orrery-{eyes,shoulder,shared,split}-*.jpg`.
 - Fixed two blocked gallery lanes. The full `verify-orrery-navigation.cpp` sweep with argument `all` passed 137,050 paths across legal Crown-open room combinations. Four-seat ground sync, ride, stampede, level, online and local co-op tests passed.
 
-Next pass: a mid-wave adversary with an attack that clever players can redirect at the horde. Validate counterplay, encounter frequency, co-op synchronization and performance under pressure.
+## The Ink Regent
+
+- Every fourth wave, the first heavy is an articulated porcelain crab. Sidestep its committed brushstroke to cut through the dead. Interrupt the stroke or strike its open shell for double damage. Each wizard receives one ivory key on its defeat, automatically spent before shards at the chest. Spatial audio distinguishes the court, tide, toll, ink and skiff.
+- After the new galleries, the 44-enemy Chrome benchmark held 60 FPS at 1555×972 over a five-second sample. With the Regent, all four camera profiles passed. Four-seat replay matched 15,073 ticks through wave 16, including guardian, brush and tide state exposed by the checks. See `verify-ink-regent.cpp` for 30/60/120 Hz checks and independent key redemption.
+- Fixed the final frame of a lethal reflected Toll restoring an already defeated guardian. Increased final Hammer warning to 1.52 seconds. The simulated solo party did substantially better taking the Archive relic before the Crown, so the second wave hints at that path.
+
+Next pass: a recurring optional objective that takes the party through open chambers and rewards taking a risk between waves.
