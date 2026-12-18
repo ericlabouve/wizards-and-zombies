@@ -228,6 +228,10 @@ function setFocus(i,seat=null){
   }
 }
 function moveMenuFocus(direction,seat=editingSeat){
+  if(pauseChart?.voices?.open&&(direction==='ArrowLeft'||direction==='ArrowRight')){
+    pauseChart.voices.turn(direction==='ArrowLeft'?-1:1)
+    return
+  }
   if(screen==='settings'&&(direction==='ArrowLeft'||direction==='ArrowRight')){
     const action=menu.querySelector('.focus')?.dataset.action
     if(action==='god-model'||action==='god-thinking'||action==='god-limit'){
@@ -749,7 +753,7 @@ function networkFrame(dt,time){
   }
   if(flight)flight.draw(0,[],firstPerson,showFPS?fps:0)
   else if(screen==='play'||screen==='pause')drawGround(dt,follow,false)
-  if(screen==='pause')pauseChart?.(data)
+  if(screen==='pause')pauseChart?.update(data)
 }
 
 let releaseSlot=null
@@ -1002,6 +1006,7 @@ function startPursuit(){
 function act(action,seat=editingSeat){
   if(!action||screen==='loading'||online&&['over','lost','victory'].includes(screen))return
   wake();sound('select')
+  if(action==='pearl-voices'){pauseChart?.voices?.toggle();return}
   if(action==='feature'){showRequests(hosted);return}
   if(action==='online'||screen==='room'||(online&&!sectionPages.includes(screen)))return partyAction(action)
   if(action==='cross'){start(false,true);return}
@@ -1143,7 +1148,7 @@ function menuInput(k,seat=editingSeat){
     else if(screen==='reset-progress')act('cancel-reset')
     else if(screen==='story')act('story-skip')
     else if(screen==='victory')act('home')
-    else if(screen==='pause')act('resume')
+    else if(screen==='pause')act(pauseChart?.voices?.open?'pearl-voices':'resume')
     else if(screen==='over')act('home')
     else if(screen!=='home')act('back')
   }else if(k==='Enter'||k==='Space')act(menu.querySelector('.focus')?.dataset.action,seat)

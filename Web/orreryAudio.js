@@ -234,11 +234,11 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       play(null,270,2400,1.85,.32,4.05,.34,.34)
       play(null,1060,114,1.94,.17,4.22,.23,.41)
       for(let i=0;i<6;i++)play(pearl,notes[i],notes[i],.88,.086,4.32+.22*i,.01,.24)
-    }else if(event==='pearlNote'){
+    }else if(event==='pearlNote'||event==='orreryMemory'){
       const f=notes[tone-1]
       play(pearl,f,f,.8,.21)
       play(brass,f*2,f*2,.27,.11,.02)
-      if(tone===7)for(const n of [277.18,370,554.37,739.99,1108.73])bell(n,1.52,.115,.18)
+      if(tone===7&&event==='pearlNote')for(const n of [277.18,370,554.37,739.99,1108.73])bell(n,1.52,.115,.18)
     }else if(event==='courtTell'){
       priority=3
       dip(event,.61,duration)

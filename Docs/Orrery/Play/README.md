@@ -61,3 +61,9 @@ Each test puts 44 enemies on the same approach. Look for the copper diving bells
 | ![The bell lights a patch of the beach red](crowd0.jpg) | ![Blue-green light travels over a crowd of drowned sailors](crowd1.jpg) |
 | **Dead Engine · brass rings** | **White Strand · salt deposits** |
 | ![The clockwork dead cross a copper deck](crowd2.jpg) | ![Salt encrusts the horde as it crosses a dry channel](crowd3.jpg) |
+
+## Inside a pearl
+
+After the whale passes, open **Pause → Pearl voices**. Each empty setting carries a compass clue. Each discovery uncovers an engraving, a musical note and a few lines from a witness. Use left and right on the D-pad or click a pearl. B returns to the chart.
+
+![The pearl diver’s story and the engraved spiral on the back of the tide chart](voices.jpg)

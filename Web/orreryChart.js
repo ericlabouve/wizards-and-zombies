@@ -1,3 +1,4 @@
+import {pearlVoices} from './pearlVoices.js'
 import {tracks} from './lastWatch.js'
 import {drawBearing} from './tideBearing.js'
 import {shoreMap} from './orreryRoutes.js'
@@ -260,10 +261,12 @@ export function addChart(menu,d,watch=null){
   wrapper.className='orrery-atlas'
   wrapper.append(menu.firstElementChild,sheet)
   menu.append(wrapper)
+  const voices=!watch&&d[3280]?pearlVoices(sheet,wrapper.querySelector('nav')):null
   let key='',last=-1
   function update(d){
     if(last>=0&&d[10]>=last&&d[10]-last<.18)return
     last=d[10]
+    voices?.update(d)
     const state=[d[3412],d[24],d[26],d[2145],d[3280],d[3283],d[3284],d[3426]===1].join('.')
     if(key!==state){
       key=state
@@ -281,7 +284,7 @@ export function addChart(menu,d,watch=null){
   }
   update(d)
   if(watch?.frames.length)finalChart(sheet,watch,g,plate,d)
-  return update
+  return {update,voices}
 }
 function mapLegend(d){
   return shoreMap(d[3412],d[24]).gates.map((gate,i)=>gate.name+' '+(d[24]&(1<<i)?'open':gate.cost+' shards')).join(', ')

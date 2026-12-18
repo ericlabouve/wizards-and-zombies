@@ -477,6 +477,7 @@ dialog.idea::backdrop{background:#020811bf;backdrop-filter:blur(5px)}
 }
 .orrery-chart .kicker{margin:0;font-size:.92rem}
 .orrery-chart canvas{position:static;width:min(100%,71vh);height:auto;aspect-ratio:1;margin:.6rem 0;outline:1px solid #ccac7140}
+.pearl-voices canvas{cursor:pointer}
 .orrery-chart p{font:400 .94rem/1.4 Barlow,sans-serif;margin:.34rem 0;text-align:center}
 .chart-key{display:flex;justify-content:center;gap:1rem;color:#d7e6e7;font:600 .89rem Barlow,sans-serif}
 .chart-key span::before{display:inline-block;margin-right:.3rem;color:var(--gold)}

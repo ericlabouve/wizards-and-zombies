@@ -147,3 +147,8 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - Matched all nine optional journey beats against playable scenes in the creative brief. The 93-second local gameplay reel includes all four environments, the flight, hammer and Shears dodges, the crash and the new crowds. The test rig jumps between encounters. Verified the soundtrack and sampled 24 frames.
 - A win in the Orrery now supersedes a tied boss record from a different arena. Merely reaching that guardian keeps the previous record. The wardrobe test in Chrome also loads old wave records and verifies credit on returning to the main menu.
+
+## Voices of the drowned
+
+- The reverse of the pause chart holds [seven engraved memories](Orrery/Play/README.md#inside-a-pearl). Each begins as a compass clue. Party discoveries replace the clues with fragments of the catastrophe. The panel uses the existing shared mask, with no network message, saved file or combat overlay.
+- Replayed the whale, exchanged pickups between two seats and checked all seven etchings after the crash. Verified D-pad, B and mouse navigation in Chrome and reviewed a phone-sized layout. The C++ Nacre and depth tests passed under address and undefined-behavior sanitizers. The 147 Node server tests passed.

@@ -14,7 +14,7 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **Boss variety** Give the level its own mini-bosses and bosses. Dragons remain possible, but the earlier levels already feature them heavily. The current cast includes a crab, manta, stag and clockwork guardians.
 - [x] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages. The shell spiral returns as a fossil in the wreck. The hidden pearls light the ray under the sea and the lanterns on the salt flats.
 - [x] **Floor and movement** Vary textures and topography. The court has sloping shell terraces, covered galleries, open water, skiff riding and airborne manta dives.
-- [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana.
+- [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana. Each one unlocks [an engraved memory](Play/README.md#inside-a-pearl).
 - [x] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
 - [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
 - [x] **Plot studies** Create several frames for each proposed sequence. Six sheets below show eighteen key frames, including the aftermath. Repeat this process for any new sequence.

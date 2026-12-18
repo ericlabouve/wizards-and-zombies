@@ -39,6 +39,59 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode==='voices'){
+      const pause=async()=>{
+        await p.keyboard.press('Escape')
+        await p.waitForSelector('.orrery-chart canvas')
+      }
+      const tap=async j=>{
+        for(const pressed of [true,false]){
+          await p.evaluate(([j,pressed])=>{navigator.getGamepads()[0].buttons[j]={pressed,value:+pressed}},[j,pressed])
+          await p.waitForTimeout(93)
+        }
+      }
+      const canvas=p.locator('.pearl-voices canvas')
+      const line=()=>canvas.getAttribute('aria-label')
+      await pause()
+      assert.equal(await canvas.count(),0)
+      await click('resume')
+      await p.evaluate(()=>visitNacre(6.1))
+      await p.waitForFunction(()=>orreryProbe().trail&&!orreryProbe().passage)
+      await pause()
+      await tap(13);await tap(0)
+      assert(await canvas.isVisible())
+      assert.match(await line(),/Arrival Court. Unfound/)
+      await tap(14)
+      assert.match(await line(),/Crown of Noon. Unfound/)
+      await tap(1)
+      assert(await canvas.isHidden())
+      await click('resume')
+      for(let i=0;i<7;i++){
+        await p.evaluate(i=>visitPearl(i),i)
+        await p.waitForFunction(i=>orreryProbe().caught&(1<<i),i)
+      }
+      await p.evaluate(()=>visitDescent(3,.98))
+      await p.waitForFunction(()=>orreryProbe().depth===3)
+      await pause();await click('pearl-voices')
+      const plates=new Set()
+      for(let i=0;i<7;i++){
+        assert.match(await line(),/“.*”/)
+        plates.add(await canvas.evaluate(c=>c.getContext('2d').getImageData(540,204,316,334).data.reduce((a,b)=>Math.imul(a,31)+b,0)))
+        if(i===2)await snap('shell')
+        await tap(15)
+      }
+      assert.equal(plates.size,7)
+      const box=await canvas.boundingBox()
+      await canvas.click({position:{x:box.width*506/700,y:box.height*636/700}})
+      assert.match(await line(),/ferryman/)
+      await click('pearl-voices')
+      assert(await canvas.isHidden())
+      await click('resume')
+      await p.waitForFunction(()=>document.querySelector('#menu').childElementCount===0)
+      assert.deepEqual(errors,[])
+      console.log('Hidden clues, all seven memories, shared pickups, controller and mouse passed')
+      return
+    }
     if(mode==='recap'){
       for(const reduced of [false,true]){
         await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
@@ -325,6 +378,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['recap',false,true,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['recap',false,true,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}
