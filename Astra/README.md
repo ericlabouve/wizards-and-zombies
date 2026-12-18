@@ -1,0 +1,68 @@
+# Astra’s World
+
+A standalone Nightward client for Apple Silicon. [Design and performance record](../Docs/AstraNative.md) · [Story](../Docs/Orrery/Story.md) · [Private party](Relay/README.md)
+
+## Play
+
+Open `.web-build/Astra/Astral.app` after building. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
+
+| Action | Keyboard and mouse | Xbox |
+| --- | --- | --- |
+| Choose wizard on the title screen | A / D or 1–4 | D-pad left / right |
+| Change allies or view on title | C or V | X or Y |
+| Enter | Enter or click | A |
+| Change rendering preset | G | D-pad up |
+| Move, look | WASD, mouse | Left stick, right stick |
+| Sprint, jump | Left Shift, Space | Press left stick, A |
+| Attack, defense, selected spell | Left, right, both | RT, B, Y |
+| Change equipped spell | Q / E | LB / RB |
+| Focus | Wheel forward / back | LT |
+| Toggle lock when focusing | T | Use keyboard |
+| Gate, revive, chest, mount, hold to seal a breach | F | X |
+| Change view during combat | V | Press right stick |
+| Hold for map | Tab | D-pad down |
+| Pause locally or leave a network run | Esc | Menu |
+
+Go north toward the eclipse to open the Crown of Noon for 75 shards. Side gates offer cheaper routes to power and protection. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
+
+## Build
+
+The tested setup used UE 5.7.4 with the Metal toolchain and the Xcode 26.6 SDK for compilation. Point `UE_ROOT` to a different UE 5.7 installation if needed. The command below builds the editor module, cooks the content, builds the native executable and packages a locally signed Development app. The app itself runs without the editor, Blender or Node.
+
+```sh
+bash Astra/build.sh full
+open .web-build/Astra/Astral.app
+```
+
+Use `bash Astra/build.sh code` after C++ changes or `bash Astra/build.sh stage` after changes to the loose banks. Both expect an existing full cook. Use the full build for UAssets. The level assembles at runtime in the Entry map, so start Play to see the world in the editor.
+
+## Art pipeline
+
+The cooked project already includes the assets. In Blender 5.3.1 the editable scenes under Art hold the shoreline, the two courts, characters, first-person grips, encounter props and Rime. Most motion uses articulated sections with local transforms, interpolated poses and instances. Rime has its own skeletal asset and animation in Unreal. Several models derive from the original Nightward geometry and pose data. The banks store triangles, normals, vertex paint and material slots. The native runtime builds meshes once and shares them across instances.
+
+The following commands regenerate the authored banks from the repository root with the existing npm dependencies and Blender. They overwrite their generated masters. Keep hand edits separately before rebaking. Rime’s packed Blender master and its imported Unreal assets are independent of these commands.
+
+```sh
+node --experimental-default-type=module Astra/Art/court.mjs
+for set in court shore actors light grips
+do
+  "$BLENDER" -b --factory-startup --python-exit-code 1 --python "Astra/Art/$set.py"
+done
+node Astra/Art/audio.mjs
+node Astra/Art/lines.mjs
+```
+
+The eight Unreal materials are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the material graphs in /Game/AstralArt. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
+
+## Verification
+
+```sh
+python3 Astra/verify.py title beach 2 4 18 19 20 21 turn returned dawn
+python3 Astra/verify.py tour
+python3 Astra/verify.py native fast
+node --test Astra/Relay/party.test.mjs
+c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
+.web-build/cycles
+```
+
+The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.

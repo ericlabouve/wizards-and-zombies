@@ -6,6 +6,8 @@ This is the running list of the player’s suggestions for Nightward’s fourth 
 
 [Read both crossings and the ending](Story.md) · [See all 16 Blender comparisons](Blender/README.md)
 
+[Native client decisions and results](../AstraNative.md) · [Play the Unreal version](../../Astra/README.md)
+
 ## Checklist from the conversation
 
 Keep this list current after playtests and player feedback. A checked item records a delivered feature or study. Artwork alone cannot close a gameplay item.

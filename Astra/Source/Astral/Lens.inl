@@ -1,0 +1,89 @@
+bool Cinema()const{return G.descending()||G.courtScene()||G.whaleScene();}
+bool Reversal()const{return G.descending()&&G.crossing.destination==Sim::Eclipse;}
+float Transit()const{return 1-G.crossing.left/G.crossingDuration();}
+void Echoes(){
+    const float t=Transit()*20;
+    const int i=FMath::Min(8,int(t/2));
+    const int who[]={6,1,2,3,4,5,8,6,1};
+    const float rise=FMath::Clamp((t-2*i)*2,0.f,1.f);
+    Guardian(who[i],Pos({0,0},2.f*rise-2.f),112,true,.94f,1-rise,0,0);
+    if(i==6)Guardian(9,Pos({3,0}),118,true,.94f,0,0,0);
+}
+template<typename T>T* Component(){
+    auto* c=NewObject<T>(Root);Root->AddInstanceComponent(c);
+    c->SetMobility(EComponentMobility::Movable);c->RegisterComponent();return c;
+}
+void SetLights(){
+    Sun=Component<UDirectionalLightComponent>();
+    Rim=Component<UDirectionalLightComponent>();
+    Fill=Component<UDirectionalLightComponent>();
+    Lantern=Component<UPointLightComponent>();
+    Sun->SetWorldRotation(FRotator(-39,145,0));Sun->SetDynamicShadowDistanceMovableLight(4000);
+    Rim->SetWorldRotation(FRotator(-22,25,0));Fill->SetWorldRotation(FRotator(58,-70,0));
+    Fill->SetCastShadows(false);Rim->SetCastShadows(false);Lantern->SetCastShadows(false);
+    Fill->SetLightColor({.29f,.42f,.69f});Fill->SetIntensity(.84f);
+    Lantern->SetLightColor({.48f,.76f,1.f});Lantern->SetAttenuationRadius(620);Lantern->SetIntensity(380.f);
+    auto& post=Lens->GetCameraComponent()->PostProcessSettings;
+    post.bOverride_AutoExposureMethod=post.bOverride_AutoExposureBias=post.bOverride_BloomIntensity=post.bOverride_VignetteIntensity=true;
+    post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.44f;post.VignetteIntensity=.38f;
+}
+void Camera(float dt){
+    const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);
+    const int region=life?4:G.crossing.depth;
+    const FLinearColor sun[]={{1,.56f,.33f},{.34f,.87f,1},{.91f,.39f,.21f},{.83f,.84f,1},{1,.91f,.66f}};
+    const FLinearColor rim[]={{.37f,.65f,1},{.2f,.51f,.95f},{.38f,.64f,1},{.86f,.49f,.4f},{.54f,.74f,.95f}};
+    Sun->SetLightColor(sun[region]);Sun->SetIntensity(life?5:3.1f);
+    Rim->SetLightColor(rim[region]);Rim->SetIntensity(1.65f);
+    const auto& a=G.party[Seat];
+    const auto& ps=G.player(Seat);
+    FVector target=Pos(a.p,1.95f+ps.jumpHeight+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
+    Lantern->SetWorldLocation((target+FVector(0,0,.5))*100);
+    Lantern->SetLightColor(Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
+    Lantern->SetIntensity(Menu?3200.f:280.f);
+    FRotator rot(Look,Bearing,0);
+    FVector eye;
+    float fov=Focus?57:80;
+    if(Menu){
+        target=Pos(a.p,1.31f);
+        float yaw=Yaw(a.dir)+17+9*FMath::Sin(Time*.29f);
+        eye=target+FRotator(2,yaw,0).Vector()*4.24;
+        rot=(target-eye).Rotation();rot.Yaw-=12;fov=54;
+        Lantern->SetWorldLocation((target+FRotator(-2,yaw-16,0).Vector()*1.67+FVector(0,0,.46))*100);
+    }else if(G.soaring(Seat)){
+        eye=target-FRotator(-32,Bearing,0).Vector()*7;
+        rot=FRotator(-34,Bearing,0);
+    }else if(G.whaleScene()){NacreCamera(eye,target,fov);rot=(target-eye).Rotation();}else if(life){
+        float u=G.won?1.f:Transit();
+        target=Pos({0,-3},2.25f);
+        eye=FVector(-14+5*u,2.4*FMath::Sin(Time*.29f),16.8-5.4*u);
+        rot=(target-eye).Rotation();rot.Yaw-=G.won?13:0;fov=76;
+    }else if(Cinema()){
+        const bool crossing=G.descending();
+        const float t=crossing?Transit():G.dragon.phase;
+        const auto& d=G.dragon;
+        const V center=Reversal()?V{0,0}:crossing||G.won||G.whaleScene()?a.p:d.p;
+        target=Pos(center,crossing?2.1f:1.65f*d.scale);
+        float yaw=Reversal()?88+14*t:crossing?240*t:Yaw(d.dir)-29+52*t;
+        float distance=Reversal()?11.8f:crossing?8+10*FMath::Sin(PI*t):8.45f*d.scale;
+        if(!crossing){
+            target.Z+=FMath::Min(6.f,d.height)+(d.round==2||d.round==4?1.52f:d.round==6?.93f:.28f);
+            // Select an open side of the boss instead of cutting through a gate.
+            const float base=yaw;
+            for(int i=0;i<12;i++){
+                const float candidate=base+((i%2)?1:-1)*((i+1)/2)*30;
+                if(G.clear(center,center+Forward(candidate)*distance,.14f)){yaw=candidate;break;}
+            }
+        }
+        eye=target+FRotator(crossing&&!Reversal()?12+42*FMath::Sin(PI*t):10,yaw,0).Vector()*distance;
+        rot=(target-eye).Rotation();fov=Reversal()?67:60;
+    }else if(First){
+        eye=target-FVector(0,0,.28);
+    }else{
+        float distance=Focus?3.4f:4.75f;
+        const V back=Forward(Bearing)*-1;
+        while(distance>.36f&&!G.clear(a.p,a.p+back*distance,.13f))distance-=.14f;
+        eye=target-rot.Vector()*distance+FVector(0,0,.62);
+        eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
+    }
+    Lens->SetActorLocationAndRotation(eye*100,rot);Lens->GetCameraComponent()->SetFieldOfView(fov);
+}

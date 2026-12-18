@@ -17,7 +17,7 @@ At low tide, two loops meet in the court. The Loom offers a longer route to the 
 
 ## First expedition
 
-Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival → Astra's World**. Browser ID 4 preserves Adventure at 3. The native Unreal menu still offers its original three grounds.
+Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival → Astra's World**. Browser ID 4 preserves Adventure at 3. The standalone [Unreal client](../Astra/README.md) launches directly into the Astra’s World character selector. The original Unreal project retains its three grounds.
 
 - The Loom and Arcade cost 15 each, Quay 25, Archive and Well 30 each and Crown 75. The beach teaches four directions. Below it the tide turns through eight bearings. Link different dials for mana, shards and up to six counterattacks. A complete chart shields the party. Bell Divers can be interrupted or tricked into tolling against themselves.
 - The Bell Prior, Sirocco, Asterion, the Syzygy, the Last Astronomer and The Last Hour share the guardian targeting and progression slot. The first two fights move to another room on the following wave. After Asterion, the next two descend at the north court. The sixth waits on the salt moon.
@@ -206,3 +206,7 @@ Historical prototype. See [One minute past noon](#one-minute-past-noon) for the 
 ## Next expedition
 
 Play the opening with a human party on separate machines, including Xbox Edge. See whether players can read the tide, find their first dial and distinguish an active shell from a sealed one without coaching. The next terrain experiment is a narrow inlet extending past the northeast edge. Test actual walking, climbing, navigation, boss placement and camera framing before changing the current square outer limit.
+
+## 18 December 2026 · Native client checkpoint
+
+About 40 minutes of integration and validation. Launch `Astra/Play.command` or see the [native build guide](../Astra/README.md). [Decisions and results](AstraNative.md) cover the Blender assets, UE 5.7 game, local party validation and battle measurements. The packaged tour and 18 simulated routes completed both crossings. Local output is under `.web-build/Astra`. Next, check sustained frame pacing and combat readability on an unassisted run, then test the relay across two physical machines. No production deployment.

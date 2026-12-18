@@ -1,0 +1,184 @@
+// The two courts. All positions are metres and the simulation owns the clock.
+// Blender stores each joint in an assembled bind pose. Interpolate relative
+// rotation and translation independently so the crest keeps its full volume.
+struct FCourtRig { int32 FirstPose, Count, Offset; };
+struct FCourtPart { const char* Mesh; int32 Joint; };
+struct FCourtKey {
+    int16 X,Y,Z,I,J,K,W,SX,SY,SZ;
+    FVector At() const {return FVector(X,Y,Z)/1024.;}
+    FVector Size() const {return FVector(SX,SY,SZ)/2048.;}
+    FQuat Attitude() const {return FQuat(I/32767.,J/32767.,K/32767.,W/32767.).GetNormalized();}
+};
+
+bool Mini(int EnemySlot) const {
+    return G.ink.slot==EnemySlot+1 || G.newt.slot==EnemySlot+1;
+}
+
+void CourtChain(FVector Hand,FVector Collar,float Scale,float Pull) {
+    const float Length=static_cast<float>((Collar-Hand).Size());
+    if(Length<.01f || Scale<.005f) return;
+    const int32 Links=FMath::Clamp(FMath::RoundToInt(Length/(.155f*Scale)),8,36);
+    const float Bow=FMath::Max(.042f,.48f-.12f*(Length/Scale-1.65f)-.30f*Pull);
+    FVector Prev=Hand;
+    for(int32 Index=1;Index<=Links;++Index){
+        const float U=float(Index)/Links;
+        FVector P=Hand+(Collar-Hand)*U;
+        const float Curve=4.f*U*(1.f-U);
+        P.Z-=Curve*Scale*Bow;
+        P.Y+=Curve*Scale*.06f*FMath::Sin(Time*4.f+U);
+        const FVector Delta=P-Prev;
+        FRotator Spin=Delta.Rotation();
+        Spin.Roll=Index%2?65.f:-25.f;
+        // Oversize the transverse profile to keep a readable chain at combat
+        // distance. Every third link traps a shard of the creature's blue ice.
+        Put("CLink",(P+Prev)*.5,Spin,FVector((Delta.Size()+.086*Scale)/.18,1.55*Scale,1.55*Scale));
+        if(Index%3==1 || Index==Links){
+            Put("CSpray",(P+Prev)*.5,FRotator(90,0,0),FVector(.084,.084,.064)*Scale);
+        }
+        Prev=P;
+    }
+}
+
+// Clip indices 0 stride, 1 gather, 2 release, 3 stagger/dive,
+// 4 break, 5 arrive. All events, hit tests and timing remain in Night.
+void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
+               int Clip,float Phase,float Pull) {
+    if(Size<.005f || Id<1 || Id>10) return;
+    #include "CourtMotion.inl"
+    const FCourtRig& Rig=Rigs[(Id-1)*2+(Returned?1:0)];
+    const float SampleIndex=(Id==10?95.f:15.f)*FMath::Clamp(Phase,0.f,1.f);
+    const int32 A=FMath::Min(Id==10?94:14,FMath::FloorToInt(SampleIndex));
+    const int32 B=Id!=10 && Clip==0 && A==14?0:A+1;
+    const float Blend=SampleIndex-A;
+    const int32 Start=Rig.Offset+Clip*16*Rig.Count;
+    const bool Ray=Id==2||Id==4||Id==7;
+    const float WingClock=Time*2.32f+Id;
+    const float Rock=Ray?7.f*FMath::Sin(WingClock):0.f;
+    const FQuat Swing=Id==10?NacreFacing(G.nacre.flight).Quaternion():FRotator(Ray?4.f-8.f*Pull:0.f,Heading,Rock).Quaternion();
+    if(Ray){
+        Foot.Z+=Size*(2.60f+.17f*FMath::Cos(WingClock)+.27f*Pull);
+    }
+    FVector Grip=Foot,Collar=Foot;
+    for(int32 J=0;J<Rig.Count;J++){
+        const FCourtPart& Piece=Parts[Rig.FirstPose+J];
+        const FCourtKey& KeyA=Motion[Start+A*Rig.Count+J];
+        const FCourtKey& KeyB=Motion[Start+B*Rig.Count+J];
+        const FQuat Turn=Swing*FQuat::Slerp(KeyA.Attitude(),KeyB.Attitude(),Blend);
+        const FVector Offset=FMath::Lerp(KeyA.At(),KeyB.At(),Blend);
+        const FVector Scaled=FMath::Lerp(KeyA.Size(),KeyB.Size(),Blend)*Size;
+        const FVector Origin=Foot+Swing.RotateVector(Offset*Size);
+        Put(Piece.Mesh,Origin,Turn.Rotator(),Scaled);
+        if(Id==6){
+            if(Piece.Joint==154)Grip=Origin+Turn.RotateVector(FVector(1.209,-1.372,2.447)*Scaled);
+            if(Piece.Joint==119)Collar=Origin+Turn.RotateVector(FVector(1.807,-1.896,1.538)*Scaled);
+        }
+    }
+    if(Id==6){
+        if(!Returned){
+            const float YawOffset=36.f+4.f*FMath::Sin(Time*1.62f);
+            FVector Feet=Foot+Swing.RotateVector(FVector(1.09+.61*Pull,-2.92+.112*FMath::Sin(Time*1.7f),0)*Size);
+            const Night::V TerrainAt={float(Feet.Y),-float(Feet.X)};
+            Feet.Z+=Height(TerrainAt)-Height({float(Foot.Y),-float(Foot.X)});
+            Collar=Rime(Feet,Heading+YawOffset,Size);
+        }
+        CourtChain(Grip,Collar,Size,Pull);
+    }
+}
+
+// Single encounter for story tableaux, including the moon companion.
+void Guardian(int Id,FVector Foot,float Heading,bool Returned=false,float Size=1,
+              float Wind=0,float Strike=0,float Broken=0) {
+    const int Clip=Broken>0?4:Strike>0?2:Wind>0?1:0;
+    const float T=Clip==4?Broken:Clip==2?Strike:Clip==1?Wind:FMath::Frac(Time*.85f);
+    CourtBody(Id,Foot,Heading,Returned,Size,Clip,T,Wind+Strike*.5f);
+    if(Id==4)CourtBody(7,Foot+FRotator(0,Heading,0).RotateVector(FVector(-.3,3.2,1.6)*Size),
+                      Heading-15.f,Returned,Size*.73f,Clip,T,Wind+Strike*.5f);
+}
+
+// All three shots and the spray use the 17 second simulation flight clock.
+// Sample the spout at each droplet's birth to let it drift behind the whale.
+FVector NacreAt(float T) const {
+    return FVector(13.-1.9*T,5.4*(T-3.7),15.+2.55*FMath::Sin(.69f*T));
+}
+FRotator NacreFacing(float T) const {
+    return FRotator(15.47f*FMath::Cos(.69f*T),109.41f,-9.74f*FMath::Sin(.90f*T));
+}
+void NacreCamera(FVector& Eye,FVector& Target,float& Fov) const {
+    const float T=G.nacre.flight;
+    Target=NacreAt(T);
+    if(T<2.07f){
+        const float U=FMath::SmoothStep(0.f,2.1f,T);
+        Eye=FVector(-9+3*U,-2+3*U,3.6+2*U);
+        Target+=FVector(0,4,-2.2);
+        Fov=65-5*U;
+    }else if(T<4.06f){
+        const float U=FMath::SmoothStep(2.07f,4.06f,T);
+        const FRotator Facing=NacreFacing(T);
+        Eye=Target+Facing.RotateVector(FVector(6.48-2*U,-5.7+.86*U,.14-.39*U));
+        Target+=Facing.RotateVector(FVector(5.01,-2.61,-.186));
+        Fov=43;
+    }else{
+        const float U=FMath::SmoothStep(4.06f,6.5f,T);
+        Eye=FVector(-23+6*U,19-10*U,16-11*U);
+        Target+=FVector(0,-.85*U,2.24-2.1*U);
+        Fov=53+11*U;
+    }
+}
+void NacrePassage() {
+    const float T=G.nacre.flight;
+    if(!G.nacre.serial || T>=17.f)return;
+    CourtBody(10,NacreAt(T),109.41f,false,1,0,T/17.f,0);
+    if(T<4.06f||T>7.4f)return;
+    for(int J=0;J<246;J++){
+        const float Born=4.06f+.71f*FMath::Frac(J*.38261f);
+        const float Age=T-Born;
+        if(Age<=0||Age>=2.6f)continue;
+        const float Across=3.71f*FMath::Sin(3.88322f*J);
+        const float Along=2.75f*FMath::Cos(3.88322f*J);
+        const float Rise=8.6f+6.f*FMath::Square(FMath::Sin(31.89f*J));
+        FVector P=NacreAt(Born)+NacreFacing(Born).RotateVector(FVector(6.15,Across>0?.19:-.19,2.16));
+        P+=FVector(-.75-.54*Age*Along,2.4+.64*Age*Across,Rise-5.8*Age)*Age;
+        const float R=(.053f+.14f*FMath::Frac(J*.1753f))*FMath::SmoothStep(0.f,.16f,Age)*(1-FMath::SmoothStep(1.24f,2.6f,Age));
+        if(R>.002f)Put("CSpray",P,FRotator(0,0,6.3f*Across),FVector(R,R,R*(1+.21f*FMath::Abs(Rise-11.6f*Age))));
+    }
+}
+
+void Court() {
+    NacrePassage();
+    using NS=Night::Simulation;
+    const bool Returned=G.crossing.revolutions!=0;
+    const auto& Crab=G.ink;
+    if(Crab.slot>0 && Crab.slot<=Night::MaxDead){
+        const auto& E=G.dead[Crab.slot-1];
+        if(E.hp>0){
+            const int Clip=Crab.phase==NS::Inscribe?1:Crab.phase==NS::Sever?2:Crab.phase==NS::Unbound?3:0;
+            const float T=Clip?Crab.elapsed/(Clip==1?NS::InkDraw:Clip==2?NS::InkCut:NS::InkRest):FMath::Frac(Time);
+            CourtBody(8,Pos(E.p,E.entryLift),Yaw(Clip?Crab.line:E.dir),Returned,1,Clip,T,0);
+        }
+    }
+    const auto& Hunter=G.newt;
+    if(Hunter.phase>=NS::Breach&&Hunter.phase<=NS::Shatter){
+        const int Clip=Hunter.phase==NS::Breach?5:Hunter.phase==NS::Snap?2:
+                       Hunter.phase==NS::Plunge?3:Hunter.phase==NS::Shatter?4:0;
+        const float T=Clip?Hunter.elapsed/G.newtSeconds():FMath::Frac(Time*.52f);
+        CourtBody(9,Pos(Hunter.point),Yaw(Hunter.facing),Returned,1,Clip,T,0);
+    }
+    const auto& D=G.dragon;
+    if(D.round<1 || D.round>6 || D.state==8 || D.state==10 || D.state==11)return;
+    const int Clip=D.state<=2?5:D.state==4?1:D.state==5?2:D.state==6?3:D.state==7?4:0;
+    float T=Clip?D.phase:FMath::Frac(Time*.78f+.12f*D.walked);
+    if(D.state<2)T=0;
+    const float Pull=Clip==1?T:Clip==2?1.f-T:0.f;
+    const auto Dir=Clip==1 || Clip==2?D.aim:D.dir;
+    const bool Split=D.round==4 && G.twinsApart();
+    const float Heading=Yaw(Split?G.court.blade[0]:Dir);
+    const float Vanish=D.state==7?FMath::Clamp((T-.66f)/.34f,0.f,1.f):0.f;
+    const float Size=(D.round==6?1.f:D.scale)*(1.f-Vanish);
+    CourtBody(D.round,Pos(D.p,D.height),Heading,Returned,Size,Clip,T,Pull);
+    if(D.round==4){
+        const float Beat=Time*1.6f;
+        const auto At=Split?G.court.twin:D.p+Night::V{FMath::Cos(Beat),FMath::Sin(Beat)}*(Size*1.75f);
+        CourtBody(7,Pos(At,D.height+(Split?0:Size*1.87f)),Split?Yaw(G.court.blade[1]):Heading+39.f*FMath::Cos(Beat),
+                  Returned,Size*(Split?.81f:.72f),Clip,T,Pull);
+    }
+}

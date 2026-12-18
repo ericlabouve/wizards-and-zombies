@@ -1,0 +1,117 @@
+bool Down(FKey key)const{return PC->IsInputKeyDown(key);}
+bool Tap(FKey key)const{return PC->WasInputKeyJustPressed(key);}
+float Axis(FKey key)const{
+    float v=PC->GetInputAnalogKeyState(key);
+    return FMath::Abs(v)>.16f?FMath::Sign(v)*(FMath::Abs(v)-.16f)/.84f:0;
+}
+bool Auto=false,Fast=false;
+void Picture(){
+    Fast=!Fast;
+    PC->ConsoleCommand(Fast?TEXT("r.ScreenPercentage 80"):TEXT("r.ScreenPercentage 100"),false);
+    PC->ConsoleCommand(Fast?TEXT("r.SSR.Quality 0"):TEXT("r.SSR.Quality 2"),false);
+    PC->ConsoleCommand(Fast?TEXT("r.Shadow.MaxResolution 768"):TEXT("r.Shadow.MaxResolution 1024"),false);
+    PC->ConsoleCommand(Fast?TEXT("r.Shadow.CSM.MaxCascades 2"):TEXT("r.Shadow.CSM.MaxCascades 4"),false);
+    PC->ConsoleCommand(Fast?TEXT("r.AmbientOcclusionLevels 1"):TEXT("r.AmbientOcclusionLevels -1"),false);
+    PC->ConsoleCommand(Fast?TEXT("r.BloomQuality 3"):TEXT("r.BloomQuality 5"),false);
+    if(!Menu)Notify(Fast?TEXT("Performance"):TEXT("Full resolution"));
+}
+void Start(){
+    for(auto& name:PartyNames)name.Reset();
+    G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff));G.configureParty(1,Friends,(Hero+1)%4,false);
+    Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;Time=Acc=0;
+    Menu=false;Paused=Focus=false;ResetFX();
+}
+void OnPartyStart(){Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
+void Fixture(int idx){
+    // Explicit QA builds can directly enter an encounter. Normal play never
+    // reads fixtures or takes their progression and invulnerability bonuses.
+    if(idx==1||idx==90)return;
+    if(idx==18){G.opened=63;G.rebuildMap();G.nacre.chorus=1;G.manta[0].left=Sim::SkyTime;G.party[0].p={0,-21};Bearing=180;return;}
+    if(idx==19){G.wave=2;G.callNacre();return;}
+    if(idx==20){First=true;return;}
+    if(idx==8){G.won=true;G.crossing.depth=3;G.opened=63;G.rebuildMap();return;}
+    if(idx==21){G.nacre.serial=1;G.nacre.mask=5;Paused=true;return;}
+    if(idx==9){G.opened=63;G.crossing.depth=3;G.rebuildMap();G.openDepth(Sim::Eclipse);return;}
+    int boss=FMath::Clamp(idx%10,1,6);
+    G.crossing.depth=boss==1?0:boss<4?1:boss<6?2:3;
+    G.crossing.revolutions=idx>=10?1:0;G.opened=63;G.rebuildMap();
+    G.wave=boss*2+3;G.placeDragon(boss,5);G.dragon.p=G.dragon.lair={0,-5};
+    G.dragon.dir={0,1};G.dragonPhase(3,1.f);G.pending=0;G.pause=0;G.spawn=999;
+    G.party[0].p={0,5};G.party[0].dir={0,-1};G.invulnerable=600;G.learned=1023;
+    G.mana=450;G.castMana=G.maxMana=8000;G.dragon.hp=G.dragon.maxHp=120000.f;
+    Bearing=0;Look=-4;
+    if(FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){
+        for(int i=0;i<Night::MaxDead;i++){
+            V p=V{0,3}+Forward(float(i*137))*(7.f+.225f*i);
+            G.addDead(G.mantaLanding(p),i%7==0?2:i%2);
+        }
+    }
+}
+void Change(int dir){
+    for(int k=0;k<8;k++){
+        Slot=2+(Slot-2+dir+8)%8;
+        if(G.player(Seat).learned&(1<<Slot))break;
+    }
+}
+#include "Tour.inl"
+void Input(float dt){
+    if(Test==90){Tour();return;}
+    if(Tap(EKeys::G)||Tap(EKeys::Gamepad_DPad_Up))Picture();
+    const bool accept=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
+    const bool back=Tap(EKeys::Escape)||Tap(EKeys::Gamepad_Special_Right);
+    if(PartyActive()&&!PartyPlaying){
+        if(back){PartyStop();Start();Menu=true;}
+        return;
+    }
+    if(Menu){
+        int d=(Tap(EKeys::Right)||Tap(EKeys::D)||Tap(EKeys::Gamepad_DPad_Right))-
+              (Tap(EKeys::Left)||Tap(EKeys::A)||Tap(EKeys::Gamepad_DPad_Left));
+        for(int i=0;i<4;i++)if(Tap(FKey(*FString(i==0?TEXT("One"):i==1?TEXT("Two"):i==2?TEXT("Three"):TEXT("Four")))))d=i-Hero;
+        if(d){Hero=(Hero+d+4)%4;Start();Menu=true;}
+        if(Tap(EKeys::C)||Tap(EKeys::Gamepad_FaceButton_Left)){Friends=!Friends;Start();Menu=true;}
+        if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top))First=!First;
+        if(accept||Tap(EKeys::LeftMouseButton))Start();
+        return;
+    }
+    if(back&&PartyActive()){PartyStop();Start();Menu=true;return;}
+    if(back&&!G.over&&!G.won)Paused=!Paused;
+    if(Paused||G.over||G.won){
+        if(accept||Tap(EKeys::R)){Test=0;Start();Menu=true;}
+        return;
+    }
+    if(Tap(EKeys::V)||Tap(EKeys::Gamepad_RightThumbstick))First=!First;
+    if(Tap(EKeys::T)){Auto=!Auto;Notify(Auto?TEXT("Focus lock on"):TEXT("Focus lock off"));}
+    if(Tap(EKeys::MouseScrollUp))Focus=true;
+    if(Tap(EKeys::MouseScrollDown))Focus=false;
+    if(Tap(EKeys::E)||Tap(EKeys::Gamepad_RightShoulder))Change(1);
+    if(Tap(EKeys::Q)||Tap(EKeys::Gamepad_LeftShoulder))Change(-1);
+    float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
+    bool aim=Focus||Down(EKeys::Gamepad_LeftTrigger)||Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f;
+    if(!Cinema()){
+        Bearing+=(aim?.6f:1.f)*(.13f*dx+Axis(EKeys::Gamepad_RightX)*165*dt);
+        Look=FMath::Clamp(Look+.13f*dy+Axis(EKeys::Gamepad_RightY)*95*dt,-59.f,57.f);
+    }
+    V face=Forward(Bearing);
+    const float h=Down(EKeys::D)-Down(EKeys::A)+Axis(EKeys::Gamepad_LeftX);
+    const float v=Down(EKeys::W)-Down(EKeys::S)+Axis(EKeys::Gamepad_LeftY);
+    V move=face*v+V{-face.z,face.x}*h;
+    if(move.length()>1)move=move.unit();
+    bool use=Down(EKeys::F)||Down(EKeys::Gamepad_FaceButton_Left);
+    bool a=Down(EKeys::LeftMouseButton)||Down(EKeys::Gamepad_RightTrigger)||Axis(EKeys::Gamepad_RightTriggerAxis)>.2f;
+    bool b=Down(EKeys::RightMouseButton)||Down(EKeys::Gamepad_FaceButton_Right);
+    int cast=((a&&b)||Down(EKeys::MiddleMouseButton)||Down(EKeys::Gamepad_FaceButton_Top))?Slot:b?1:a?0:-1;
+    const bool jump=Down(EKeys::SpaceBar)||Down(EKeys::Gamepad_FaceButton_Bottom);
+    const bool sprint=Down(EKeys::LeftShift)||Down(EKeys::Gamepad_LeftThumbstick);
+    const float slope=FMath::Tan(FMath::DegreesToRadians(Look));
+    if(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){cast=int(Time*2)%5==1?2:0;aim=true;Auto=true;}
+    if(PartyActive()){
+        int flags=(jump?1:0)|(use?130:0)|(aim?4:0)|(sprint?8:0)|(Auto?256:0);
+        PartyTick(dt,{move,face,slope,cast,flags},!First);
+        return;
+    }
+    Acc=FMath::Min(Acc+dt,.17f);
+    while(Acc>=1.f/60){
+        G.step(1.f/60,move,face,slope,cast,jump,use,aim,sprint,{},use,Auto);
+        AfterStep(); Acc-=1.f/60;
+    }
+}

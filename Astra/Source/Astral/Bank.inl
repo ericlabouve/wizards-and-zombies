@@ -1,0 +1,109 @@
+// Convert each authored mesh once. Animation and the crowd share instances.
+struct FBatch {
+    UInstancedStaticMeshComponent *Component=nullptr;
+    TArray<FTransform> Next;
+    void Flush(){
+        auto* C=Component;
+        int n=C->GetInstanceCount();
+        if(!n && Next.IsEmpty())return;
+        if(Next.Num()!=n){
+            C->ClearInstances();
+            if(Next.Num())C->AddInstances(Next,false,false,false);
+        } else {
+            bool changed=false;
+            for(int i=0;i<n;i++){
+                FTransform prev;
+                C->GetInstanceTransform(i,prev);
+                if(!prev.Equals(Next[i],.00001)){changed=true;break;}
+            }
+            if(changed)C->BatchUpdateInstancesTransforms(0,Next,false,true,true);
+        }
+        Next.Reset();
+    }
+};
+TMap<FName,FBatch> Batches;
+TSet<FName> Absent;
+UMaterialInterface* Fin[8]{};
+void Bank(const FString& Label) {
+    TArray<uint8> bytes;
+    if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+TEXT(".bank"))))){
+        UE_LOG(LogTemp,Error,TEXT("Missing bank %s"),*Label);return;
+    }
+    FMemoryReader stream(bytes);
+    uint32 magic=0,count=0;stream<<magic<<count;
+    if(magic!=0x41535431||count>5000)return;
+    for(uint32 j=0;j<count;j++){
+        uint32 k=0,kind=0,n=0,ni=0;
+        stream<<k<<kind<<n<<ni;
+        if(k>=120||!k||kind>=5||ni%3||!n||n>4000000||ni>12000000||stream.Tell()+k+28*n+4*ni>stream.TotalSize())return;
+        char key[120]={};stream.Serialize(key,k);
+        const FString part(UTF8_TO_TCHAR(key));
+        const int finish=part.StartsWith(TEXT("SFloor"))?(kind==4?7:5):part.StartsWith(TEXT("SSurf"))||part.StartsWith(TEXT("SBank"))||part==TEXT("STower")?6:kind;
+        UStaticMesh* m=NewObject<UStaticMesh>(GetTransientPackage(),NAME_None,RF_Transient);
+        m->GetStaticMaterials().Add(FStaticMaterial(Fin[finish],TEXT("Body")));
+        m->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(333.33f);
+        FMeshDescription desc; FStaticMeshAttributes attr(desc);attr.Register();
+        FMeshDescriptionBuilder b;b.SetMeshDescription(&desc); b.SetNumUVLayers(1);
+        b.ReserveNewVertices(n);
+        auto group=b.AppendPolygonGroup(TEXT("Body"));
+        desc.ReserveNewVertexInstances(n);desc.ReserveNewTriangles(ni/3);
+        b.SuspendMeshDescriptionIndexing();
+        for(uint32 i=0;i<n;++i){
+            float f[6];uint8 c[4];stream.Serialize(f,24);stream.Serialize(c,4);
+            FVector pt(f[0],f[1],f[2]),N(f[3],f[4],f[5]),T,B;
+            if(!N.Normalize())N=FVector::UpVector;
+            N.FindBestAxisVectors(T,B);
+            auto id=b.AppendInstance(b.AppendVertex(pt));
+            b.SetInstanceTangentSpace(id,N,T,1);
+            b.SetInstanceUV(id,{(pt.X+.47*pt.Z)*.00175,(pt.Y+.71*pt.Z)*.00175});
+            b.SetInstanceColor(id,FVector4f(c[0]/255.f,c[1]/255.f,c[2]/255.f,1));
+        }
+        for(uint32 i=0;i<ni;i+=3){
+            int32 a,d,e;stream<<a<<d<<e;
+            if(uint32(a)>=n||uint32(d)>=n||uint32(e)>=n)return;
+            if(a!=d&&a!=e&&d!=e)b.AppendTriangle(FVertexInstanceID(a),FVertexInstanceID(d),FVertexInstanceID(e),group);
+        }
+        b.ResumeMeshDescriptionIndexing();
+        UStaticMesh::FBuildMeshDescriptionsParams cfg;
+        cfg.bFastBuild=true; cfg.bCommitMeshDescription=false;cfg.bMarkPackageDirty=false;
+        m->BuildFromMeshDescriptions({&desc},cfg);
+        auto* C=NewObject<UInstancedStaticMeshComponent>(Root);
+        C->SetMobility(EComponentMobility::Movable);
+        C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCanEverAffectNavigation(false);
+        C->SetStaticMesh(m);// Distant skydomes, horizon geometry and view-mounted hands cannot
+        // throw shadows onto the playable ground.
+        C->SetCastShadow(kind!=3&&kind!=2&&Label!=TEXT("grips")&&!part.StartsWith(TEXT("SSurf"))&&!part.StartsWith(TEXT("SFloor"))&&part!=TEXT("SWheel")&&part!=TEXT("SHull"));
+        Root->AddInstanceComponent(C); C->RegisterComponent();
+        Batches.FindOrAdd(FName(key)).Component=C;
+    }
+    UE_LOG(LogTemp,Display,TEXT("ASTRA loaded %s: %u meshes"),*Label,count);
+}
+void Put(const char* name,FVector at,FRotator rot=FRotator::ZeroRotator,FVector scale=FVector::OneVector){
+    const FName key(name);
+    if(auto* batch=Batches.Find(key))batch->Next.Emplace(rot,at*100,scale);
+    else if(!Absent.Contains(key)){Absent.Add(key);UE_LOG(LogTemp,Warning,TEXT("Unknown mesh %s"),*key.ToString());}
+}
+USkeletalMeshComponent* Pet=nullptr;
+bool PetDraw=false;
+FVector Rime(FVector p,float yaw,float size){
+    if(!Pet)return p;
+    PetDraw=true;
+    Pet->SetWorldTransform(FTransform(FRotator(0,yaw-90,0),p*100,FVector(size)));
+    return Pet->GetSocketLocation(TEXT("Tether"))*.01;
+}
+void LoadArt(){
+    int i=0;
+    for(auto name:{TEXT("matte"),TEXT("metal"),TEXT("glow"),TEXT("sky"),TEXT("ice"),TEXT("shore"),TEXT("basalt"),TEXT("quartz")}){
+        auto path=FString::Printf(TEXT("/Game/AstralArt/M_%s.M_%s"),name,name);
+        Fin[i++]=LoadObject<UMaterialInterface>(nullptr,*path);
+        if(!Fin[i-1])UE_LOG(LogTemp,Error,TEXT("Material unavailable %s"),*path);
+    }
+    for(auto label:{TEXT("shore"),TEXT("actors"),TEXT("court"),TEXT("light"),TEXT("grips")})Bank(label);
+    Pet=NewObject<USkeletalMeshComponent>(Root);
+    Root->AddInstanceComponent(Pet);
+    Pet->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    Pet->SetSkeletalMesh(LoadObject<USkeletalMesh>(nullptr,TEXT("/Game/Rime/Rime.Rime")));
+    Pet->RegisterComponent();
+    Pet->PlayAnimation(LoadObject<UAnimSequence>(nullptr,TEXT("/Game/Rime/Prowl.Prowl")),true);
+    Pet->SetVisibility(false);
+}

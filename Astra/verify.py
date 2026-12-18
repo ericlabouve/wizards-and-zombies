@@ -1,0 +1,37 @@
+"""Isolated packaged-client checks. No server, saved games, or account required."""
+import json,sys,csv,statistics,subprocess,re,time
+from pathlib import Path
+root=Path(__file__).resolve().parents[1]
+out=root/'.web-build/Astra'
+exe=out/'Astral.app/Contents/MacOS/Astral'
+profiles={'native':'r.ScreenPercentage 100','fast':'r.ScreenPercentage 80,r.SSR.Quality 0,r.Shadow.MaxResolution 768,r.Shadow.CSM.MaxCascades 2,r.AmbientOcclusionLevels 1,r.BloomQuality 3',
+          'cinema':'r.ScreenPercentage 100,r.DynamicGlobalIlluminationMethod 1,r.ReflectionMethod 1,r.AntiAliasingMethod 4,r.Shadow.MaxResolution 2048'}
+for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
+    stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90}.get(key,int(key) if key.isdigit() else 6)
+    log=out/(key+'.log')
+    shot=out/(key+'.png')
+    profile=key in profiles
+    commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
+              'DEFER '*69+'Shot showui filename='+str(shot)+' -nosuffix']
+    if key!='tour':commands.append('DEFER ' * 100+('csvprofile frames=480' if profile else 'Quit'))
+    args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
+    if profile:args+=['-ExitAfterCsvProfiling','-Crowd']
+    start=time.time()
+    with log.open('w') as f:
+        subprocess.run(args,stdout=f,stderr=subprocess.STDOUT,timeout=200,check=True)
+    lines=log.read_text(errors='replace')
+    if key=='tour':assert 'ASTRA TOUR victory after 12 guardians' in lines
+    assert shot.exists() and shot.stat().st_mtime>=start and 'ASTRA READY' in lines,key
+    for term in ('Error:','Fatal error','Ensure condition','Unknown mesh','Missing bank'):
+        errors=[l[:200] for l in lines.splitlines() if term in l]
+        if errors: raise RuntimeError(errors[:4])
+    if profile:
+        src=Path(lines.split('Writing CSV to file : ')[-1].splitlines()[0].strip())
+        with src.open() as stream:
+            rows=[r for r in csv.DictReader(stream) if r['FrameTime'] and r['FrameTime']!='FrameTime']
+            times=sorted(float(r['FrameTime']) for r in rows)
+        assert len(times)==480
+        report=dict(gpuMs=round(statistics.mean(float(r['GPUTime']) for r in rows),2),gameMs=round(statistics.mean(float(r['GameThreadTime']) for r in rows),2),frames=len(times),fps=round(1000/statistics.mean(times),2),medianMs=round(statistics.median(times),2),p95Ms=round(times[455],2),p99Ms=round(times[475],2),samples=re.findall('ASTRA BENCH ([^\n]+)',lines))
+        (out/(key+'.json')).write_text(json.dumps(report,indent=2)+'\n')
+        print(report,flush=True)
+    print(key,round(time.time()-start,1),flush=True)

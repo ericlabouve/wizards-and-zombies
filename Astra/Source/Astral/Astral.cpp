@@ -1,0 +1,109 @@
+#include "Astral.h"
+#include "Modules/ModuleManager.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/World.h"
+#include "Engine/Canvas.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
+#include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "InputCoreTypes.h"
+#include "MeshDescription.h"
+#include "StaticMeshAttributes.h"
+#include "MeshDescriptionBuilder.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/AudioComponent.h"
+#include "Sound/SoundWaveProcedural.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Materials/MaterialInterface.h"
+#include "Serialization/MemoryReader.h"
+#include "Misc/FileHelper.h"
+#include "CanvasItem.h"
+#include "Styling/CoreStyle.h"
+#include "Engine/Font.h"
+#include "Misc/Paths.h"
+#include "HAL/PlatformFileManager.h"
+#include "WebSocketsModule.h"
+#include "IWebSocket.h"
+#include "Json.h"
+#include "Misc/Base64.h"
+THIRD_PARTY_INCLUDES_START
+#include "Simulation.h"
+THIRD_PARTY_INCLUDES_END
+IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Astral, "Astral");
+
+struct FExpedition {
+    Night::Simulation G{};
+    AExpeditionMode* Root;
+    UWorld* World;
+    APlayerController* PC;
+    ACameraActor* Lens=nullptr;
+    UDirectionalLightComponent *Sun=nullptr,*Rim=nullptr,*Fill=nullptr;
+    UPointLightComponent* Lantern=nullptr;
+    int Eyes=-1, Hero=0, Seat=0, Slot=2, Test=0;
+    bool Menu=true, Paused=false, First=false, Friends=true, Focus=false;
+    float Time=0, Bearing=0, Look=0, Acc=0;
+    FString DataDir()const{return FPaths::ProjectContentDir()/TEXT("AstraData");}
+    FVector Pos(Night::V p,float up=0)const{return FVector(-p.z,p.x,Height(p)+up);}
+    float Yaw(Night::V d)const{return FMath::RadiansToDegrees(FMath::Atan2(d.x,-d.z));}
+    using V=Night::V;
+    using Sim=Night::Simulation;
+    V Forward(float yaw)const{float a=FMath::DegreesToRadians(yaw);return {FMath::Sin(a),-FMath::Cos(a)};}
+    #include "Bank.inl"
+    #include "Witnesses.inl"
+    #include "Shore.inl"
+    #include "Court.inl"
+    #include "Actors.inl"
+    #include "Audio.inl"
+    #include "Magic.inl"
+    #include "Party.inl"
+    #include "Controls.inl"
+    #include "Lens.inl"
+    #include "Interface.inl"
+    FExpedition(AExpeditionMode* Mode):Root(Mode),World(Mode->GetWorld()),PC(World->GetFirstPlayerController()){
+        Lens=World->SpawnActor<ACameraActor>();
+        PC->bAutoManageActiveCameraTarget=false;
+        PC->SetViewTarget(Lens);
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->bShowMouseCursor=false;
+        Lens->GetCameraComponent()->bConstrainAspectRatio=false;
+        FParse::Value(FCommandLine::Get(),TEXT("Trial="),Test);
+        if(Test==90)Friends=false;
+        SetLights(); LoadArt(); Start();
+        if(Test){Menu=false;Fixture(Test);}
+        else { Menu=true; PartyBoot(); }
+        UE_LOG(LogTemp,Display,TEXT("ASTRA READY | trial %d | %d assemblies"),Test,Batches.Num());
+    }
+    void Frame(float dt){
+        dt=FMath::Min(dt,.10f);
+        Input(dt); Story(); Sound(dt,SpeechKey);
+        if(!Paused)Time+=dt;
+        Eyes=First&&!Menu&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
+        PetDraw=false;
+        Shore();
+        if(!Reversal()){Actors();Court();Magic(dt);}
+        else Echoes();
+        Pet->SetVisibility(PetDraw);
+        Pet->bPauseAnims=Paused;
+        Camera(dt);
+        if(Test&&GFrameCounter%90==0)UE_LOG(LogTemp,Display,TEXT("ASTRA BENCH t=%.2f living=%d boss=%.0f mana=%.0f"),Time,G.living,G.dragon.hp,G.castMana);
+
+        for(auto& kv:Batches)kv.Value.Flush();
+    }
+};
+AExpeditionMode::AExpeditionMode(){DefaultPawnClass=nullptr; HUDClass=AExpeditionHUD::StaticClass();PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.bStartWithTickEnabled=true;}
+void AExpeditionMode::BeginPlay(){Super::BeginPlay();SetActorHiddenInGame(false);SetActorTickEnabled(true);Run=new FExpedition(this);}
+void AExpeditionMode::Tick(float Seconds){Super::Tick(Seconds);if(Run)Run->Frame(Seconds);}
+void AExpeditionMode::EndPlay(const EEndPlayReason::Type Why){if(Run)Run->PartyStop();delete Run;Run=nullptr;Super::EndPlay(Why);}
+void AExpeditionHUD::DrawHUD(){
+    Super::DrawHUD();
+    auto* mode=GetWorld()->GetAuthGameMode<AExpeditionMode>();
+    if(Canvas&&mode&&mode->Run)mode->Run->Draw(Canvas);
+}

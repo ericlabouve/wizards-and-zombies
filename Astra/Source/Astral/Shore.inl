@@ -1,0 +1,159 @@
+// Included by the Astra scene. Geometry uses the same four independently checked
+// banks as the movement solver, with the complete 5.5 metre height difference
+// between the brass dais and the southern strand even in shared camera views.
+float Height(Night::V p) const
+{
+    auto Ease = [](float t) { t = Night::clamp(t,0,1); return t*t*(3.f-2.f*t); };
+    const float Quay=Ease((p.z-11.f)/7.f);
+    const float Side=1.24f*Ease((-p.x-7.f)/7.f)-.76f*Ease((p.x-7.f)/7.f);
+    return 3.12f*Ease((-p.z-1.f)/12.f)-1.14f*Quay+Side*(1.f-Quay);
+}
+
+void Shore()
+{
+    using V2=Night::V;
+    const FVector Zero=FVector::ZeroVector;
+    const int Depth=G.crossing.depth;
+    const float Bloom=G.won?1.f:(G.descending()&&G.crossing.destination==Night::Simulation::Heal?
+        1.f-G.crossing.left/Night::Simulation::HealDuration:0.f);
+    const int Season=Bloom>.21f?4:Depth;
+    const float T=Time;
+    static constexpr const char* Sets[5][4]={
+        {"SVault0","SCorona0","SFloor0","SLine0"},
+        {"SVault1","SCorona1","SFloor1","SLine1"},
+        {"SVault2","SCorona2","SFloor2","SLine2"},
+        {"SVault3","SCorona3","SFloor3","SLine3"},
+        {"SVault4","SCorona4","SFloor4","SLine4"}
+    };
+    static constexpr const char* Surf[]={"SSurf0","SSurf1","SSurf2","SSurf3","SSurf4"};
+    static constexpr const char* BankKey[]={"SBank0","SBank1","SBank2","SBank3"};
+    for(auto Name:Sets[Season]) Put(Name,Zero);
+    Put(Surf[Season],FVector(0,0,Season<=1?.045*FMath::Sin(T*1.28f):0.));
+    if(Season==4)
+    {
+        const float Growth=Night::clamp((Bloom-.21f)*1.73f,.012f,1.f);
+        Put("SSprouts",FVector(0,0,-.34*(1-Growth)));
+        for(int k=0;k<86;k++)
+        {
+            const float a=2.399963f*k;
+            const float Radius=7.f+FMath::Sqrt(float(k)/86.f)*30.f;
+            const V2 Point{FMath::Cos(a)*Radius,FMath::Sin(a)*Radius};
+            // Leave the healed riverbed open all the way to the horizon.
+            if (FMath::Abs(Point.x+1.99f*FMath::Sin(.40f*Point.z))<2.17f) continue;
+            const FVector TreeRoot=Pos(Point,-.24f);
+            const float Size=Night::clamp(Growth*1.37f-.33f*(k%9)/8.f,.012f,1.f)
+                            *(.45f+.68f*(k%13)/12.f);
+            const FRotator Lean(0,a*57.29578f,0);
+            Put("STrunk",TreeRoot,Lean,FVector(Size));
+            Put("SLeaf",TreeRoot,FRotator(0,Lean.Yaw,1.3f*FMath::Sin(T*1.85f+a)),FVector(Size));
+        }
+        return;
+    }
+    Put(BankKey[Depth],Zero);
+    if(Depth==0 || Depth==1)
+    {
+        Put("SFossil",FVector(32,-23,4),FRotator(7,-20,-18),FVector(1.32));
+        Put("SFossil",FVector(-35,18,2),FRotator(12,166,-71),FVector(.83));
+        if(Depth==0)
+        {
+            for(int i=0;i<7;i++)
+            {
+                const float a=.44f+.871f*i;
+                const FVector P(55*FMath::Cos(a),55*FMath::Sin(a),-.45);
+                const FVector Scale(.67+.21*(i%4));
+                Put("SBelfry",P,FRotator::ZeroRotator,Scale);
+                Put("SLamp",P,FRotator::ZeroRotator,Scale);
+            }
+        }
+        else
+        {
+            Put("SBastion1",Zero);
+            Put("STorus",Zero,FRotator(0,T*1.26f,0));
+            for(int k=0;k<9;++k)
+            {
+                const float a=T*(.045f+.012f*(k%4))+k*2.41f;
+                const float r=27.f+6.f*(k%3);
+                Put("SRay",FVector(r*FMath::Cos(a),r*FMath::Sin(a),9.+2.65*FMath::Sin(k*2.1f+T*.5f)),
+                    FRotator(5*FMath::Sin(a*3),90+a*57.29578f,12*FMath::Sin(T+k)),FVector(.62+.55*(k%3)));
+            }
+        }
+    }
+    else if(Depth==2)
+    {
+        Put("SBastion2",Zero);
+        for(int k=0;k<5;k++)
+        {
+            const float a=.69f+1.25664f*k;
+            const double Size=k%2?10.:18.;
+            Put("SWheel",FVector(48*FMath::Cos(a),48*FMath::Sin(a),10+k*1.8),
+                FRotator(15+7*k,a*57.29578f,T*(k%2?1.75f:-1.2f)),FVector(Size));
+        }
+        Put("SWheel",FVector(0,0,21),FRotator(90,1.7*T,0),FVector(32));
+    }
+    else
+    {
+        // The giant rings now lie half-buried in salt. Their joints never tick again.
+        if(!Reversal())Witnesses();
+        Put("SFossil",FVector(38,29,1.5),FRotator(13,28,-74),FVector(1.24));
+        Put("SHull",FVector(37,25,-2),FRotator(-21,42,-7),FVector(17));
+        Put("SHull",FVector(36,19,-2.8),FRotator(-21,41,-4),FVector(15.5));
+        Put("SHull",FVector(-31,-20,-7.7),FRotator(-14,-149,13),FVector(13.2));
+    }
+
+    // Use the complete seal mask. The far side may stay shut when only one room
+    // is open. Sample small spans to follow the sloping coast without clipping.
+    for(int i=0;i<Night::arenas[4].count;i++)
+    {
+        const auto& Rule=Night::tideLines[i];
+        if(Depth>=Rule.depth && (G.opened&Rule.mask)==Rule.mask) continue;
+        const auto& B=Night::arenas[4].walls[i];
+        const bool Upright=B.d>B.w;
+        if(B.h>=4)
+        {
+            const auto At=Pos({B.x,B.z});
+            const FVector Scale(B.w,B.d,B.h/2.86f);
+            Put("STower",At,FRotator::ZeroRotator,Scale);
+            Put("SLight",At,FRotator::ZeroRotator,Scale);
+            continue;
+        }
+        const FRotator Facing(0,Upright?90:0,0);
+        const float Width=Upright?B.d:B.w;
+        const int Segments=FMath::CeilToInt(Width/1.23f);
+        for(int k=0;k<Segments;k++)
+        {
+            const float t=((k+.5f)/Segments-.5f)*Width;
+            V2 P{B.x+(Upright?0:t),B.z+(Upright?t:0)};
+            Put("SFence",Pos(P),Facing,FVector(1.,Width/Segments,1.));
+        }
+    }
+    for(int i=0;i<G.arena().roomCount;i++)
+    {
+        const auto& Seal=G.arena().seals[i];
+        for(int j=0;j<Seal.count;j++)
+        {
+            if(!G.sealed(i,j)) continue;
+            const auto& H=Seal.holes[j];
+            const FRotator Facing(0,H.vertical?90.:0.,0);
+            const int Teeth=FMath::CeilToInt(H.w/.56f);
+            for(int k=0;k<Teeth;k++)
+            {
+                const float u=(k+.5f)/Teeth-.5f,t=u*H.w;
+                V2 P{H.x+(H.vertical?0:t),H.z+(H.vertical?t:0)};
+                const float Pulse=.05f*FMath::Sin(k*.67f+T*2.f);
+                Put("STooth",Pos(P),Facing,FVector(1.,H.w/Teeth, .86f+.47f*FMath::Abs(u)+Pulse));
+            }
+            const auto Medallion=Pos({H.x,H.z},1.51f);
+            Put("SLock",Medallion,Facing);
+            Put("SKey",Medallion,Facing,FVector(1.+.037*FMath::Sin(T*3.5f)));
+        }
+    }
+    for(int i=0;i<G.entryCount();++i)
+    {
+        const auto Site=G.entry(i);
+        if(Site.portal) continue;
+        const FRotator Heading(0,Yaw(Site.inward),0);
+        const auto At=Pos(Site.sill);
+        Put("SMouth",At,Heading);
+        if(G.entryActive(i)) Put("SWell",At+FVector(0,0,.02*FMath::Sin(i+T*3.)),Heading);
+    }
+}

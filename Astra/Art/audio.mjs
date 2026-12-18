@@ -1,0 +1,160 @@
+// Reuse the expedition's live ensemble, its complete score and the spoken lines.
+// Run from Nightward with node Astra/Art/audio.mjs. No browser, TTS or network.
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import assert from 'node:assert/strict'
+const root=fileURLToPath(new URL('../../',import.meta.url))
+const web=root+'Web/'
+const mod=file=>import('data:text/javascript;base64,'+readFileSync(web+file).toString('base64'))
+const {unpackStems}=await mod('scoreCodec.mjs')
+const {movement,writeBar}=await mod('tideBook.js')
+const {tideVoices}=await mod('tideMusicVoices.js')
+const {testimony}=await mod('courtStory.js')
+const {exp,sin,min,max,PI,round}=Math
+const rate=24000
+const files=new Map()
+// Fixed-size, null-padded ASCII names followed by the mono sample count and PCM.
+// Align all clip starts on a four-byte boundary.
+function add(name,signal,level=0){
+  assert(!files.has(name)&&/^[a-z0-9]+$/.test(name)&&name.length<32,name)
+  const n=signal.length
+  let power=0
+  for(let i=0;i<n;i++)power+=signal[i]*signal[i]
+  const rms=Math.sqrt(power/n)
+  assert(rms>.00001&&Number.isFinite(rms),name)
+  const out=Buffer.alloc(36+(n+(n%2))*2)
+  out.write(name,0,'ascii')
+  out.writeUInt32LE(n,32)
+  const gain=level?level/rms:1
+  for(let i=0;i<n;i++){
+    const value=signal[i]*gain
+    out.writeInt16LE(round(32640*(level?Math.tanh(value):min(1,max(-1,value)))),36+i*2)
+  }
+  files.set(name,out)
+}
+const {table,rate:sourceRate}=JSON.parse(readFileSync(web+'Audio/court.json'))
+assert.equal(sourceRate,rate)
+const source=readFileSync(web+'Audio/court.adpcm')
+for(const [id,[speaker,...lines]] of Object.entries(testimony)){
+  for(const [n,line] of lines.entries()){
+    const [start,length]=table[speaker][line]
+    assert(start>=0&&start+length<=source.length)
+    // These two stems store consecutive halves of a single voice.
+    const audio=new Float32Array(2*length)
+    unpackStems(source.subarray(start,start+length),audio.subarray(0,length),audio.subarray(length))
+    add('v'+n+id,audio)
+  }
+}
+const speechCount=files.size
+const voices=tideVoices({
+  createBuffer(channels,n,hz){
+    assert.equal(channels,1)
+    const data=new Float32Array(n)
+    return {data,hz,getChannelData:()=>data}
+  }
+})
+function render(name,d){
+  const score=movement(d),tick=rate*60/score.bpm
+  const n=round(score.meter*score.changes.length*tick)
+  const track=new Float32Array(n),send=new Float32Array(n)
+  if(score.recorded){
+    const master=readFileSync(web+'Audio/orrery.adpcm')
+    const drums=new Float32Array(n)
+    assert.equal(n,master.length)
+    unpackStems(master,track,drums)
+    for(let i=0;i<n;i++)track[i]=.6*track[i]+.26*drums[i]
+  }
+  for(let bar=0;bar<score.changes.length;bar++){
+    for(const e of writeBar(score,bar)){
+      const voice=voices[e.part],{data,hz}=voice.buffer
+      const speed=2**((e.key-voice.key)/12)*hz/rate
+      const start=round(e.beat*tick),span=min(round(e.span*tick),Math.floor((data.length-1)/speed))
+      const gain=e.volume*(e.accent&&!score.round?.38:1)
+      const dry=['press','wire','hide','rim'].includes(e.part)
+      const rise=min(.46*span,voice.attack*rate),fall=min(.43*span,.271*rate)
+      for(let j=0;j<span;j++){
+        const cursor=j*speed,lo=Math.floor(cursor)
+        const x=data[lo]+(data[lo+1]-data[lo])*(cursor-lo)
+        const t=start+j
+        if(t>=n&&score.scene)break
+        const y=x*gain*min(1,j/rise,(span-j)/fall)
+        track[t%n]+=y
+        if(!dry)send[t%n]+=y
+      }
+    }
+  }
+  const wide=score.zone===1||score.scene==='heal'
+  for(const [time,gain] of wide?[[1.5,.205],[3,.184],[5,.098]]:[[.455,.119],[1.5,.151]]){
+    const delay=round(time*tick)
+    let filter=0
+    for(let i=0;i<n;i++){
+      filter+=(send[i]-filter)*.4
+      if(i+delay<n||!score.scene)track[(i+delay)%n]+=gain*filter
+    }
+  }
+  if(score.scene){
+    for(let i=0;i<n;i++)track[i]*=min(1,(n-i)/5600)
+  }
+  add(name,track,score.round&&!score.scene?.151:.124)
+}
+for(let echo of [0,1]){
+  for(let j=0;j<4;j++)render('shore'+echo+j,{3412:j,3456:echo})
+  for(let j=1;j<=6;j++){
+    render('court'+echo+j,{1850:3,1990:j,3456:echo})
+    render('clear'+echo+j,{1850:j<=2?9:7,1990:j,3456:echo})
+  }
+}
+for(let end of [4,5])render('film'+end,{3413:end,3414:0})
+const songCount=files.size-speechCount
+
+// Short diegetic cues. Sources decay before the next event, even during rapid fire.
+let seed=5127
+function effect(name,duration,voice){
+  const n=round(duration*rate),audio=new Float32Array(n)
+  let dust=0,bass=0
+  for(let i=0;i<n;i++){
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    dust+=.4*(seed/2147483648-1-dust)
+    bass+=.07*(dust-bass)
+    const t=i/rate
+    audio[i]=voice(t,dust,bass)*min(1,i/96,(n-i)/980)
+  }
+  add('s'+name,audio,.136)
+}
+function chime(t,hz){
+  if(t<0)return 0
+  const p=2*PI*t*hz
+  return exp(-2.9*t)*(sin(p)+.61*sin(p*1.004)+.31*sin(p*2.021)+.18*sin(p*3.11))*(1-exp(-110*t))
+}
+function peal(name,keys,step,tail=1.24){
+  effect(name,step*(keys.length-1)+tail,t=>keys.reduce((v,f,i)=>v+chime(t-step*i,f),0))
+}
+peal('door',[185,277,554],.081)
+peal('wave',[138.59,207.65,277.18],.139)
+peal('level',[277,369,554,659,831],.083)
+peal('pearl',[1109,1661],.071,.56)
+peal('toll',[92.5,138.59,185],.041,1.8)
+peal('key',[554,831,1109],.096)
+peal('heal',[369,554,739],.17)
+effect('tide',2.31,(t,d,b)=>sin(PI*t/2.31)*(b+d*.052+sin(t*91)*.047))
+effect('rift',1.49,(t,d,b)=>sin(PI*t/1.49)*(b+.04*sin(276*t+373*t*t)+d*.14))
+effect('hurt',.38,(t,d,b)=>exp(-9*t)*(.46*sin(t*371+9*(1-exp(-59*t)))+b*2.9+d*.13))
+effect('fall',.65,(t,d,b)=>exp(-5.9*t)*(.12*sin(t*166)+b*2+d*.17))
+effect('hit',.186,(t,d,b)=>exp(-15*t)*(d*.35+b+.21*sin(760*t-1090*t*t)))
+effect('crack',.93,(t,d,b)=>exp(-6*t)*(d*.28+b+sin(273*t+3*sin(63*t))*.18)+chime(t-.035,1390)*.032)
+effect('breath',1.3,(t,d,b)=>sin(PI*t/1.3)*(b+d*.11+.024*sin(t*279+320*t*t)))
+effect('burst',1.36,(t,d,b)=>exp(-3.8*t)*(b+.24*d+.12*sin(t*283+13*(1-exp(-31*t)))))
+effect('step',.21,(t,d,b)=>exp(-14*t)*(b+d*.34))
+effect('jump',.381,(t,d,b)=>exp(-6*t)*(b+d*.17+.03*sin(452*t+1153*t*t)))
+for(const [i,hz] of [660,263,392,175].entries()){
+  effect('cast'+i,.53,(t,d,b)=>{
+    const f=hz*2*PI*(t-.81*t*t)
+    return exp(-6.4*t)*(sin(f)*.137+sin(f*1.998)*.051+sin(f*.51)*.08+b+d*(i===1?.45:.11))
+  })
+}
+const header=Buffer.alloc(12)
+header.write('AUD1');header.writeUInt32LE(rate,4);header.writeUInt32LE(files.size,8)
+const folder=root+'Astra/Content/AstraData/'
+mkdirSync(folder,{recursive:true})
+writeFileSync(folder+'Tide.pcm',Buffer.concat([header,...files.values()]))
+console.log({speechCount,songCount,cues:files.size-speechCount-songCount})
