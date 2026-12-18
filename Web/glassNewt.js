@@ -1,3 +1,4 @@
+import {chooseAnatomy} from './ossuary.js'
 import * as T from 'three'
 import {newtMesh} from './newtMesh.js'
 import {newtGlass} from './newtGlass.js'
@@ -45,9 +46,11 @@ export function glassNewt(lite){
     dir.set(x,-.07,-.046).applyQuaternion(spine[i].quaternion).add(spine[i].position)
     p.lerp(dir,w)
   }
-  function pose(time,phase,t,hurt=0){
+  function pose(time,phase,t,hurt=0,turns=0){
     root.visible=phase>=3&&phase<=7
     if(!root.visible)return
+    skin.turns.value=turns
+    chooseAnatomy(rig.solid,turns>=1)
     t=clamp(t,0,1)
     const leap=phase===3?t:1,air=sin(PI*step(leap,0,.84))
     const toss=sin(PI*step(leap,.055,.402)),pounce=sin(PI*step(leap,.408,.792))

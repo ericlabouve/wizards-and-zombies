@@ -27,7 +27,7 @@ static void check(int hz,int humans,bool online,bool fill,bool shared){
     g.wave=10;
     g.kills=373;
     g.nacre.serial=1;g.nacre.mask=127;g.nacre.chorus=1;
-    for(int lap=1;lap<=3;lap++){
+    for(int lap=1;lap<=2;lap++){
         clearWave();
         for(int shore=1;shore<=3;shore++){
             g.openDepth(shore);
@@ -46,7 +46,7 @@ static void check(int hz,int humans,bool online,bool fill,bool shared){
             assert(!g.descending());
             if(w==2){
                 assert(g.dragon.round==6&&g.dragon.state==2);
-                for(int n=0;n<hz*3&&g.dragon.state==2;n++)tick();
+                for(int n=0;n<hz*6&&g.dragon.state==2;n++)tick();
                 assert(g.dragonTarget()&&g.pause==0);
                 assert(g.dragon.maxHp==32000*(1+.5f*(humans-1))*(1+.5f*(lap-1)));
                 g.dragon.dir={0,1};
@@ -75,11 +75,22 @@ static void check(int hz,int humans,bool online,bool fill,bool shared){
                 assert(g.dragon.hp==afterSlam);
                 g.damageDragon(1e7f,true);
                 assert(g.hourBreaks()&&g.dragonsSlain()==6);
-                for(int n=0;n<hz*4&&!g.descending();n++)tick();
+                for(int n=0;n<hz*5&&!g.descending();n++)tick();
                 assert(g.descending());
             }
         }
-        assert(g.crossing.destination==4&&g.onStrand());
+        assert(!g.won&&g.onStrand());
+        if(lap==2){
+            assert(g.crossing.destination==Simulation::Heal);
+            const auto age=g.age;
+            int steps=0;
+            while(g.descending()&&steps<15*hz){assert(!g.won);tick();++steps;}
+            assert(absVal(steps-14*hz)<=1&&g.won&&!g.over&&g.age==age);
+            tick();
+            assert(g.crossing.depth==3&&g.crossing.revolutions==1&&g.won&&g.age==age);
+            break;
+        }
+        assert(g.crossing.destination==Simulation::Eclipse);
         assert(!g.canInvoke(0));
         for(int i=0;i<humans;i++){
             g.restoreProgress(totalXPForLevel(19)+i,128<< (i%3),i);
@@ -99,8 +110,8 @@ static void check(int hz,int humans,bool online,bool fill,bool shared){
         assert(g.shardPileCount);
         const auto before=g.age;
         int steps=0;
-        while(g.descending()&&steps<9*hz){tick();++steps;}
-        assert(absVal(steps-8*hz)<=1&&before==g.age);
+        while(g.descending()&&steps<21*hz){tick();++steps;}
+        assert(absVal(steps-20*hz)<=1&&before==g.age);
         assert(g.crossing.revolutions==lap&&g.crossing.depth==0);
         assert(g.wave==first+3&&g.pending==10+g.wave*5&&g.kills==373);
         assert(g.dragon.state==0&&g.dragon.round==1);
@@ -141,5 +152,5 @@ int main(){
             check(hz,2,false,fill,false);
         }
     }
-    std::puts("90 returns with increasing danger and preserved inventory across 30 configurations.");
+    std::puts("One return with preserved inventory and one terminal victory across 30 configurations.");
 }

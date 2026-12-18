@@ -129,7 +129,7 @@ export function glassWake(scene,lite){
     const yaw=Math.atan2(d[3431],d[3432])
     animal.root.position.set(x,0,z)
     animal.root.rotation.y=yaw
-    animal.pose(d[10],phase,t,slot?d[96+(slot-1)*16+9]/.14:0)
+    animal.pose(d[10],phase,t,slot?d[96+(slot-1)*16+9]/.14:0,d[3456])
     // The point tracks the intended victim only during the first approach.
     if(phase===1){
       const a=d[3433],b=d[3434],s=1-Math.pow(1-t,1.75)

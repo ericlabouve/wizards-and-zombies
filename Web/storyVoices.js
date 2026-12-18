@@ -1,3 +1,5 @@
+import court from './Audio/court.adpcm'
+import {table as lines} from './Audio/court.json'
 import score from './Audio/story.adpcm'
 import {rate,table} from './Audio/story.json'
 import {embeddedBytes,fetchAsset} from './embeddedBytes.js'
@@ -5,7 +7,7 @@ import {unpackStems} from './scoreCodec.mjs'
 
 // Captions are the cue sheet. No model, speech service or installed voices
 // are required on the player's machine.
-let audio,bus,duck,room,bank,voiceEnvelope
+let audio,bus,duck,room,bank,courtBank,voiceEnvelope
 let current,source,buffer,started=0,offset=0,paused=false,finished=false
 
 const hosted=score.startsWith('/voices/')
@@ -25,14 +27,14 @@ export async function prepareVoices(){
 }
 
 export function voiceLength(speaker,line){
-  const entry=table[speaker]?.[line]
+  const entry=table[speaker]?.[line]??lines[speaker]?.[line]
   return entry?entry[1]*2/rate:0
 }
 
-function decode([start,count]){
-  bank??=embeddedBytes(score)
+function decode([start,count,astral]){
+  const bytes=astral?(courtBank??=embeddedBytes(court)):(bank??=embeddedBytes(score))
   const data=audio.createBuffer(1,count*2,rate),samples=data.getChannelData(0)
-  unpackStems(bank.subarray(start,start+count),samples.subarray(0,count),samples.subarray(count))
+  unpackStems(bytes.subarray(start,start+count),samples.subarray(0,count),samples.subarray(count))
   // Cache a short-window envelope of the decoded dialogue. This uses the
   // dry recording so room echo and changes in game volume never move the jaw.
   const hop=Math.round(rate/50)
@@ -49,13 +51,17 @@ function decode([start,count]){
 
 // Lead the sound slightly to let the jaw settle into a vowel. Only the
 // speaker moves, even while several copies of Aster are on screen.
-export function asterVoice(){
-  if(!source||!current||!voiceEnvelope||!activeAster)return 0
+export function asterVoice(){return activeAster?amplitude():0}
+export function courtVoice(id){
+  return current?.[2]&&activeSpeaker===({1:'Bell Prior',5:'Last Astronomer',6:'Last Hour'})[id]?amplitude():0
+}
+function amplitude(){
+  if(!source||!current||!voiceEnvelope)return 0
   const t=(offset+audio.currentTime-started+.032)*50
   const i=Math.floor(t),a=voiceEnvelope[i]||0,b=voiceEnvelope[i+1]||0
   return a+(b-a)*(t-i)
 }
-let activeAster=false
+let activeAster=false,activeSpeaker
 function attenuate(on){
   if(duck)duck.gain.setTargetAtTime(on?.38:1,audio.currentTime,on?.03:.16)
 }
@@ -95,16 +101,16 @@ export function stopVoice(){
 }
 
 export function voiceLine(speaker,line){
-  const entry=table[speaker]?.[line]
+  const entry=table[speaker]?.[line]??lines[speaker]?.[line]
   if(current===entry||(!entry&&!current))return
   stopVoice()
-  if(!entry||(hosted&&!bank))return
-  current=entry;activeAster=speaker==='Aster'
+  if(!entry||(hosted&&!bank&&!entry[2]))return
+  current=entry;activeSpeaker=speaker;activeAster=speaker==='Aster'
   // Aster carries a longer room return. Keep the lead voice clear in
   // flight, when both the score and the neighbouring gusts peak.
   if(bus){
     bus.gain.value=1.16
-    room.gain.value=speaker==='Aster'?.81:.29
+    room.gain.value=speaker==='Aster'?.81:entry[2]?.59:.29
   }
   begin()
 }

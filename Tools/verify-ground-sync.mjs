@@ -270,10 +270,11 @@ if(process.argv.includes('--descents')){
   assert.deepEqual(caught,[7,7,7,7])
   assert(riders.every(c=>!c.d[3380]&&c.d[3382]>0))
   console.log('Four distinct manta courses, seven rings each and synced dives')
-  for(const chapter of [1,2,0,3,4,5,6]){
+  for(const chapter of [1,2,0,3,4,5,6,7]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      if(chapter===6)c.core.visitDescent(4,0)
+      if(chapter===7)c.core.visitDescent(7,0)
+      else if(chapter===6)c.core.visitDescent(4,0)
       else if(chapter===5)c.core.visitNewt(7,0,0)
       else if(chapter===4)c.core.visitNewt(1,0,0)
       else if(chapter===3)c.core.visitCourt(5,7,0)
@@ -282,11 +283,11 @@ if(process.argv.includes('--descents')){
       c.history.reset()
     }
     const d=clients[0].d
-    assert.equal(d[3413],chapter===6?4:chapter>=3?0:chapter)
+    assert.equal(d[3413],chapter===7?5:chapter===6?4:chapter>=3?0:chapter)
     let landed=0,twinTicks=0,breachTicks=0,divers=0,saltReplayed=false
     const crossing=chapter===1||chapter===2||chapter===5
     let swept=0
-    for(let tick=1;tick<=(crossing?600:480);tick++){
+    for(let tick=1;tick<=(chapter===6?640:crossing?900:480);tick++){
       const frame=new DataView(new ArrayBuffer(44))
       frame.setUint32(0,tick,true)
       for(const c of clients){
@@ -301,7 +302,7 @@ if(process.argv.includes('--descents')){
         advance(c,frame,tick)
         if(c.seat)compare(d,c,4,tick)
       }
-      if(!landed&&(chapter===5?d[3412]===3:chapter===3?d[3426]===1:!d[3413]))landed=tick
+      if(!landed&&(chapter===7?d[1871]:chapter===5?d[3412]===3:chapter===3?d[3426]===1:!d[3413]))landed=tick
       if(crossing&&landed&&swept!==15){
         assert.equal(d[3451],35)
         assert.ok(Math.abs(d[3449]*d[3450])>.49)
@@ -332,11 +333,15 @@ if(process.argv.includes('--descents')){
       assert.equal(divers,15)
       assert(saltReplayed)
       console.log("Astra's World on tick",landed,'including Salt Break for all four seats')
+    }else if(chapter===7){
+      assert.ok(landed>=420&&landed<=421)
+      for(const c of clients)assert.equal(c.d[1871],1)
+      console.log('Healed world on all four clients on tick',landed)
     }else if(chapter===6){
       assert.equal(d[3456],1)
       assert.equal(d[3458],16)
       assert.equal(d[3412],0)
-      assert.ok(landed>=240&&landed<=241)
+      assert.ok(landed>=600&&landed<=601)
       console.log('Rewound to the Salt Wake on tick',landed,'on all four clients including replay')
     }else if(chapter===4){
       assert.ok(breachTicks>0)

@@ -12,7 +12,7 @@ import {GroundHistory} from './groundHistory.js'
 import {bookMarkup,openBook,categories} from './spellbook.js'
 import {progress} from './checkpoint.js'
 import {pursue} from './pursuit.js'
-import {voiceLine,stopVoice,asterVoice,prepareVoices} from './storyVoices.js'
+import {voiceLine,stopVoice,asterVoice,courtVoice,prepareVoices} from './storyVoices.js'
 import {emberChapter} from './emberChapter.js'
 import {skyChapter} from './skyChapter.js'
 import {createControllerSeats} from './localControllers.js'
@@ -55,6 +55,7 @@ import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createSchoolMagic} from './schoolMagic.js'
 import {Effects,makeChest} from './effects.js'
 import {addChart} from './orreryChart.js'
+import {memoryTrail} from './courtStory.js'
 import {lastWatch} from './lastWatch.js'
 import {glassWake} from './glassWake.js'
 import {orreryChest} from './orreryChest.js'
@@ -449,7 +450,7 @@ function onlinePanel(name){
   const host=n.id===r.host,self=r.players[n.seat]
   if(name!=='room'){
     const live=name==='pause'
-    const title=live?'Party menu':name==='victory'?'Beyond the veil':name==='lost'?'Aster slipped away':'The vigil ends'
+    const title=live?'Party menu':name==='victory'?(map===4?'Astra’s World restored':'Beyond the veil'):name==='lost'?'Aster slipped away':'The vigil ends'
     return '<section class="panel compact"><div class="kicker">Online · '+r.players.length+' / 4</div><h2>'+title+'</h2>'+
       (live?'<p>The match continues while this menu is open. Leaving ends the run for everyone.</p><p>'+n.stats+'</p><nav>'+primary('Resume','resume')+button('My controls','help')+
         (host?button('End game for party','end'):'')+button('Leave party','leave')+'</nav>':'<p>Returning to mode selection…</p>')+'</section>'
@@ -672,7 +673,7 @@ function playable(){
 }
 function sharedMovie(){
   return flight?flight.cinematic:screen==='story'||screen==='pursuit'||
-    ((map===1||map===4)&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])||(map===4&&data[3281]>0)
+    ((map===1||map===4)&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])||(map===4&&(data[3281]>0||data[3413]||[2,7,9].includes(data[1850])))
 }
 function networkFrame(dt,time){
   const n=online,r=n.room
@@ -739,6 +740,7 @@ function networkFrame(dt,time){
         }
         events()
       }
+      if(map===4&&data[1871]){saveCareer();updateEndlessRecord();page('victory');return}
       if(data[1870]!==beat||data[1871]){
         storyTicks=0
         if(timedStory())for(let j=4;j<actors.length;j++)if(actors[j])actors[j].root.visible=false
@@ -764,9 +766,10 @@ function endLocalSession(){
 if(hosted)window.addEventListener('pagehide',()=>{
   if(releaseSlot){endLocalSession();clearRun();page('home')}
 })
-let pauseChart=null,watch=null
+let pauseChart=null,watch=null,recount=null
 function page(name,selected=0){
   pauseChart=null
+  if(map===4&&['home','over','victory','room','loading'].includes(name))stopVoice()
   if(name!=='play'&&god.enabled)god.cancel()
   if(releaseSlot&&['home','choose','over','lost','victory'].includes(name))endLocalSession()
   if(bookPreview){
@@ -831,7 +834,7 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      (guideMap===4?'<p>Follow the gold marker to the Crown of Noon. Spend 75 shards to wake the Bell Prior. To recover 2 HP a second, sprint around the eastern rocks or link Pearl Arcade (15 shards) with Manta Quay (25) for a longer loop. Find Brine in the Indigo Loom and jump the tide while riding to double your stampede damage.</p><p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. After landing, survive two more waves and defeat The Last Hour to begin a harder cycle. Your spells, levels, keys, pearls and shards carry over. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      (guideMap===4?'<p>Follow the gold marker to the Crown of Noon. Spend 75 shards to wake the Bell Prior. To recover 2 HP a second, sprint around the eastern rocks or link Pearl Arcade (15 shards) with Manta Quay (25) for a longer loop. Find Brine in the Indigo Loom and jump the tide while riding to double your stampede damage.</p><p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. After landing, survive two more waves and defeat The Last Hour to face the risen guardians. Defeat the Last Hour a second time to restore Astra’s World and win. Your spells, levels, keys, pearls and shards carry over. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
       '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
@@ -866,6 +869,9 @@ function page(name,selected=0){
   }else if(name==='lost'){
     clearHUD()
     html='<section class="panel compact"><div class="kicker">Level 2 · Stormflight</div><h2>Aster slipped away</h2><p>'+(flight.race.reason==='timeout'?'Time ran out. Your unicorn accelerates automatically. Fire while locked on to close the gap.':'Your flight ended in the storm.')+'</p><nav>'+primary('Retry level 2','start')+button('Main menu','home')+'</nav></section>'
+  }else if(name==='victory'&&map===4){
+    clearHUD()
+    html='<section class="panel compact"><div class="kicker">Victory · Both cycles complete</div><h2>Astra’s World</h2><p>The clock strikes once. A forest grows where the seven pilgrims stood.</p><div class="actions">'+button('Main menu','home')+primary('Play again','start')+'</div></section>'
   }else if(name==='victory'){
     clearHUD()
     html='<section class="panel compact"><div class="kicker">Level 4 complete</div><h2>Beyond the Veil</h2><p>The three echoes point north. Aster’s trail continues beyond the mountains. '+(progress.saved?'Progress saved.':'Progress is only available this session.')+'</p><div class="actions">'+button('Main menu','home')+primary('Play again','start')+'</div></section>'
@@ -1676,6 +1682,7 @@ function loadArena(continueAdventure,carry){
         }
         data=new Float32Array(core.memory.buffer,base,8193+17*252)
         watch=map===4?lastWatch():null
+        recount=map===4?memoryTrail():null
         if(online&&!airborne)online.history=new GroundHistory(core,data,online.seat,online.ids.length,online.creations)
         spell=2;laptopSpell=0;resolution=1
       }
@@ -1845,7 +1852,7 @@ function loadArena(continueAdventure,carry){
   }))
 }
 function syncGuardian(dt){
-  if(court){court(data,dt);return}
+  if(court){court(data,dt,courtVoice(data[1990]));return}
   dragonRig.update(data,dt)
   if(dragonRig.root.visible)dragonRig.mouth.getWorldPosition(dragonMouth)
   dragonLair.update(data,dt,dragonMouth)
@@ -2037,10 +2044,10 @@ function events(){
       if(map===4){
         if(data[3456]&&size===data[3458]){
           yaw=secondYaw=0;pitch=secondPitch=-.12;shake=0
-          notify('Cycle '+(data[3456]+1)+'  ·  The Salt Wake','Stronger enemies  ·  Faster tides  ·  Your magic remains',4.3)
+          notify('Cycle '+(data[3456]+1)+'  ·  The Salt Wake','The dead remember. Defeat the six again to break the clock.',4.3)
           sound('round');break
         }
-        if(data[3412]===3&&data[3457])hint=size===data[3457]+1?'Survive two waves on the salt':'Last wave before the dial turns back'
+        if(data[3412]===3&&data[3457])hint=size===data[3457]+1?'Survive two waves on the salt':(data[3456]?'Last wave before the final reckoning':'Last wave before the keeper arrives')
         else if(size===1)hint='Jump the star tide or stand on a brass dial'
         else if(size===2)hint='Beyond the Indigo Loom, a relic strengthens every spell'
         else if(data[3412]===3&&size%3===2)hint='Jump twice to slam into the salt'
@@ -2122,7 +2129,7 @@ function events(){
       if(map===4)sound('courtClear',data[1990]);else sound('dragonFled',map)
       break
     }
-    case 35:notify((map===4?guardianName(4,size)+' in ':'Wingbeats over ')+maps[map].gates[id].name,'Guardian encounter '+size+' of '+(map===4?5:3),4);break
+    case 35:notify((map===4?guardianName(4,size)+' in ':'Wingbeats over ')+maps[map].gates[id].name,'Guardian encounter '+size+' of '+(map===4?6:3),4);break
     case 36:
       if(map===4){sound('courtStir',data[1990]);break}
       if(map===1){sound('quake');sound('hordeScream',map);break}
@@ -2271,7 +2278,7 @@ function drawGround(dt,focus,overhead){
     if(timedStory())for(let i=4;i<actors.length;i++)if(actors[i])actors[i].root.visible=false
     presentStoryBeat();return
   }
-  if(data[1871]){startPursuit();return}
+  if(data[1871]){if(map===4)page('victory');else startPursuit();return}
   if(data[9]){
     sound('over');page('over')
   }
@@ -2410,6 +2417,8 @@ function cullMountainActor(root,radius,dual){
 }
 let lastShadow,shadowSize,shadowTime
 function render(dt,focus){
+  if(descent&&data[1871])return
+  if(descent&&data[1990]===6&&data[1850]===7)descent.warmEnding(renderer,data[3456])
   if(descent&&data[3413]){
     sizeFilm(false);overhead?.enabled(false)
     get('hurt').style.opacity=0
@@ -2553,7 +2562,7 @@ function render(dt,focus){
       mountainView(mountainViews[0],movie?sceneLens:camera)
       if(dual)mountainView(mountainViews[1],partnerCamera)
       for(const actor of actors)if(actor)cullMountainActor(actor.root,3.5*Math.max(1,actor.root.scale.y),dual)
-      if(movie&&map===4&&data[1850]===7){
+      if(movie&&map===4&&[2,7,9].includes(data[1850])){
         // Avoid looking through the back of a nearby rider on the crane.
         for(const actor of actors){
           const root=actor?.root
@@ -2609,6 +2618,7 @@ function render(dt,focus){
     point=projection.set(data[p],lift+(data[p+6]===2?3:2.04),data[p+1]).project(camera)
     if(data[2452])lockPoint.set(data[p],lift+(data[p+6]===2?1.85:1.22),data[p+1]).project(camera)
   }
+  if(recount&&noticeTime<=0&&screen==='play')recount(data,notify,voiceLine)
   noticeTime-=dt;spellNoticeTime-=dt;hitMark=Math.max(0,hitMark-dt)
   if(duo){
     drawCoopHUD(data,secondFrame,map,[keyboardSeat&&keyboardId==='laptop'?laptopSpell:spell,secondSpell],

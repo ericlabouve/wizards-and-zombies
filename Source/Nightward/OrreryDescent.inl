@@ -5,9 +5,9 @@
         float left;
         int revolutions,landingWave,returnWave;
     } crossing;
-    static constexpr int Eclipse=4;
-    static constexpr float RewindDuration=8.f;
-    float crossingDuration()const{return crossing.destination==Eclipse?RewindDuration:FallDuration;}
+    static constexpr int Eclipse=4,Heal=5;
+    static constexpr float RewindDuration=20.f,HealDuration=14.f;
+    float crossingDuration()const{return crossing.destination==Eclipse?RewindDuration:crossing.destination==Heal?HealDuration:FallDuration;}
     bool lastSaltWave()const{
         return onStrand()&&crossing.landingWave>0&&wave>=crossing.landingWave+2;
     }
@@ -117,7 +117,8 @@
         nextWave();
     }
     void arriveBelow(){
-        // Eclipse is a cutscene identifier, never a terrain index.
+        // Neither ending is a terrain index. Only the first returns to shore.
+        if(crossing.destination==Heal){won=true;return;}
         if(crossing.destination==Eclipse){returnToWake();return;}
         if(crossing.destination==3)crossing.landingWave=wave;
         crossing.depth=crossing.destination;

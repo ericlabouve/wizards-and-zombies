@@ -195,20 +195,19 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       play(null,1480,223,.26,.33)
       play(reed,126,44,.26,.16)
       play(pearl,1108,369,.38,.057,.05)
-    }else if(event==='orreryDescent'&&tone===4){
-      // Reverse the impact, then set the seven lights back in the wheel.
+    }else if(event==='orreryDescent'&&tone===5){
+      // Steam dissipates over the healing scene. The entire pitched
+      // cadence belongs to the music bus so Music Off still works.
       priority=2
-      dip(event,.26,7.8)
-      play(null,2260,105,2,.28,0,.8)
-      play(brass,41,185,2.1,.17,0,1.82)
-      const keys=[740,659,554,494,440,415,370]
-      for(let i=0;i<7;i++){
-        const f=keys[i]
-        play(pearl,f*.97,f,.87,.094,1.91+.33*i,.24,(i-3)*.22)
-      }
-      play(reed,92,46,2.36,.21,3.62,.31)
-      play(null,165,1830,1.69,.26,5.67,.91)
-      play(pearl,185,185,2.31,.093,5.97,.26)
+      play(null,230,2180,2.1,.108,0,.64,-.37)
+      play(null,1770,330,2.5,.086,.24,1.02,.48)
+    }else if(event==='orreryDescent'&&tone===4){
+      // Reverse the impact under the first two seconds of the rewind.
+      // Leave room for the six resurrections and their spoken lines.
+      priority=2
+      dip(event,.63,1.6)
+      play(null,2260,105,2,.23,0,.8)
+      play(brass,41,185,2.1,.147,0,1.82)
     }else if(event==='orreryDescent'&&tone===3){
       dip(event,.29,5.2)
       priority=2

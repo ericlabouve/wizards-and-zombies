@@ -16,7 +16,7 @@
         return dragon.state==8?1.f:dragon.state==7?dragon.phase:0.f;
     }
     bool hourBreaks()const{return map==4&&dragon.round==6&&dragon.state==7;}
-    bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12||daybreakScene()||hourBreaks());}
+    bool courtScene()const{return map==4&&(dragon.state==2||dragon.state==7||dragon.state==9||dragon.state==11||dragon.state==12);}
     void lastHour(){
         placeDragon(6,5);
         // Land on solid salt opposite the closest wizard. A player may

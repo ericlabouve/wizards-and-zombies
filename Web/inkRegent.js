@@ -1,3 +1,5 @@
+import {regalia,chased} from './ossuaryCast.js'
+import {anatomy,chooseAnatomy,weathered} from './ossuary.js'
 import * as T from 'three'
 
 const {sin,cos,min,max,PI,sqrt,atan2,acos}=Math,tau=2*PI
@@ -5,7 +7,7 @@ const {smoothstep,clamp,lerp}=T.MathUtils
 const gold=0xe5a540,bright=0xffdb83,brass=0xb16429,ink=0x101532,steel=0x234160,
   ivory=0xffebbc,blue=0x1d4ca4,vermilion=0xec3925,red=0xa31920,wine=0x510f20,
   gem=0x69fff3,black=0x07081b,pearl=0xffffef
-const metal=1,china=2,eye=3,heart=4,sable=5,lacquer=6
+const metal=1,china=2,eye=3,heart=4,sable=5,lacquer=6,soft=7,marrow=8,tissue=9,voided=10,ghost=11
 
 // Kiln painting in cylindrical longitude. The curling waves share a continuous
 // baseline around the shell. Smaller scallops return on the shoulders.
@@ -102,11 +104,12 @@ function glaze(lite,pulse){
   const m=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:59,specular:0x766879})
   m.waves=porcelain(lite)
   m.onBeforeCompile=s=>{
+    s.uniforms.turns=pulse.turns
     s.uniforms.waves={value:m.waves};s.uniforms.inkState=pulse
     const vary='varying vec2 panel;flat varying float finish;varying vec3 grain;\n'
     s.vertexShader=vary+'attribute float coat;\n'+s.vertexShader.replace('#include <uv_vertex>',
       '#include <uv_vertex>\npanel=uv;finish=coat;grain=position;')
-    s.fragmentShader=vary+'uniform vec3 inkState;uniform sampler2D waves;\n'+s.fragmentShader
+    s.fragmentShader=weathered+chased+vary+'uniform float turns;uniform vec3 inkState;uniform sampler2D waves;\n'+s.fragmentShader
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         vec3 viewDir=normalize(vViewPosition);
@@ -120,7 +123,45 @@ function glaze(lite,pulse){
         float mottling=.5+.5*cos(43.*tile.x+6.*sin(tile.y*12.))*sin(tile.y*57.);
         float salt=.5+.5*sin(dot(tile,vec2(189.,336.))+6.2*sin(tile.y*95.));
         float wear=smoothstep(.637,.821,.44*salt+.56*mottling);
-        if(finish==1.){
+        if(panel.y<-.5){
+          vec3 n=inverseTransformDirection(normal,viewMatrix);
+          vec3 v=inverseTransformDirection(viewDir,viewMatrix);
+          vec3 c=regaliaColor(panel.x,grain,n,v,mottling,turns,inkState.z);
+          diffuseColor.rgb=.56*c;
+          totalEmissiveRadiance+=.51*c;
+          specularStrength*=.14;
+        }else if(turns>=1.&&finish!=4.&&finish!=5.){
+          float detail=1.-smoothstep(.003,.016,length(fwidth(tile)));
+          float grit=.46+.19*sin(6.*tile.x+4.57*tile.y)+.37*mottling-.22*mix(.5,salt,detail);
+          float cut=faults(tile*1.421,grit);
+          if(finish==2.){
+            // Keep chips of the cobalt glaze between exposed septa.
+            float arc=sin(23.*panel.x+4.8*cos(panel.y*7.)+.14*sin(42.*tile.x));
+            float hole=arc+.63*cos(27.*panel.y)+.021*salt;
+            if(hole>.226&&panel.y<.869)discard;
+            vec3 china=texture2D(waves,panel).rgb;
+            diffuseColor.rgb=mix(china*vec3(.57,.6,.73),vec3(.013,.019,.129),.61);
+            diffuseColor.rgb=mix(diffuseColor.rgb,chalk(grit,cut),smoothstep(.021,.16,hole));
+            totalEmissiveRadiance+=.23*light+rim*.041;
+          }else if(finish==8.){
+            diffuseColor.rgb=chalk(grit,cut);
+            totalEmissiveRadiance+=diffuseColor.rgb*(.123+.136*rim);
+          }else if(finish==9.||finish==6.){
+            diffuseColor.rgb=sinew(grit,59.*panel.y);
+            totalEmissiveRadiance+=diffuseColor.rgb*(.19+.33*rim);
+          }else if(finish==11.||finish==3.){
+            float spark=pow(max(0.,dot(normal,viewDir)),4.);
+            diffuseColor.rgb=wisp*.064;
+            totalEmissiveRadiance+=wisp*(finish==11.?.119+spark*(1.417+.23*sin(inkState.z*3.7)):.3);
+          }else if(finish==1.){
+            diffuseColor.rgb=bronze(grit,cut);
+            totalEmissiveRadiance+=light*.51+.063*rim+diffuseColor.rgb*.137;
+          }else{
+            diffuseColor.rgb*=.37;
+            totalEmissiveRadiance+=.049*light;
+          }
+          specularStrength*=.34;
+        }else if(finish==1.){
           diffuseColor.rgb*=.53+.32*ray.y-.17*wear;
           float gleam=pow(max(0.,dot(ray,normalize(vec3(-.67,.19,.821)))),12.);
           totalEmissiveRadiance+=light*vec3(1.83,1.14,.56)*(1.-.66*wear)+vec3(.25,.163,.046)*rim
@@ -141,7 +182,7 @@ function glaze(lite,pulse){
           float drop=smoothstep(.37,.95,panel.x);
           diffuseColor.rgb=mix(vec3(.28,.192,.131),vec3(.004,.006,.027),smoothstep(.14,.45,panel.x));
           totalEmissiveRadiance+=vec3(.037,.257,.96)*(.11+.76*strand+rim)*(.16+inkState.y*drop*1.74);
-        }else if(finish==6.){
+        }else if(finish==6.||finish==7.){
           float fleck=.5+.5*sin(112.*grain.y+6.*sin(52.*grain.x+grain.z*17.));
           diffuseColor.rgb*=vec3(.65,.49,.53)*(.65+.25*fleck+.37*mottling);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.29,.117,.041),wear*.55);
@@ -228,7 +269,7 @@ function workshop(lite){
       g.setAttribute(name,new T.Float32BufferAttribute(list,size))
     }
     g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
-    g.setIndex(index)
+    anatomy(g,index,i=>coat[i]===soft?-1:coat[i]>=marrow?1:0)
     const m=new T.SkinnedMesh(g,material)
     m.name='The Ink Regent'
     m.add(bones[0])
@@ -243,7 +284,7 @@ function workshop(lite){
 
 function carapace(shop,body,lite){
   const {bone,orb,jewel,horn,ring,curve,rod,N}=shop
-  const shell=bone(body,0,.74,-.29)
+  const shell=bone(body,0,.773,-.452)
   orb(shell,[0,0,0],[.969,.932,.862],ivory,china,lite?28:48)
   // A gold volute follows the curve of the nautilus on the far side.
   const whorl=[],edge=[]
@@ -310,7 +351,7 @@ function carapace(shop,body,lite){
 function face(shop,body,lite){
   const {bone,orb,jewel,ring,rod,curve,horn,N}=shop
   orb(body,[0,-.035,.134],[.809,.483,.684],ink,0,N+5)
-  orb(body,[0,.203,.204],[.846,.418,.655],red,lacquer,N+8)
+  orb(body,[0,.203,.204],[.846,.418,.655],red,soft,N+8)
   for(let i=0;i<3;i++){
     const y=-.272+i*.092
     curve(body,[[-.549,y,.478],[-.318,y-.036,.733],[0,y-.055,.78],[.318,y-.036,.733],[.549,y,.478]],.026,i%2?brass:gold)
@@ -331,7 +372,7 @@ function face(shop,body,lite){
   jewel(body,[0,.323,.962],[.04,.064,.029],gem)
   const eyes=[],gates=[],feelers=[]
   for(const s of [-1,1]){
-    orb(body,[s*.504,.169,.547],[.326,.206,.236],vermilion,lacquer,N,-.32*s)
+    orb(body,[s*.504,.169,.547],[.326,.206,.236],vermilion,soft,N,-.32*s)
     curve(body,[[s*.24,.293,.794],[s*.435,.259,.833],[s*.703,.218,.765],[s*.793,.179,.626]],.036,bright)
     horn(body,[[s*.661,.21,.397],[s*.807,.318,.451],[s*.925,.506,.387]],
       [.091,.083,0],bright,metal,1,8)
@@ -386,14 +427,14 @@ function legs(shop,root,lite){
     const x=.465*s,z=.348-i*.351
     const hip=bone(root,x,.672,z),knee=bone(hip,0,0,.572),toe=bone(knee,0,0,.866)
     horn(hip,[[0,0,0],[0,.043,.25],[0,.026,.431],[0,0,.56]],
-      [.094,.143,.109,.069],red,lacquer,1,9)
+      [.094,.143,.109,.069],red,soft,1,9)
     rod(hip,[0,0,.42],[0,0,.476],.128,.119,gold)
     curve(hip,[[0,.086,0],[0,.184,.213],[0,.147,.382],[0,.086,.553]],.017,bright)
     orb(knee,[0,0,0],[.14,.135,.132],steel,0,10)
     rod(knee,[-.143,0,0],[.143,0,0],.081,.081,brass)
     for(const side of [-1,1])orb(knee,[.143*side,0,0],[.035,.048,.048],bright,metal,7)
     horn(knee,[[0,0,.024],[0,.045,.186],[0,.086,.332],[0,.054,.601],[0,0,.842]],
-      [.084,.124,.119,.071,.028],vermilion,lacquer,.84,10)
+      [.084,.124,.119,.071,.028],vermilion,soft,.84,10)
     curve(knee,[[0,.098,.078],[0,.182,.212],[0,.181,.411],[0,.084,.665]],.017,gold)
     horn(knee,[[0,.114,.225],[0,.236,.167],[0,.309,.031]],[.065,.049,0],bright,metal,1,7)
     rod(knee,[0,.017,.72],[0,.008,.761],.073,.068,brass)
@@ -444,7 +485,7 @@ function arms(shop,body,lite){
     const upper=bone(body,s*.573,.116,.256)
     const wrist=bone(upper,s*.571,.094,.602)
     horn(upper,[[0,0,0],[s*.296,-.112,.112],[s*.503,-.144,.226],[s*.571,.055,.612]],
-      [.163,.148,.198,.138],wine,lacquer)
+      [.163,.148,.198,.138],wine,soft)
     orb(upper,[s*.423,-.051,.271],[.216,.195,.212],ivory,china,N)
     ring(upper,[s*.41,-.07,.333],.193,.026,bright)
     rod(upper,[s*.472,-.104,.322],[s*.551,.003,.495],.169,.147,brass)
@@ -452,15 +493,15 @@ function arms(shop,body,lite){
     ring(upper,[s*.565,.038,.551],.179,.026,gold,-.41)
     const claw=bone(wrist)
     // Distinct opposing jaws. The dactyl pivots around the gold side pin.
-    orb(claw,[0,-.026,0],[.401,.334,.278],red,lacquer,N+5)
+    orb(claw,[0,-.026,0],[.401,.334,.278],red,soft,N+5)
     horn(claw,[[s*.063,-.174,0],[s*.231,.112,0],[s*.308,.358,0],[s*.246,.605,0],[s*.096,.781,.015]],
-      [.134,.227,.159,.109,.041],vermilion,lacquer,1,N)
+      [.134,.227,.159,.109,.041],vermilion,soft,1,N)
     horn(claw,[[s*.204,.639,0],[s*.121,.757,0],[-s*.014,.829,.019]],
       [.09,.077,0],ivory,metal,1,10)
     curve(claw,[[s*.307,.059,.191],[s*.378,.287,.153],[s*.343,.484,.107],[s*.227,.642,.085]],.014,bright)
     const jaw=bone(claw,-s*.18,.022,.03)
     horn(jaw,[[0,0,0],[-s*.115,.21,0],[-s*.113,.406,0],[s*.012,.579,.022]],
-      [.093,.137,.108,.045],vermilion,lacquer,1,12)
+      [.093,.137,.108,.045],vermilion,soft,1,12)
     horn(jaw,[[-s*.035,.485,.016],[s*.014,.594,.021],[s*.121,.659,.013]],
       [.085,.063,0],ivory,metal,1,9)
     for(let i=0;i<3;i++){
@@ -494,6 +535,90 @@ function arms(shop,body,lite){
   return arms
 }
 
+// A cracked nautilus with the chamber walls still attached. Leave the
+// shrine, brush and opening heart in place so all tells survive the molt.
+function relic(shop,body,shell,mask,limbs,pincers){
+  const {orb,horn}=shop
+  function bone(j,path,width,ratio=1){
+    horn(j,path,width,pearl,marrow,ratio,7)
+  }
+  function meat(j,path,width){
+    horn(j,path,width,wine,tissue,.73,6)
+  }
+  for(let i=0;i<19;i++){
+    const a=i*tau/19
+    const rib=[]
+    for(let j=0;j<8;j++){
+      const v=(j-3.5)*.37,t=a+.214*v
+      rib.push([.933*cos(t)*cos(v),.901*sin(t)*cos(v),.808*sin(v)])
+    }
+    if(i%5===3)rib.splice(5)
+    bone(shell,rib,[.057,.047,.033,.051,.036,.012])
+    if(i<10&&i%3!==0){
+      const [x,y,z]=rib[4]
+      meat(shell,[rib[3],rib[4],[x*.953,y*.88,z+.14],[x*.936,y*.49-.188,z+.204]],
+        [.023,.079,.041,0])
+    }
+  }
+  orb(shell,[0,.023,.09],[.391,.421,.357],wine,tissue,12)
+  for(const {lens,s} of mask.eyes){
+    orb(lens,[0,.009,.039],[.217,.198,.17],pearl,marrow,11)
+    orb(lens,[0,0,.156],[.17,.152,.087],black,voided,12)
+    orb(lens,[0,.001,.247],[.083,.088,.066],gem,ghost,13)
+    bone(lens,[[s*.181,.012,.139],[s*.123,.14,.178],[s*.021,.16,.197],
+      [-s*.109,.116,.19],[-s*.183,.036,.163]],[.029,.069,.046,.043,.029])
+    const arch=[[s*.224,.388,.644],[s*.457,.417,.676],[s*.753,.256,.49],[s*.901,.11,.389]]
+    bone(body,arch,[.077,.143,.114,.017],.77)
+    for(let i=0;i<3;i++){
+      const x=s*(.217-.058*i)
+      bone(body,[[x,.209,.963],[x,.135,1.039],[x*.91,.037-.024*sin(i),1.063]],[.044,.028,0])
+      bone(body,[[x,-.224,.942],[x,-.176,1.032],[x*.96,-.103,1.061]],[.036,.024,0])
+    }
+    for(let i=0;i<4;i++){
+      const x=.289+i*.096,y=.301-.044*i,z=.764-.04*i
+      bone(body,[[s*x,y,z],[s*(x+.041),y-.122,z+.042],[s*x,y-.242-.063*cos(3*i),z+.061]],
+        [.061,.042,.002])
+    }
+    for(let i=0;i<5;i++){
+      const z=.512-.188*i
+      bone(body,[[s*.31,.29,z],[s*.723,.213,z-.069],[s*.797,-.082,z-.083],[s*.596,-.312,z-.17]],
+        [.071,.068,.059,.027])
+    }
+  }
+  for(const {hip,knee,s,i} of limbs){
+    bone(hip,[[0,0,0],[0,.03,.218],[0,.048,.38],[0,0,.562]],[.108,.061,.082,.076])
+    bone(knee,[[0,0,0],[0,.047,.207],[0,.084,.367],[0,.043,.604],[0,0,.863]],
+      [.116,.084,.061,.043,.039])
+    bone(knee,[[0,0,.071],[s*.067,-.019,.242],[s*.083,-.029,.431],[0,.016,.68]],[.032,.043,.023,.038])
+    meat(hip,[[0,0,0],[s*.011,.061,.193],[s*.074,.019,.351],[s*.122,-.149,.441]],
+      [.062,.13,.073,0])
+    meat(knee,[[0,.061,.022],[s*.063,.114,.186],[s*.085,.076,.321],[s*.138,-.063,.57-.066*i]],
+      [.08,.091,.067,.004])
+  }
+  for(const {s,upper,claw,jaw} of pincers){
+    bone(upper,[[0,0,0],[s*.281,-.102,.091],[s*.47,-.111,.269],[s*.576,.039,.553]],
+      [.137,.086,.114,.092])
+    meat(upper,[[0,.053,0],[s*.282,-.053,.183],[s*.366,-.196,.271],[s*.463,-.384,.301]],
+      [.106,.146,.082,0])
+    // Two serrated jaws grow from a pierced exoskeleton. A separate
+    // ligament bridges the pin and leaves the tips free to close.
+    for(const k of [-1,1]){
+      bone(claw,[[-s*.172,-.004,0],[s*.044,-.244,.097*k],[s*.284,-.037,.146*k],
+        [s*.346,.264,.082*k],[s*.281,.541,.044*k],[s*.146,.722,0]],
+        [.092,.088,.091,.073,.061,.062])
+      bone(jaw,[[0,0,0],[-s*.119,.167,.061*k],[-s*.116,.371,.041*k],[s*.009,.571,0]],
+        [.078,.064,.047,.062])
+    }
+    meat(claw,[[-s*.183,-.029,0],[s*.069,.089,.082],[s*.284,.167,.089],[s*.294,.51,.039]],
+      [.103,.177,.118,.02])
+    for(let i=0;i<3;i++){
+      const x=s*(.055+.088*i)
+      meat(claw,[[x,.048,.031],[x,-.131,.064],[x+.033,-.284,.023],[x-.031,-.394-.101*cos(12*i+s),0]],
+        [.081,.067,.041,0])
+    }
+  }
+}
+
 function contact(){
   const m=new T.Mesh(new T.PlaneGeometry(3.94,2.87).rotateX(-PI/2),new T.ShaderMaterial({
     uniforms:{pads:{value:Array.from({length:6},()=>new T.Vector3())}},
@@ -522,12 +647,16 @@ export function inkRegent(scene,lite){
   const shop=workshop(lite),root=shop.bone(null),body=shop.bone(root,0,.84,0)
   const shell=carapace(shop,body,lite),mask=face(shop,body,lite)
   const limbs=legs(shop,root,lite),pincers=arms(shop,body,lite)
+  relic(shop,body,shell,mask,limbs,pincers)
+  regalia('regent',lite,g=>shop.place(shell,g,pearl))
+  for(const {s,claw} of pincers)regalia('claws',lite,g=>shop.place(claw,g,pearl),s)
   const spray=Array.from({length:lite?5:9},(_,i)=>{
     const b=shop.bone(root)
     shop.orb(b,[0,0,0],[.042,.071,.039],i%3?ink:blue,i%3?lacquer:sable,7)
     return b
   })
-  const pulse={value:new T.Vector3()},crab=shop.finish(glaze(lite,pulse)),shade=contact()
+  const pulse={value:new T.Vector3(),turns:{value:0}},crab=shop.finish(glaze(lite,pulse)),shade=contact()
+  shell.scale.set(1.143,1.064,1.22)
   scene.add(crab,shade);crab.visible=shade.visible=false
 
   const local=new T.Matrix4(),orientation=new T.Matrix4(),grip=new T.Quaternion(),angle=new T.Euler()
@@ -565,6 +694,8 @@ export function inkRegent(scene,lite){
     const dying=fading?clamp(a.fall/.43,0,1):0
     const actor=a.root
     crab.visible=true
+    pulse.turns.value=d[3456]||0
+    chooseAnatomy(crab.geometry,d[3456]>=1)
     crab.position.copy(actor.position)
     const dx=d[base+3],dz=d[base+4]
     const yaw=stage&&dx*dx+dz*dz>.01?atan2(dx,dz):actor.rotation.y
@@ -582,11 +713,12 @@ export function inkRegent(scene,lite){
     body.rotation.set(.03*sin(time)+.07*strike+.157*slump,-.17*wind+.35*strike,.045*pace*sin(step)+.064*wind)
     shell.rotation.set(-.066*wind-.31*slump,.043*sin(time*1.6),.039*sin(time*1.7))
     for(const {s,stalk,lens} of mask.eyes){
-      stalk.rotation.z=-s*(.063+.38*slump+.033*sin(time*2.51+s))
+      stalk.rotation.z=-s*(.185+.38*slump+.033*sin(time*2.51+s))
       stalk.rotation.x=.064*sin(time*2.1+s)-.19*wind+.54*slump
+      lens.scale.setScalar(d[3456]>=1?.749:.831)
       lens.rotation.y=-s*.083+.166*sin(time*1.41)
     }
-    for(const {s,gate} of mask.gates)gate.rotation.y=s*(.088+1.29*slump)
+    for(const {s,gate} of mask.gates)gate.rotation.y=s*lerp(d[3456]>=1?.577:.088,1.378,slump)
     for(const {s,cheek} of mask.feelers){
       cheek.rotation.z=s*(.068*sin(time*6+s)+.072*wind)
       cheek.rotation.x=.094*sin(time*3.74+s)
@@ -614,7 +746,7 @@ export function inkRegent(scene,lite){
       upper.rotation.set(.074*sin(3.4*time+s)+.31*slump-.316*wind,
         s*(.124+.19*slump)-.74*strike,.066*sin(time*2.3+s)+s*(.17*wind-.16*slump))
       wrist.rotation.set(-.11+.27*slump+.19*strike,-s*.23,.107*s*sin(2.37*time))
-      claw.scale.setScalar(brush?.704:.987)
+      claw.scale.setScalar(brush?.704:1.126)
       claw.rotation.z=s*(.075+.15*slump)
       jaw.rotation.z=s*(brush?-.38:.09+.146*sin(3.46*time)+.38*wind+.223*slump)
       if(brush){

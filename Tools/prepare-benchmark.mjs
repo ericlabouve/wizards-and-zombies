@@ -131,7 +131,8 @@ extern "C" void visitCourt(int round,int state,float phase){
         a.dir={0,-1};
     }
     if(state==4||state==104){game.court.serial=state==104?1:0;game.windCourtAttack();}
-    else if(round==5&&state==7){game.dragonPhase(3,1);game.damageDragon(1000000,true);}
+    else if(state==7||state==9){game.dragonPhase(3,1);game.damageDragon(1000000,true);}
+    else if(state==2)game.wakeDragon();
     else game.dragonPhase(state,state==11?2.15f:state==12?3.f:1.65f);
     if(state==8)game.dragon.hp=0;
     game.dragon.phase=phase;game.dragon.elapsed=phase*game.dragon.duration;
@@ -139,6 +140,15 @@ extern "C" void visitCourt(int round,int state,float phase){
     snapshot();
 }
 extern "C" void visitDescent(int which,float t){
+    if(which==7||which==8){
+        visitDescent(which==7?3:5,1);
+        game.crossing.revolutions=1;
+        if(which==7){
+            game.openDepth(game.Heal);
+            game.crossing.left=game.HealDuration*(1.f-t);
+        }
+        snapshot();return;
+    }
     if(which==5){
         visitDescent(3,1);
         game.wave+=2;game.living=game.pending=0;game.pause=.1f;
@@ -173,7 +183,7 @@ extern "C" void visitDescent(int which,float t){
     if(which<1||which>2)return;
     visitCourt(which==1?1:3,3,0);
     game.damageDragon(1000000,true);
-    game.advanceDragon(4.f);
+    game.advanceDragon(game.dragon.duration);
     game.crossing.left=game.FallDuration*(1.f-t);
     snapshot();
 }
@@ -459,6 +469,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitNacre=(sec=0)=>{core.visitNacre(sec);yaw=0;pitch=-.12;noticeTime=0}
     // A still camera for the guardian gallery. Preserve the actual
     // combat pose, animation clock, lighting and gameplay materials.
+    window.reviewSet=()=>({scene,THREE:T,courtHeight})
     window.guardianCenter=()=>[data[1851],data[1852]];
     window.courtStudy=(x,y,z,r,angle,lift,fov)=>{
       const lens=camera.clone();

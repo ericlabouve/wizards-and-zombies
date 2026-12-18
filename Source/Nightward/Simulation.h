@@ -1132,7 +1132,7 @@ struct Simulation : PlayerState {
         if(over||won)return;
         // The final shot lives on the guardian clock. Preserve every
         // pending wave, attack and collection timer across the cut.
-        if(daybreakScene()){advanceDragon(dt);return;}
+        if(courtScene()&&!descending()&&!whaleScene()){advanceDragon(dt);return;}
         if(duelPhase==1){advancePotion(dt);return;}
         if(duelPhase==3){advanceEscape(dt);return;}
         if(dialogue)return;
@@ -1158,7 +1158,6 @@ struct Simulation : PlayerState {
             nacre.flight=Passage-nacre.introduction;
             return;
         }
-        if(courtScene()){advanceDragon(dt);return;}
         if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);advanceEruption(dt);return;}
         for(int i=0;i<partySize();i++){
             Actor& a=party[i];

@@ -1,3 +1,5 @@
+import {chased} from './ossuaryCast.js'
+import {weathered} from './ossuary.js'
 import * as T from 'three'
 import {courtRise} from './orreryHeight.js'
 
@@ -53,7 +55,9 @@ varying vec4 vInk;
 varying vec3 vRest,vPoint,vNorm;
 varying float vAbove;
 uniform vec4 state;
-uniform float blink;
+uniform float blink,turns;
+${weathered}
+${chased}
 uniform sampler2D dust;
 const vec3 gold=vec3(1.,.476,.163);
 const vec3 lemon=vec3(1.,.74,.422);
@@ -64,7 +68,7 @@ float sat(float x){return clamp(x,0.,1.);}
 
 void main(){
   float time=state.x,tense=state.y,hurt=state.z,death=state.w;
-  float u=vInk.x,v=vInk.y,kind=vInk.z,tag=vInk.w;
+  float u=vInk.x,v=vInk.y,kind=floor(vInk.z+.5),tag=vInk.w;
 #ifdef MEMBRANE
   if(kind>13.5&&kind<14.5){
     float contact=tag>.7?1.-smoothstep(.15,.51,vAbove):1.-smoothstep(.83,2.08,vAbove);
@@ -198,6 +202,34 @@ void main(){
     col+=(.09*env+.18*flash+vec3(.266,.112,.077)*rim)*(.54+.62*tag);
   }
 #endif
+  if(turns>=1.){
+    float grit=.52*flow.x+.48*flow.y+.13*grain.x;
+    float fissure=faults(coord*1.27,grit);
+    float diffuse=.23+.69*lit+.13*rim;
+    #ifdef MEMBRANE
+      float tear=.65+.21*sin(73.*u+tag)+.16*sin(163.*u)+.037*grain.x;
+      if(kind>14.5||(v>tear&&kind!=12.)||(kind==12.&&u>.62+.17*cos(tau*v)+.139*grain.x))discard;
+      vec3 tissue=sinew(grit,u*91.);
+      if(kind==11.)tissue=mix(tissue,vec3(.055,.071,.211),.68*flow.y+.28);
+      col=tissue*diffuse+.072*wisp*rim;
+      alpha=.66;
+    #else
+      if(kind==9.){
+        float lens=length(sin(1.57*u)*vec2(cos(tau*v),sin(tau*v)));
+        col=vec3(.004,.005,.011)+wisp*(.89+.22*sin(time*4.38)+tense)
+          *(1.89*band(lens,.421)+.23*band(lens,.782));
+      }else if(kind==8.){
+        col=wisp*(.39+.24*sin(time*3.71-.82*tag)+1.74*tense);
+      }else if(kind==16.||kind==7.||kind==3.||kind==2.){
+        col=chalk(grit,fissure)*diffuse+.19*env+.21*flash;
+      }else if(kind==4.){
+        col=bronze(grit,fissure)*diffuse+.36*env+.44*flash;
+      }else if(kind==17.||kind==10.||kind==6.){
+        col=sinew(grit,56.*v)*diffuse+.082*flash+.026*env;
+      }
+    #endif
+  }
+  if(tag< -2.5)col=regaliaColor(u,vRest,N,V,flow.x,turns,time);
   col*=.67+.33*smoothstep(-.032,.34,vAbove);
   // Keep the slit eyes and dark mouth legible during a volley. The
   // strongest response travels across the nacre target and glass rim.
@@ -213,10 +245,10 @@ void main(){
 }`
 
 export function newtGlass(){
-  const state=new T.Vector4(),grain=stardust(),blink={value:0}
-  const uniforms={state:{value:state},dust:{value:grain},blink}
+  const state=new T.Vector4(),grain=stardust(),blink={value:0},turns={value:0}
+  const uniforms={state:{value:state},dust:{value:grain},blink,turns}
   const use={vertexShader,fragmentShader,uniforms,side:T.DoubleSide}
   const solid=new T.ShaderMaterial(use)
   const glass=new T.ShaderMaterial({...use,defines:{MEMBRANE:1},transparent:true,depthWrite:false,forceSinglePass:true})
-  return {state,grain,blink,solid,glass}
+  return {state,grain,blink,turns,solid,glass}
 }

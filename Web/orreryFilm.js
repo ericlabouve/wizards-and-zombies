@@ -3,6 +3,8 @@ import {createWizard} from './actors.js'
 import {orreryDescent} from './orreryDescent.js'
 import {strandFall} from './strandFall.js'
 import {returnEclipse} from './returnEclipse.js'
+import {secondToll} from './secondToll.js'
+import {createHealedWorld} from './healedWorld.js'
 import {sound} from './audio.js'
 
 // One lens, even in split screen. The simulation owns the clock. Keep the
@@ -18,11 +20,31 @@ export function orreryFilm(ids,lite,scene){
     world.add(wizard.root)
     return wizard
   })
-  let last=0,progress=-1
+  let last=0,progress=-1,visions,healed
   return {
     prepare:renderer=>renderer.compileAsync(world,lens),
+    warmEnding(renderer,returned){
+      if(returned&&!healed){
+        healed=createHealedWorld(renderer,lite)
+        healed.prepare().catch(()=>{})
+      }else if(!returned&&!visions)visions=secondToll(lite)
+    },
     draw(renderer,film,d,dt,aspect){
-      const which=d[3413],t=d[3414]
+      const which=d[3413],raw=d[3414],sec=20*raw
+      if(which===5){
+        if(last!==which){sound('orreryDescent',which);last=which}
+        healed??=createHealedWorld(renderer,lite)
+        healed.draw(d,dt)
+        return
+      }
+      // Let the keeper call the seven images into the broken wheel.
+      if(which===4&&sec>=2&&sec<16){
+        visions??=secondToll(lite)
+        visions.draw(renderer,sec,aspect,dt)
+        return
+      }
+      if(visions&&sec>=16){visions.dispose();visions=null}
+      const t=which!==4?raw:sec<2?sec*.13:.26+.74*(sec-16)/4
       if(last!==which||t<progress-.25){
         progress=-1;last=which
       }
@@ -59,6 +81,7 @@ export function orreryFilm(ids,lite,scene){
       else renderer.render(world,lens)
     },
     dispose(){
+      visions?.dispose();healed?.dispose()
       for(const actor of party){actor.root.removeFromParent();actor.dispose()}
       track.dispose?.()
       world.traverse(o=>{

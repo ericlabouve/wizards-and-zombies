@@ -105,6 +105,7 @@ const halo=`
 `
 
 const vault=`
+  uniform float captive;
   // The ceiling is a foreshortened ocean. A broad trough moves one way,
   // a shorter chop cuts across it and a torn fringe spills from each lip.
   vec3 flood(vec3 d,float range,float a){
@@ -182,7 +183,7 @@ const vault=`
     water+=vec3(.161,.222,.209)*light*broad;
     water+=vec3(.117,.171,.149)*glimmer*light*source;
     water+=vec3(.083,.109,.096)*light*beam*peak(h-gap,17.);
-    if(range<.235)water=eclipse(water,d,distort);
+    if(range<.235)water=mix(eclipse(water,d,distort),water,captive);
     return water;
   }
 
@@ -1174,7 +1175,9 @@ export function depthsSky(scene,lite){
   }
   const sphere=new T.SphereGeometry(1,24,16)
   const backdrop={side:T.BackSide,depthWrite:false}
-  paint(sea,'The suspended ocean',sphere,skyVertex,halo+vault,backdrop).renderOrder=40
+  const seaSky=paint(sea,'The suspended ocean',sphere,skyVertex,halo+vault,backdrop)
+  const captive=seaSky.material.uniforms.captive={value:0}
+  seaSky.renderOrder=40
   paint(engine,'Furnace well',sphere,skyVertex,halo+furnace,backdrop).renderOrder=40
   moorings(paint,sea,lite).renderOrder=-83
   const chart=school(paint,sea,lite)
@@ -1187,6 +1190,8 @@ export function depthsSky(scene,lite){
   return (t,d,zone)=>{
     time.value=t
     sea.visible=zone===1
+    // Asterion carries the missing sun in its crown.
+    captive.value=d?.[1990]===3?1:0
     engine.visible=zone===2
     if(engine.visible){
       morning.value=T.MathUtils.clamp(d?.[3426]||0,0,1)

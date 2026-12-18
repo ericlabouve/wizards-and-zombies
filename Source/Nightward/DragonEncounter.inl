@@ -131,7 +131,7 @@
     }
     void wakeDragon(){
         faceHuman();
-        dragonPhase(2,1.65f);emit(DragonWake,0,dragon.p,{},dragon.duration,map);
+        dragonPhase(2,map==4?5.f:1.65f);emit(DragonWake,0,dragon.p,{},dragon.duration,map);
     }
     void dropParentReward(){
         // Bring clusters near walls closer to the dragon's feet so even
@@ -173,7 +173,7 @@
         for(int i=0;i<localPlayers;i++)if(player(i).target==MaxDead)player(i).target=-1;
         if(adventure){for(int i=0;i<localPlayers;i++)player(i).mana+=650;beginEscape();return;}
         if(map==4&&dragon.round==6){
-            dragonPhase(7,3.f);
+            dragonPhase(7,4.6f);
             emit(DragonSlain,0,dragon.p,{},0,map);
             return;
         }
@@ -181,11 +181,11 @@
                          dragon.round==4?50+int(lootRoll(11)):10+int(lootRoll(3));
         if(dragon.round<3){
             dragon.returnWave=wave+1;
-            dragonPhase(9,TakeoffSeconds);
+            dragonPhase(9,map==4?4.6f:TakeoffSeconds);
             emit(DragonFled,0,dragon.p,{},float(dragon.lootCount),map);
         }else{
             const bool dawn=map==4&&dragon.round==5;
-            dragonPhase(7,dawn?DaybreakSeconds:2.1f);
+            dragonPhase(7,dawn?DaybreakSeconds:map==4?4.6f:2.1f);
             // Hold the final shower until the shared view returns to play.
             if(dragon.round<4)dropShards(dragon.p,dragon.lootCount);
             else if(!dawn)dropParentReward();
@@ -377,7 +377,7 @@
         dragon.elapsed+=dt;dragon.phase=clamp(dragon.elapsed/dragon.duration,0,1);
         if(dragon.state==1){if(dragon.phase>=1)wakeDragon();return;}
         if(dragon.state==9){
-            dragon.height=departureHeight(dragon.elapsed);
+            dragon.height=departureHeight(map==4?dragon.phase*TakeoffSeconds:dragon.elapsed);
             while(dragon.lootLanded<dragon.lootCount){
                 const int j=dragon.lootLanded;
                 if(dragon.elapsed<shardReleaseTime(j)+shardFallTime(j))break;
@@ -504,7 +504,7 @@
         }else if(dragon.state==7){
             if(hourBreaks()){
                 dragonPhase(8,1);
-                openDepth(Eclipse);
+                openDepth(crossing.revolutions?Heal:Eclipse);
             }else if(dragon.round==3||dragon.round==4){
                 dragonPhase(11,2.15f);
                 if(map==4&&dragon.round==3)openDepth(2);

@@ -1,3 +1,4 @@
+import {shorelineRelics} from './noon.js'
 import {makeFloor} from './tidalFloor.js'
 import * as T from 'three'
 import {nacreShores} from './nacreShores.js'
@@ -40,10 +41,12 @@ export function orreryPalace(scene,layout,lite,water){
   const clock={value:0}
   const texture=grain(rand)
   const floor=makeFloor(scene,layout,lite,texture,clock,rand,water)
+  const relics=shorelineRelics(scene,lite)
   const shores=nacreShores(scene,layout,lite,texture,clock)
   return function update(timeSeconds,mask,snapshot){
     clock.value=timeSeconds
     floor(snapshot)
     shores(snapshot)
+    relics(timeSeconds,snapshot)
   }
 }

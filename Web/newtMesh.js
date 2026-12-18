@@ -1,10 +1,12 @@
+import {bindRegalia} from './ossuaryCast.js'
+import {anatomy} from './ossuary.js'
 import * as T from 'three'
 
 const {PI,sin,cos,abs,pow,max,min,sqrt,floor}=Math,tau=PI*2
 const {smoothstep,lerp,clamp}=T.MathUtils
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const hide=1,limb=2,ivory=3,brass=4,onyx=5,throat=6,teeth=7,amber=8,iris=9,coral=10
-const sail=11,web=12,plume=13,shade=14,water=15
+const sail=11,web=12,plume=13,shade=14,water=15,bone=16,tissue=17
 
 // Cubic interpolation through nonuniform anatomical stations.
 function section(rows,x){
@@ -36,7 +38,7 @@ export function newtMesh(lite){
   const batch=()=>({pos:[],norm:[],ink:[],idx:[],skin:[],weight:[]})
   const solid=batch(),glass=batch()
   function grid(cols,rows,kind,bind,sample,meta=0,loop=false){
-    const {pos,norm,ink,idx,skin,weight}=kind>=sail?glass:solid
+    const {pos,norm,ink,idx,skin,weight}=kind>=sail&&kind<=water?glass:solid
     const n=lite?max(2,Math.round(cols*.62)):cols,m=lite?max(loop?4:1,Math.round(rows*.68)):rows
     const start=pos.length/3,row=m+1
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
@@ -65,7 +67,13 @@ export function newtMesh(lite){
     g.setAttribute('ink',new T.Float32BufferAttribute(ink,4))
     g.setAttribute('skinIndex',new T.Uint16BufferAttribute(skin,4))
     g.setAttribute('skinWeight',new T.Float32BufferAttribute(weight,4))
-    g.setIndex(idx)
+    if(ink===solid.ink){
+      anatomy(g,idx,i=>{
+        const k=ink[4*i+2],tag=ink[4*i+3]
+        if(k===hide||(k===limb&&tag===0)||(k===brass&&tag===-1))return -1
+        return k>=bone?1:0
+      })
+    }else g.setIndex(idx)
     return g
   }
   // Tangents share a transported frame. Fine lips and quills can turn
@@ -105,7 +113,7 @@ export function newtMesh(lite){
   function hull(s,a){
     const [w,h]=section(stations,s),r=cos(a)
     const flex=1+.012*pow(sin(14.2*s+.54*r),4)*(1-smoothstep(s,3,4.8))
-    return V(w*sin(a)*flex,h*r*flex,-s)
+    return V(.914*w*sin(a)*flex,.89*h*r*flex,-s)
   }
   grid(100,32,hide,onSpine,(u,v)=>hull(.241+u*8.159,tau*v),0,true)
 
@@ -122,7 +130,7 @@ export function newtMesh(lite){
     return p
   }
   grid(141,9,sail,onSpine,(u,v)=>ray(.65+u*7.73,v))
-  sweep(onSpine,brass,knots(76,u=>ray(.65+7.73*u,1)),u=>.009*(1-u*.82),106,4)
+  sweep(onSpine,brass,knots(76,u=>ray(.65+7.73*u,1)),u=>.009*(1-u*.82),106,4,1,-1)
   for(let i=0;i<24;i++){
     const s=(i+3)*tau/20,r=.044*(1-smoothstep(s,3,8)*.85)
     const p=ridge(s)
@@ -144,6 +152,55 @@ export function newtMesh(lite){
     const [w,z,y]=section(mouth,u)
     return V(w*x*(lower?.812:1),y-(lower?.054:0),z-(lower?.072*(1-u):0))
   }
+  // Match each floating rib to the centreline in *rest* space. Even the
+  // backward-pointing spurs blend across two vertebrae on a tight curl.
+  const axis=s=>V(0,section(stations,s)[1]*.67,-s)
+  sweep(onSpine,bone,knots(40,u=>axis(.231+8.16*u)),u=>.112*(1-u)**.73+.004,69,6)
+  sweep(onSpine,tissue,knots(21,u=>V(.046*sin(u*11.),.08,-.25-3.04*u)),u=>.038+.108*sin(PI*u),27,7,.74)
+  for(let i=0;i<29;i++){
+    const s=.459+i*.269,[w,h]=section(stations,s),p=axis(s),r=.035+.112*(1-i/29)
+    bead(onSpine,bone,p,1.24*r,r*.91,.128,5,7)
+    const spur=ray(s,.56+.31*cos(i*3.2))
+    sweep(onSpine,bone,[p,ridge(s),spur],u=>.64*r*(1.02-u),6,5)
+    // A torn ligament hooks over the next vertebra, leaving open space
+    // between crest and spine instead of a free-floating gold rim.
+    if(i<26){
+      const q=axis(s+.269)
+      sweep(onSpine,bone,[ridge(s),V(0,p.y+.168,-s-.143),q],u=>.36*r*(1.-.37*u),6,5)
+    }
+    for(const side of [-1,1]){
+      if(i<11){
+        const path=[p,V(side*w*.64,h*.72,-s-.041),V(side*w,h*.174,-s-.093),
+          V(side*w*.79,-.51*h,-s-.151),V(side*w*.184,-.798*h,-s-.207)]
+        if(i===7&&side<0||i===10)path.pop()
+        sweep(onSpine,bone,path,u=>.064*(1-.61*u)*(1+.16*cos(8*u)),13,6,.89)
+        if(i===1||i===8||i===5&&side>0){
+          sweep(onSpine,tissue,[path[1],V(side*w,.16*h,-s-.116),V(side*.88*w,-.36*h,-s-.19),
+            V(side*.61*w,-h*1.15,-s-.275)],u=>.106*(1.03-u)**.66,9,6,.62)
+        }
+      }else{
+        sweep(onSpine,bone,[p,V(w*.79*side,.23*h,-s-.054),V(w*.61*side,-.46*h,-s-.187)],
+          u=>.41*r*(1.-.86*u),5,5)
+      }
+    }
+  }
+  for(const side of [-1,1]){
+    sweep(onSpine,tissue,[V(.116*side,.121,-.298),V(.306*side,.113,-.918),
+      V(.443*side,.116,-1.291),V(.311*side,-.143,-1.649)],u=>.029+.128*sin(PI*u),14,7)
+    sweep(head,bone,[V(.067*side,.271,-.498),V(.537*side,.305,-.089),V(.558*side,.129,.303),
+      V(.451*side,-.043,.423),V(.217*side,-.024,.791)],u=>.081-.041*u,17,7)
+    for(let j=0;j<3;j++){
+      const x=side*(.373+.047*j),z=-.429+.153*j
+      sweep(head,bone,[V(x,.251,z),V(x+side*.095,.364,z-.127),V(x+side*.188,.412+.067*j,z-.369)],
+        u=>.059*(1.01-u),8,5)
+    }
+    for(const bind of [jaw,head]){
+      const lower=bind===jaw
+      sweep(bind,bone,knots(15,u=>lip(u,side,lower).add(V(0,lower?-.048:.051,0))),
+        u=>.046+.038*u,18,7)
+    }
+  }
+
   for(const lower of [false,true]){
     const bind=lower?jaw:head,k=lower?-1:1
     grid(24,18,limb,bind,(u,v)=>{
@@ -261,9 +318,9 @@ export function newtMesh(lite){
       const plumeBind=(u,v,p)=>[b,distal,smoothstep(abs(p.x),.55,1.12)]
       const stem=u=>{
         const w=sin(9.36*u+1.618*j)
-        return V(s*(abs(base.x)+(.882+.214*sin(1.36*j))*u+.119*sin(PI*u)+.105*u*w),
+        return V(s*(abs(base.x)+(.793+.182*sin(1.36*j))*u+.119*sin(PI*u)+.105*u*w),
           base.y+(.783-.346*j)*u+(.096*w-.198*sin(PI*u))*(1-j*.146)*smoothstep(u,0,.29),
-          base.z-(1.459-.181*j)*u-.105*sin(u*PI))
+          base.z-(1.66-.162*j)*u-.105*sin(u*PI))
       }
       sweep(plumeBind,coral,knots(14,stem),u=>.064*pow(1.011-u,1.066),19,6)
       for(const k of [-1,1]){
@@ -291,7 +348,7 @@ export function newtMesh(lite){
     const upper=joint(),lower=joint(s,0,0),foot=joint()
     legs.push({upper,lower,foot,s,rear})
     grid(6,6,shade,foot,(u,v)=>V((u-.5)*1.61,0,.278+(v-.5)*1.51),.8)
-    const thickness=rear?1.18:1.093
+    const thickness=rear?1.07:.971
     const legBind=(u,v,p)=>[upper,lower,smoothstep(abs(p.x),.83,1.18)]
     const contours=[[0,.06],[.08,.198],[.243,.231],[.479,.197],[.72,.149],
       [.91,.144],[1,.151],[1.28,.153],[1.52,.119],[1.866,.067],[2,.056]]
@@ -302,6 +359,20 @@ export function newtMesh(lite){
     },0,true)
     bead(lower,limb,V(s,0,0),.151*thickness,.158*thickness,.153*thickness,7,10)
     bead(foot,limb,V(0,-.017,.053),.162,.091,.182,7,10)
+    // A single humerus, then separated radius and ulna at the elbow.
+    sweep(upper,bone,[V(0,0,0),V(s*.432,.084,.033),V(s,0,0)],
+      u=>thickness*(.067+.064*pow(cos(PI*u),4)),12,7)
+    for(const k of [-1,1]){
+      sweep(lower,bone,[V(s,0,0),V(s*1.414,-.061,k*.072),V(s*2,0,0)],
+        u=>.037+.029*pow(cos(PI*u),4),9,6)
+    }
+    bead(upper,bone,V(0,0,0),.179,.137,.122)
+    bead(lower,bone,V(s,0,0),.124,.121,.118)
+    bead(foot,bone,V(0,-.016,.039),.136,.078,.149)
+    sweep(lower,tissue,[V(s,0,0),V(s*1.193,-.038,.074),V(s*1.439,-.111,.078),V(s*1.65,-.19,.061)],
+      u=>.066*(1.03-u),9,5)
+    sweep(upper,tissue,[V(0,0,-.061),V(s*.317,.141,-.083),V(s*.664,.047,-.138),V(s,.011,-.06)],
+      u=>.123*(1.025-u)**.68,11,6)
     const digits=[]
     for(let j=0;j<5;j++){
       const a=(j-2)*.574+.041*cos(j*6+s)
@@ -310,7 +381,7 @@ export function newtMesh(lite){
         const width=span*sin(a)*(u+.097)
         return V(s*width,-.009-.083*sin(u*2.19),.068+span*cos(a)*u)
       }
-      sweep(foot,limb,knots(7,toe),u=>.049-.033*u+.014*pow(u,9),9,6)
+      sweep(foot,limb,knots(7,toe),u=>.049-.033*u+.014*pow(u,9),9,6,1,1)
       const p=toe(1)
       bead(foot,brass,p,.042,.037,.045,4,6)
       bead(foot,teeth,p.clone().add(V(s*sin(a)*.029,.009,cos(a)*.032)),.046,.042,.052,5,7,1)
@@ -325,5 +396,6 @@ export function newtMesh(lite){
       })
     }
   }
+  bindRegalia('newt',lite,head.slot,solid,alloy=>solid.ink.push(alloy,-1,ivory,-3))
   return {solid:build(solid),glass:build(glass),bones,head,jaw,spine,gills,legs}
 }

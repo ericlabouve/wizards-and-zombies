@@ -1,12 +1,14 @@
 import {courtHeight} from './orreryHeight.js'
 import {frostLizard} from './frostLizard.js'
-import {workshop,cast,enamel} from './guardianFoundry.js'
+import {workshop,cast,enamel,remains} from './guardianFoundry.js'
+import {deathMask,longBones,ribCage} from './revenantCourt.js'
 import {Group,Vector3,MathUtils,Mesh,ShaderMaterial,PlaneGeometry} from 'three'
 
 const {cos,sin,PI,atan2}=Math,tau=2*PI,step=tau/12
 const {smoothstep,clamp}=MathUtils
 const {black,tar,cloth,oxide,brass,bronze,edge,ivory,ash,fire,ember,sun}=cast
 const zero=[0,0,0]
+const {bone,clot,meat}=remains
 
 // Each hand holds five minutes of the dial. The individual sections are
 // already broken, and only line up when all twelve wrists agree.
@@ -17,7 +19,38 @@ function build(scene,lite){
   const {root,pulse,part,grid,cable,rim,turn,beam,joint,trail}=w
   const frame=joint('Eclipse'),body=joint('Vessel',frame),face=joint('Veil',body)
   const hours=[],needles=[]
+  w.form('return')
+  const snarl=deathMask(w,face,'keeper')
+  ribCage(w,body,{top:.211,width:.59,depth:.397,height:.821,count:6,curve:.128})
+  for(const s of [-1,1]){
+    w.sculpt(body,'ribHook',[s*.551,.301,.123],[s*.831,.961,.931],[0,s*.214,-s*.512])
+    cable(body,bone,[[s*.18,-.944,.046],[s*.321,-.631,.093],[s*.107,-.368,.087]],
+      .079,{to:.041,steps:6})
+    const drift=trail(body,s*2.73,.54)
+    for(let i=0;i<4;i++){
+      const x=s*(.229+i*.053)
+      cable(body,i%2?clot:meat,[[x,.235,.261],[x*1.142,-.327,.322],[x*.743,-.74,.309],
+        [x*1.129,-1.213-.184*sin(i*4+s),.357]],.044,{to:.003,drift,steps:9})
+    }
+  }
+  w.form('first')
   turn(body,tar,zero,[[-1.25,.41],[-.94,.23],[-.64,.28],[-.22,.55],[0,.6],[.17,.3],[.36,.2]],24,.68,.055)
+  w.form()
+  // Anchoring the lower edge separately lets the torso tilt while the
+  // mantle still brushes the salt, even during the overhead windup.
+  const hem=joint('Ashen hem')
+  for(const s of [-1,1])for(let j=0;j<8;j++){
+    const a=j*.453,fold=j*5.17+s
+    const panel=(u,v)=>{
+      const angle=a+.624*(u-.5)+.08*sin(v*7+fold)
+      const r=.346+.413*v+(1.051+.31*sin(fold))*v**3+.055*sin(9*u+v*7)
+      const y=-.769-2.425*v+v**5*(.188+.117*cos(fold+9*u)+.042*sin(u*7))
+      return [s*(r*sin(angle)+.16*v*v),y,.72*r*cos(angle)-.304*v*v,v**1.4]
+    }
+    grid(body,j%3?tar:cloth,6,lite?8:14,panel,{drift:hem,
+      cut:(i,k)=>k>5&&(i*3+7*k+j)%29===0})
+    cable(body,j%2?oxide:brass,Array.from({length:10},(_,i)=>panel(0,i/9)),.017,{to:.005,drift:hem})
+  }
   // A train of salt slivers, twisted slightly out of step with the
   // movement at the waist. Each hem trails on its own spring.
   for(let j=0;j<12;j++){
@@ -36,12 +69,14 @@ function build(scene,lite){
     turn(body,j%2?brass:edge,[0,y,0],[[0,.32],[.04,.34],[.065,.31]],20,.76)
   }
   for(const s of [-1,1]){
+    w.form('first')
     // The ribs close around a second eclipse suspended in the breast.
     for(let j=0;j<5;j++){
       const y=.16-j*.144,x=.73-.065*j
       cable(body,j===0?edge:ivory,[[s*x,y+.21,-.12],[s*x*.86,y,.17],
         [s*x*.62,y-.08,.34],[s*.094,y-.31,.38]],.102,{to:.018,steps:9,sides:6})
     }
+    w.form()
     cable(body,brass,[[s*.2,-.72,.12],[s*.38,-.33,.32],[s*.57,.19,.21],[s*.42,.7,-.13]],.06,{to:.004,steps:10})
   }
   const heart=joint('Occultation',body)
@@ -50,22 +85,32 @@ function build(scene,lite){
   rim(heart,edge,zero,.219,.022)
   beam(body,fire,[0,-.53,.32],[0,-1.34,.38],.042,'spike',1.1)
 
-  // One surviving porcelain cheek. A gilt wire traces the missing half.
+  // Stacked vertebrae connect the raised mask to a narrow neck.
+  for(let j=0;j<6;j++){
+    const y=.193+.081*j
+    turn(body,j%2?brass:bronze,[0,y,.149],[[0,.149],[.058,.159],[.078,.132]],14,.85)
+  }
+  for(const s of [-1,1])cable(body,edge,[[s*.257,.608,.223],[s*.15,.358,.289],[s*.227,.082,.309]],.019,{to:.011})
+  w.form('first')
+  // A lattice of gilt wire follows the keeper’s porcelain cheek.
   part(face,'orb',black,zero,[.302,.44,.264])
   const mask=(u,v)=>{
     const a=(u-.5)*2.91,b=v*PI
     const width=.357*sin(b)*(.79+.35*v)
     return [width*sin(a),-.05-.47*cos(b),.31*cos(a)*sin(b)+.066*(1-v)]
   }
-  grid(face,ivory,12,14,(u,v)=>mask(u*.55,v))
+  w.sculpt(face,'icon',[0,-.017,.046],[1.341,1.204,.938])
   for(let j=0;j<=5;j++){
-    cable(face,j===0?edge:brass,Array.from({length:12},(_,k)=>mask(.55+j*.09,k/11)),j===0?.026:.011,{to:.007})
+    const lattice=Array.from({length:12},(_,k)=>{
+      const [x,y,z]=mask(.55+j*.09,k/11)
+      return [x,y,z+.073]
+    })
+    cable(face,j===0?edge:brass,lattice,j===0?.026:.011,{to:.007})
   }
-  beam(face,ivory,[-.05,.08,.326],[-.055,-.177,.392],.065,'flute')
   for(const s of [-1,1]){
     const r=[0,s*.45,s*.21]
-    part(face,'orb',black,[s*.146,.021,.308],[.151,.061,.039],r)
-    part(face,'bead',fire,[s*.143,.02,.345],[.082,.017,.019],r,2.2)
+    part(face,'orb',black,[s*.146,.021,.357],[.133,.039,.028],r)
+    part(face,'bead',fire,[s*.143,.02,.387],[.069,.013,.019],r,2.2)
     cable(face,s<0?ivory:edge,[[0,.062,.36],[s*.16,.12,.317],[s*.34,.219,.12],[s*.57,.55,-.04]],.056,{to:.005,steps:11})
     const drift=trail(face,s*2)
     for(let i=0;i<3;i++){
@@ -73,14 +118,25 @@ function build(scene,lite){
       cable(face,i===1?fire:brass,[[x,.07,0],[x,-.24,.19],[x*1.2,-.77+.11*i,.25]],.016,{drift,to:.007,glow:i===1?.63:0,steps:7})
     }
   }
+  w.form()
+  w.sculpt(face,'diadem',[0,.057,.066],[1.08,1.09,1.041])
   rim(face,brass,[0,.14,-.204],.543,.05)
   rim(face,ember,[0,.14,-.2],.465,.013,null,1)
   for(let j=-4;j<=4;j++){
     const a=j*.29
     beam(face,j%2?edge:ivory,[.42*sin(a),.14+.42*cos(a),-.21],
-      [.75*sin(a),.14+(.86-.09*(j%2)**2)*cos(a),-.19],.064,'spike')
+      [.695*sin(a),.14+(.791-.127*(j%2)**2)*cos(a),-.19],.047,'spike')
   }
 
+  for(const s of [-1,1]){
+    // A line of suspended watch-chain descends from the diadem.
+    const path=t=>[s*(.211+.388*t+.044*sin(PI*t)),.519-1.064*t,.236-.279*t*t]
+    cable(face,brass,Array.from({length:9},(_,j)=>path(j/8)),.013,{to:.006})
+    const tip=path(1)
+    rim(face,edge,tip,.083,.013)
+    part(face,'gem',fire,tip,[.022,.058,.028],null,.52)
+    for(let j=0;j<7;j++)part(face,'bead',edge,path(j/7),[.022,.029,.018])
+  }
   // Split a veil into narrow, separately weighted strips. Only the
   // upper hem touches the porcelain. Tiny pendants follow the torn tips.
   for(const s of [-1,1]){
@@ -98,11 +154,13 @@ function build(scene,lite){
       const edgeOfVeil=Array.from({length:12},(_,i)=>clothPoint(.99,i/11))
       cable(body,j%2?oxide:brass,edgeOfVeil,.014,{drift,to:.007,steps:16})
     }
+    w.form('first')
     for(let k=0;k<3;k++){
       const x=.141+.045*k
       cable(face,k?brass:fire,[[x*s,0,.337],[s*x,-.076,.329],[s*(x-.014),-.16-k*.05,.293]],
         .01,{to:.005,steps:5,glow:k?0:.4})
     }
+    w.form()
     for(let j=0;j<9;j++){
       const a=j/8
       part(body,'stud',brass,[s*(.215+.34*a),-.593-.223*sin(a*PI)+.412*a,.373-.27*a], [.032,.036,.032])
@@ -111,6 +169,11 @@ function build(scene,lite){
   // The chained mantle repeats the eclipse in the breastplate. Ghost
   // cloth is anchored along each shoulder and carried past the clock rim.
   for(const s of [-1,1]){
+    w.sculpt(body,'mantle',[s*.681,.299,.079],[s*1.157,1.316,.907],[.124,s*.323,.202*s])
+    w.form('return')
+    w.sculpt(body,'mantle',[s*.478,-.947,.281],[s*1.476,1.914,1.272],[.081,s*.46,.386*s],
+      {oxide:clot,edge:brass})
+    w.form()
     for(let k=0;k<4;k++){
       const drift=trail(body,1.67*s*(k+2),1.46)
       const train=(u,v)=>{
@@ -135,19 +198,50 @@ function build(scene,lite){
       part(body,'gem',k%2?ivory:edge,[2.52*x,-1.8+.13*k,.318],[.033,.118,.033])
     }
   }
+  w.sculpt(body,'pendant',[0,-.831,.313],[1.062,1.316,.988],[-.049,0,0])
   rim(body,edge,[0,-.847,.268],.146,.024)
   part(body,'gem',fire,[0,-.847,.288],[.083,.177,.076],null,.45)
   for(let i=0;i<12;i++){
     const arm=joint('Radius',frame),wrist=joint('Knuckle',arm)
-    hours.push({arm,wrist})
+    const ring=joint('Hour arc',frame),upper=joint('Humerus',arm),fore=joint('Ulna',arm)
+    hours.push({arm,wrist,ring,upper,fore})
+    w.form('return')
+    longBones(w,upper,fore,.104,i*3.21)
+    const side=i<6?1:-1
+    const drift=trail(arm,i*.933,.617)
+    for(let j=0;j<3;j++){
+      const k=side*(-.118-.023*j)
+      cable(arm,j===0?meat:clot,[[0,.45,0],[k,.643,.083],[k-.01,1.033,.088],
+        [k-.074*side+.105*cos(i+j),1.156+.247*sin(j*4+i),.091]],.032,{to:.005,drift,steps:6})
+    }
+    w.form('first')
     // Tension cables on the concave edge of each sweeping arm.
     const rail=[[0,.25,0],[-.18,.67,.08],[-.24,1.04,.21],[-.11,1.41,.08],[0,1.61,0]]
-    cable(arm,oxide,rail,.148,{to:.066,steps:12,sides:7})
+    cable(arm,ivory,rail,.121,{to:.062,steps:12,sides:7})
     cable(arm,ivory,rail.map(([x,y,z])=>[x-.049,y,z+.095]),.084,{to:.017,steps:11})
     cable(arm,edge,[[.03,.47,0],[-.058,1.11,.171],[0,1.58,.066]],.021,{steps:8})
     part(arm,'orb',brass,[-.24,1.04,.21],[.13,.14,.126])
     part(arm,'stud',fire,[-.24,1.04,.337],[.057,.057,.031],null,.88)
+    w.form()
     turn(wrist,brass,zero,[[-.17,.127],[-.132,.145],[-.082,.093],[0,.115]],10)
+    w.form('return')
+    for(let f=-2;f<=2;f++){
+      const x=side*f*.052,h=.418-.017*f*f+.027*sin(i+f)
+      const first=[x,.169-.009*f*f,.029]
+      const second=[x*1.511+.011*side,.288-.017*f*f,.091+.025*cos(f)]
+      const third=[x*1.74+.049*side,h,.097-.026*f]
+      const tip=[third[0]+.046*side,h+.042,third[2]-.141]
+      beam(wrist,bone,[x*.42,0,.011],first,.027)
+      part(wrist,'bead',bone,first,[.034,.042,.034])
+      beam(wrist,bone,first,second,.024)
+      part(wrist,'stud',bone,second,[.031,.036,.031])
+      beam(wrist,bone,second,third,.022)
+      part(wrist,'stud',bone,third,[.027,.029,.027])
+      beam(wrist,bone,third,tip,.023,'spike')
+    }
+    part(wrist,'bead',meat,[0,.06,-.041],[.119,.091,.049])
+    rim(wrist,edge,[0,-.134,0],.139,.014,[PI/2,0,0])
+    w.form('first')
     part(wrist,'orb',ash,[0,.132,0],[.15,.192,.077])
     rim(wrist,edge,[0,.165,.077],.066,.018)
     part(wrist,'stud',ember,[0,.165,.076],[.047,.047,.025],null,1.3)
@@ -155,12 +249,14 @@ function build(scene,lite){
       const x=f*.061,h=.47-.027*f*f
       cable(wrist,ivory,[[x*.69,.157,.03],[x,.293,.117],[x*1.3,h,.092],[x*1.32,h+.04,-.081]],.041,{to:.014,steps:6})
     }
+    w.form()
     const center=[0,-1.58,-.043]
-    const arc=(r,width,c,glow=0)=>rim(wrist,c,center,r,width,[0,0,PI/2-step*.49],glow,.98*step,lite?6:11)
+    w.sculpt(ring,'verge',center)
+    const arc=(r,width,c,glow=0)=>rim(ring,c,center,r,width,[0,0,PI/2-step*.49],glow,.98*step,lite?6:11)
     arc(2,.073,brass);arc(2.15,.024,edge);arc(1.879,.015,fire,.84)
     for(let k=-2;k<=2;k++){
       const a=k*step/5,r=k===0?i%3===0?2.68:2.46:2.22
-      beam(wrist,k===0?ivory:edge,[2*sin(a),2*cos(a)-1.58,-.04],
+      beam(ring,k===0?ivory:edge,[2*sin(a),2*cos(a)-1.58,-.04],
         [r*sin(a),r*cos(a)-1.58,-.04],k===0?.091:.029,'spike')
     }
   }
@@ -179,26 +275,28 @@ function build(scene,lite){
   const stride=clockworkFeet(w)
   const lead=frostLizard(w)
   w.submit(7.3)
-  face.position.set(0,.56,.32)
+  face.position.set(0,.839,.244)
+  face.scale.set(.786,.854,.843)
   heart.position.set(0,-.31,.498)
   for(const {wrist} of hours)wrist.position.y=1.58
   const shadow=shadowOfTime()
   shadow.material.userData.flat=true
   root.add(shadow)
   scene.add(root)
-  return {stride,lead,root,frame,body,face,heart,pulse,hours,needles,shadow,current:w.current}
+  return {stride,lead,root,frame,body,face,hem,snarl,heart,pulse,hours,needles,shadow,current:w.current}
 }
 
 export function lastHour(scene,lite){
   let model
-  return (d,dt)=>{
+  return (d,dt,voice=0)=>{
     const state=d[1850]
     if(d[1990]!==6||state===8||d[3412]!==3){
       if(model)model.root.visible=false
       return
     }
     model??=build(scene,lite)
-    const {root,frame,body,face,heart,pulse,hours,needles,shadow,current}=model
+    const {root,frame,body,face,hem,snarl,heart,pulse,hours,needles,shadow,current}=model
+    const returned=d[3456]>=1
     const p=clamp(d[1857],0,1),hit=clamp(d[1863],0,1)
     const dead=state===7?p:0,spread=smoothstep(dead,.21,.96)
     const born=state===2?smoothstep(p,0,.81):1
@@ -222,17 +320,44 @@ export function lastHour(scene,lite){
       shadow.scale.setScalar(width)
       shadow.material.uniforms.elapsed.value=dead
     }
-    frame.position.y=2.97+.083*sin(2*t)+.34*wind-.086*strike+spread
+    hem.position.set(.044*sin(t),3.244+spread*1.71,-.073*walk)
+    hem.rotation.y=.095*sin(t*1.831)+.114*strike
+    hem.scale.copy(frame.scale)
+    if(returned)snarl({t,wind,cast:strike,stun,dead,voice})
+    frame.position.y=3.366+.083*sin(2*t)+.34*wind-.086*strike+spread
     body.rotation.set(.12*walk+.38*stun-.28*dead-.15*hit,.105*sin(t*1.4),.05*cos(t))
     body.position.z=.53*strike-.16*wind
-    face.rotation.set(.21+.51*stun-.71*dead+.05*sin(t*3),-.076*sin(t*1.4),.135*sin(t*.83))
+    face.rotation.set(.097+.066*voice+.51*stun-.71*dead+.05*sin(t*3),-.076*sin(t*1.4),.135*sin(t*.83))
     heart.scale.setScalar(1+.107*sin(t*5)+wind*.5+dead)
     for(let i=0;i<12;i++){
-      const {arm,wrist}=hours[i],wave=sin(i*step*3+t*2)
+      const {arm,wrist,ring,upper,fore}=hours[i],wave=sin(i*step*3+t*2)
       const a=i*step+t*.133+wind*.55-1.23*strike-4*spread
-      arm.rotation.set(.046*wave-.13*wind+.25*strike,.03*wave,a,'ZXY')
-      arm.position.set(-sin(a)*spread*3,cos(a)*spread*3,-.49+spread*wave*2)
-      wrist.rotation.set(.11*wave+.43*wind+spread*i,.12*wave,spread*i)
+      const side=i<6?1:-1,row=i%6
+      const pitch=.046*wave-.13*wind+.25*strike
+      const radial=1.113
+      ring.rotation.set(returned?0:pitch,returned?0:.03*wave,a,'ZXY')
+      ring.scale.setScalar(radial)
+      const sweep=returned?0:pitch
+      ring.position.set(-sin(a)*(1.58*radial*cos(sweep)+spread*3),
+        cos(a)*(1.58*radial*cos(sweep)+spread*3),-.49+spread*wave*2+sin(sweep)*1.58*radial-(returned?.271:0))
+      // In the return the clock runs free behind the hands. Each pair
+      // reaches independently while the seal still collapses on cue.
+      const angle=returned?side*(.621+row*.369+.042*wave+.109*wind-.184*strike-3*spread):a
+      arm.rotation.set(pitch,.03*wave,angle,'ZXY')
+      arm.position.set(-sin(angle)*spread*3,cos(angle)*spread*3,-.49+spread*wave*2)
+      arm.scale.setScalar(returned?1.253+.245*sin(row*.628)+.104*wave:radial)
+      if(returned){
+        // Equal length halves bend symmetrically to keep the wrist at
+        // exactly 1.58 while the paired ulnae open and close.
+        const bend=side*(.219+.084*wave+.152*wind-.138*strike)
+        upper.rotation.z=bend
+        upper.scale.y=fore.scale.y=.79/cos(bend)
+        fore.position.set(-sin(bend)*upper.scale.y,.79,0)
+        fore.rotation.z=-bend
+      }
+      wrist.scale.setScalar(returned?.831:1)
+      wrist.rotation.set(.11*wave+.43*wind+spread*i,.12*wave,spread*i+
+        (returned?side*(.363+.146*wave+.198*strike-.137*row):0))
     }
     for(let i=0;i<3;i++){
       const b=needles[i],a=-t*(.116+i*i*.27)+i*2.14+spread*11+3.14*swing

@@ -1,10 +1,12 @@
 import {Vector3,MathUtils,Mesh,ShaderMaterial,PlaneGeometry,InstancedBufferGeometry,InstancedBufferAttribute} from 'three'
-import {cast,rime} from './guardianFoundry.js'
+import {cast,rime,remains} from './guardianFoundry.js'
+import {longBones} from './revenantCourt.js'
 
 const {sin,cos,PI,abs,max}=Math,tau=2*PI
 const {smoothstep,lerp}=MathUtils
 const {ivory,ash,brass,edge,black,bronze,cloth,tar}=cast
 const {hide,plate,scale,glacier,split,ice}=rime
+const {bone,root,clot,meat,sinew,ghost}=remains
 const V=(...p)=>new Vector3(...p)
 const up=V(0,1,0),origin=[0,0,0]
 
@@ -24,9 +26,43 @@ export function frostLizard(w){
       return [x*sin(a)*(1-.14*cos(a)),y+h*cos(a),z]
     })
   }
+  w.form('return')
+  // Flared paired ribs trace the original barrel. The last two ribs
+  // float free of the breastbone and expose the cervical vertebrae.
+  for(let i=0;i<12;i++){
+    const z=.927-.183*i,t=i/11,h=.496+.125*z-.046*t
+    const r=.484+.085*sin(t*PI+.137)-.17*t*t
+    oval(spine,root,[0,h-.085,z],[.163,.116,.127])
+    beam(spine,bone,[0,h-.09,z],[0,h+.131,z-.106],.073,'spike')
+    for(const s of [-1,1]){
+      const x=s*r
+      cable(spine,bone,[[0,h-.082,z],[x*.551,h-.079,z-.028],[x,h-.307,z-.071],
+        [x*.94,-.058,z-.138],[x*.556,-.297+.121*t,z-.192],
+        [x*(i>8?.373:.131),-.342+.147*t,z-.18]],.057,{to:i>8?.008:.023,steps:lite?6:9,sides:5})
+      if(i%3!==2)beam(spine,root,[x*.451,h-.11,z],[x*.788,h+.067,z-.247],.048,'spike')
+      if(i===1||i===4||i===9){
+        const p=[s*.346,.052,z]
+        oval(spine,meat,p,[.164,.183,.204])
+        cable(spine,root,[[s*.114,h-.075,z],[x*.721,h-.161,z],p],.071,{to:.145,steps:5})
+      }
+    }
+  }
+  for(const s of [-1,1]){
+    for(let i=0;i<5;i++){
+      const x=s*(.127+.074*i)
+      cable(spine,i%2?clot:meat,[[x*.64,.457,.914],[x,.417-.049*i,.49],
+        [x*.941,.301-.034*i,.18],[x*.719,.338-.02*i,-.391-.128*i]],.078,{to:.011,steps:9})
+      cable(spine,i===2?sinew:meat,[[s*.393,.131,-.813],[s*.487,.052,-.657],
+        [s*.46,-.099,-.592+.029*i],[s*(.469+.051*sin(i)),-.284+.069*cos(i*4.3),-.418+.041*i]],.034,{to:.006})
+    }
+  }
+  cable(spine,root,[[0,-.18,1.04],[0,-.34,.38],[0,-.301,-.407],[0,-.168,-.914]],.078,{to:.046})
+  oval(spine,clot,[0,.248,1.061],[.269,.294,.291])
+  w.form('first')
   flesh(spine,[[-1.26,.01,.18,.15],[-.99,0,.39,.34],[-.78,0,.51,.403],[-.36,0,.474,.42],
     [.01,.02,.47,.48],[.28,.04,.554,.511],[.62,.101,.59,.47],[.83,.153,.456,.411],
     [1,.236,.37,.344],[1.29,.25,.29,.274]],hide)
+  w.form()
   // Faceted crystals grow through the overlapping armour.
   function shard(b,p,d,r,i){
     const [x,y,z]=p,[dx,dy,dz]=d
@@ -49,26 +85,72 @@ export function frostLizard(w){
     beam(b,plate,p,[x+dx*.29,y+dy*.29,z+dz*.29],r*1.32,'flute')
   }
   for(let j=0;j<9;j++){
-    const z=.87-j*.24,h=.5+.16*z,l=.36+.415*(1-j/9)
+    const z=.87-j*.24,h=.5+.16*z,l=.296+.329*(1-j/9)
     shard(spine,[0,h-.07,z],[.032*sin(j*4),l,-.36],.147,j)
     for(const s of [-1,1]){
       shard(spine,[s*.275,h-.16,z],[s*.207,l*.69,-.31],.111,j+1)
+      w.form('first')
+      if(!lite||j%2===0){
+        w.sculpt(spine,'scute',[s*(.374-.032*abs(z)),h-.223,z],[s*1.067,.991,1.149],[.338,s*.238,-s*1.031])
+      }
       if(!lite)shard(spine,[s*.409,h-.26,z],[s*.198,.157,-.22],.076,j+2)
       for(let k=0;k<(lite?1:2);k++){
         const x=s*(.412+.068*k-.09*abs(z))
         oval(spine,j%2?plate:scale,[x,h-.305-.162*k,z],[.119,.096,.249],[.31,s*.32,s*.26])
       }
+      w.form()
     }
   }
   for(let i=0;i<12;i++){
     const b=joint('Whip',i?tail[i-1]:spine),r=.255-i*.019
     tail.push(b)
+    w.form('return')
+    oval(b,bone,[0,0,-.041],[r*.747,r*.74,.087])
+    oval(b,root,[0,0,-.148],[r*.418,r*.43,.114])
+    for(const s of [-1,1]){
+      beam(b,bone,[0,0,-.038],[s*1.78*r,.047,-.214],r*.397,'spike')
+      beam(b,i%3?meat:clot,[s*r*.433,.018,.013],[s*r*.45,.017,-.271],r*.24,'flute')
+    }
+    w.form('first')
     oval(b,hide,[0,0,-.116],[r,r,.271])
+    w.form()
     shard(b,[0,r*.7,-.106],[0,r*1.21+.09,-.213],.41*r,i)
+    w.form('first')
     for(const s of [-1,1])beam(b,scale,[s*r*.68,0,.034],[s*r*1.44,.035,-.29],r*.52,'spike')
   }
   // The skull is all cheekbone and wedge. A second pair of eyes sits
   // beneath the forward horns, above the larger hunting eyes.
+  w.form('return')
+  // Paired maxillae and a fenestrated muzzle. The bridge and the brow
+  // remain bone, while both lower rails open with the existing Bite joint.
+  flesh(skull,[[-.18,.049,.263,.168],[0,.143,.359,.251],[.21,.157,.367,.214],
+    [.402,.161,.261,.127],[.613,.092,.143,.099],[.821,.027,.104,.052],[.86,.007,.009,.016]],bone)
+  oval(skull,clot,[0,-.049,.247],[.267,.101,.276])
+  oval(jaw,meat,[0,.047,.349],[.164,.042,.266])
+  for(const s of [-1,1]){
+    cable(skull,bone,[[s*.295,.052,.032],[s*.361,-.022,.223],[s*.305,-.019,.484],
+      [s*.215,-.031,.698],[s*.124,-.041,.808],[0,-.034,.851]],.086,{to:.047,steps:10,sides:6})
+    cable(skull,bone,[[s*.088,.116,.747],[s*.166,.126,.641],[s*.281,.101,.536],
+      [s*.41,.131,.237],[s*.409,.219,-.073]],.023,{to:.069,steps:8})
+    cable(skull,bone,[[s*.125,-.037,.799],[s*.206,.053,.693],[s*.198,.157,.536],
+      [s*.142,.284,.341],[s*.271,.409,.113]],.037,{to:.019,steps:7})
+    oval(skull,black,[s*.153,.048,.731],[.041,.046,.078],[0,s*.431,0])
+    cable(jaw,bone,[[s*.357,.081,.014],[s*.322,.009,.217],[s*.244,-.019,.472],
+      [s*.162,.012,.696],[s*.083,.022,.791],[0,.031,.811]],.081,{to:.034,steps:9,sides:6})
+    for(let j=0;j<5;j++){
+      const z=.092+.049*j
+      cable(skull,j%2?clot:meat,[[s*.343,.149,z],[s*.418,.051,z-.072],[s*.359,-.104,z-.112],
+        [s*.338,-.256-.08*sin(j*4.7),z-.161]],.052,{to:.012,steps:6,drift:jaw})
+    }
+    for(let j=0;j<2;j++){
+      const x=s*(.288-j*.078),y=.154+j*.161,z=.518-.168*j,f=j?.717:1
+      oval(skull,black,[x,y,z],[.142*f,.119*f,.078*f],[0,s*.54,s*.42])
+      oval(skull,ghost,[x+s*.046*f,y,z+.065*f],[.032*f,.045*f,.03*f],null,1.45)
+      cable(skull,bone,[[x-s*.099*f,y+.012*f,z+.047*f],[x+s*.016*f,y+.101*f,z+.038*f],
+        [x+s*.101*f,y+.156*f,z-.047*f],[x+s*.173*f,y+.218*f,z-.287*f]],.038,{to:.073,steps:6})
+    }
+  }
+  w.form('first')
   flesh(skull,[[-.23,.03,.14,.11],[-.04,.086,.398,.344],[.171,.105,.472,.316],
     [.377,.108,.39,.267],[.564,.078,.283,.213],[.79,.036,.221,.147],[.862,.01,.119,.104],
     [.89,.015,.003,.006]],plate)
@@ -78,6 +160,7 @@ export function frostLizard(w){
   oval(jaw,0xa13b74,[0,.14,.498],[.109,.043,.246])
   oval(skull,0x2b0f32,[0,-.117,.419],[.313,.089,.409])
   for(const s of [-1,1]){
+    w.form('first')
     for(let k=0;k<2;k++){
       const x=s*(.288-k*.078),y=.154+k*.161,z=.518-.168*k,f=k?.52:.81
       const a=[0,s*.54,s*.42]
@@ -90,6 +173,11 @@ export function frostLizard(w){
       cable(skull,scale,[[s*.097,y-.01,z+.117],[x,y+.097*f,z+.027],
         [x+s*.13,y+.174*f,z-.19],[x+s*.19,y+.251*f,z-.53]],.064,{to:.01,steps:8})
     }
+    w.form()
+    w.sculpt(skull,'cheek',[0,-.043,.006],[s,1,1])
+    w.form('return')
+    w.sculpt(skull,'thorn',[s*.273,.214,.104],[s*.971,1.021,1],[-.514,0,-s*.164])
+    w.form()
     cable(skull,scale,[[s*.056,.129,.812],[s*.103,.257,.527],[s*.048,.401,.148],
       [s*.119,.54,-.284]],.073,{to:.006,steps:10})
     for(let j=0;j<4;j++){
@@ -97,16 +185,20 @@ export function frostLizard(w){
       beam(skull,scale,[x,y,z],[x+s*.278,y-.126,z-.384],.088,'spike')
       if(!lite)cable(skull,ice,[[x,y,z],[x+s*.098,y+.017,z-.092],[x+s*.278,y-.121,z-.384]],.01,{to:.002})
     }
+    w.form('first')
     oval(skull,black,[s*.145,.091,.796],[.04,.027,.061],[0,s*.43,0])
     cable(skull,scale,[[s*.13,-.053,.844],[s*.31,-.073,.544],[s*.49,.044,.224],
       [s*.597,.17,-.226]],.049,{to:.018,steps:7})
+    w.form()
     shard(skull,[s*.291,.251,.11],[s*.216,.428,-.591],.109,1)
+    w.form('first')
     cable(jaw,plate,[[s*.125,.013,.761],[s*.25,-.031,.552],[s*.323,.011,.214],
       [s*.412,.003,.012]],.037,{to:.064,steps:8})
     for(let j=0;j<4;j++){
       const x=s*(.176+j*.042),z=.683-j*.137
       beam(jaw,scale,[x,-.03,z],[x+s*.035,-.115-j*.032,z-.1],.044,'spike')
     }
+    w.form()
     for(let k=0;k<8;k++){
       const t=k/7,x=s*(.34-.216*t*t),z=.228+.58*t
       beam(skull,ice,[x,-.048,z],[x*.95,-.221-.114*(k===5),z-.025],.037,'spike')
@@ -119,7 +211,17 @@ export function frostLizard(w){
       const a=2.87*u-1.24,q=(.565+.122*cos(6*tau*u)+.126*u)*v
       return [s*q*cos(a),q*sin(a)*(a<0?.68:1)-.095*v,-.43*v+.054*sin(tau*6*u)*v]
     }
+    for(let j=0;j<5;j++){
+      const a=-.912+j*.454
+      if(lite&&j%2)continue
+      w.sculpt(fan,'sail',[.119*s*cos(a),.117*sin(a),-.092],[s*1.182,.872,.977],[0,0,s*(a-.26)])
+    }
+    w.form('return')
+    grid(fan,clot,36,5,fin,{cut:(i,j)=>j>2&&i%6>1&&i%6<5||j>3&&(i+j)%4===1})
+    for(let k=0;k<7;k++)beam(fan,bone,origin,fin(k/6,.843),.043,'spike')
+    w.form('first')
     grid(fan,split,36,4,fin,{glow:.06})
+    w.form()
     if(!lite)for(let j=0;j<12;j++){
       cable(fan,j%2?glacier:plate,[fin(j/12,.16),fin((j+.19)/12,.43),fin(j/12,.88)],.021,{to:.006})
     }
@@ -138,6 +240,7 @@ export function frostLizard(w){
   for(const s of [-1,1]){
     const x=s*.48
     oval(spine,bronze,[x,.091,.902],[.066,.206,.196])
+    w.sculpt(spine,'frostLock',[s*.544,.091,.902],[1,1,1],[0,s*PI/2,0])
     rim(spine,edge,[s*.539,.091,.902],.157,.017,[0,PI/2,0])
     for(let j=0;j<8;j++){
       const a=j*tau/8
@@ -149,6 +252,13 @@ export function frostLizard(w){
   for(const s of [-1,1])for(let k=0;k<3;k++){
     const upper=joint('Femur',animal),shin=joint('Shank',animal),paw=joint('Talon',animal)
     feet.push({s,k,upper,shin,paw})
+    w.form('return')
+    longBones(w,upper,shin,.161,s*1.73+k)
+    for(let j=0;j<3;j++){
+      const y=.337+.16*j
+      beam(upper,bone,[s*.064,y,.012],[s*.279,y-.138,-.22],.054,'spike')
+    }
+    w.form('first')
     for(const [b,r] of [[upper,.202],[shin,.148]]){
       oval(b,hide,[0,.44,0],[r,b===shin?.61:.75,r])
       oval(b,plate,[s*.061,.33,-.056],[r*.85,.6,r*.92])
@@ -160,15 +270,30 @@ export function frostLizard(w){
       beam(upper,plate,[s*.129,y,-.046],[s*.288,y-.21,-.222],.091,'spike')
       if(!lite)beam(shin,j%2?hide:plate,[s*.113,y,-.007],[s*.198,y-.123,-.249],.08,'spike')
     }
+    w.sculpt(shin,'scute',[s*.032,.377,.107],[s*.908,.867,1.012],[PI/2,.423*s,.071*s])
     oval(paw,plate,[0,.086,0],[.204,.089,.22])
+    w.form('return')
+    oval(paw,root,[0,.083,0],[.149,.077,.163])
     for(let j=-1;j<=1;j++){
       const z=.346-.056*abs(j)
+      const joint=[j*.127,.122,z*.596]
+      oval(paw,bone,joint,[.054,.059,.068])
+      cable(paw,bone,[[j*.056,.107,.019],joint,[j*.156,.073,z-.011]],.048,{to:.033,steps:5})
+    }
+    w.form()
+    for(let j=-1;j<=1;j++){
+      const z=.346-.056*abs(j)
+      w.form('first')
       cable(paw,scale,[[j*.063,.14,.054],[j*.127,.124,z*.61],[j*.163,.066,z]],.065,{to:.041,steps:5})
       oval(paw,plate,[j*.128,.131,z*.62],[.091,.076,.088])
+      w.form()
       cable(paw,scale,[[j*.16,.082,z-.041],[j*.175,.088,z+.043],[j*.197,.008,z+.165]],.054,{to:.002,steps:5,sides:6})
     }
   }
   const fist=joint('Thirteenth hand'),arm=joint('Sleeve'),fore=joint('Cuff')
+  w.form('return')
+  longBones(w,arm,fore,.164,1.161)
+  w.form('first')
   oval(arm,tar,[0,.39,0],[.248,.699,.208])
   for(let j=0;j<7;j++){
     const a=j*tau/7
@@ -177,8 +302,13 @@ export function frostLizard(w){
   }
   beam(fore,brass,origin,[0,1,0],.147,'flute')
   for(let i=-1;i<2;i++)beam(fore,ivory,[i*.081,0,.102],[i*.062,.941,.085],.039,'flute')
+  w.form()
   for(let i=0;i<3;i++)rim(fore,i===1?bronze:edge,[0,.82+.063*i,0],.159,i===1?.035:.019,[PI/2,0,0])
-  oval(fist,ash,[.061,.087,0],[.214,.213,.12])
+  w.form('first')
+  oval(fist,ash,[.061,.087,0],[.189,.187,.108])
+  w.form('return')
+  for(let j=0;j<4;j++)beam(fist,bone,[0,.184,0],[j*.081-.131,.06,.194],.032)
+  w.form()
   rim(fist,edge,[0,-.074,.068],.168,.037)
   for(let i=0;i<4;i++){
     const x=i*.081-.131
@@ -217,20 +347,21 @@ export function frostLizard(w){
     animal.rotation.y=.68+.106*sin(t*1.63)-.32*stun+.87*vanish
     spine.position.set(.046*sin(t*2),.754+.039*breath+.07*walk*cos(step*2)-.183*wind-.21*stun,0)
     spine.rotation.set(-.08*breath+.083*strike-.34*panic,.076*sin(2*t),-.064*walk*sin(step))
-    skull.position.set(0,.311,1.112)
+    skull.position.set(0,.322,1.121)
+    skull.scale.set(.932,1.03,.972)
     skull.rotation.set(.17-.31*snarl+.38*stun-.53*panic,-.32+.149*sin(1.6*t)-.28*wind,.086*sin(t*2.3))
     jaw.position.set(0,-.169,.047)
-    jaw.rotation.x=.03+snarl*.69
+    jaw.rotation.x=.079+snarl*.766
     for(const {s,fan} of fans){
       fan.position.set(s*.341,.06,.17)
-      fan.rotation.y=s*(.72-.85*snarl)
-      fan.scale.setScalar(.79+.54*snarl)
+      fan.rotation.y=s*(.32-.57*snarl)
+      fan.scale.setScalar(.919+.434*snarl)
     }
     for(let i=0;i<tail.length;i++){
       const b=tail[i],ripple=t*3-i*.52,whip=sin(ripple)
       b.position.set(0,i?0:.012,i?-.233:-1.037)
       b.rotation.set(.076*cos(ripple)+.15-.23*smoothstep(i,5,10)+.039*strike,
-        .129*whip+.113+.046*wind,0)
+        .092*whip+.196+.051*wind,0)
     }
     shade.position.copy(animal.position)
     shade.position.y=.032
@@ -261,8 +392,8 @@ export function frostLizard(w){
     mist.material.uniforms.clock.value=t
     mist.visible=dead<.29
     shoulder.set(-.39,frame.position.y-.061,.201)
-    elbow.set(-.936,frame.position.y-.425+.21*wind,.661)
-    fist.position.set(-.81-.13*strike,frame.position.y-.04-.31*stun,1.381+.21*strike)
+    elbow.set(-.938,frame.position.y-.436+.193*wind,.613)
+    fist.position.set(-1.312-.13*strike,frame.position.y-.733-.31*stun,1.147+.21*strike)
     fist.scale.setScalar(1)
     fist.rotation.z=-.31+.245*wind
     link(arm,shoulder,elbow)

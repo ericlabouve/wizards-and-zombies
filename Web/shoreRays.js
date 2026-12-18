@@ -1,4 +1,5 @@
-import {sunScars} from './sunScars.js'
+import {regalia,chased} from './ossuaryCast.js'
+import {anatomy,chooseAnatomy,weathered} from './ossuary.js'
 import * as T from 'three'
 import {courtHeight,courtRise} from './orreryHeight.js'
 import {enamel} from './guardianFoundry.js'
@@ -10,7 +11,7 @@ const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 // One batch per animal. Skin, shell and the moving parts of each cuirass
 // share the same wing hinges, so they stay seated through a power stroke.
 const SKIN=0,BELLY=1,IVORY=2,ALLOY=3,TRIM=4,BLACK=5,GLOW=6,EYE=7,
-  IRIS=8,GLASS=9,PLATE=10,FIN=11,VENT=12,CORE=13,HORN=14,STREAMER=15,QUILL=16,OPAL=17
+  IRIS=8,GLASS=9,PLATE=10,FIN=11,VENT=12,CORE=13,HORN=14,STREAMER=15,QUILL=16,OPAL=17, BONE=18,MEAT=19,WISP=20,SOFT=21,MEMBRANE=22
 
 function model(lite,kind){
   const sea=kind===0,moon=kind===2
@@ -85,7 +86,11 @@ function model(lite,kind){
       moon?[[.56,.216,1.716],[1.112,.083,1.936],[1.59,.191,2.05],[1.914,.529,2.075],
         [2.032,.994,1.972],[1.901,1.482,1.912],[1.569,1.775,1.832],[1.176,1.802,1.791],[1.036,1.664,1.847]]:
       [[.472,.163,1.804],[.934,.027,1.996],[1.538,.078,1.945],[2.03,.309,1.861],[2.533,.695,1.599]]
-    sweep(mirror(fin),HORN,t=>.015+(.22+.067*sin(t*PI*2))*(1-t)**(sea?1.45:.76),
+    if(sea)for(const p of fin.slice(1)){
+      p[0]=.6+1.32*(p[0]-.6)
+      p[1]*=1.54
+    }
+    sweep(mirror(fin),HORN,t=>.015+(.178+.044*sin(t*PI*2))*(1-t)**(sea?1.45:.76),
       lite?24:38,lite?7:10,.838,[0,1,0])
     if(sea){
 
@@ -121,9 +126,9 @@ function model(lite,kind){
       const y=-.123-j*(sea?.138:.097),back=j*(sea?.21:.159)
       const ridge=mirror([[.174,y-.122,2.051-back],[.426,y-.053,2.07-back],
         [.731-j*.026,y+.03,1.944-back],[.991-j*.052,y+.157,1.531-back]])
-      sweep(ridge,sea?IVORY:ALLOY,t=>.032+.049*sin(t*PI),10,5)
+      sweep(ridge,sea?IVORY:ALLOY,t=>.032+.049*sin(t*PI),10,5,1,[0,1,0],9)
       for(const p of ridge){p[1]-=.029;p[2]+=.062}
-      sweep(ridge,sea?GLOW:TRIM,t=>.003+(sea?.036:.022)*sin(t*PI),10,4)
+      sweep(ridge,sea?GLOW:TRIM,t=>.003+(sea?.036:.022)*sin(t*PI),10,4,1,[0,1,0],9)
     }
     // Pleated folds of baleen run the length of Sirocco's keel.
     // The cut brass gills on the twins run across it.
@@ -133,7 +138,7 @@ function model(lite,kind){
           const t=i/8,w=.021+.028*j+(.026+.027*j)*sin(PI*t)+.013*j*t
           return surface(s*w,.059+.039*j+(.876-.053*j)*t,-1,.026)
         })
-        sweep(pleat,IVORY,t=>.005+.053*sin(PI*t)**.64,lite?10:16,5,.61,[1,0,0])
+        sweep(pleat,SOFT,t=>.005+.053*sin(PI*t)**.64,lite?10:16,5,.61,[1,0,0])
       }
     }else for(let j=0;j<5;j++){
       const v=.281+j*.061
@@ -141,7 +146,7 @@ function model(lite,kind){
       for(let i=0;i<6;i++)arch.push(surface(s*(.034+i*.029),v+.044*sin(i*PI/5),-1,.016))
       sweep(arch,VENT,t=>.057*sin(PI*t)**.48+.002,9,5,1.32,[0,0,1])
       arch.forEach(p=>{p[1]-=.023;p[2]+=.036})
-      sweep(arch,sea?IVORY:TRIM,t=>.026*sin(PI*t)**.44+.001,9,4)
+      sweep(arch,TRIM,t=>.026*sin(PI*t)**.44+.001,9,4,1,[0,1,0],9)
     }
     // The wing root meets a row of articulated armour leaves. Tips
     // stay free to bend. Each leaf carries its own bevel and rivet.
@@ -159,7 +164,7 @@ function model(lite,kind){
           if(j<5){
             const pin=leaf(.68,.183)
             pin[1]+=.024*side
-            oval(pin,[.048,.038,.048],TRIM,0,6)
+            oval(pin,[.048,.038,.048],TRIM,0,6,9)
           }
         }
       }
@@ -171,7 +176,7 @@ function model(lite,kind){
       for(let j=0;j<count;j++){
         const q=j/(count-1),w=.184+.742*q
         const [x,y,z]=surface(w,tier?.036:.204,-1)
-        const length=(tier?.66:1.326)*(.81+.21*sin(PI*q)+.12*(j%2))
+        const length=(tier?.72:1.49)*(.81+.21*sin(PI*q)+.12*(j%2))
         grid(4,lite?5:8,QUILL,(u,v)=>{
           const h=u*2-1
           const width=(tier?.225:.192)*(sea?sqrt(1-v*v):(1-v**1.36))
@@ -285,10 +290,107 @@ function model(lite,kind){
       oval([s*1.243,-.212,-5.609],[.047,.052,.114],GLASS,0,7)
     }
   }
+  // The skeleton shares the wing deformation with its living counterpart.
+  // Each phalanx has a swollen knuckle and its own broken trailing edge.
+  const spine=[[0,.44,1.74],[0,.49,.85],[0,.33,-.22],[0,.14,-1.13],[0,.081,-2.31]]
+  sweep(spine,BONE,t=>.186-.116*t,16,7)
+  sweep([[0,-.29,2.04],[0,-1.171,1.027],[0,-1.422,.276],[0,-.789,-.754],[0,.013,-1.67]],
+    BONE,t=>.04+.104*sin(PI*t),15,6,.7,[1,0,0])
+  for(let j=0;j<17;j++){
+    const z=1.338-.301*j,h=.47/(1+exp(-3*(z+.64)))+.047
+    const r=.169-.0057*j
+    oval([0,h,z],[1.56*r,.97*r,.123],BONE,0,7)
+  }
+  for(const s of [-1,1]){
+    const mirror=path=>path.map(([x,y,z])=>[s*x,y,z])
+    // Deep orbit and hooked jaw; the iris burns well inside the rim.
+    oval([s*.742,.059,1.739],[.458,.278,.312],BONE,s*.32)
+    oval([s*.742,.059,1.919],[.39,.196,.215],BLACK,s*.32)
+    oval([s*.742,.059,2.117],[.157,.127,.052],WISP,s*.32,12)
+    for(let j=0;j<6;j++){
+      const x=.245+.115*j,y=-.113+.033*j,z=2.073-.012*j
+      sweep(mirror([[x,y,z],[x+.018,y-.09,z+.039],[x-.037,y-.19-.064*cos(j*3.2),z+.003]]),
+        BONE,t=>.054*(1.01-t),5,5)
+    }
+    // Transverse ribs descend to the sternum. Some snap short of the keel.
+    for(let j=0;j<10;j++){
+      const f=j/9,z=1.54-2.87*f,h=.47/(1+exp(-3*(z+.64)))+.03
+      const w=(.981+.349*sin(PI*f))*(1-.49*f*f)
+      const path=[[0,h,z],[w*.521,h+.147*w,z-.046],[w,.111,z-.118],
+        [w*.87,-.487*w,z-.198],[.49*w,-1.017*w,z-.29],[.049,-1.182*w+.58*f*f,z-.363]]
+      const breakAt=(j+kind*3+s+1)%6===2
+      if(breakAt)path.length=4
+      sweep(mirror(path),BONE,t=>(.092-.036*f)*(.84+.25*cos(6*t))*(breakAt?1-.74*t:1),lite?8:13,6,.79)
+      if(sea){
+        const ridge=path.slice(2).map(([x,y,z])=>[x,y-.008,z+.068])
+        sweep(mirror(ridge),WISP,t=>.009+.018*sin(t*PI),7,4,1,[0,1,0],1)
+      }
+      if((j+s+kind)%3===0){
+        sweep(mirror([[w*.96,.17,z],[w,-.22,z-.13],[w*.839,-.64*w,z-.2],
+          [w*.91,-w*(.811+.3*f),z-.328]]),MEAT,t=>.013+.111*(1-t)**.63,8,5,.61)
+      }
+    }
+    sweep(mirror([[.244,.37,1.594],[.611,.484,1.436],[.942,.333,.786],
+      [.851,.236,.191],[.433,.331,-.486]]),MEAT,t=>.017+.161*sin(t*PI)**.67,12,6)
+    const spar=w=>surface(s*w,.058,0)
+    sweep([.115,.24,.42,.65,.85,.991].map(spar),BONE,t=>.032+.136*(1-t),17,7)
+    const spars=[]
+    for(let j=0;j<12;j++){
+      const a=j/11,w=.176+.797*a,root=spar(w)
+      const split=sin(j*13.7+s*3.328+kind*4.95)
+      const u=sea?.15:moon?.39:.6
+      const length=(1.91+.481*sin(PI*a))*(1-.519*a)*(split<-.86?.53:1)
+      const rail=[root,[root[0]+s*(.09+.17*a),root[1]-.17,root[2]-.52],
+        [root[0]+s*(.32+.51*a),root[1]-.603*length,root[2]-1.251],
+        [root[0]+s*(.34+1.02*a-u*(1-a)),root[1]-length,root[2]-2.06+.307*split]]
+      sweep(rail,BONE,t=>.007+.074*(1-t)**.653+.029*exp(-262*(t-.43)**2),lite?7:11,5,.8)
+      oval(root,[.107,.092,.096],j%4?BONE:MEAT,0,6)
+      const curve=new T.CatmullRomCurve3(rail.map(p=>V(...p)))
+      spars.push(curve)
+      if(j===0||split<-.8)continue
+      // Stretch between neighbouring bones. A chipped hem and small holes
+      // leave strips of blue-green film clinging to the spar.
+      const prev=spars[j-1]
+      grid(lite?5:10,lite?7:13,MEMBRANE,(u,v)=>{
+        const h=(sea?.93:.73)+.24*split-.32*sin(u*PI)+.057*cos(j+u*18.)
+        const t=v*clamp(h,.18,.98)
+        const p=curve.getPoint(t).lerp(prev.getPoint(t),u)
+        return [p.x,p.y+.071*sin(u*PI),p.z-.044*sin(PI*v)]
+      },j)
+    }
+    if(!sea){
+      // The gears seat on the shoulders between the first three bones.
+      const x=s*1.49,y=-.27,z=1.297
+      rim(x,y,z,.295,.038,BONE)
+      rim(x,y,z,.375,.019,BONE)
+      for(let i=0;i<9;i++){
+        const a=i*tau/9
+        sweep([[x,y,z],[x+.154*cos(a),y+.154*sin(a),z+.029],
+          [x+.38*cos(a),y+.38*sin(a),z]],BONE,t=>.039-.026*t,4,4)
+      }
+      oval([x,y,z+.052],[.083,.083,.056],WISP,0,8,1)
+    }
+  }
+
+  regalia(sea?'sirocco':moon?'moon':'sun',lite,(part,alloy,horn)=>{
+    const first=positions.length/3
+    const {position}=part.attributes
+    for(let i=0;i<position.count;i++){
+      positions.push(position.getX(i),position.getY(i),position.getZ(i))
+      ink.push(alloy,-1,horn?HORN:FIN,-3)
+    }
+    for(const id of part.index.array)indices.push(first+id)
+  })
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   g.setAttribute('ink',new T.Float32BufferAttribute(ink,4))
-  g.setIndex(indices)
+  const live=new Set([SKIN,BELLY,EYE,IRIS,QUILL,VENT,SOFT,STREAMER])
+  anatomy(g,indices,i=>{
+    const m=ink[i*4+2],mark=ink[i*4+3]
+    if(live.has(m)||(m===PLATE&&mark>=0)||(m===GLASS&&mark===1))return -1
+    if(mark===9&&(m===TRIM||m===GLOW||m===IVORY||m===ALLOY))return -1
+    return m>=BONE?1:0
+  })
   g.computeVertexNormals()
   g.boundingSphere=new T.Sphere(V(0,0,-1.716),7.86)
   return g
@@ -333,9 +435,9 @@ const vertex=`
     // Successive, delayed joints preserve the length of the wing during
     // a bank. The last rays of the fin recover behind the leading edge.
     float fold=bend.z;
-    hinge(p,n,3.433,sway*.391*sin(phase-2.41)+.147+.126*wind-.43*strike+.246*fold);
-    hinge(p,n,2.282,sway*.412*sin(phase-1.613)+.082+.341*wind-.392*strike+.643*fold);
-    if(ink.z!=14.)hinge(p,n,1.122,sway*.316*sin(phase-.631)+.041+.297*wind-.194*strike+.269*fold);
+    hinge(p,n,3.433,sway*.312*sin(phase-2.41)+.147+.126*wind-.43*strike+.246*fold);
+    hinge(p,n,2.282,sway*.298*sin(phase-1.613)+.082+.341*wind-.392*strike+.643*fold);
+    if(ink.z!=14.)hinge(p,n,1.122,sway*.271*sin(phase-.631)+.041+.297*wind-.194*strike+.269*fold);
     // Tuck only the inward wing. When the blade origins are close
     // together this keeps both heads and both casting lanes visible.
     float tuck=max(.0,sign(p.x)*bend.w)*max(.0,abs(p.x)-1.073);
@@ -368,7 +470,9 @@ const vertex=`
   }
 `
 const fragment=`
-  ${sunScars}
+  ${weathered}
+  ${chased}
+  uniform float revolutions;
   uniform sampler2D enamel;
   uniform vec4 motion,bend;
   uniform vec3 glow,metal,shell,hide;
@@ -449,7 +553,7 @@ const fragment=`
         emission+=glow*fire*belly*(.066+.179*curlLight+.113*spot);
       }
       polish=.391;
-    }else if(type<2.5){
+    }else if(type<2.5||type==21.){
       shade=pearl*(.497+.611*fleck-.106*salt.g-.224*damage.b);
       polish=.367;
     }else if(type==17.){
@@ -553,9 +657,32 @@ const fragment=`
     shade*=1.-.217*alloy*scratch;
     vec3 col=shade*(.177+.573*sunward+.153*max(0.,n.z))+.748*bright;
     col+=glow*.094*edge*(.423+beat)*life;
-    vec3 weld=sunScars(p*vec2(.58,.84)+species*2.,salt.r,now,wind+strike);
-    if(type<4.5||type==14.||type==16.)col+=weld*life;
     col+=emission;
+    if(revolutions>=1.&&type!=13.){
+      float fracture=max(salt.g,faults(p,fleck));
+      float density=.277+.658*sunward+.149*edge;
+      if(type==20.){
+        float iris=length(vec2(abs(rest.x)-.742,(rest.y-.059)*1.126));
+        col=feature.w>.5?glow*fire*.53:wisp*fire*(.073+2.31*exp(-183.*iris*iris));
+      }else if(type==5.){
+        col=vec3(.006,.003,.009)+.021*bright;
+      }else if(type==6.||type==9.||type==17.){
+        col=type==17.?col*.81*life:glow*fire*.32+.16*bright;
+      }else if(type==22.){
+        float tatter=sin(8.*u+feature.w)*sin(19.*v+salt.r)+.74*salt.r;
+        if(tatter>1.11&&v>.19)discard;
+        vec3 film=mix(sinew(fleck,u*52.),vec3(.059,.314,.347),sea?smoothstep(.21,.71,v+.22*tatter):.08);
+        col=film*density+.16*bright+.13*glow*fracture*fire;
+      }else if(type==19.||type==11.){
+        col=sinew(fleck,49.*u)*density+.127*bright;
+      }else if(type==18.||type==2.||type==10.){
+        col=chalk(fleck,fracture)*density+.27*bright;
+      }else{
+        col=bronze(fleck,fracture)*density+.41*bright;
+        if(type==14.)col+=.31*chalk(fleck,fracture)*density+glow*(.106+.49*fracture+.21*edge)*fire;
+      }
+    }
+    if(feature.w< -2.5)col=regaliaColor(u,rest,n,view,fleck,revolutions,now);
     col+=glow*(.047*wind+.09*strike)*(.07+.631*edge+.329*fleck);
     col=mix(col,vec3(1.38,.248,.098),clamp(bend.x*.617,.0,.837));
     if(fade>0.){
@@ -637,7 +764,8 @@ export function shoreRays(scene,lite){
       const life=awake*(1-dead)
       u.motion.value.set(cycle,wind,strike,life)
       u.fade.value=dead
-      u.revolutions.value=d[3456]
+      u.revolutions.value=d[3456]||0
+      chooseAnatomy(m.geometry,d[3456]>=1)
       u.bend.value.set(clamp(d[1863]*3.74,0,1),lid,1-awake+dead+.433*stun,inner*split*(k?-1:1))
       const drift=(.174*sin(cycle*2.081)+.119*wind-.244*strike-.387*stun)*(1-arrive)
       let lift=lerp(1.09,2.45+drift,awake)-.721*dead
@@ -655,9 +783,11 @@ export function shoreRays(scene,lite){
       }
       m.position.set(tx,courtHeight(tx,tz)+(d[1993]||0)+size*lift,tz)
       const bank=(k?.317:.127)*sin(orbit+k*PI)+.213*stun
-      const pitch=state===9?-.46:.071+(moon.visible?.166:.114)*wind+.223*strike+.093*stun-.046*cos(cycle*2.081)
+      const pitch=state===9?-.46:-.108+(moon.visible?.166:.114)*wind+.223*strike+.093*stun-.046*cos(cycle*2.081)
       m.rotation.set(lerp(pitch,.673,arrive),angle,(bank*(1-split)*(1-.43*strike)+dead*(k?-1.24:1.24))*(1-arrive),'YXZ')
-      m.scale.setScalar(size*(k?lerp(.62,.76,max(split,arrive)):1))
+      // Long swept fins and a narrow central mask, as in the ray study.
+      const scale=size*(k?lerp(.72,.81,max(split,arrive)):1)
+      m.scale.set(scale*1.083,scale,scale)
     }
   }
 }

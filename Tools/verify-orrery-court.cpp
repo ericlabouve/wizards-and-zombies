@@ -52,12 +52,12 @@ static void sequence(int seats){
             g.opened|=1<<d.room;g.rebuildMap();g.discoverDragon();
             assert(d.state==1);g.advanceDragon(3.01f);
         }
-        assert(d.state==2);g.advanceDragon(1.7f);
+        if(i<=3){assert(d.state==2);g.advanceDragon(d.duration);}
         assert(d.state==3&&g.dragonTarget());
         g.damageDragon(1000000,true);
         assert(g.dragonsSlain()==i);
         if(i<=2){
-            for(int j=0;j<180;j++)g.advanceDragon(.02f);
+            for(int j=0;j<250&&d.state==9;j++)g.advanceDragon(.02f);
             assert(d.state==10);
             if(i==1){
                 assert(g.descending()&&g.crossing.destination==1);
@@ -66,7 +66,7 @@ static void sequence(int seats){
             }
             g.nextWave();
         }else{
-            assert(d.state==7);g.advanceDragon(2.2f);
+            assert(d.state==7);g.advanceDragon(i==5?2.2f:d.duration);
             if(i==5){
                 assert(g.daybreakScene()&&g.firstLight()>.3f&&g.firstLight()<.4f);
                 assert(!g.canInvoke(0));
@@ -87,7 +87,7 @@ static void sequence(int seats){
                 assert(!g.descending()&&g.crossing.depth==2&&g.opened==63&&d.state==12&&d.round==4);
             }
             const auto here=g.party[0].p;
-            for(int j=0;j<260&&g.courtScene();j++)
+            for(int j=0;j<540&&g.courtScene();j++)
                 g.step(.02f,{1,0},{0,1},0,0,false,false,false,false);
             assert(!g.courtScene()&&d.room==5&&d.height==0&&(g.party[0].p-here).length()==0);
         }

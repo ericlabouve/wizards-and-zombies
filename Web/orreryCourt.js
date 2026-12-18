@@ -260,7 +260,25 @@ export function orreryCourt(scene,lite){
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
   const secondary=hazard(scene,lite,true)
   const salt=saltBreak(scene,lite)
-  const update=(d,dt)=>{salt.tick(dt);hour(d,dt);icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  const frame=new Float32Array(3457)
+  let skipped=0,previous=0
+  const update=(d,dt,voice=0)=>{
+    // Combat time stops while the guardian speaks. Give the creatures
+    // their own visual clock so their breathing and fin strokes continue.
+    const s=d[1850]
+    const motion=s===2||s===7||s===9||s===11||s===12
+    if(motion)skipped+=Math.min(dt,.1)
+    if(d[10]<previous)skipped=0
+    previous=d[10]
+    let pose=d
+    if(skipped){
+      frame.set(d.subarray(0,frame.length))
+      frame[10]+=skipped
+      pose=frame
+    }
+    salt.tick(dt);hour(pose,dt,voice);icons(pose,dt,voice);rays(pose);hart(pose);sun(pose)
+    cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)
+  }
   update.strike=salt.strike
   update.eye=rays.eye
   return update

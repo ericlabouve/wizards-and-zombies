@@ -1,10 +1,12 @@
-import {sunScars} from './sunScars.js'
+import {bindRegalia,chased} from './ossuaryCast.js'
+import {anatomy,chooseAnatomy,weathered} from './ossuary.js'
 import * as T from 'three'
 
 const {sin,cos,atan2,acos,sqrt,abs,max,min,floor,PI}=Math,tau=PI*2
 const {clamp,lerp,smoothstep}=T.MathUtils
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const fur=1,gilt=2,enamel=3,shine=4,iris=5,velvet=6,umbra=7,crystal=8,stream=9
+const marrow=10,gristle=11,hollow=12,witch=13,rag=14,filigree=15,wine=0x711a20
 const silver=0xe1efff,ice=0xadcde9,snow=0xfffbf0,shade=0x537192,
   night=0x140f29,lapis=0x1e355e,
   gold=0xffb843,sun=0xffdb87,mint=0x76ffff
@@ -13,6 +15,7 @@ const silver=0xe1efff,ice=0xadcde9,snow=0xfffbf0,shade=0x537192,
 // coordinates so all materials, including the lace, follow the moving skin.
 function sculpture(lite){
   const bones=[],pos=[],normal=[],color=[],uv=[],kind=[],joints=[],weights=[],index=[]
+  const liveFace=[]
   const rgb=new T.Color(),a=V(),b=V(),c=V()
   function joint(parent,x,y,z){
     const j=new T.Bone()
@@ -137,7 +140,12 @@ function sculpture(lite){
     const g=new T.BufferGeometry()
     for(const [key,data,size] of [['position',pos,3],['normal',normal,3],['color',color,3],
       ['uv',uv,2],['coat',kind,1],['skinWeight',weights,4]])g.setAttribute(key,new T.Float32BufferAttribute(data,size))
-    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4));g.setIndex(index)
+    g.setAttribute('skinIndex',new T.Uint16BufferAttribute(joints,4))
+    anatomy(g,index,i=>{
+      const k=kind[i]
+      if(i>=liveFace[0]&&i<liveFace[1])return -1
+      return k>=marrow?1:k===fur||k===stream?-1:0
+    })
     const stag=new T.SkinnedMesh(g,mat)
     stag.name='Asterion'
     stag.add(bones[0]);stag.bind(new T.Skeleton(bones))
@@ -146,7 +154,13 @@ function sculpture(lite){
     g.addEventListener('dispose',()=>stag.skeleton.dispose())
     return stag
   }
-  return {grid,joint,loft,sweep,gem,ring,shell,finish}
+  function chasedPiece(key,b){
+    bindRegalia(key,lite,b.slot,{pos,norm:normal,skin:joints,weight:weights,idx:index},alloy=>{
+      color.push(1,1,1);uv.push(alloy,-1);kind.push(0)
+    })
+  }
+  function faceBoundary(){liveFace.push(kind.length)}
+  return {grid,joint,loft,sweep,gem,ring,shell,finish,faceBoundary,chasedPiece}
 }
 
 function silhouette(shop,base,lite){
@@ -233,6 +247,7 @@ function limbs(shop,base,lite){
 
 function portrait(shop,head,lite){
   const {joint,loft,gem,sweep,grid}=shop
+  shop.faceBoundary()
   // A deep skull tapering into a long, slightly convex bridge and
   // a velvet muzzle. Bony ridges carry the eyes out to either side.
   loft(head,'z',[
@@ -279,19 +294,150 @@ function portrait(shop,head,lite){
     sweep(head,[[s*.25,4.022,1.596],[s*.22,4.001,1.837],[s*.134,3.884,2.009],
       [s*.081,3.649,2.337],[s*.067,3.542,2.501]],[.051,.036,.017,.011,0],gold,gilt,7,12)
   }
+  shop.faceBoundary()
   return ears
 }
+// The occiput and the mandible are separate. The maxilla ends short of
+// the chin, leaving the characteristic toothless gap in a deer's bite.
+function hartRemains(shop,{body,neck,head,tail},legs,lite){
+  const {joint,loft,gem,sweep}=shop
+  const jaw=joint(head,0,3.513,1.593)
+  const n=lite?5:7
+  function bone(j,points,radii,flat=1){
+    sweep(j,points,radii,snow,marrow,n,0,flat,3)
+  }
+  function meat(j,points,radii){
+    sweep(j,points,radii,wine,gristle,n,0,.64,4)
+  }
+  function knob(j,p,r,h=r,d=r){
+    gem(j,p,[r,h,d],snow,marrow,n+1,5)
+  }
+  loft(head,'z',[
+    [1.166,0,3.694,.111,.092],[1.331,0,3.714,.306,.254],
+    [1.55,0,3.745,.388,.348],[1.763,0,3.739,.344,.349],
+    [1.922,0,3.71,.279,.294],[2.058,0,3.643,.232,.215],
+    [2.267,0,3.553,.164,.161],[2.467,0,3.472,.132,.094],
+    [2.601,0,3.396,.084,.038],[2.643,0,3.37,.012,.019]
+  ],snow,marrow,18)
+  bone(body,[[0,2.549,-1.717],[0,2.672,-1.234],[0,2.596,-.643],[0,2.683,.171],
+    [0,2.764,.636],[0,2.69,1.159]],[.091,.126,.108,.141,.109])
+  bone(body,[[0,1.772,-.221],[0,1.551,.374],[0,1.432,.932],[0,1.744,1.422],
+    [0,2.073,1.536]],[.034,.089,.113,.102,.047])
+  bone(neck,[[0,2.521,.852],[0,2.914,.951],[0,3.323,1.11],[0,3.696,1.425]],
+    [.194,.164,.118,.126])
+  bone(tail,[[0,2.542,-1.671],[0,2.413,-1.873],[0,2.179,-2.065],[0,2.007,-2.21]],
+    [.098,.086,.048,0])
+  for(let i=0;i<15;i++){
+    const z=-1.572+i*.185,h=2.657+.066*sin(z*3.29)
+    knob(body,[0,h,z],.216,.143,.085)
+    bone(body,[[0,h,z],[0,h+.142,z-.049],[0,h+.238+.032*sin(2*i),z-.126]],[.081,.057,.003])
+  }
+  for(let j=0;j<6;j++){
+    const h=2.67+j*.166,z=.855+.061*j+.008*j*j
+    knob(neck,[0,h,z],.279-.017*j,.102,.226-.011*j)
+    bone(neck,[[0,h,z],[0,h+.071,z-.157],[0,h+.172,z-.324]],[.073,.061,0])
+  }
+  const heart=joint(body,0,2.18,.738)
+  gem(heart,[0,2.18,.738],[.173,.24,.216],wine,gristle,13,8)
+  gem(heart,[0,2.18,.918],[.073,.129,.074],mint,witch,11,7)
+  meat(body,[[0,2.663,.832],[.091,2.512,.793],[0,2.348,.698],[.06,2.273,.718]],
+    [.051,.053,.066,.041])
+  for(const s of [-1,1]){
+    const mirror=path=>path.map(([x,y,z])=>[s*x,y,z])
+    const tilt=new T.Euler(0,s*.776,s*.348,'YXZ')
+    gem(head,[s*.327,3.724,1.884],[.215,.161,.102],0x070309,hollow,14,9,tilt)
+    gem(head,[s*.387,3.721,1.957],[.103,.101,.046],mint,witch,14,9,tilt)
+    // Fine chains sag between the arches. The longer locks still move
+    // with the current but now grow from the neck bone and tail root.
+    for(const [x,y,z,h] of [[1.024,4.884,2.457,5.221],[2.457,5.221,3.78,5.984]]){
+      const a=beam(s,x,y),b=beam(s,z,h)
+      const links=Array.from({length:9},(_,i)=>{
+        const p=V(...a).lerp(V(...b),i/8)
+        p.y-=.693*sin(PI*i/8)
+        return p.toArray()
+      })
+      sweep(head,links,[.013,.009,.012],gold,filigree,4,16)
+    }
+    for(let j=0;j<7;j++){
+      const t=j/6,h=3.499-.783*t,z=1.268-.422*t,k=sin(j*3.28+s)
+      sweep(neck,mirror([[.131,h,z],[.387,h-.029,z-.234],[.529,h-.091+.171*k,z-.686],
+        [.647+.148*k,h-.338+.263*k,z-1.141],[.806+.204*k,h-.697+.46*k,z-1.561-.32*k]]),
+        [.063,.108,.071,.034,0],wine,rag,6,11,.36)
+    }
+    for(let j=0;j<4;j++){
+      const f=j/3,k=sin(j*3.64+s)
+      sweep(tail,mirror([[.031,2.481,-1.692],[.161,2.394-.16*f,-1.949],[.256,2.31-.49*f,-2.269],
+        [.367+.271*k,2.031-.658*f,-2.711],[.713+.202*k,1.763+.116*k-1.207*f,-3.654-.534*k]]),
+        [.037,.091,.062,.03,0],wine,rag,5,10,.46)
+    }
+    bone(head,mirror([[.221,3.691,2.04],[.247,3.869,1.989],[.394,3.937,1.811],
+      [.451,3.771,1.686],[.427,3.581,1.787],[.291,3.524,1.971],[.221,3.691,2.04]]),
+      [.05,.073,.084,.072,.049,.043,.044])
+    bone(head,mirror([[.371,3.62,1.638],[.29,3.492,1.903],[.239,3.419,2.095],
+      [.158,3.337,2.371],[.143,3.257,2.571],[.119,3.271,2.786],[.012,3.277,2.819]]),
+      [.091,.138,.098,.062,.047,.042,.022],.76)
+    bone(jaw,mirror([[.269,3.647,1.639],[.269,3.363,1.712],[.19,3.199,1.972],
+      [.154,3.147,2.309],[.132,3.112,2.626],[.012,3.131,2.807]]),
+      [.069,.147,.101,.063,.04,.057],.77)
+    for(let j=0;j<5;j++){
+      const z=1.937+.089*j,x=.222-.016*j,h=3.419-.038*j
+      bone(head,mirror([[x,h,z],[x,h-.119,z+.017],[x-.009,h-.172,z+.019]]),[.055,.047,.011])
+      bone(jaw,mirror([[x-.025,3.196,z],[x-.038,3.246,z],[x-.042,3.284,z]]),[.052,.047,.009])
+    }
+    meat(head,mirror([[.366,3.781,1.47],[.361,3.501,1.545],[.268,3.342,1.771],[.217,3.237,1.829]]),
+      [.041,.104,.061,0])
+    // Pelvic loops and the broad flange of the scapula.
+    bone(body,mirror([[0,2.627,-1.618],[.363,2.603,-1.678],[.522,2.244,-1.344],
+      [.377,2.329,-.955],[.122,2.666,-.798],[0,2.639,-1.148]]),
+      [.074,.133,.111,.184,.151,.042])
+    bone(body,mirror([[.132,2.726,.377],[.43,2.617,.592],[.524,2.379,.921],
+      [.432,2.314,1.078]]),[.097,.201,.159,.099],.59)
+    for(let j=0;j<10;j++){
+      const t=j/9,z=1.263-1.799*t,h=2.69+.048*sin(PI*t),w=.551+.176*sin(PI*(t+.09))-.21*t*t
+      const lower=1.513+.356*t*t,drop=.124+.381*t
+      const path=[[.042,h,z],[w*.622,h-.027,z-.019],[w,h-.32,z-.362*drop],
+        [w*.965,lower+.442,z-drop],[w*.68,lower+.114,z-drop*.967],[.037,lower,z-drop*.281]]
+      if(j>=8||s<0&&j===5)path.length=j===8?5:4
+      bone(body,mirror(path),[.093,.068,.055,.042,path.length===6?.054:.009],.83)
+    }
+    meat(body,mirror([[.077,2.653,-1.586],[.452,2.578,-1.236],[.471,2.346,-.776],
+      [.493,2.129,-.536],[.476,1.68,-.697]]),[.117,.221,.172,.07,0])
+    meat(neck,mirror([[.157,3.597,1.302],[.227,3.048,1.262],[.316,2.731,1.329],
+      [.296,2.184,1.471],[.222,1.856,1.592]]),[.076,.079,.147,.082,0])
+    for(let i=0;i<4;i++){
+      const x=.503+.067*sin(i*17+s),z=.821-i*.137
+      meat(body,mirror([[x*.84,2.656,z],[x+.171,2.286,z-.041],[x+.236,1.953,z-.106],
+        [x+.141,1.54+.193*sin(i+s),z-.217]]),[.031,.107,.073,0])
+    }
+  }
+  for(const {upper,lower,front,s,first,second} of legs){
+    const {x,y,z}=upper.rest,h=y-first,k=h-second
+    bone(upper,[[x,y+.104,z],[x,y-.193,z],[x,h+.187,z+(front?.061:-.079)],[x,h,z]],
+      [.157,.093,.081,.129])
+    knob(upper,[x,y,z],.17,.176,.171)
+    knob(lower,[x,h,z],.148,.128,.131)
+    bone(lower,[[x,h,z],[x,h-.165,z],[x,k+.216,z],[x,k,z]],[.12,.077,.049,.087])
+    bone(lower,[[x,h+.09,z],[x+.066*s,h-.193,z-.096],[x,k+.249,z-.066],[x,k,z]],[.062,.033,.026,.058])
+    meat(upper,[[x,y+.159,z],[x+.116*s,y-.129,z-.109],[x+.128*s,h+.26,z-.1],[x,h-.03,z]],
+      [.113,front?.144:.202,.098,.03])
+  }
+  return {jaw,heart}
+}
+
 function powBell(t){return sin(PI*t)**.768*(.789+.459*t)}
 
 
 // Each blade is a pierced shell. The two polished faces follow the same
 // depth curve as the ribs, with a rolled lip inside every opening.
+function beam(s,x,y,d=0){
+  return [s*(x+.082*max(0,x-.36)),y,1.46-.79*sin(.97*x)+.16*sin(2.32*x)+d]
+}
+
 function diadem(shop,head,lite){
   const {joint,sweep,gem,ring,shell}=shop
   const pendants=[]
   for(const s of [-1,1]){
-    const depth=x=>1.46-.79*sin(.97*x)+.16*sin(2.32*x)
-    const point=([x,y,d=0])=>[s*x,y,depth(x)+d]
+    const point=([x,y,d])=>beam(s,x,y,d)
     function rib(points,radii,tip=false){
       sweep(head,points.map(point),radii,tip?snow:ice,gilt,tip?5:lite?8:12,
         (points.length-1)*(lite?2:3),tip?1:.82,tip?0:4)
@@ -503,6 +649,45 @@ const paint=`
     gleam+=vec3(2.94,.66,.043)*flame*corona*(.37+wake+wind);
     gleam+=vec3(2.07,.673,.186)*pow(r,133.);
   }
+  if(revolutions>=1.){
+    float grit=.53*clouds+.47*dust.r;
+    float cut=faults(p,grit);
+    if(piece==10.||piece==3.){
+      base=chalk(grit,cut);
+      gleam=base*(.123+.13*rim);
+      specularStrength*=.269;
+    }else if(piece==11.||piece==14.){
+      base=sinew(grit,marks.x*49.);
+      if(piece==14.){
+        float sea=smoothstep(.24,.89,marks.y+.22*sin(rest.y*8.));
+        base=mix(base,vec3(.014,.131,.139)*(.42+grit),sea);
+      }
+      gleam=base*(.21+.29*rim);
+      specularStrength*=.182;
+    }else if(piece==12.){
+      base=vec3(.004,.003,.007);
+      specularStrength=0.;
+    }else if(piece==13.){
+      float spark=pow(max(.0,1.-length(marks)),2.);
+      base=wisp*.093;
+      gleam=wisp*(.134+spark*3.76)*(.91+.22*sin(now*4.)+wind);
+    }else if(piece==15.){
+      base=bronze(grit,cut);
+      gleam=vec3(.343,.187,.037)*(.64+rim);
+    }else if(piece==2.){
+      // Bone branches and oxidised lace retain the sun-charge signal.
+      float web=step(3.918,rest.y)*step(.25,diffuseColor.b);
+      base=mix(bronze(grit,cut),chalk(grit,cut),.81*web);
+      base=mix(base,vec3(.029,.19,.18),web*smoothstep(.43,.63,clouds)*.89);
+      gleam=gleam*(.12+wind*.94)+.067*wisp*rim+.065*base;
+    }
+  }
+  if(piece==0.){
+    vec3 n=inverseTransformDirection(normal,viewMatrix);
+    vec3 v=inverseTransformDirection(viewDir,viewMatrix);
+    vec3 c=regaliaColor(marks.x,rest,n,v,clouds,revolutions,now);
+    base=.53*c;gleam=.59*c;specularStrength*=.16;
+  }
   // Moonfall drowns the animal from the crown down. Even with the
   // ground out of view, the antlers and occluded sun name the safe move.
   if(spirit.w>0.){
@@ -535,8 +720,6 @@ const paint=`
     if(diff<0.)discard;
     gleam+=exp(-27.*diff)*vec3(1.53,1.932,3.27);
   }
-  vec3 weld=sunScars(p*.79,clouds,now,wind);
-  if(piece==1.||piece==2.||piece==3.||piece==6.||piece==9.)gleam+=weld;
   diffuseColor.rgb=base*(.671+.329*wake);
   totalEmissiveRadiance+=gleam*(.41+.59*wake)+vec3(1.73,.351,.183)*sting;
   totalEmissiveRadiance+=mix(vec3(.36,.178,.047),vec3(.007,.087,.073),spirit.w)*fire;
@@ -553,14 +736,14 @@ function pelt(pulse,spirit){
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         marks=uv;piece=coat;rest=position;
-        if(coat==9.){
+        if(coat==9.||coat==14.){
           float t=uv.y;
           float phase=pulse.x*2.91-t*5.+position.x*3.7+position.y*1.93;
           transformed.xy+=vec2(sin(phase),.63*cos(1.37*phase))*t*t*(.193+.21*pulse.y);
         }
         if(coat==5.)transformed.y=mix(position.y,3.739,.991*spirit.y);
       `)
-    shader.fragmentShader=sunScars+io+'uniform sampler2D ink;\n'+shader.fragmentShader
+    shader.fragmentShader=weathered+chased+'uniform float revolutions;\n'+io+'uniform sampler2D ink;\n'+shader.fragmentShader
       .replace('#include <emissivemap_fragment>',paint)
   }
   return mat
@@ -680,6 +863,9 @@ export function eclipseHart(scene,lite){
   const legs=limbs(shop,base,lite),ears=portrait(shop,head,lite)
   const {pendants,sunJoint}=diadem(shop,head,lite)
   undertow(shop,trunk,lite)
+  const {jaw,heart}=hartRemains(shop,trunk,legs,lite)
+  shop.chasedPiece('hart',head)
+  shop.chasedPiece('hartCollar',neck)
   const pulse={value:new T.Vector4(),turns:{value:0}},spirit={value:new T.Vector4()}
   const root=shop.finish(pelt(pulse,spirit)),shadow=footing(scene)
   root.visible=false;scene.add(root)
@@ -716,7 +902,10 @@ export function eclipseHart(scene,lite){
     const phase=distance*tau/3.18,breath=sin(now*2.13)
     const blinkTime=(now+.83)%5.01
     const blink=max(1-wake,smoothstep(blinkTime,0,.067)*(1-smoothstep(blinkTime,.107,.226)))
-    pulse.turns.value=d[3456]
+    pulse.turns.value=d[3456]||0
+    chooseAnatomy(root.geometry,d[3456]>=1)
+    heart.scale.setScalar(1+.18*sin(now*4.83)+.2*charge)
+    jaw.rotation.x=.057+.029*sin(now*3.65)+.19*toss+.271*slam+.142*stun
     pulse.value.set(now,charge,clamp(d[1863]*3.77,0,1),fade*1.233)
     const lunar=d[3233]===8?(state===4?smoothstep(u,0,.38):state===5?1-smoothstep(u,.46,1):0):0
     spirit.value.set(wake,blink,flare+sin(PI*dead),lunar)
@@ -729,7 +918,7 @@ export function eclipseHart(scene,lite){
       .052*walk*cos(phase),.034*walk*sin(phase)+.039*stun)
     neck.rotation.set(.201*fold-.079*toss+.219*slam+.08*stun+.056*walk*cos(2*phase)+.016*breath,
       -.204*fold+.046*sin(now*.9),-.081*rear)
-    head.rotation.set(.521+.494*rear-.307*toss+.076*slam-.082*fold+.143*dead+.11*stun-.092*stagger+.031*sin(now*1.774),
+    head.rotation.set(.614+.494*rear-.307*toss+.076*slam-.082*fold+.143*dead+.11*stun-.092*stagger+.031*sin(now*1.774),
       -.316*fold+.112*sin(now*.735)+.046*walk*sin(phase),-.146*dead+.075*stun+.031*cos(now*1.91))
     tail.rotation.set(.17+.227*walk+.284*rear+.074*sin(now*3.24),.216*sin(now*3.68),0)
     const pitch=body.rotation.x+neck.rotation.x+head.rotation.x

@@ -47,11 +47,12 @@ function contact(scene,size){
 }
 
 function bellPrior(scene,lite,map){
-  const {root,pulse,current,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}=forgePrior(scene,lite,map)
+  const {root,pulse,current,snarl,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}=forgePrior(scene,lite,map)
   let gait=0
   return {root,pulse,pose(d,f){
     const {state,t,dt,wake,dormant,arrive,stun,dead,walk,wind,cast,flare,move}=f
     current(f)
+    if(pulse.turns.value>=1)snarl(f)
     const fly=state===9?smooth(f.p/.21):0
     gait=lerp(gait,walk,1-Math.exp(-dt*11))
     const toll=move===1,slam=move===2
@@ -64,9 +65,9 @@ function bellPrior(scene,lite,map){
     shell.rotation.set(.028+.19*dormant-.107*wind+.18*flare+.14*stun+.23*dead,
       -.094*roll-.15*wind+.16*cast,-.076*roll+.17*stun+.43*dead)
     head.position.set(0,1.724,.137)
-    head.rotation.set(.393*dormant-.199*arrive+.143*stun+.37*dead-.29*fly,.075*roll+.107*dormant,.083+.042*sin(1.7*t))
-    clapper.position.set(0,1.147,.104)
-    clapper.rotation.z=.11*roll+cast*sin(f.p*PI*5)*1.17+fly*sin(f.p*PI*8)*.38
+    head.rotation.set(.087*f.voice+.393*dormant-.199*arrive+.143*stun+.37*dead-.29*fly,.075*roll+.107*dormant,.083+.042*sin(1.7*t))
+    clapper.position.set(0,pulse.turns.value>=1?.721:1.147,.104)
+    clapper.rotation.z=.24*f.voice+.11*roll+cast*sin(f.p*PI*5)*1.17+fly*sin(f.p*PI*8)*.38
     for(const row of limbs){
       const {s,thigh,shin,boot,upper,lower,hand,shoulder,sash,hip,ankle,palm,socket,pole,elbow}=row
       const phase=(stride+(s<0?.5:0))%1
@@ -87,7 +88,7 @@ function bellPrior(scene,lite,map){
       // Shoulder the long hammer behind the casing. Draw the nested
       // shaft into its grip before the mallet swings up for an attack.
       const carry=unroll*(1-wind)*(1-cast)*(1-fly)*(1-dead)*(1-stun)
-      palm.set(s*(1.212+.165*wind+.317*cast),1.417+.105*roll*s,.563-s*.29*roll)
+      palm.set(s*(1.432+.226*wind+.357*cast),1.417+.105*roll*s,.563-s*.29*roll)
       if(s>0){
         if(slam){
           palm.y+=1.864*wind+.055*cast
@@ -115,7 +116,7 @@ function bellPrior(scene,lite,map){
         palm.z-=1.21*carry+.37*sin(PI*carry)
         elbow.set(1,-.24-carry,-.6-.28*carry)
       }
-      reach(upper,lower,socket,palm,elbow,.782)
+      reach(upper,lower,socket,palm,elbow,.871)
       hand.position.copy(palm)
       row.sleeve.position.copy(lower.position)
       row.cuff.position.lerpVectors(lower.position,palm,.883)
@@ -154,13 +155,14 @@ function bellPrior(scene,lite,map){
 }
 
 function astronomer(scene,lite,map){
-  const {root,pulse,current,robe,body,face,orbit,hours,hand,engine,panels,arms}=forgeAstronomer(scene,lite,map)
+  const {root,pulse,current,snarl,robe,body,face,orbit,hours,hand,engine,panels,arms}=forgeAstronomer(scene,lite,map)
   let angle=0
   const wheels=[orbit,hours,hand],axleEnd=V()
-  const offsets=[2.041,2.269,1.741],levels=[3.109,2.154,1.169],cant=[1.653,1.822,2.159]
+  const offsets=[2.536,2.883,2.152],levels=[3.422,2.302,1.041],cant=[1.789,1.943,2.19]
   return {root,pulse,arms,pose(d,f){
     const {state,t,p,dt,walk,wake,dormant,arrive,stun,dead,move,wind,cast,flare}=f
     current(f)
+    if(pulse.turns.value>=1)snarl(f)
     const sweeping=(move===4||move===6)&&state===5
     const strike=move===2||move===5
     const spin=sweeping?Math.atan2(d[3240],d[3241])-root.rotation.y:0
@@ -173,8 +175,8 @@ function astronomer(scene,lite,map){
     body.position.set(0,2.126,.009)
     body.rotation.set(.231*dormant-.032*wind,.213*wind+.46*swing,.086*stun)
     face.position.set(0,.887,.086)
-    face.scale.set(.925,1.038,1.08)
-    face.rotation.set(.04+.51*dormant-.16*arrive-.036*wind-1.137*dead+.221*stun,
+    face.scale.set(.88,.965,1.036)
+    face.rotation.set(.04+.074*f.voice+.51*dormant-.16*arrive-.036*wind-1.137*dead+.221*stun,
       .133*sin(t*.94)*wake-.125*wind,.054*sin(t*1.32))
     for(const {panel,s} of panels){
       panel.position.set(s*.336,1.481,.118)
@@ -194,14 +196,14 @@ function astronomer(scene,lite,map){
     const {drum,days,year,equator,ecliptic,lens,axle}=engine
     axleEnd.copy(body.position).applyQuaternion(robe.quaternion).add(robe.position)
     link(axle,hours.position,axleEnd)
-    drum.position.set(0,-.24,.427)
+    drum.position.set(0,-.24,pulse.turns.value>=1?.624:.427)
     days.rotation.z=-angle*.6
     year.rotation.z=angle*.972
     equator.rotation.set(.127*sin(angle),1.21+.16*sin(t*.79),-angle*.174-.789,'ZXY')
     ecliptic.rotation.set(1.202+.17*cos(t),-.184,angle*.496-.521,'ZXY')
     lens.scale.setScalar(.963+.051*sin(t*2.387)+wind*.061+flare*.124)
     lens.rotation.y=.021*sin(t*1.433)+wind*.051
-    drum.scale.setScalar(1.-.49*close)
+    drum.scale.setScalar((pulse.turns.value>=1?.691:.891)*(1.-.49*close))
     for(const a of arms){
       const {i,s,upper,fore,palm,digits,gift,socket,wrist,pole,cords,wrack}=a
       const row=1-i
@@ -245,7 +247,7 @@ function astronomer(scene,lite,map){
         wrist.y=lerp(wrist.y,2.327+row*.331+hover,close)
         wrist.z=lerp(wrist.z,1.,close)
       }
-      reach(upper,fore,socket,wrist,pole,1.003)
+      reach(upper,fore,socket,wrist,pole,1.21)
       palm.position.copy(wrist)
       cords.position.copy(wrist)
       wrack.position.copy(fore.position)
@@ -282,7 +284,7 @@ export function orreryIcons(scene,lite){
   const shade=contact(scene,3.75)
   let time=0
   const f={}
-  return (d,dt)=>{
+  return (d,dt,voice=0)=>{
     const round=d[1990]|0,state=d[1850]|0
     const boss=round===1?prior:round===5?last:null
     const visible=!!boss&&state!==8&&state!==10&&state!==11
@@ -301,7 +303,7 @@ export function orreryIcons(scene,lite){
     root.rotation.y=state===7&&round===5?0:dx||dz?Math.atan2(dx,dz):0
     dt=clamp(Number.isFinite(dt)?dt:0,0,.125)
     time+=dt
-    f.t=time;f.dt=dt;f.state=state;f.p=p;f.move=d[3233]|0
+    f.voice=voice;f.t=time;f.dt=dt;f.state=state;f.p=p;f.move=d[3233]|0
     f.walk=state===3&&d[1866]>.01?1:0
     f.stun=state===6?sin(p*PI):0
     f.dead=state===7?smooth(round===5?p/.309:p):0
@@ -321,6 +323,7 @@ export function orreryIcons(scene,lite){
     const finalLight=state===9?sin(PI*p)*.53:state===7?sin(PI*f.dead)**4:0
     pulse.value.set((.092+f.wake*(.849+.114*sin(time*2))+.69*f.wind+f.flare*1.55)*(1-f.dead)+1.6*finalLight,
       clamp(d[1863]||0,0,1)+.43*finalLight,time)
+    pulse.value.x+=.22*voice
     boss.pose(d,f)
     releaseThreads(root,d[3426]/.26)
   }

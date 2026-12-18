@@ -399,6 +399,7 @@ function spatial(name,gain,pan,pitch=1,delay=0,bus=master){
   voice.onended=()=>{voice.disconnect();level.disconnect();position.disconnect()}
   voice.start(audio.currentTime+delay)
 }
+let lastCourtState=-1,lastCrossing=-1
 let previousSession=-1,previousTime=0,lastX,lastZ,travel=0,left=false,nextThreat=0,nextRoom=0,nextMix=0,lastScreen='',lastMap=-1,wasRiding=false,fieldAudible=false,nextBird=0,birdSide=0
 export function soundscape(screen,map,data,yaw,session,flight,online=false){
   // The party clock keeps moving under a local pause menu.
@@ -411,7 +412,11 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(waters&&data&&!data[9]&&!muted&&audio.state==='running')orrery().frame(data,yaw,online)
   else courtAudio?.stop()
   if(!waters||muted||data?.[9]||!data)tideScore?.stop()
-  const ambience=waters||meadow&&playing
+  const crossing=waters&&data?data[3413]:0
+  const state=waters&&data?data[1850]:-1
+  const cueChange=state!==lastCourtState||crossing!==lastCrossing
+  lastCourtState=state;lastCrossing=crossing
+  const ambience=waters&&!crossing||meadow&&playing
   if(fieldAudible!==ambience){
     fieldAudible=ambience
     fieldBus.gain.setTargetAtTime(fieldAudible?1:0,time,fieldAudible?.18:.08)
@@ -420,7 +425,7 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(previousSession!==session||screen!==lastScreen){lastX=lastZ=undefined;travel=0;nearestThreat=0;nextThreat=time+.55;nextRoom=time+2.7}
   const change=lastScreen!==screen||lastMap!==map
   lastMap=map;lastScreen=screen;previousSession=session
-  if(playing&&data&&!flight){
+  if(playing&&data&&!flight&&!crossing){
     const x=data[32],z=data[33],riding=map!==3&&data[1971]===1
     if(riding!==wasRiding){travel=0;wasRiding=riding}
     if(waters&&data[3250]>0)travel=0
@@ -468,13 +473,13 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   // Hold the outgoing score while the next scene compiles. Its first
   // playable frame crossfades directly to the music for that location.
   if(screen==='loading')return
-  if(change||time>=nextMix){
+  if(change||cueChange||time>=nextMix){
     const inArena=playing||screen==='pause'||screen==='over'||screen==='story'||screen==='victory'||screen==='lost'||screen==='pursuit'||((screen==='help'||screen==='book'||screen==='shards'||screen==='guides'||screen==='settings')&&document.getElementById('art').hidden)
     const tension=playing&&data&&data[6]<=0?Math.min(1,(data[0]-1)*.055+nearestThreat*.65+((data[1850]>=2&&data[1850]<=6)?.45:0)+Math.min(32,data[1])*.008):0
     const bossBattle=inArena&&map!==3&&map!==4&&data?.[1990]>=4&&(data[1855]>0||data[1850]===11)&&!data[9]&&!data[1871]&&screen!=='over'&&screen!=='victory'
     const track=!inArena?menuTrack:flight?(flight.gap>0?flightTrack:tempestTrack):bossBattle?(data[1990]===5||data[1850]===11?tempestTrack:motherTrack):realmTrack(map,meadow)
-    // Keep the Orrery on its own clock for the last two guardians.
-    // Their moving parts pass through every dialogue, spell and tell dip.
+    // Every shore, guardian and crossing uses the same dialogue,
+    // spell and warning ducks as the recorded score.
     let arrange
     if(waters&&data&&!muted&&!data[9]){
       tideScore??=tideMusic(audio,musicBus)

@@ -1,3 +1,5 @@
+import {sceneLine} from './courtStory.js'
+import {voiceLine} from './storyVoices.js'
 import {regentHUD} from './inkStroke.js'
 import {bellDiverHUD} from './bellDivers.js'
 import {orreryHUD,orreryRadar} from './orreryTide.js'
@@ -68,55 +70,35 @@ export function clearHUD(){
 }
 // A single title card covers both halves of local split-screen.
 export function courtTitle(d){
-  if(d[1990]===6&&d[1850]===7){
-    const t=d[1857],w=innerWidth,h=innerHeight,s=Math.min(w/1140,h/740)
-    g.save()
-    rect(0,0,w,h*.05,dark);rect(0,h*.95,w,h*.05,dark)
-    g.globalAlpha=clamp01(t*9)*clamp01((1-t)*7)
-    g.translate(w*.5,h*.83);g.scale(s,s)
-    g.shadowColor='#100a26';g.shadowBlur=9
-    text('The Last Hour',0,0,37,ivory,'center','Cinzel')
-    text('“I was holding back the beginning.”',0,35,24,gold,'center')
-    g.restore();return
-  }
-  if(d[1990]===5&&d[1850]===7){
-    const t=d[3426],w=innerWidth,h=innerHeight
-    g.save()
-    const gleam=clamp01(1-Math.abs(t-.26)*17)
-    if(gleam){g.globalAlpha=gleam*gleam;rect(0,0,w,h,'#fff4da');g.globalAlpha=1}
-    g.fillStyle='#110b12';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
-    g.globalAlpha=clamp01((t-.53)*7)*clamp01((1-t)*14)
-    const shade=g.createLinearGradient(0,h*.63,0,h*.95)
-    shade.addColorStop(0,'#10071000');shade.addColorStop(1,'#100710e8')
-    rect(0,h*.63,w,h*.33,shade)
-    g.translate(w*.5,h*.817);g.scale(Math.min(w/1200,h/760),Math.min(w/1200,h/760))
-    g.shadowColor='#140914';g.shadowBlur=9
-    text('The First Dawn',0,0,42,ivory,'center','Cinzel')
-    text('The Last Astronomer has fallen   ·   '+d[1996]+' shards   ·   3 m pickup range',0,34,20,gold,'center')
-    g.restore()
-    return
-  }
-  if(d[3413]){
-    const t=d[3414],rewind=d[3413]===4,abyss=d[3413]===1,strand=d[3413]===3
+  const cue=sceneLine(d)
+  if(cue){
+    const {speaker,line:words,t,title}=cue
+    voiceLine(speaker,words)
     const w=innerWidth,h=innerHeight,s=Math.min(w/1200,h/760)
     g.save()
-    g.fillStyle='#010608';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
-    const reveal=rewind&&t>=.49
-    g.globalAlpha=rewind?clamp01((t-(reveal?.49:.04))*10)*clamp01(((reveal?1:.49)-t)*12):clamp01((t-.48)*6)*clamp01((1-t)*9)
-    const shade=g.createLinearGradient(0,h*.64,0,h*.95)
-    shade.addColorStop(0,'#01030500');shade.addColorStop(1,'#010305ed')
-    rect(0,h*.64,w,h*.31,shade)
-    g.translate(w*.5,h*.83);g.scale(s,s)
-    g.shadowColor='#020421';g.shadowBlur=9
-    if(rewind){
-      text(reveal?'You cast the first shadow':'The sky runs backward',0,0,41,ivory,'center','Cinzel')
-      text(reveal?'Your return began the eclipse. The dead remember.':'The clock breaks. Your first sunrise draws you back.',0,34,23,gold,'center')
-      g.restore();return
+    if(d[3426]&&d[1850]===7&&d[1990]===5){
+      g.globalAlpha=clamp01(1-Math.abs(d[3426]-.26)*17)**2
+      rect(0,0,w,h,'#fff4da');g.globalAlpha=1
     }
-    text(strand?"Astra's World":abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
-    const hint=!(d[26]&2)?'Northwest · Star Archive relic · +50% spell damage':
-      !(d[26]&1)?'Northeast · Well of Hours · Heal and shield the party':'The last seals yield to the eclipse.'
-    text(strand?'Jump again in midair to shatter the salt.':abyss?'The bell has broken the tide.':hint,0,33,21,gold,'center')
+    // On the last toll, the edge of each memory darkens for a few
+    // frames before the next silhouette emerges from the wheel.
+    const edge=Math.min(t,1-t)
+    if(edge<.08){
+      g.globalAlpha=(1-edge/.08)**2*(d[3413]===4?.88:.58)
+      rect(0,0,w,h,'#020711');g.globalAlpha=1
+    }
+    const shade=g.createLinearGradient(0,h*.68,0,h*.96)
+    shade.addColorStop(0,'#02061000');shade.addColorStop(.77,'#020610ed')
+    rect(0,h*.68,w,h*.32,shade)
+    rect(0,0,w,h*.048,dark);rect(0,h*.952,w,h*.048,dark)
+    g.globalAlpha=clamp01(t*14)*clamp01((1-t)*14)
+    g.translate(w/2,h*.845);g.scale(s,s)
+    g.shadowColor='#020713';g.shadowBlur=6
+    const name=title||court[d[1990]]
+    text(name,0,-9,31,gold,'center','Cinzel')
+    const label=(name.includes(speaker)?'':speaker+'   ·   ')+'“'+words+'”'
+    g.font='600 26px Barlow'
+    text(label,0,31,Math.min(26,26*1100/g.measureText(label).width),ivory,'center')
     g.restore();return
   }
   if(d[3281]>0){

@@ -1,7 +1,10 @@
 import * as T from 'three'
-import {cast,workshop} from './guardianFoundry.js'
+import {cast,workshop,remains} from './guardianFoundry.js'
+import {deathMask,longBones,ribCage,splitBell} from './revenantCourt.js'
 
-const {black,iron,steel,bronze,brass,copper,edge,oxide,tar,weed,hemp,wool,cloth,ivory,ash,ember,fire,sun}=cast
+const {bone,root:tooth,meat,clot}=remains
+
+const {black,iron,steel,bronze,brass,copper,edge,oxide,tar,weed,hemp,wool,cloth,ember,fire,sun}=cast
 const {PI,abs,sin,cos,max,pow}=Math,tau=2*PI
 const {lerp}=T.MathUtils
 const up=[PI/2,0,0],origin=[0,0,0]
@@ -57,6 +60,16 @@ function webbing(w,start,end,seed,length,cloth){
 
 function divingBell(w,head){
   const {turn,part,rim,cable,lite}=w
+  w.form('return')
+  splitBell(w,head)
+  for(const s of [-1,1]){
+    for(let j=0;j<3;j++){
+      const a=s*(.586+.348*j)
+      w.sculpt(head,'bellSpur',arc(a,.921,-.472),[s*.907,1.49-.267*j,.947],[0,a,-.114*s],
+        {oxide:j===1?tooth:bronze})
+    }
+  }
+  w.form('first')
   // The rolled mouth, blackened lining, riveted pressure casing and raised
   // crown are separate contours. There is no human face behind the vents.
   turn(head,iron,origin,[[-.434,.79],[-.31,.75],[.51,.57],[.563,.002]],lite?22:36)
@@ -101,6 +114,13 @@ function divingBell(w,head){
     const r=y>0?.753-y*.248:.738-y*.16
     part(head,'stud',i===2?iron:brass,[0,y,r],[.023,.023,.018])
   }
+  w.form()
+  for(let i=0;i<8;i++){
+    // Leave the split in the lower casting open on the return.
+    if(i===0)w.form('first')
+    w.sculpt(head,'belfry',origin,[1.012,1,1.012],[0,i*PI/4,0])
+    w.form()
+  }
   // Protective cage above the casting, bent slightly by the pressure.
   for(let k=0;k<3;k++){
     const a=tau*k/6
@@ -127,6 +147,7 @@ function brineBeard(w,head){
     const a=tau*j/n+.037
     const seed=3.712*j+.56
     const length=1.452+.32*cos(seed)+.841*abs(sin(a))+.472*sin(seed*.61)
+    w.form(cos(a)>.52?'first':null)
     const sign=sin(a)>0?1:-1
     const drift=tides[j%5]
     function strand(t){
@@ -146,11 +167,28 @@ function brineBeard(w,head){
         .013,{to:.006,drift})
     }
     if(j%2===0)fringe(w,head,drift,()=>strand(.246),lite?1:2,.957,seed)
+    w.form()
+  }
+}
+
+function priorBreastbone(w,shell){
+  w.cable(shell,bone,[[0,1.094,.567],[0,.937,.614],[0,.483,.604],[0,.201,.618]],.077,{to:.036,steps:7})
+  for(const s of [-1,1]){
+    const tide=w.trail(shell,s*2.7,.53)
+    for(let j=0;j<4;j++){
+      const x=s*(.417+.059*j),length=.716+.433*sin(4.1*j+s)
+      shreds(w,shell,j%2?meat:clot,tide,t=>[x*(1-.446*t),.61-length*t,.523+.099*sin(4*t+j)],
+        .089,.119*j,3.71*j+s)
+    }
   }
 }
 
 function mantle(w,shell){
   const {part,turn,trail,lite,cable}=w
+  w.form('return')
+  ribCage(w,shell,{top:1.018,width:.573,depth:.564,height:.919,count:6,curve:.176})
+  priorBreastbone(w,shell)
+  w.form('first')
   // A tarred diving suit under sodden canvas. The old iron stays and
   // copper pipes remain visible when the hanging strips lift.
   turn(shell,tar,origin,[[-.196,.537],[-.13,.594],[.38,.568],[.81,.666],[1.102,.739],
@@ -167,6 +205,8 @@ function mantle(w,shell){
   }
   part(shell,'orb',black,[0,.442,.426],[.171,.584,.129])
   turn(shell,ember,[0,0,.526],[[.032,.011],[.493,.024],[.98,.011]],7,.74,0,.783)
+  w.form()
+  turn(shell,bronze,origin,[[-.104,.529],[-.038,.616],[.042,.581]],lite?14:24,.921)
   const tides=Array.from({length:6},(_,k)=>trail(shell,1.49*k,1.04))
   const n=lite?13:19
   for(let i=0;i<n;i++){
@@ -182,12 +222,14 @@ function mantle(w,shell){
       const z=cos(f)*r*.884-.349*t*t
       return [x,y,z]
     }
+    w.form(cos(a)>.814?'first':null)
     shreds(w,shell,[tar,weed,wool,tar,hemp][i%5],drift,panel,.474,a,seed)
     if(i%3===0){
       fringe(w,shell,drift,()=>panel(.54),lite?2:3,1.068,seed)
       const path=Array.from({length:6},(_,j)=>panel(j/5))
       cable(shell,i%4?hemp:tar,path,.044,{to:.009,drift})
     }
+    w.form()
   }
 }
 
@@ -199,16 +241,36 @@ function cassock(w,shell){
   const panels=w.lite?10:14
   function pleat(a,t){
     const wave=.063*sin(a*14+t*2.1)+.037*cos(a*23-t*3.1)
-    const r=.68+wave+.127*t+.79*t**3
+    const r=.68+wave+.222*t+.89*t**2.55
     const z=(.609+.341*t+.117*t*t+wave)*cos(a)-.317*t*t*sin(a)**2
     const y=1.168-2.321*t+t**6*(.054*sin(13*a)+.083*cos(7*a))
     return [sin(a)*r,y,z,t*t]
   }
   for(let i=0;i<panels;i++){
     const a=tau*(i-.5)/panels
+    w.form(cos(a+PI/panels)>.723?'first':null)
     w.grid(shell,i%3===1?wool:tar,w.lite?4:7,w.lite?6:11,(u,v)=>
       pleat(a+u*tau/panels,v),{drift:hem})
   }
+  w.form('return')
+  for(const s of [-1,1]){
+    for(let j=0;j<6;j++){
+      const a=s*(.621+.083*j)
+      const path=t=>[s*(.478+.061*j+(.243+.091*j)*t*t+.081*sin(7*t+j)),1.047-t*(2.029+.103*cos(j)),
+        .44+.27*t+.123*sin(5.241*t+j)]
+      shreds(w,shell,j%3?tar:clot,hem,path,.312,a,j+s)
+      const line=Array.from({length:8},(_,i)=>path(i/7))
+      w.cable(shell,j%2?bronze:hemp,line,.018,{to:.004,drift:hem})
+      if(!j){
+        for(let k=0;k<4;k++){
+          const p=path(k*.122)
+          w.rim(shell,bronze,p,.095,.013)
+          for(let i=0;i<6;i++)w.beam(shell,brass,p,[p[0]+.095*cos(i*PI/3),p[1]+.095*sin(i*PI/3),p[2]],.008)
+        }
+      }
+    }
+  }
+  w.form('first')
   // Narrow metal clasps remain visible through the trailing kelp.
   for(const s of [-1,1]){
     for(const [a,c] of [[.13,bronze],[.16,iron],[.91,hemp],[1.23,weed]]){
@@ -226,6 +288,7 @@ function cassock(w,shell){
       return [x,y,z+.026,mix]
     },{drift:hem})
   }
+  w.form()
   return hem
 }
 
@@ -240,7 +303,7 @@ function oilskin(w,shell){
       const start=[s*(.135+.786*v),1.297-.084*v,-.514+.609*v]
       const len=2.493+.179*sin(seed*5.787)-.113*v*v
       const position=t=>[
-        start[0]+s*(1.133*t*t+.177*t+.112*cos(t*5.+seed)*t),
+        start[0]+s*(1.321*t*t+.226*t+.112*cos(t*5.+seed)*t),
         start[1]-len*t,
         start[2]-.471*t-.601*t*t+.116*sin(t*6.1+seed)
       ]
@@ -271,6 +334,10 @@ function weightedLimbs(w,shell){
     fringe(w,cuff,scraps,(i,q)=>[.108*cos(q),.046,.081*sin(q)],lite?3:6,1.373,3.47*s)
     limbs.push({s,thigh,shin,boot,upper,lower,hand,shoulder,sash,fingers,cuff,sleeve,
       hip:V(),ankle:V(),palm:V(),socket:V(),pole:V(s*.15,0,1),elbow:V(s,-.24,-.6)})
+    w.form('return')
+    longBones(w,thigh,shin,.211,2.3*s)
+    longBones(w,upper,lower,.193,1.78*s)
+    w.form('first')
     for(const b of [thigh,upper]){
       turn(b,tar,origin,[[0,.16],[.127,.204],[.355,.189],[.47,.213],
         [.54,.191],[.77,.176],[.871,.149],[1,.142]],lite?8:14,1,.051)
@@ -292,6 +359,7 @@ function weightedLimbs(w,shell){
         beam(b,oxide,arc(a,.219,.263),arc(a,.164,.816),.014)
       }
     }
+    w.form()
     turn(boot,iron,[0,0,.068],[[.013,.261],[.137,.261],[.176,.227]],lite?10:15,1.59)
     part(boot,'orb',tar,[0,.181,.061],[.24,.167,.378])
     for(let j=0;j<3;j++){
@@ -299,6 +367,25 @@ function weightedLimbs(w,shell){
       part(boot,'orb',j===0?brass:bronze,[0,.169+j*.026,z],[.171+j*.025,.105,.116])
     }
     part(boot,'rod',iron,[0,.286,-.067],[.198,.084,.199])
+    w.form('return')
+    for(let j=0;j<4;j++){
+      const x=(j-1.5)*.081
+      beam(hand,bone,[x*.392,.121,.014],[x,-.102,.153],.033)
+      part(hand,'bead',bone,[x,-.072,.146],[.049,.047,.051])
+      if(s>0){
+        const y=.132-j*.082
+        cable(hand,bone,[[.076,y,.067],[.157,y,.121],[.084,y,.205],[-.089,y,.193],[-.16,y,.047]],
+          .039,{to:.026,steps:7})
+      }else{
+        const f=[x*1.31,-.31+.021*j,.067+.077*j]
+        cable(fingers,bone,[[x,-.087,.121],f,[x*1.57,-.414+.03*j,.189+.081*j],
+          [x*1.53,-.409+.035*j,.316+.081*j]],.041,{to:.011,steps:7})
+        part(fingers,'bead',tooth,f,[.039,.046,.041])
+      }
+    }
+    part(hand,'bead',meat,[0,.022,.074],[.149,.118,.11])
+    cable(hand,bone,[[-s*.09,.083,0],[-s*.193,.068,.087],[-s*.241,-.06,.172],[-s*.207,-.158,.258]],.052,{to:.026})
+    w.form('first')
     part(hand,'orb',tar,[0,0,0],[.208,.202,.167])
     part(hand,'orb',iron,[0,.041,-.046],[.204,.179,.129])
     part(hand,'orb',bronze,[.003,.024,.059],[.191,.16,.122])
@@ -327,8 +414,13 @@ function weightedLimbs(w,shell){
       beam(hand,iron,[.118,.051,.071],[.256,-.027,.146],.057)
       beam(hand,bronze,[.256,-.027,.146],[.271,-.127,.231],.047,'flute')
     }
+    w.form()
     turn(shoulder,iron,origin,[[-.221,.379],[-.158,.393],[.068,.361],[.171,.299],[.234,.187],[.25,.008]],lite?12:18)
     rim(shoulder,brass,[0,-.156,0],.392,.028,up)
+    w.sculpt(shoulder,'shellGuard',[s*.035,.076,.033],[s*1.093,1.054,.871],[0,s*.383,-s*.218])
+    w.form('return')
+    w.sculpt(shoulder,'ribHook',[s*.141,-.156,.387],[s*.791,.932,.812],[0,.276*s,s*.452])
+    w.form()
     const flow=trail(shoulder,.59*s,.92)
     for(let j=0;j<6;j++){
       const a=tau*j/6
@@ -375,6 +467,7 @@ export function soundingHammer(w,b,grip=b){
     part(b,'stud',brass,arc(a,.446,1.268),[.022,.022,.017],[0,a,0])
     if(!lite)beam(b,brass,arc(a,.145,.773),arc(a,.386,.829),.016)
   }
+  for(let i=0;i<6;i++)w.sculpt(b,'striker',origin,[1,1,1],[0,i*PI/3,0])
   part(b,'rod',iron,[0,1.446,0],[.267,.01,.267])
   // The casting mark is an open spiral, like the plates along the shore.
   const coil=[]
@@ -422,15 +515,28 @@ export function forgePrior(scene,lite,map){
   const hem=cassock(w,shell)
   oilskin(w,shell)
   divingBell(w,head)
-  head.scale.set(.966,1.056,.966)
+  w.form('return')
+  const snarl=deathMask(w,head,'prior')
+  w.form()
+  head.scale.set(.946,1.036,.946)
   brineBeard(w,head)
   beam(clapper,iron,[0,0,.422],[0,-.646,.48],.047)
   part(clapper,'orb',brass,[0,-.661,.476],[.116,.174,.124])
   const limbs=weightedLimbs(w,shell)
+  w.form('return')
+  for(const {s} of limbs){
+    const drift=w.trail(shell,s*2.14,.46)
+    for(let i=0;i<4;i++){
+      const x=s*(.281+i*.05)
+      const path=t=>[x+.077*s*sin(6*t+i),.94-t*(1.78+.154*sin(3.41*i)),.457+.24*t+.065*sin(7*t+i)]
+      shreds(w,shell,i===1?clot:i===2?meat:tar,drift,path,.162,s*.71,i*3.5)
+    }
+  }
+  w.form()
   soundingHammer(w,hammer,grip)
   const drops=runoff(w)
   submit()
-  return {root,pulse,current,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}
+  return {root,pulse,current,snarl,shell,hem,head,clapper,hammer,grip,shaft,limbs,drops}
 }
 
 
@@ -447,6 +553,10 @@ function disk(w,b,c,center,r,d,glow=0){
 
 function skyClock(w,orbit,hours,hand){
   const {rim,beam,part,lite}=w
+  for(let i=0;i<12;i++){
+    if(lite&&i%2)continue
+    w.sculpt(orbit,'meridian',origin,[1,1,1],[0,0,i*PI/6])
+  }
   // A miniature eclipse inside the escapement. Leave the outer teeth
   // open to the sky as the layers of the armillary fold together.
   disk(w,orbit,black,[0,0,.012],.807,.025)
@@ -490,12 +600,41 @@ function clockwork(w,body){
   const days=joint('Day wheel',drum),year=joint('Great year',drum)
   const equator=joint('Equator',drum),ecliptic=joint('Ecliptic',drum)
   const lens=joint('Burning heart',drum)
+  w.form('return')
+  ribCage(w,body,{top:.394,width:.753,depth:.542,height:1.193,count:7,front:.071,curve:.218})
+  for(let j=0;j<5;j++){
+    const y=.311+.069*j
+    part(body,'bead',j%2?bone:tooth,[0,y,.262],[.108,.049,.071])
+  }
+  for(const s of [-1,1]){
+    cable(body,tooth,[[s*.12,.598,.249],[s*.136,.413,.264],[s*.224,.346,.367],[s*.28,.279,.542]],
+      .024,{to:.011})
+    w.sculpt(body,'ribHook',[s*.591,.41,.316],[s*.929,1.004,.836],[0,s*.491,-s*.139])
+    const p=[s*.589,.341,.452]
+    rim(body,bronze,p,.142,.026)
+    rim(body,edge,p,.111,.009)
+    for(let i=0;i<8;i++){
+      const a=i*PI/4
+      beam(body,brass,p,[p[0]+.143*sin(a),p[1]+.143*cos(a),p[2]],.012)
+    }
+    part(body,'bead',edge,p,[.041,.044,.042])
+  }
+  for(const s of [-1,1]){
+    const drift=w.trail(body,s*3.16,.76)
+    for(let i=0;i<5;i++){
+      const x=s*(.147+.079*i)
+      shreds(w,body,i%2?clot:meat,drift,t=>[x+.152*s*t,-.714-.111*i-.672*t,
+        .529+.103*sin(4.54*t+i)-.107*t*t],.172,.968*s,s+i*4.23)
+    }
+  }
+  w.form('first')
   disk(w,drum,iron,origin,.603,.096)
   disk(w,drum,black,[0,0,.092],.506,.02)
   for(const [r,z,t,c] of [[.602,.061,.042,bronze],[.558,.102,.019,brass],
     [.519,.108,.012,steel],[.191,.17,.021,bronze]]){
     rim(drum,c,[0,0,z],r,t)
   }
+  w.form()
   // A telescoping axle holds the gear upright as the torso bends.
   const axle=joint('Spindle')
   w.turn(axle,iron,origin,[[0,.109],[.09,.127],[.137,.072],[.322,.075],
@@ -507,6 +646,7 @@ function clockwork(w,body){
     cable(axle,bronze,[[s*.083,.041,.013],[s*.145,.399,.044],
       [s*.267,.741,.078],[s*.289,1,.056]],.033,{to:.025})
   }
+  w.form('first')
   // Curved ribs feed the mechanism directly into the shoulder sockets.
   for(const s of [-1,1])for(let j=0;j<5;j++){
     const a=.464+.413*j
@@ -523,6 +663,8 @@ function clockwork(w,body){
     const x=sin(a),y=cos(a)
     part(drum,'stud',j%3?steel:copper,[x*.583,y*.583,.104],[.016,.016,.017])
   }
+  w.form()
+  w.sculpt(days,'orbital',[0,0,-.019],[.931,.931,.936])
   rim(days,copper,[0,0,.13],.454,.016)
   rim(days,brass,[0,0,.136],.408,.023)
   rim(days,bronze,[0,0,.157],.279,.013)
@@ -569,62 +711,14 @@ function clockwork(w,body){
   return {drum,days,year,equator,ecliptic,lens,axle}
 }
 
-// Press the bridge, high cheekbones and recessed sockets out of a
-// single shell. The cutouts and joins follow the same curved surface.
+// The sculpted shell has its own brows, lashes and facial relief.
+// Keep a dark liner under the open edge as the head turns inside the veil.
 function porcelain(w,face){
-  const {grid,part,beam,cable,turn,lite}=w
-  turn(face,tar,origin,[[-.416,.121],[-.314,.173],[-.198,.229],[.032,.318],
-    [.257,.287],[.393,.171],[.425,.041]],lite?16:27,.751,.015)
-  function width(y){
-    const t=(y+.329)/.708
-    return .236*pow(max(.003,sin(PI*t)),.461)*(.689+.468*t)
-  }
-  function point(x,y,offset=0){
-    const a=x/width(y)
-    const arch=max(0.,1.-.59*a*a)
-    const brow=Math.exp(-((y-.092)**2/.0014+(abs(x)-.092)**2/.006))
-    const eye=Math.exp(-((y-.038)**2/.002+(abs(x)-.105)**2/.004))
-    const nose=Math.exp(-((y+.028)**2/.009+x*x/.00064))
-    const cheek=Math.exp(-((y+.049)**2/.008+(abs(x)-.122)**2/.003))
-    const z=.208+.136*arch-.139*(y-.019)**2+.013*brow-.031*eye+.035*nose+.014*cheek
-    return [x,y,z+offset]
-  }
-  const nx=lite?18:28,ny=lite?20:33
-  grid(face,ivory,nx,ny,(u,v)=>{
-    const y=lerp(-.329,.379,v)
-    return point((2*u-1)*width(y),y)
-  })
-  for(const s of [-1,1]){
-    grid(face,ash,1,ny,(u,v)=>{
-      const y=lerp(-.329,.379,v)
-      return point(s*width(y),y,-.103*u)
-    })
-    grid(face,black,lite?10:17,3,(u,v)=>{
-      const x=lerp(.043,.169,u)
-      const y=.042+.019*u+(v-.531)*(.003+.024*pow(max(0,sin(PI*u)),.72))
-      return point(s*x,y,.005)
-    })
-    const crack=Array.from({length:6},(_,i)=>{
-      const t=i/5
-      return point(s*(.111-.022*t+.006*cos(13*t)),.044-.181*t,.002)
-    })
-    cable(face,iron,crack,.0024,{to:.0008,sides:3})
-    part(face,'stud',black,point(.017*s,-.073,.003),[.006,.003,.003],[0,0,.35*s])
-  }
-  const seam=Array.from({length:21},(_,j)=>{
-    const t=j/20
-    return point(.003*sin(3.7*j),.373-.698*t,.003)
-  })
-  cable(face,iron,seam,.0026,{steps:lite?20:37,sides:4})
-  for(const y of [.289,.196,.112,-.218]){
-    beam(face,bronze,point(-.014,y,.005),point(.014,y-.003,.005),.0024)
-  }
-  const lip=Array.from({length:9},(_,j)=>{
-    const x=(j-4)*.014
-    return point(x,-.161-.00217*(x/.058)**2,.003)
-  })
-  cable(face,iron,lip,.0029,{to:.0016})
+  w.turn(face,tar,origin,[[-.416,.121],[-.314,.173],[-.198,.229],[.032,.318],
+    [.257,.287],[.393,.171],[.425,.041]],w.lite?16:27,.751,.015)
+  w.sculpt(face,'icon',[0,0,.016])
 }
+
 
 function cowl(w,face,body){
   const {grid,part,cable,lite,trail}=w
@@ -688,10 +782,12 @@ function mourningCoat(w,robe,body){
     shreds(w,robe,i%2?wool:tar,drift,path,.324,.249*i,i)
     if(!lite&&i%2)fringe(w,robe,drift,()=>path(.556),3,.89,i)
   }
+  w.form('first')
   turn(body,tar,origin,[[-.877,.521],[-.582,.488],[-.087,.648],[.26,.692],[.361,.58],
     [.474,.28],[.51,.161]],lite?20:34,.647,.045)
   turn(robe,tar,origin,[[.479,.39],[.547,.483],[.687,.51],[.862,.523],
     [1.343,.518],[1.781,.571],[2.121,.612]],lite?20:36,.753,.071)
+  w.form()
   const n=lite?12:19
   const wake=Array.from({length:6},(_,i)=>trail(robe,1.13*i,.97))
   // Long train of torn oilskins behind the clock. Several loose sections
@@ -802,9 +898,17 @@ function linkages(w,upper,fore,i){
 function talons(w,s,i,palm,digits){
   const {part,beam,cable,lite}=w
   const threads=[]
+  w.form('return')
+  part(palm,'bead',meat,[0,.071,-.016],[.104,.089,.041])
+  for(let j=0;j<4;j++){
+    const x=(j-1.5)*.061
+    beam(palm,bone,[x*.31,-.021,0],[x,.128,-.011],.024)
+  }
+  w.form('first')
   part(palm,'orb',iron,[0,.068,0],[.129,.156,.063])
   part(palm,'orb',bronze,[0,.078,-.021],[.123,.104,.057])
   part(palm,'rod',steel,[0,.017,0],[.091,.076,.083])
+  w.form()
   for(let j=0;j<4;j++){
     const spread=j-1.5
     const x=spread*.063
@@ -813,12 +917,25 @@ function talons(w,s,i,palm,digits){
     const second=[x*1.374+s*.047,.149+length,.039+.019*spread]
     const third=[x*1.68+s*.128,.146+length*1.75,.104+.013*spread]
     const tip=[x*1.69+s*.302,.131+length*2.16,.237+.022*spread]
+    w.form('return')
+    part(digits,'bead',bone,first,[.04,.044,.044])
+    part(digits,'stud',bone,second,[.039,.05,.039])
+    part(digits,'stud',tooth,third,[.027,.034,.027])
+    beam(digits,bone,first,second,.028)
+    beam(digits,bone,second,third,.022)
+    beam(digits,tooth,third,tip,.025,'spike')
+    w.form('first')
     part(digits,'stud',iron,first,[.043,.043,.043])
     part(digits,'stud',steel,second,[.034,.041,.034])
     part(digits,'stud',brass,third,[.024,.032,.024])
     beam(digits,bronze,first,second,.032)
     beam(digits,iron,second,third,.026)
     beam(digits,steel,third,tip,.026,'spike')
+    w.form()
+    if(j===1||j===2){
+      w.sculpt(digits,'talon',third,[s*.746,.936,1.078],[1.719,0,-s*.809,'ZXY'],
+        {bone:i===1?brass:steel})
+    }
     if(j===1||(!lite&&j===3)){
       const thread=w.joint('Suspended thread',digits)
       const length=.557+.228*sin(i+1.45*j+s)+.397*(2-i)
@@ -873,11 +990,21 @@ function sixHands(w){
     const tide=w.trail(cords,seed,.457),shredsAtElbow=w.trail(wrack,seed+.287,.61)
     const row={s,i,upper,fore,palm,digits,gift,socket,wrist,cords,wrack,sleeve,pole:V(s*.66,-.64,-.34)}
     arms.push(row)
+    w.form('return')
+    longBones(w,upper,fore,.161,seed)
+    w.form('first')
     linkages(w,upper,fore,i)
+    w.form()
+    w.sculpt(palm,'bracer',origin,[s*1.079,1,1.041])
     row.threads=talons(w,s,i,palm,digits)
     seals(w,s,i,gift)
+    w.form('return')
+    webbing(w,sleeve,wrack,seed,.498+.103*cos(seed),clot)
+    webbing(w,wrack,cords,seed+.783,.224+.057*sin(seed),meat)
+    w.form('first')
     webbing(w,sleeve,wrack,seed,.472+.103*cos(seed),wool)
     webbing(w,wrack,cords,seed+.783,.198+.057*sin(seed),tar)
+    w.form()
     // These have separate roots in actor space so gravity keeps pulling
     // down even as the hand rolls through a full sweeping gesture.
     fringe(w,cords,tide,(j,q)=>[.059*cos(q),.012,.044*sin(q)],lite?3:5,1.057+.332*cos(seed),seed)
@@ -899,9 +1026,13 @@ export function forgeAstronomer(scene,lite,map){
   skyClock(w,orbit,hours,hand)
   const engine=clockwork(w,body)
   const panels=mourningCoat(w,robe,body)
+  w.form('return')
+  const snarl=deathMask(w,face,'astronomer')
+  w.form('first')
   porcelain(w,face)
+  w.form()
   cowl(w,face,body)
   const arms=sixHands(w)
   submit()
-  return {root,pulse,current,robe,body,face,orbit,hours,hand,engine,panels,arms}
+  return {root,pulse,current,snarl,robe,body,face,orbit,hours,hand,engine,panels,arms}
 }

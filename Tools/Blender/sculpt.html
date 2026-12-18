@@ -1,0 +1,33 @@
+<!doctype html><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Astra’s World • Sculpture study</title>
+<style>
+*{box-sizing:border-box}
+body{font:15px system-ui;background:#080f17;color:#e4e6e9;max-width:2100px;margin:auto;padding:2.6vh 3vw}
+header,nav,footer{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}
+h1{font:clamp(31px,3vw,48px) Georgia;margin:5px 0 12px;color:#fff6e7}
+em,b{font:650 12px system-ui;letter-spacing:.19em;color:#e0b773;text-transform:uppercase}
+button{font:inherit;cursor:pointer;background:transparent;color:#bccbda;padding:.65em 1em;border:1px solid #334759;border-radius:7px}
+button:hover,button:focus-visible{border-color:#7eb4bd;color:white}
+[aria-pressed=true]{color:#a4f8e9;border-color:#478b8d;background:#10292f}
+nav{border-top:1px solid #344352;padding:12px 0;gap:7px}
+nav button{font-size:14px;padding:7px 12px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#344352;border:1px solid #344352;overflow:hidden;border-radius:9px;touch-action:none;cursor:grab}
+main:active{cursor:grabbing}
+article{background:radial-gradient(ellipse at 50% 40%,#263747,#0a1421 69%,#08121f);position:relative;min-width:0;height:clamp(300px,64vh,64vw);overflow:hidden}
+canvas{width:100%;height:100%;display:block}
+b{position:absolute;top:17px;left:17px;text-shadow:0 1px 8px black;pointer-events:none}
+#after b{color:#8cdecf}
+small{position:absolute;bottom:13px;left:17px;color:#b6c5d2;letter-spacing:.05em;font-size:12px}
+p{color:#b7c6d3;font-size:14px;margin-bottom:0;line-height:1.5}
+footer{padding-top:14px;font-size:14px}
+label{display:flex;align-items:center;gap:10px}
+input{accent-color:#8cdecf}
+#hint{flex:1;text-align:right;color:#acc0d3}
+@media(max-width:720px){body{padding:10px}article{height:52vw;min-height:215px}b,small{font-size:10px;left:6px}button,nav button{font-size:12px;padding:6px}#hint{display:none}}
+</style>
+<header><div><em>Nightward &nbsp; / &nbsp; Astra’s World</em><h1>The Syzygy</h1></div><div><button id="alive">Living</button> <button id="dead">Returned</button></div></header>
+<nav aria-label="Encounter"></nav>
+<main><article id="before"><b>Before</b><small></small></article><article id="after"><b>Blender 5.3.1</b><small></small></article></main>
+<footer><button id="play">Pause</button><button id="detail">Close-up</button><button id="pet" hidden>Rime</button><button id="home">Reset view</button><button id="mesh">Wireframe</button>
+<label>Zoom<input type="range" min=".65" max="4.5" step=".01" value="1"></label><span id="hint">Drag to orbit · Scroll to zoom · Shift-drag to pan</span></footer>
+<p>Both sides use Nightward’s WebGL renderer and the same animation. The right adds Blender geometry to the existing rig. Triangle counts include the materials and effects in this pose.</p>

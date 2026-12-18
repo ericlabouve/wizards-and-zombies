@@ -1,4 +1,5 @@
 import {sunScars} from './sunScars.js'
+import {casting} from './revenantCast.js'
 import * as T from 'three'
 
 const {sin,cos,sqrt,PI}=Math,tau=2*PI
@@ -16,7 +17,12 @@ export const cast={
 }
 const {black,iron,steel,bronze,brass,copper,edge,oxide,tar,weed,hemp,wool,cloth,ivory,ash,ember,fire,sun}=cast
 export const rime={hide:0x303461,plate:0x525881,scale:0x858abe,glacier:0x50deff,split:0x867fea,ice:0xd2fbff}
+export const remains={bone:0xdfd2bd,root:0xa08b73,meat:0x762138,sinew:0xa63e47,clot:0x421328,ghost:0x6effda}
+const patina={...cast,...rime,...remains}
 function coating(c){
+  if(c===remains.bone||c===remains.root)return 8
+  if(c===remains.meat||c===remains.sinew||c===remains.clot)return 9
+  if(c===remains.ghost)return 10
   if(c===rime.hide||c===rime.plate||c===rime.scale)return 6
   if(c===rime.glacier||c===rime.split||c===rime.ice)return 7
   if([iron,steel,bronze,brass,copper,edge,oxide].includes(c))return 1
@@ -168,10 +174,31 @@ function surface(texture,pulse){
           light+=tint*(.04+.175*ray+.52*rim)*(.44+.24*pulse.x)
                 +vec3(.66,.89,1.)*(.72*flash+.28*salt.g+.067*cut.g);
           gloss=.99;
+        }else if(type==8.){
+          // Salt bleached bone. Stain the fractures and the open pores.
+          float stain=smoothstep(.35,.72,flakes+.41*cut.b+.28*salt.g+.17*scratch.g);
+          normal=normalize(normal+.19*vec3(cut.a-.5,salt.g-.1,scratch.a-.5));
+          diffuseColor.rgb*=mix(vec3(.981,.959,.903),vec3(.18,.127,.109),stain);
+          light+=diffuseColor.rgb*(.112+.162*rim);
+          gloss=.19;
+        }else if(type==9.){
+          float strand=.5+.5*sin(284.*p.x+15.*cut.r+18.*salt.r);
+          diffuseColor.rgb*=.326+.514*strand+.531*salt.r-.231*cut.b;
+          light+=diffuseColor.rgb*(.243+.31*rim)+vec3(.036,.004,.002)*scratch.g;
+          gloss=.117+.43*strand;
+        }else if(type==10.){
+          float flash=.5+.5*sin(4.*pulse.z+13.*localPos.y);
+          light+=tint*(.67+.46*flash)+vec3(.315)*pow(d,5.);
+          gloss=.35;
         }
         vec3 weld=sunScars(p*.87,salt.r,pulse.z,pulse.x);
-        if(type==1.)light+=weld;
-        else if(type==2.)light+=weld*.43;
+        if(type==1.){
+          if(revolutions>=1.){
+            diffuseColor.rgb*=vec3(.62,.78,.73);
+            light*=.66;
+          }
+          light+=weld*.157;
+        }else if(type==2.)light+=weld*.026;
         totalEmissiveRadiance+=light+tint*activeLight+vec3(.23,.064,.019)*pulse.y;
       `)
       .replace('#include <lights_phong_fragment>',`
@@ -209,7 +236,14 @@ function rivet(lite){
 // Rigid components are authored in joint space. Identity bind poses let a
 // single indexed draw cover all the independently animated pieces of a boss.
 export function workshop(scene,name,lite,map){
-  const positions=[],normals=[],indices=[],colors=[],skin=[],weights=[],finish=[]
+  const positions=[],normals=[],colors=[],skin=[],weights=[],finish=[]
+  // One contiguous draw per cycle. The overlap contains all shared parts,
+  // including the leash and the animated mechanisms. Depth uses it too.
+  const first=[],common=[],returned=[]
+  let indices=common,draw,previous=false,firstCount,returnCount,sharedCount
+  function form(name){
+    indices=name==='first'?first:name==='return'?returned:common
+  }
   const joints=[],swatches=new Map()
   const pulse={value:V(1,0,0),turns:{value:0}}
   const root=new T.Group()
@@ -243,6 +277,9 @@ export function workshop(scene,name,lite,map){
     const rotation=r?.isQuaternion?r:q.setFromEuler(e.set(...(r||[0,0,0])))
     matrix.compose(pos.fromArray(p),rotation,scale.fromArray(s))
     norm.getNormalMatrix(matrix)
+    // Baked reflections reverse triangle winding before the double-sided
+    // material flips its back-face normals.
+    if(s[0]*s[1]*s[2]<0)norm.multiplyScalar(-1)
     let palette=swatches.get(c)
     if(!palette){
       palette={t:new T.Color(c),type:coating(c)}
@@ -259,6 +296,13 @@ export function workshop(scene,name,lite,map){
     }
     if(src.index)for(const i of src.index.array)indices.push(base+i)
     else for(let i=0;i<a.count;i++)indices.push(base+i)
+  }
+  function sculpt(b,name,p=[0,0,0],s=[1,1,1],r=null,colors={}){
+    for(const {key,mesh} of casting(name,lite)){
+      const c=colors[key]??patina[key]
+      const glow=c===fire||c===remains.ghost?.73:c===rime.glacier?.14:0
+      add(b,mesh,c,p,s,r,glow)
+    }
   }
   function part(b,key,c,p,s,r,glow){add(b,forms[key],c,p,s,r,glow)}
   function rim(b,c,p,radius,tube,rotation,glow=0,arc=tau,steps=0){
@@ -330,6 +374,11 @@ export function workshop(scene,name,lite,map){
     return b
   }
   function current({t,dormant,walk,wind,cast,flare,stun,dead}){
+    const after=pulse.turns.value>=1
+    if(after!==previous){
+      previous=after
+      draw.setDrawRange(after?firstCount:0,sharedCount+(after?returnCount:firstCount))
+    }
     for(const {b,seed,weight} of trails){
       const wave=1.53*t+seed
       const force=weight*(1-.621*dormant+.618*walk+.913*wind+1.039*cast)
@@ -347,8 +396,12 @@ export function workshop(scene,name,lite,map){
       arr.length=0
     }
     geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(skin,4))
-    geo.setIndex(indices)
-    indices.length=skin.length=0
+    geo.setIndex(first.concat(common,returned))
+    firstCount=first.length;returnCount=returned.length;sharedCount=common.length
+    geo.setDrawRange(0,firstCount+sharedCount)
+    first.length=common.length=returned.length=0
+    draw=geo
+    skin.length=0
     for(const g of Object.values(forms))g.dispose()
     return geo
   }
@@ -371,5 +424,5 @@ export function workshop(scene,name,lite,map){
     root.add(mesh)
     geo.addEventListener('dispose',()=>skeleton.dispose())
   }
-  return {rigid,joint,part,rim,beam,turn,grid,cable,trail,current,lite,submit,root,pulse}
+  return {sculpt,form,rigid,joint,part,rim,beam,turn,grid,cable,trail,current,lite,submit,root,pulse}
 }

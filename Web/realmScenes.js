@@ -11,6 +11,25 @@ export function realmScenes(){
   let phase=0,last=0,warn=0,roots=0
   return (map,d,camera,notify)=>{
     if(map===4&&d[3281]>0)return whaleCamera(camera,d[3281])
+    if(map===4&&(d[1850]===2||d[1850]===9||d[1850]===7&&d[1990]<5)&&d[1990]){
+      const id=d[1990],p=d[1857],u=smoothstep(p,.02,.97),wake=d[1850]===2
+      const x=d[1851],z=d[1852],rise=d[1993],level=courtHeight(x,z)
+      // Track the actual last hit. Lead the ascent; let the camera stay
+      // behind when the freed guardian disappears into the eclipse.
+      const r=[0,7.84,10.3,12.4,17.4,14.3,11.4][id]*Math.max(1,1.48/camera.aspect)
+      const height=[0,1.77,2.25,2.71,5.18,4.12,3.14][id]
+      const angle=Math.atan2(d[1853],d[1854])+[0,-.86,.57,-1.39,.42,-.32,-.7][id]*(1.1-u)
+      const dist=r*(wake?1.21-.35*u:.85+.47*u)
+      const lift=rise*.69
+      const feet=id===6?smoothstep(p,0,.76):1
+      const y=height*(wake?.4+.6*u:1-.62*u)
+      aim.set(x,level+y*feet+Math.min(rise,30),z)
+      camera.position.set(x+Math.sin(angle)*dist,level+lift+height+(wake?(.25-u)*.24*r:.41*r*u),z+Math.cos(angle)*dist)
+      camera.position.y=Math.max(camera.position.y,courtHeight(camera.position.x,camera.position.z)+.65)
+      camera.lookAt(aim)
+      camera.fov=46+5*(1-u);camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      return true
+    }
     if(map===4&&d[1990]===6&&d[1850]===7){
       // Follow the face even when the party finished the fight far from
       // the centre. The wheel breaks away and the lens follows its spin.

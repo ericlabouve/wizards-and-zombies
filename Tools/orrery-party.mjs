@@ -1,5 +1,5 @@
 // A party playing the release WASM. No writes to the snapshot, no test
-// exports, one local HUD per controller. React five times a second.
+// exports, one local HUD per controller. React five times a second, ten on the faster return.
 import assert from 'node:assert/strict'
 import layout from '../Web/orreryLayout.json'
 import {nextSeal} from '../Web/orreryRoutes.js'
@@ -17,7 +17,8 @@ function decide(c){
     if(range<nearest&&open(d[i],d[i+1])){enemy=i;nearest=range}
     if(range<7)danger.push(i)
   }
-  if(guardian&&nearest>4)enemy=1851
+  const rematch=d[3456]&&guardian&&d[1990]>=5
+  if(guardian&&(nearest>4||rematch&&open(d[1851],d[1852])))enemy=1851
   let tx=0,tz=2,use=-1
   if(goal&&d[2]>=layout.gates[goal.to].cost){
     tx=goal.gap.cx;tz=goal.gap.cz
@@ -59,7 +60,7 @@ function decide(c){
     let score=dist(tx,tz)-Math.hypot(px-tx,pz-tz)
     if(c.stick)score+=.33*(a*c.stick.mx+b*c.stick.mz)
     for(const i of danger)score-=.91*Math.max(0,3.45-Math.hypot(px-d[i],pz-d[i+1]))
-    if(d[3452]<0&&(d[3233]===2||d[3233]===5)){
+    if((d[3452]<0||rematch&&d[1850]===4)&&(d[3233]===2||d[3233]===5)){
       for(let j=0;j<d[3236];j++){
         score-=2*Math.max(0,3.8-Math.hypot(px-d[3242+2*j],pz-d[3243+2*j]))
       }
@@ -80,11 +81,12 @@ function decide(c){
 
 function controls(frame,tick,c){
   const {seat,d}=c,p=4+10*seat
-  if(!c.stick||tick%6===0)c.stick=decide(c)
+  if(!c.stick||tick%(d[3456]?3:6)===0)c.stick=decide(c)
   const {mx,mz,yaw,slot,use}=c.stick
   const eta=(d[32]*d[3449]+d[33]*d[3450]+d[3451])/d[2140]-d[2141]
   let flags=4|256|(seat%2?512:0)
-  if((d[3424]||eta>0&&eta<.31)&&!d[7])flags|=1
+  const jumpSweep=d[3456]&&d[1990]>=5&&d[3233]===1&&d[1850]===4&&d[1857]>.89
+  if((jumpSweep||d[3424]||eta>0&&eta<.31)&&!d[7])flags|=1
   if(use>=0&&d[25]===use)flags|=2|((use+1)<<10)
   frame.setInt8(p+2,Math.round(mx*127))
   frame.setInt8(p+3,Math.round(mz*127))
@@ -115,6 +117,15 @@ export function expedition(clients,advance,compare,cycles=0){
       if(depth!==d[3412])assert.ok(clients.at(-1).history.repair(tick,digest))
     }
     if(cycles&&d[3413]===4&&falling!==4)inventory=inventoryBySeat()
+    if(cycles===2&&d[1871]){
+      assert.equal(lap,1)
+      assert.equal(falling,5)
+      assert.deepEqual([...seen],[0,1,2,3])
+      assert.deepEqual([...battles],[1,2,3,4,5,6])
+      for(const c of clients)assert.equal(c.d[1871],1)
+      console.log(clients.length,'players healed the world on wave',d[0])
+      return
+    }
     if(cycles&&lap!==d[3456]){
       assert.deepEqual(inventoryBySeat(),inventory)
       assert.equal(d[3456],++lap)
@@ -126,7 +137,8 @@ export function expedition(clients,advance,compare,cycles=0){
       assert.equal(d[1856],3200*(1+.75*(clients.length-1))*(1+.5*lap))
       assert.deepEqual(clients.map(c=>c.d[32]),[0,-1.5,1.5,0].slice(0,clients.length))
       console.log(clients.length,'players returned on wave',d[0],'cycle',lap+1,'HP',d[1856])
-      if(lap===cycles)return
+      if(cycles===1)return
+      assert.equal(lap,1)
       battles.clear();seen.clear();after=0
     }
     depth=d[3412];falling=d[3413]

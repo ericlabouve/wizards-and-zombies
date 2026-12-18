@@ -4,10 +4,15 @@ This is the running list of the player’s suggestions for Nightward’s fourth 
 
 [See the gameplay captures beside the original studies](Play/README.md) · Contains the complete route and boss reveals.
 
+[Read both crossings and the ending](Story.md) · [See all 16 Blender comparisons](Blender/README.md)
+
 ## Checklist from the conversation
 
 Keep this list current after playtests and player feedback. A checked item records a delivered feature or study. Artwork alone cannot close a gameplay item.
 
+- [x] **Story and score** Connect the fights with voiced scenes, give each shore its own theme and intensify the music during boss attacks.
+- [x] **Two crossings** Show the keeper bringing back the court in skeletal forms. Restore the forest after his second defeat.
+- [x] **Blender comparison** Review all four shores, six guardian encounters and both key bearers. Compare the living and returned designs at the same scale and pose.
 - [x] **Original pitch** Give Astra control of an entire fourth Endless stage, from objectives and easter eggs to bosses, terrain, level dynamics, graphics and cutscenes. Create a reusable [project skill](../../.agents/skills/work-on-astras-level/SKILL.md) with optional parallel agents and either a time or weekly allowance budget.
 - [x] **Project decisions** Stay on the existing branch, isolate development in this level and keep escalating survival waves. Experiment freely with new mechanics.
 - [x] **Launch and autonomy** Work independently while the player is away. Try ambitious visual experiments and polish them against actual gameplay. Each run needs its own budget and must allow for reporting delay.
@@ -109,7 +114,7 @@ Sirocco curls inward around its pearl. The Syzygy split into the two halves of t
 
 [![Reassembling clock, shadow crossing the sun, return to black sand](eclipse.jpg)](eclipse.jpg)
 
-The planet above the wreck is home. Time runs backwards. The party eclipses its own sun on the way back and causes the opening scene. In the game the seven broken segments of the dial wind together. A return takes eight seconds, then play resumes at the original spawn on the next numbered wave.
+The planet above the wreck is home. Time runs backwards. The party eclipses its own sun on the way back and causes the opening scene. In the game the seven broken segments of the dial wind together. The first return takes 20 seconds and raises the dead. Play resumes at the original spawn on the next numbered wave. The second victory restores the planet.
 
 [Follow the final reversal in gameplay](Play/README.md#the-first-shadow). The next beach shows traces of the last trip.
 

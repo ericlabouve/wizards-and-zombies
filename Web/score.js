@@ -15,7 +15,7 @@ export const menuTrack=3, motherTrack=6, flightTrack=7, tempestTrack=8
 const orreryTrack=9
 export const realmTrack=(map,meadow=false)=>map===3?(meadow?5:4):map===4?orreryTrack:map
 const library=[vesper,cinder,moonwell,wayfarer,reliquary,starling,broodmother,stormflight,tempest,orrery],buffers=[]
-let voice,retiring,mode=2
+let voice,retiring,localStart,mode=2
 try{const saved=localStorage.getItem('nightwardMusic');if(saved!==null&&['0','1','2'].includes(saved))mode=Number(saved)}catch{}
 export const musicName=()=>['Off','Soft','Full'][mode]
 export function changeMusic(){
@@ -107,17 +107,25 @@ function play(ctx,bus,map){
 export function scoreFrame(ctx,bus,map,playing,paused,intensity,arrange){
   // Leave the previous loop playing until both new stems can start together.
   if((!voice||voice.map!==map)&&prepareScore(ctx,map))play(ctx,bus,map)
-  if(!voice)return
   const volume=[0,.40,.78][mode]*(paused?.35:playing?1:.80)
+  // The ensemble is bundled locally and can play while the recorded
+  // shore is streaming. A missing download must never silence a fight.
+  const local=map===orreryTrack&&voice?.map!==orreryTrack&&arrange
+  if(local){
+    localStart??=ctx.currentTime+.025
+    arrange(localStart,[volume,0])
+  }else localStart=undefined
+  if(!voice)return
   // The Orrery carries the low string ostinato on the percussion stem.
   const rhythm=voice.map===orreryTrack?.23+.68*intensity:.40+.47*intensity
   const levels=[volume,voice.map===menuTrack?volume*.55:playing&&!paused?volume*rhythm:0]
-  // Start the live parts on the decoded loop's clock, including when
-  // the hosted score has only just arrived after a slow connection.
   if(voice.map===orreryTrack&&arrange)arrange(voice.start,levels)
+  // A pause, mute or victory closes the live group. Don't let the bare
+  // first-shore recording surface underneath those screens.
+  else if(local||voice.map===orreryTrack)levels.fill(0)
   voice.lanes.forEach((lane,i)=>{
     if(lane.target===levels[i])return
     lane.target=levels[i]
-    lane.gain.gain.setTargetAtTime(lane.target,ctx.currentTime,mode===0?.035:i===0?.18:.45)
+    lane.gain.gain.setTargetAtTime(lane.target,ctx.currentTime,mode===0?.035:voice.map===orreryTrack&&!lane.target?.055:i===0?.18:.45)
   })
 }

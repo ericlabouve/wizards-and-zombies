@@ -1,4 +1,4 @@
-// Small, dry, mono instruments for one sampler shared by all three depths.
+// Small, dry, mono instruments for one sampler shared by the entire expedition.
 // Ringing bodies get inharmonic modes. Sustained tones have a second,
 // independently moving voice. Note lengths and swells follow the score.
 export function tideVoices(ctx){
@@ -78,5 +78,41 @@ export function tideVoices(ctx){
   })
   sample('air',60,.45,.011,(t,p,dust,grain)=>
     (1.12*(dust-grain)+.054*sin(p*1.57))*exp(-11*t))
+  // A small string desk. Three players have independent vibrato rates,
+  // bow changes and tuning. Let the treble player's first attack bloom.
+  sample('strings',60,5.3,.184,(t,p,dust,grain)=>{
+    const a=p*.997+.215*sin(t*28.9)+.22*sin(5.7*t)
+    const b=p*1.003+.252*sin(t*33.6)+.12*sin(8.3*t)
+    const c=p+.23*sin(t*31.1)+.043*sin(9.7*t)
+    const arch=.83+.14*sin(3.61*t)+.07*sin(7.91*t)
+    return arch*(.241*sin(a)+.176*sin(2*a)+.085*sin(3*a)+.053*sin(6*a)
+      +.257*sin(b)+.113*sin(2*b)+.118*sin(3*b)+.072*sin(4*b)
+      +.184*sin(c)+.091*sin(2*c)+.053*sin(5*c)+.035*sin(9*c)
+      +grain*(.125+.177*exp(-8*t)))
+  })
+  // Stopped brass opens into a pair of broad horns. The upper harmonics
+  // arrive first and fall back as the two fundamentals settle.
+  sample('horn',51,3.85,.058,(t,p,dust,grain)=>{
+    const a=p+.126*sin(26*t)-.74*(1-exp(-13*t)),b=p*1.003+.09*sin(21.7*t)
+    const bark=.34+.66*exp(-4.7*t)
+    return (.381*sin(a)+.228*sin(b)+.207*sin(a*2)+.149*sin(b*2)
+      +bark*(.185*sin(a*3)+.154*sin(b*4)+.124*sin(a*5)+.085*sin(b*7)+.056*grain))
+      *(.9+.076*sin(t*5.4))
+  })
+  sample('hammer',65,3.52,.003,(t,p,dust)=>{
+    const a=p+.093*(1-exp(-80*t))
+    return (.31*sin(a)+.34*sin(p*1.004)+.155*sin(2.006*a))*exp(-1.84*t)
+      +(.154*sin(p*3.012)+.132*sin(p*4.036)+.101*sin(p*6.14))*exp(-7.5*t)
+      +.58*dust*exp(-96*t)
+  })
+  // A stretched hide with a second, fingers-on-the-rim articulation.
+  sample('hide',38,1.9,.004,(t,p,dust,grain)=>{
+    const a=p+5.78*(1-exp(-37*t))
+    return (.714*sin(a)+.217*sin(1.52*a)+.162*sin(2.13*a))*exp(-5.9*t)
+      +(1.28*grain+.587*dust+.2*sin(3.9*p))*exp(-15*t)
+  })
+  sample('rim',53,.68,.002,(t,p,dust,grain)=>
+    (.443*sin(p)+.301*sin(p*1.593)+.217*sin(p*2.17)+1.3*(dust-grain))*exp(-17*t)
+    +.149*sin(p*4.61)*exp(-37*t))
   return voices
 }

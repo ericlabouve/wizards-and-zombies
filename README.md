@@ -170,7 +170,7 @@ Open **Guides → Shard guide** from the main menu or pause screen to see pickup
 
 The 250-shard door in Vesper Abbey, Mount Pyre and the Cursed Elvin Forest leads to an undead dragon that wakes three seconds after its room opens. After roaring, every guardian can walk out of its lair to pursue players through open gates. It escapes the first two defeats with a shower of shards, then returns in another room on the following wave. Each return raises its health and attack damage by 50%. On the third defeat, Big Mamma bursts through the summit of Mount Pyre or descends from the sky in the other arenas. Defeating her summons Big Daddy, who is 50% larger and stronger. Zombies flee his arrival and avoid his lair until he falls. [See the dragon encounter guide](Docs/Dragons.md).
 
-In Astra's World, the 75-shard Crown of Noon opens the first of [six guardian encounters](Docs/Arenas.md#astras-world). The home screen tracks your best wave, furthest boss and best single-run boss count across all four arenas.
+In Astra's World, the 75-shard Crown of Noon opens the first of [six guardian encounters](Docs/Arenas.md#astras-world). Defeating the Last Hour once raises the court from the dead. Defeat him again to restore the planet. [See the sculptures in both forms](Docs/Orrery/Blender/README.md). The home screen tracks your best wave, furthest boss and best single-run boss count across all four arenas.
 
 Read the [arena guide](Docs/Arenas.md) for routes, the [field guide](Docs/Magic.md) for all four spellbooks, and the [Xbox guide](Docs/Xbox.md) for pairing and console testing.
 
