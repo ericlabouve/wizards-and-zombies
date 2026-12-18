@@ -101,6 +101,22 @@ async function run(mode,first,duo,lite){
       assert.deepEqual([shards,mana],[68,15])
       await snap('crowd')
     }
+    for(const key of [1,0]){
+      await p.evaluate(k=>visitCoffer(k),key)
+      await p.waitForTimeout(240)
+      const before=await p.evaluate(()=>orreryProbe())
+      assert.equal(before.keys,key)
+      assert.equal(before.shards,key?0:400)
+      await snap(key?'key':'lock')
+      await p.keyboard.press('KeyF',{delay:85})
+      await p.waitForFunction(()=>orreryProbe().coffer>0)
+      await p.waitForTimeout(650)
+      const after=await p.evaluate(()=>orreryProbe())
+      assert.equal(after.keys,0)
+      assert.equal(after.shards,0)
+      await snap(key?'key-prize':'paid-prize')
+      await p.waitForFunction(()=>!orreryProbe().coffer)
+    }
     await p.evaluate(()=>visitRegent())
     await p.waitForFunction(()=>orreryProbe().ink===1)
     await p.waitForTimeout(720)

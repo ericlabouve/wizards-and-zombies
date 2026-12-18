@@ -79,3 +79,9 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - When the Last Astronomer falls, his six threads unwind at the spot where he died. The sky splits, daylight reaches the floor and seven stars remain. Combat and pending wave starts wait 6.8 seconds. New floor materials change from iron sand to chalk and copper. Companions now sidestep the ink, bells and marked blows and seek a safe dial.
 - A lethal shot, a queued wave and the four camera profiles passed. Four seats returned to play on tick 205. The sky following a restart matched the original pixels in both graphics profiles. The 44-enemy local Chrome sample held 60 FPS at 1555 × 972. In a scripted late encounter the party lost at most 5.3% of its ally time to knockdowns. Real player results will vary.
 - Next, review the prop silhouettes across the three stages and test a full expedition with normal input.
+
+## Expedition review
+
+- Replaced the inherited chest with a hinged shell whose key turns when a player spends the Ink Regent's reward. Refreshed the map portrait. Subdivided the ink warning to follow the ridges and hid companions in the first-person sightline per eye. Inspected the Midnight, Moonfall and shared brushstroke captures.
+- Increased Bell Prior health from 1,800 to 3,200 to let it ring. The Well now grants a three-minute shield on this map. In 48 fresh input-only simulations with CPU allies, 47 parties cleared all five guardians and one further wave. Median first fight times rose from 5–10 to 11–17 seconds across three routes. The bot sees the entire map and reacts every 100 ms. These numbers measure feasibility, not human difficulty.
+- Reproduce with `Tools/verify-orrery-run.cpp` compiled at C++17 and run with `--sweep --after`. For slower decisions add `--steady`. Use `--trace` for progression and `--late` for a fourth route.

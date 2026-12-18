@@ -362,7 +362,7 @@ struct Simulation : PlayerState {
             if(id==6){for(int i=0;i<partySize();i++){
                 auto& a=party[i];
                 if(i>=localPlayers||a.hp>0)a.hp=a.maxHp;
-                a.shield=100;a.shieldTime=120;
+                a.shield=100;a.shieldTime=map==4?180:120;
             }}
             else for(int i=0;i<localPlayers;i++)player(i).powerScale+=.5f;
             emit(Offering,who,party[who].p,{},1,id);

@@ -63,11 +63,15 @@ export function procession(scene,lite){
   })
   const geo=new T.BufferGeometry()
   const vertices=[],indices=[]
-  // Front-to-back strips of floor and two vertical sheets at the borders.
+  // Terrain rise is applied per vertex. Long quads bridge the ridges
+  // and disappear into the floor just where a player needs the warning.
   for(const wall of [0,-1,1]){
-    const k=vertices.length/3
-    for(let j=0;j<=1;j++)vertices.push(wall||-1,0,j,wall||1,wall?1:0,j)
-    indices.push(k,k+1,k+2,k+2,k+1,k+3)
+    const cols=wall?1:8,rows=48
+    for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+      const k=vertices.length/3
+      vertices.push(wall||2*i/cols-1,wall?i:0,j/rows)
+      if(i&&j)indices.push(k-cols-2,k-cols-1,k-1,k-1,k-cols-1,k)
+    }
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geo.setIndex(indices)
   const stain=new T.Mesh(geo,material)

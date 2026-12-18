@@ -21,7 +21,7 @@
         constexpr float size[]={1,1,1,1.38f,1.85f};
         dragon.scale=size[dragon.round-1];
         // The opening seal is accessible earlier than the old dragon gates.
-        constexpr float life[]={1800,4200,9200,15750,24000};
+        constexpr float life[]={3200,4200,9200,15750,24000};
         dragon.hp=dragon.maxHp=life[dragon.round-1];
     }
     bool twinsApart()const{

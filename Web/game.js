@@ -51,6 +51,7 @@ import {firstPersonGrips} from './grips.js'
 import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createSchoolMagic} from './schoolMagic.js'
 import {Effects,makeChest} from './effects.js'
+import {orreryChest} from './orreryChest.js'
 import {sound,wake,mute,soundscape,prepareAudio,prepareFlightAudio} from './audio.js'
 import {presets,actions,actionName,isPad,preset,keyboardId,padId,bindings,keyLabel,normalCode,usePreset,useControlProfile,assign,resetPreset,actionFor} from './controls.js'
 import {controlsView} from './controlsView.js'
@@ -1700,7 +1701,7 @@ function loadArena(continueAdventure,carry){
       }
       shadowBudget(scene,resolution)
       effects=new Effects(scene,map===4);schoolMagic=createSchoolMagic(scene);castArt=createCastArt(scene)
-      animateChest=meadowScene?null:makeChest(scene,arena.chest,ground(arena.chest.x,arena.chest.z))
+      animateChest=meadowScene?null:(map===4?orreryChest:makeChest)(scene,arena.chest,ground(arena.chest.x,arena.chest.z),consoleView)
       if(map===3&&!meadowScene){
         aster=createNecromancer(scene)
         mirrorBolts=createMirrorBolts(scene,heroes)
@@ -2105,7 +2106,7 @@ function events(){
       sound('cast',school,size,heroes[school].spells[id].kind);break
     }
     case 13:if(online&&who>0)break;if(hitMark<=.06)sound('contact');hitMark=.16;break
-    case 12:notify(id===6?'Altar of shelter':'Ancient relic',id===6?'Party restored  ·  100 shield for two minutes':'Spell damage  +50%');sound('learn');break
+    case 12:notify(id===6?'Altar of shelter':'Ancient relic',id===6?(map===4?'Party restored  ·  100 shield for three minutes':'Party restored  ·  100 shield for two minutes'):'Spell damage  +50%');sound('learn');break
     }
   }
 }
@@ -2311,6 +2312,26 @@ function showCasting(dt){
 // Cull each complete rig at its rendered height, including both split views.
 const mountainViews=[new T.Frustum(),new T.Frustum()],mountainMatrix=new T.Matrix4()
 const mountainBounds=new T.Sphere(),mountainHidden=[]
+// On a crowded dial a companion's cape can fill one player's sights.
+// Retain remote players and restore each companion before drawing the next eye.
+const sightBlockers=[],eyeAxis=new T.Vector3()
+function clearSight(lens){
+  for(const root of sightBlockers)root.visible=true
+  sightBlockers.length=0
+  if(!lens)return
+  lens.getWorldDirection(eyeAxis)
+  const scale=Math.hypot(eyeAxis.x,eyeAxis.z)||1
+  for(let i=data[2438];i<data[2439];i++){
+    const root=actors[i]?.root
+    if(!root?.visible)continue
+    const x=root.position.x-lens.position.x,z=root.position.z-lens.position.z
+    const along=(x*eyeAxis.x+z*eyeAxis.z)/scale
+    if(along<-.25||along>3||Math.abs(x*eyeAxis.z-z*eyeAxis.x)>.53*scale)continue
+    const h=lens.position.y+along*eyeAxis.y/scale-ground(root.position.x,root.position.z)
+    if(h<-.12||h>2.4)continue
+    root.visible=false;sightBlockers.push(root)
+  }
+}
 function prepareMountainActor(root){
   root.traverse(o=>{if(o.isMesh)o.frustumCulled=false})
 }
@@ -2410,7 +2431,7 @@ function render(dt,focus){
     }
   }
   shake=Math.max(0,shake-dt*.5);opening=Math.max(0,opening-dt*.76)
-  animateChest?.(data[10],Math.min(1,opening*3))
+  animateChest?.(data[10],Math.min(1,opening*3),data)
   arena.update(data[10],dt);effects.update(dt,data,heroes[hero].color,canvas.height,map===1&&movie)
   mirrors?.update(data,dt);guardians?.update(data,dt)
   arena.erupt?.(data,dt)
@@ -2488,12 +2509,14 @@ function render(dt,focus){
       if(dragonRig)cullMountainActor(dragonRig.root,13*(data[1992]||1),dual)
     }
     court?.eye(eyes&&!movie?0:-1)
+    if(map===4&&eyes&&!split&&!movie)clearSight(camera)
     if(movie){
       if(film)film.draw(scene,map,sceneLens)
       else renderer.render(scene,sceneLens)
     }else if(split){
       renderSplit(renderer,film,scene,meadowScene?4:map,viewportCameras,i=>{
         court?.eye(i)
+        if(map===4)clearSight(viewportCameras[i])
         actors[0].root.visible=i!==0;actors[1].root.visible=i!==1
         hands.root.visible=i===0;partnerHands.root.visible=i===1
         wandTrails?.show(data,0,i===0?hands:actors[0],i===0)
@@ -2504,6 +2527,7 @@ function render(dt,focus){
     }else if(film)film.draw(scene,meadowScene?4:map)
     else renderer.render(scene,camera)
   }finally{
+    if(sightBlockers.length)clearSight(null)
     for(const root of mountainHidden)root.visible=true
     mountainHidden.length=0
     if(reuse)shadows.autoUpdate=true
