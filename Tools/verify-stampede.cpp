@@ -47,7 +47,8 @@ static void crowd(int who,int map,int hz){
 }
 int main(){
     for(int who=0;who<2;who++){
-        for(int map=0;map<3;map++){
+        for(int map=0;map<=4;map++){
+            if(map==3)continue;
             crowd(who,map,30);crowd(who,map,60);crowd(who,map,120);
         }
         setup(who);
@@ -63,7 +64,7 @@ int main(){
         victim.hp=60;
         g.player(who).powerScale=1.5f;
         run(who,{0,-1});
-        assert(g.kills==1&&g.living==0&&g.player(who).xp==20);
+        assert(g.kills==1&&g.living==0&&g.player(who).xp==40);
         assert(g.shardPileCount==1&&g.shardPiles[0].mask&&g.shardPiles[0].orbMask);
         assert(g.events[0].type==Impact&&g.events[0].who==who);
 
@@ -97,5 +98,5 @@ int main(){
     climbing.entrySlot=1;climbing.stun=2;
     run(0,{0,-1});
     assert(climbing.hp==climbing.maxHp&&climbing.p.z==8.2f);
-    std::puts("Centaur stampede passed for both riders, three arenas and 30/60/120 Hz.");
+    std::puts("Centaur stampede passed for both riders, four arenas and 30/60/120 Hz.");
 }

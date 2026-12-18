@@ -240,6 +240,7 @@ static float* snapshot(){
     g.snapshotOrrery(output+2140,viewSeat);
     g.snapshotBellDivers(output+3200);
     g.courtSnapshot(output+3232);
+    g.snapshotSurfers(output+3250,viewSeat);
     g.divineSnapshot(output);
     output[3300]=g.craterOpen;
     if(g.craterOpen){

@@ -67,7 +67,9 @@
                 auto& mask=pile.shards(who);
                 auto& orbs=pile.orbs(who);
                 const V gap=lead.p-pile.p;
-                if(lead.hp<=0||gap.dot(gap)>=2.25f)continue;
+                const bool magnet=surfing(who)||(map==4&&dragonsSlain()==5);
+                if(lead.hp<=0||gap.dot(gap)>=(magnet?12.25f:2.25f))continue;
+                const float reachSq=magnet?9.f:.90f*.90f;
                 const unsigned pendingBits=mask|(ps.castMana<ps.maxMana?orbs:0);
                 if(!pendingBits||!clear(lead.p,pile.p,.02f))continue;
                 const unsigned before=mask,beforeOrbs=orbs;
@@ -75,11 +77,11 @@
                     const unsigned bit=1u<<j;
                     if(mask&bit){
                         const V delta=gap-ShardOffsets[j];
-                        if(delta.dot(delta)<.90f*.90f){++ps.mana;mask&=~bit;}
+                        if(delta.dot(delta)<reachSq){++ps.mana;mask&=~bit;}
                     }
                     if((orbs&bit)&&ps.castMana<ps.maxMana){
                         const V delta=gap-OrbOffsets[j];
-                        if(delta.dot(delta)<.90f*.90f){
+                        if(delta.dot(delta)<reachSq){
                             ps.castMana=low(ps.maxMana,ps.castMana+1);
                             orbs&=~bit;
                         }

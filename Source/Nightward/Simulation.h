@@ -166,7 +166,12 @@ struct Simulation : PlayerState {
     bool centaurVisible()const{return !adventure && (opened&(1<<CentaurSites[map].region));}
     V centaurPosition()const{return centaur.riding?party[mountOwner].p:centaur.parked;}
     bool mounted(int id)const{return centaur.riding&&mountOwner==id;}
-    float riderLift(int id=0)const{return mounted(id)?RiderLift:0;}
+    float riderLift(int id=0)const{
+        if(mounted(id))return RiderLift;
+        if(!surfing(id))return 0;
+        const float left=orrery.surf[id];
+        return .37f*low(1,low(left*3,(SurfDuration-left)*5));
+    }
     bool dismountSpot(V& landing,int id=0)const{
         const V p=party[id].p,f=centaur.dir,r={-f.z,f.x};
         const V exits[]={r*-1,r,f*-1,f,(f-r)*.7071f,(f+r)*.7071f,
@@ -197,9 +202,9 @@ struct Simulation : PlayerState {
     // Test the path the hooves actually covered, independent of wand aim.
     // One hit per pass, even when a wall pins the victim against the rider.
     static constexpr float ShoveTime=.28f;
-    void stampede(int who,V origin,float distance,float dt){
+    void stampede(int who,V origin,float distance,float dt,V forward){
         if(dt<=0||distance<4.f*dt||hordeFrozen())return;
-        const V forward=centaur.dir,right={-forward.z,forward.x};
+        const V right={-forward.z,forward.x};
         const float strength=low(1.f,distance/(dt*9.f));
         for(auto& e:dead){
             if(e.hp<=0||e.pact||e.entrySlot||e.type>2)continue;
@@ -215,7 +220,8 @@ struct Simulation : PlayerState {
             const V gap=e.p-nearest;
             const float reach=MountedRadius+(e.type==2?.88f:.52f);
             if(gap.dot(gap)>reach*reach||!clear(nearest,e.p))continue;
-            damage(e,48.f*strength,true,who);
+            const bool starfire=surfing(who)&&dragonsSlain()>=3;
+            damage(e,(starfire?96.f:48.f)*strength,true,who);
             if(e.hp<=0)continue;
             const float side=offset.dot(right);
             // Split the crowd to either side. Brutes absorb more momentum.
@@ -980,6 +986,7 @@ struct Simulation : PlayerState {
                 a.moving=a.casting=0;
                 auto& ps=player(victim);
                 ps.autoLocked=ps.jumpHeld=false;ps.target=-1;
+                if(map==4)orrery.surf[victim]=0;
                 ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
                 ps.wardTarget=0;ps.wardWork=0;
                 if(!hasSurvivor())over=true;
@@ -1003,7 +1010,9 @@ struct Simulation : PlayerState {
         if(facing.dot(facing)>.01f)hero.dir=facing.unit();
         hero.moving=low(1,move.length());
         if(move.length()>1)move=move.unit();
-        const float speed=mounted(who)?(focus?5.4f:9.f):(focus?3.3f:sprint?7.f:5.1f);
+        if(map==4)orrery.surf[who]=mounted(who)?0:decay(orrery.surf[who],dt);
+        const float speed=surfing(who)?(focus?4.5f:10.5f):
+                          mounted(who)?(focus?5.4f:9.f):(focus?3.3f:sprint?7.f:5.1f);
         const float radius=mounted(who)?MountedRadius:.41f;
         V previous=hero.p;
         const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);
@@ -1023,7 +1032,11 @@ struct Simulation : PlayerState {
         if(mounted(who)&&traveled.dot(traveled)>.000001f){
             const float distance=traveled.length();
             centaur.dir=traveled*(1.f/distance);
-            stampede(who,previous,distance,dt);
+            stampede(who,previous,distance,dt,centaur.dir);
+        }else if(surfing(who)&&traveled.dot(traveled)>.000001f){
+            const float distance=traveled.length();
+            orrery.bearing[who]=traveled*(1.f/distance);
+            stampede(who,previous,distance,dt,orrery.bearing[who]);
         }
         if(map==0&&!training&&crossAbbeyMirror(who,previous))ray={};
         if(mounted(who))riderSight=ray;

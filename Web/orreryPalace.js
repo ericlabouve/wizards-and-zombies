@@ -1,11 +1,12 @@
 import * as T from 'three'
+import {landmarks,chamberOf} from './orreryLandmarks.js'
 
 const tau = 2 * Math.PI
 const {sin,cos,abs,sqrt} = Math
 
 // Painted in metres. Circular courses of cut stone continue under the walls,
 // so the edges and sight lines of a court never depend on a texture seam.
-function pavement(size, rand) {
+function pavement(size, rand, regions) {
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=size
   const c=canvas.getContext('2d')
@@ -48,6 +49,93 @@ function pavement(size, rand) {
   c.translate(0,2)
   for(let i=0;i<39;i++)course(.1+i*.9,.9,Math.max(8,Math.round((i+1)*.54)*8),i%6<2?lapis:teal)
   c.restore()
+
+  // Individual workshops have their own marquetry under the shared dial
+  // system. Bake all six into this same map so they cost no extra draws.
+  function inlay(tint,width=.032){
+    c.strokeStyle=tint;c.lineWidth=width;c.stroke()
+  }
+  function pin(x,z,tint,r){
+    c.beginPath();c.arc(x,z,r,0,tau)
+    c.fillStyle=tint;c.fill()
+  }
+  const washes=['#451d7ba8','#4aada996','#701f33a8','#046678aa','#6d3b2de6','#231730ad']
+  regions.forEach(({x,z,w,d},room)=>{
+    c.save();c.translate(x,z)
+    c.beginPath();c.rect(-w/2,-d/2,w,d);c.clip()
+    c.fillStyle=washes[room];c.fillRect(-w/2,-d/2,w,d)
+    if(room===0){
+      // Gilt weft on indigo. The threads drift toward the loom in pairs.
+      for(let i=-15;i<=15;i++)for(const side of [-1,1]){
+        c.beginPath()
+        for(let j=0;j<=36;j++){
+          const u=j/36-.5
+          c.lineTo(u*w,i*.836+side*.553*sin(15*u+i*.145))
+        }
+        inlay(side===1?'#ffb76469':'#d583ee7d',.049)
+      }
+    }else if(room===1){
+      // Fans of glass tesserae echo the fluting of the shell.
+      for(let i=-7;i<7;i++)for(let j=-6;j<=6;j++){
+        const u=i*1.175,v=j*1.984+(i%2)*.992
+        for(const r of [.614,.846,1.032]){
+          c.beginPath();c.arc(u,v,r,-1.29,1.29)
+          inlay(r===1.032?'#ffcbcb95':'#8ce9d18c',.041)
+        }
+        pin(u+.405,v,'#fff6cd8c',.071)
+      }
+    }else if(room===2){
+      // The chart of wandering stars, inlaid in a dark wine-red floor.
+      for(let i=0;i<8;i++){
+        const stars=[]
+        c.beginPath()
+        for(let j=0;j<6;j++){
+          const u=-6.4+2.55*j+.54*sin(i*3+j*2.17)
+          const v=-7+2*i+.81*cos(i*2+j*3.816)
+          c.lineTo(u,v)
+          stars.push([u,v])
+        }
+        inlay('#ffab6066',.044)
+        for(const [u,v] of stars){
+          pin(u,v,'#fcab6287',.142);pin(u,v,'#fcddac',.065)
+        }
+      }
+    }else if(room===3){
+      c.translate(-1.5,1)
+      for(let i=0;i<60;i++){
+        c.rotate(tau/60)
+        c.fillStyle=i%5?'#9cdcec66':'#fed79d8c'
+        for(let j=0;j<=3;j++)c.fillRect(-.035,4.3+j*1.58,.07,i%5?.41:1.18)
+      }
+      for(let i=0;i<4;i++)band(5.71+i*1.58,.046,'#bde9d76b')
+    }else if(room===4){
+      for(let j=-7;j<8;j++){
+        const y=j*.681
+        for(let i=-5;i<=4;i++){
+          const u=(i+(j%2)*.5)*5.82
+          c.fillStyle=['#a86d4841','#2b183928','#b2836433'][(i+j*2+30)%3]
+          c.fillRect(u,y,5.82,.681)
+          c.strokeStyle='#291a249e';c.lineWidth=.046;c.strokeRect(u,y,5.82,.681)
+          for(const a of [.14,5.68])for(const b of [.154,.527])pin(u+a,y+b,'#d9a76ba6',.049)
+          for(let k=0;k<4;k++){
+            c.beginPath()
+            const v=y+.102+k*.151
+            c.moveTo(u,v);c.bezierCurveTo(u+2,v+.19*sin(i+j+k),u+4,v-.17*cos(j*2+k),u+5.82,v)
+            inlay('#2a132331',.024)
+          }
+        }
+      }
+    }else{
+      c.translate(0,3)
+      for(let i=0;i<48;i++){
+        c.rotate(tau/48)
+        c.beginPath();c.moveTo(-.215,4.2);c.lineTo(.215,4.2);c.lineTo(0,i%2?9.25:17);c.closePath()
+        c.fillStyle=i%2?'#c7935738':'#e5ad5c55';c.fill()
+        inlay('#e5ad5c52')
+      }
+    }
+    c.restore()
+  })
 
   function rim(r,n) {
     band(r,.46,ink)
@@ -207,7 +295,7 @@ function makeFloor(scene,layout,lite,texture,clock,rand) {
     fields[2*i+1]=.63*(1-T.MathUtils.smoothstep(pool,.2,1.25))
   }
   geo.setAttribute('coast',new T.BufferAttribute(fields,2))
-  const mat=new T.MeshStandardMaterial({map:pavement(lite?1024:2048,rand),roughness:.48,metalness:.12})
+  const mat=new T.MeshStandardMaterial({map:pavement(lite?1024:2048,rand,layout.regions),roughness:.48,metalness:.12})
   mat.saltMap=texture
   mat.customProgramCacheKey=()=>'orrery tide'
   mat.onBeforeCompile=s=>{
@@ -266,16 +354,16 @@ const aqua=0x7cfff1, candle=0xffde8d
 
 // Draw the masonry in a local vertical plane. Each court shares one indexed
 // mesh instead of creating a scene node for every voussoir and length of wire.
-function workshop(scene,grainMap,lite,clock,gateMask) {
+function workshop(scene,grainMap,lite,clock) {
   const colors=new Map()
   function batch(){
     return {positions:[],colors:[],indices:[],uv:[]}
   }
   const structure=batch(),jewels=batch(),botany=batch()
   const orbits=[]
-  let ox=0, oz=0, ux=1, uz=0, speed=0, gate=0
-  function track(rate,bit){
-    speed=rate;gate=bit
+  let ox=0, oz=0, ux=1, uz=0, speed=0
+  function track(rate){
+    speed=rate
   }
   function at(x,z,angle=0) {
     ox=x; oz=z; ux=cos(angle); uz=sin(angle)
@@ -289,7 +377,7 @@ function workshop(scene,grainMap,lite,clock,gateMask) {
       colors.set(tint,rgb)
     }
     buffer.colors.push(rgb.r,rgb.g,rgb.b)
-    if(buffer===jewels)orbits.push(ox,oz,speed,gate)
+    if(buffer===jewels)orbits.push(ox,oz,speed)
   }
   function quad(tint,a,b,c,d){
     const buf=(speed||tint===aqua||tint===candle)?jewels:structure
@@ -356,7 +444,7 @@ function workshop(scene,grainMap,lite,clock,gateMask) {
     geo.setAttribute('position',new T.Float32BufferAttribute(buf.positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(buf.colors,3))
     if(buf.uv.length)geo.setAttribute('uv',new T.Float32BufferAttribute(buf.uv,2))
-    if(buf===jewels)geo.setAttribute('orbit',new T.Float32BufferAttribute(orbits,4))
+    if(buf===jewels)geo.setAttribute('orbit',new T.Float32BufferAttribute(orbits,3))
     geo.setIndex(buf.indices)
     geo.computeVertexNormals()
     const mesh=new T.Mesh(geo,material)
@@ -398,11 +486,10 @@ function workshop(scene,grainMap,lite,clock,gateMask) {
   }
   const light=new T.MeshBasicMaterial({...opts,color:new T.Color(1.72,1.62,1.42)})
   // The two moving brass bands pivot about the centre of each instrument,
-  // sharing one draw with the inset gems. Only open courts catch full light.
+  // sharing one draw with the inset gems.
   light.onBeforeCompile=s=>{
     s.uniforms.tideClock=clock
-    s.uniforms.gateMask=gateMask
-    s.vertexShader='attribute vec4 orbit; uniform float tideClock,gateMask;\n'+s.vertexShader
+    s.vertexShader='attribute vec3 orbit; uniform float tideClock;\n'+s.vertexShader
       .replace('#include <begin_vertex>',`
         #include <begin_vertex>
         if(orbit.z!=0.){
@@ -410,10 +497,6 @@ function workshop(scene,grainMap,lite,clock,gateMask) {
           vec2 d=position.xz-orbit.xy;
           transformed.xz=orbit.xy+mat2(cos(a),sin(a),-sin(a),cos(a))*d;
           vColor.rgb*=.57;
-        }
-        if(orbit.w>0.){
-          float awake=mod(floor(gateMask/orbit.w),2.);
-          vColor.rgb*=mix(.36,1.,awake);
         }
       `)
   }
@@ -531,7 +614,7 @@ function seaRail(shop,lite) {
   }
 }
 
-function astrolabe(b,shop,lite,rand,gateBit){
+function astrolabe(b,shop,lite,rand){
   const {at,lathe,wire,quad,gem,box,spray}=shop
   const r=.5*Math.min(b.w,b.d)
   const short=b.h<3, crown=short?.937:b.h-1.58*r
@@ -583,7 +666,7 @@ function astrolabe(b,shop,lite,rand,gateBit){
   // Tilted intersecting meridian rings and a luminous cut pearl at the heart.
   for(let j=0;j<3;j++){
     at(b.x,b.z,(j*.63+.16)*Math.sign(b.x))
-    shop.track([0,.26,-.39][j]*Math.sign(b.x),gateBit)
+    shop.track([0,.26,-.39][j]*Math.sign(b.x))
     const tilt=[.03,.89,-1.18][j]
     const size=(.708-j*.066)*r,steps=lite?20:32
     let inner,outer
@@ -597,13 +680,11 @@ function astrolabe(b,shop,lite,rand,gateBit){
     }
   }
   at(b.x,b.z)
-  shop.track(0,gateBit)
+  shop.track(0)
   lathe(0,0,n,[
     [cy-.38*r,0],[cy-.185*r,.216*r,verdigris],
     [cy,.28*r,aqua],[cy+.18*r,.22*r,aqua],[cy+.36*r,0,candle]
   ])
-
-  shop.track(0,0)
 
   // Groups of cascading racemes and longer, ragged tendrils.
   const hues=[0xffb3d6,0xe976be,0xff8cae,0xffd1dc,0xecaaf6]
@@ -715,10 +796,11 @@ function wisteria(rand,clock) {
 export function orreryPalace(scene,layout,lite){
   let seed=13759
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
-  const clock={value:0},gateMask={value:0}
+  const clock={value:0}
   const texture=grain(rand)
   makeFloor(scene,layout,lite,texture,clock,rand)
-  const shop=workshop(scene,texture,lite,clock,gateMask)
+  const vistas=landmarks(scene,layout,lite,texture,clock)
+  const shop=workshop(scene,texture,lite,clock)
   seaRail(shop,lite)
   shop.submit('Sea wall')
   for(const {name,include} of [
@@ -729,16 +811,13 @@ export function orreryPalace(scene,layout,lite){
   ]){
     for(const b of layout.blocks)if(include(b)){
       if(b.barrier)arcade(b,shop,lite)
-      else {
-        const chamber=layout.regions.findIndex(r=>abs(b.x-r.x)<=r.w/2&&abs(b.z-r.z)<=r.d/2)
-        astrolabe(b,shop,lite,rand,chamber<0?0:1<<chamber)
-      }
+      else if(chamberOf(layout,b)<0)astrolabe(b,shop,lite,rand)
     }
     shop.submit(name)
   }
   shop.finish(rand)
-  return function update(timeSeconds,mask){
+  return function update(timeSeconds,mask,snapshot){
     clock.value=timeSeconds
-    gateMask.value=Math.max(0,mask|0)
+    vistas(Math.max(0,mask|0),snapshot)
   }
 }

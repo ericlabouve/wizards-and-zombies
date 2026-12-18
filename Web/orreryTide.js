@@ -268,7 +268,11 @@ export function orreryHUD(g,d,x,y,half=0){
     if(outcome===-4)continue // down during the crossing, later revived
     const prefix=half?'P'+(i+1)+'  ·  ':''
     let label='',color='#a9ffff'
-    if(outcome){
+    const ride=d[3250+i*3]
+    if(ride>0){
+      label='Star skiff  ·  Charge through foes  '+Math.ceil(ride)+'s'
+      color='#fff2c0'
+    }else if(outcome){
       if(outcome>0){
         label=results[outcome]+(outcome>=5?'':'   +'+outcome+' ◆')
         color='#ffe099'

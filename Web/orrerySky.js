@@ -37,6 +37,11 @@ function currents(random){
 const common=`
   uniform sampler2D flow;
   uniform float clockTime;
+  // Each component eases from zero to one as a guardian leaves the court.
+  uniform vec4 victories;
+  uniform float sunrise;
+  uniform vec2 resonance;
+  uniform float arrival;
   const vec3 sun=normalize(vec3(-.18,.241,-1.));
   const vec3 gold=vec3(1.,.48,.17);
   const vec3 lilac=vec3(.275,.205,.48);
@@ -45,12 +50,20 @@ const common=`
   float billow(vec2 p){return texture2D(flow,p).g;}
   vec3 horizon(vec3 dir){
     float a=max(0.,dot(dir,sun));
-    return mix(vec3(.23,.245,.53),vec3(1.48,.60,.34),a*a*a*a);
+    float arc=a*a*a*a;
+    vec3 clear=mix(vec3(.23,.245,.53),vec3(1.48,.60,.34),arc);
+    if(victories.x==0.)return clear;
+    clear=mix(clear,mix(vec3(.088,.102,.267),vec3(.87,.28,.15),arc),victories.x);
+    clear=mix(clear,mix(vec3(.037,.25,.39),vec3(.35,.261,.46),arc),victories.y);
+    clear=mix(clear,mix(vec3(.178,.068,.208),vec3(.759,.115,.128),arc),victories.z);
+    clear=mix(clear,mix(vec3(.043,.047,.132),vec3(.158,.132,.421),arc),victories.w);
+    return mix(clear,mix(vec3(.196,.14,.26),vec3(1.97,.804,.256),sqrt(a)),sunrise);
   }
 `
 
 const heavens=`
   varying vec3 ray;
+  uniform float chart;
   float stroke(float d,float width,float aa){
     return 1.-smoothstep(max(0.,width-aa*.5),width+aa*.5,abs(d));
   }
@@ -66,6 +79,48 @@ const heavens=`
     return mix(vec3(.53,.73,1.),vec3(1.,.68,.37),seed.x)
       *smoothstep(.78,1.,bright)*(.94+.34*sin(clockTime*(1.+seed.x)+cell.y))
       *(core+flare*7.*crossLight);
+  }
+
+  vec3 curtains(vec3 d,float dist){
+    // Folded curtains of light, with thin vertical rays. Use a direction
+    // around the horizon so the sky closes without a seam behind the camera.
+    vec2 v=d.xz*inversesqrt(max(.07,dot(d.xz,d.xz)));
+    float t=clockTime*.045;
+    float drift=billow(v*.59+vec2(.1*t,-.18*t));
+    float bend=.26+.34*(drift-.5)+.105*sin(v.x*4.9+v.y*3.1+t);
+    vec2 u=v*1.93+vec2(t*.082,-t*.09);
+    float h=d.y-bend-.148*(eddy(u)-.51);
+    float folds=eddy(u*4.1+vec2(.12*t,h*.23));
+    h+=.051*(folds-.46);
+    float threads=.44+.92*eddy(u*13.2+vec2(.071*t,.63*h));
+    float rim=exp(-abs(h)*91.)+.65*exp(-abs(h+.06-.113*folds)*48.);
+    float veil=smoothstep(-.02,.011,h)*exp(-max(h,0.)*9.);
+    vec3 low=mix(vec3(.014,.62,.52),vec3(.825,.113,.22),victories.z);
+    low=mix(low,vec3(.28,.074,.68),victories.w);
+    low=mix(low,vec3(.073,.79,.58),sunrise);
+    vec3 high=mix(vec3(.115,.236,.82),vec3(.72,.267,.58),smoothstep(.22,.56,drift));
+    vec3 col=mix(low,high,smoothstep(-.03,.23,h));
+    float strength=(.36+.63*folds)*threads*(.53*rim+1.61*veil);
+    return col*strength*smoothstep(.035,.22,d.y)*smoothstep(.135,.44,dist);
+  }
+
+  // In the Syzygy, a procession of worlds lines up across the sun.
+  vec3 conjunction(vec3 sky,vec2 p,float aa){
+    vec2 a=mat2(.993,.118,-.118,.993)*p;
+    a.x=abs(a.x);
+    float passage=sunrise*.152;
+    vec2 offset=a-vec2(.303+passage,-.002);
+    bool outer=a.x>.392+passage;
+    if(outer)offset=a-vec2(.493+passage,0.);
+    float radius=outer?.031:.053;
+    float edge=length(offset)-radius;
+    vec3 hue=p.x>0.?vec3(.51,.82,1.):vec3(1.,.54,.26);
+    float arc=stroke(a.y,.00091,aa)*smoothstep(.122,.141,a.x)*(1.-smoothstep(.45,.57,a.x));
+    sky+=hue*(.26*arc+.57*exp(-abs(edge)*56.));
+    float face=sqrt(max(0.,1.-dot(offset,offset)/(radius*radius)));
+    float lit=clamp(.02-offset.x/radius-.59*face,0.,1.);
+    vec3 moon=vec3(.009,.007,.031)+hue*(.054*(1.-face)+.53*lit+exp(-abs(edge)*562.));
+    return mix(moon,sky,smoothstep(-aa,aa,edge));
   }
 
   vec3 eclipse(vec3 sky,vec3 d){
@@ -86,7 +141,25 @@ const heavens=`
     fire+=gold*exp(-jewel*2.)*stroke(limb-.003,.005,aa);
     vec3 moon=vec3(.004,.004,.017)+vec3(.037,.011,.05)*smoothstep(-.103,0.,limb)
              +gold*.34*exp(-abs(limb)*97.);
-    sky=mix(moon,sky+fire,smoothstep(-aa*1.7,0.,edge));
+    float shadowEdge=limb;
+    if(sunrise>0.){
+      // The moon crosses the bright limb. The blazing rim remains fixed to
+      // the dial, keeping north unmistakable even when daylight returns.
+      vec2 delta=p-sunrise*vec2(-.121,.028);
+      float moonEdge=length(delta)-(.121-.021*sunrise);
+      shadowEdge=moonEdge;
+      float streak=exp(-abs(p.y+.034)*160.)*exp(-abs(p.x-.082)*6.);
+      float rays2=exp(-abs(edge)*5.2)*max(.0,rays-.47);
+      vec3 glow=vec3(1.,.47,.131)*(1.11*rays2+3.15*streak);
+      vec3 disk=vec3(3.82,2.27,.531)+vec3(1.3,.74,.097)*wind;
+      sky=mix(disk,sky+fire+sunrise*glow,smoothstep(-aa,aa,edge));
+      vec3 shadow=vec3(.004,.004,.017)+vec3(.037,.011,.05)*smoothstep(-.103,0.,moonEdge);
+      shadow+=vec3(.021,.017,.052)*sunrise+gold*.34*exp(-abs(moonEdge)*97.);
+      sky=mix(shadow,sky,smoothstep(-1.7*aa,0.,moonEdge));
+      sky+=gold*sunrise*(.41+2.*smoothstep(.045,.15,p.x))*exp(-abs(moonEdge)*271.);
+    }else{
+      sky=mix(moon,sky+fire,smoothstep(-aa*1.7,0.,edge));
+    }
 
     // Engraved ecliptic and a tilted band that passes behind the dark sun.
     float marks=abs(fract(phase*15.2789+.5+clockTime*.025)-.5);
@@ -100,8 +173,15 @@ const heavens=`
     float a=clockTime*.048+2.93;
     float bead=length(b-vec2(.384*cos(a),.10667*sin(a)));
     band+=2.5*exp(-bead*100.)+stroke(bead-.012,.0011,aa);
-    if(b.y>0.)band*=smoothstep(-aa,aa,limb);
-    sky+=vec3(1.,.69,.36)*(dial*.76+band*.89);
+    if(b.y>0.)band*=smoothstep(-aa,aa,shadowEdge);
+    // Twelve golden hour marks kindle as the Bell Prior leaves.
+    float hour=abs(fract(phase*1.909859+.5)-.5);
+    float hand=stroke(hour,.009,aa*11.);
+    float crown=hand*stroke(r-.224,.021,aa)
+               +stroke(abs(r-.225)+hour*.082-.008,.0012,aa)*step(hour,.108);
+    vec3 metal=mix(vec3(1.,.69,.36),vec3(.65,.78,1.),victories.w-sunrise);
+    sky+=metal*(band*.89+(dial*.76+victories.x*.97*crown)*smoothstep(-aa,aa,shadowEdge));
+    if(victories.w>0.&&sunrise<1.)sky=mix(sky,conjunction(sky,p,aa),victories.w*(1.-sunrise));
     return sky;
   }
 
@@ -111,7 +191,18 @@ const heavens=`
     vec2 uv=d.xz/(1.+h);
     vec3 base=mix(vec3(.043,.04,.17),vec3(.006,.012,.048),smoothstep(.11,.75,h));
     base+=vec3(.83,.22,.105)*exp(-dist*4.2);
-    base+=stars(uv*61.)*smoothstep(.03,.22,h);
+    float day=clamp(.33+.68*dot(d,sun),.07,1.);
+    if(victories.x>0.){
+      float glow=exp(-dist*(3.9+.46*victories.w));
+      vec3 dusk=vec3(.009,.016,.087)+vec3(.39,.083,.164)*glow;
+      dusk=mix(dusk,vec3(.005,.017,.066)+vec3(.063,.274,.44)*glow,victories.y);
+      dusk=mix(dusk,vec3(.029,.007,.061)+vec3(.55,.053,.142)*glow,victories.z);
+      dusk=mix(dusk,vec3(.003,.004,.024)+vec3(.21,.048,.38)*glow,victories.w);
+      vec3 morning=mix(vec3(.026,.156,.341),vec3(.029,.056,.133),smoothstep(.16,.72,h));
+      dusk=mix(dusk,mix(vec3(.01,.026,.088),morning,day)+vec3(1.475,.398,.086)*exp(-dist*4.75),sunrise);
+      base=mix(base,dusk,victories.x);
+    }
+    base+=stars(uv*61.)*smoothstep(.03,.22,h)*(1.+victories.x+.78*victories.w-2.18*sunrise*day);
 
     // A tilted veil of dust encircles the entire sky.
     float belt=dot(d,normalize(vec3(-.33,1.,-.26)));
@@ -132,7 +223,7 @@ const heavens=`
     float shade=n-.86*h+.168*sin(p.x*9.+p.y*8.+broad*5.);
     float cover=smoothstep(.19,.51,shade)*smoothstep(.14,.44,dist);
     vec3 cirrus=mix(vec3(.14,.075,.24),vec3(.41,.27,.47),n);
-    base=mix(base,cirrus,.56*cover);
+    base=mix(base,cirrus,.56*cover*(1.-.57*victories.x));
     float mass=shade+.21*(eddy(q*7.)-.5)-.055;
     float cloud=smoothstep(.29,.44,mass)*smoothstep(.104,.31,dist);
     float light=1.-smoothstep(.33,.78,mass);
@@ -140,7 +231,30 @@ const heavens=`
     vec3 bank=mix(twilight,lilac,light);
     bank+=vec3(1.,.39,.19)*(.11+facing*1.7)*light*light;
     bank+=vec3(.36,.48,.74)*exp(-abs(mass-.402)*31.)*(.3+facing);
+    vec3 blue=vec3(.21,.25,.42);
+    vec3 tint=mix(blue,vec3(.08,.39,.46),victories.y);
+    tint=mix(tint,vec3(.57,.155,.36),victories.z);
+    tint=mix(tint,vec3(.18,.097,.389),victories.w);
+    tint=mix(tint,vec3(.77,.46,.264),sunrise*day);
+    vec3 under=mix(vec3(.011,.023,.087),vec3(.063,.19,.294),sunrise*day);
+    vec3 edgeColor=mix(tint,vec3(.91,.48,.21),sunrise);
+    vec3 midnight=mix(under,tint*.34,light)+edgeColor*(.44+facing*1.39)*light*light;
+    midnight+=vec3(.25,.41,.69)*exp(-abs(mass-.38)*29.)*(.27+facing);
+    bank=mix(bank,midnight,victories.x);
     base=mix(base,bank,cloud);
+    if(victories.y>0.){
+      base+=curtains(d,dist)*victories.y*(1.-.73*cloud)*(.95-.41*victories.w+.32*sunrise);
+    }
+    // A crest of light races outwards with each victory.
+    float ring=dist-(.15+1.91*resonance.x);
+    base+=vec3(.68,.74,.96)*resonance.y*exp(-abs(ring)*14.);
+    base+=vec3(.24,.53,1.)*arrival*exp(-abs(dist-.234)*11.);
+    if(chart>0.){
+      // Keep a window of night above the southern arch, even at dawn.
+      vec3 v=(d-vec3(0.,.521,.854))*vec3(1.83,3.8,2.65);
+      float shade=1.-smoothstep(.08,1.23,dot(v,v));
+      base=mix(base,base*.119+vec3(.013,.019,.077),chart*shade);
+    }
     vec3 mist=horizon(d);
     base=mix(base,mist,exp(-h*12.)*smoothstep(.07,.215,dist));
 
@@ -184,6 +298,12 @@ const sea=`
     water+=vec3(.11,.098,.28)*smoothstep(.02,.53,1.-abs(d.y))*(1.2-g);
     water+=vec3(1.12,.35,.16)*skyGlow*exp(-abs(d.y)*4.5)*(.18+smoothstep(.49,.9,g));
     water+=vec3(2.78,1.52,.65)*exp(-abs(dist-.124)*25.)*(.3+smoothstep(.32,.65,f));
+    vec3 night=mix(vec3(.11,.126,.26),vec3(.06,.38,.41),victories.y);
+    night=mix(night,vec3(.362,.047,.192),victories.z);
+    night=mix(night,vec3(.113,.048,.312),victories.w);
+    water*=1.-.58*victories.x+.71*sunrise;
+    water+=night*victories.x*(1.-sunrise)*(.13+.73*crest);
+    water+=sunrise*vec3(1.24,.632,.267)*skyGlow*(.118+.83*(1.-smoothstep(.008,.28,dist)));
     water=mix(water,horizon(d)*.71,smoothstep(30.,116.,range));
     gl_FragColor=vec4(water,1.);
     #include <tonemapping_fragment>
@@ -418,6 +538,9 @@ function archipelago(paint,random,lite){
       vec2 p=stonePos.xz*.148+vec2(.028,-.046)*stonePos.y;
       float veins=eddy(p)+.43*eddy(p*3.3);
       vec3 surface=color*(.59+.57*veins);
+      float dusk=victories.x-sunrise;
+      surface*=mix(vec3(1.),vec3(.53,.59,.81),dusk);
+      surface+=sunrise*(vec3(.062,.038,.029)+surface*vec3(.79,.58,.16));
       gl_FragColor=vec4(surface,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -457,19 +580,200 @@ function archipelago(paint,random,lite){
           opacity=(1.-smoothstep(.09,.51,radius))*(.62+.25*sin(57.*radius-5.*clockTime+f));
         }
       }
+      water*=mix(vec3(1.),vec3(.37,.84,1.12),victories.x-sunrise);
       gl_FragColor=vec4(water,opacity*(1.-.76*haze));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,{side:T.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true})
 }
 
+
+// Like the sky dome these point along world bearings, independent of the
+// camera's position. Depth testing keeps both behind the playable palace.
+const starPaint={
+  side:T.DoubleSide,depthWrite:false,transparent:true,
+  blending:T.AdditiveBlending,forceSinglePass:true
+}
+
+function meteors(paint,lite){
+  const points=[],faces=[]
+  for(let i=0;i<(lite?29:58);i++){
+    const k=points.length/3
+    for(const y of [-1,1])for(const x of [-.029,.311])points.push(x,y,i)
+    faces.push(k,k+1,k+2,k+2,k+1,k+3)
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geometry.setIndex(faces)
+  const mesh=paint('The rain of Asterion',geometry,`
+    uniform float clockTime,sunrise;
+    uniform vec4 victories;
+    varying vec2 tail;
+    varying float fade,seed;
+    void main(){
+      float id=position.z;
+      seed=fract(id*.75487766);
+      float fall=clockTime*(.161+.087*seed)+fract(.32249*id);
+      float age=fract(fall)*3.64;
+      float az=2.39996*id+.42*sin(floor(fall)*1.96+id);
+      float alt=.51+.33*fract(.294*id)-age*.612;
+      float trail=position.x*(.43+.77*seed);
+      // The train fans out behind the head and follows its great circle.
+      vec3 up=vec3(0,1,0),side=vec3(cos(az),0,sin(az));
+      vec3 radial=vec3(sin(az),0,-cos(az));
+      vec3 d=radial*cos(alt)+up*sin(alt);
+      vec3 tangent=up*cos(alt)-radial*sin(alt);
+      vec2 b=normalize(vec2(.98-.226*seed,.9));
+      d+=side*(trail*b.x-age*.53*b.x)+tangent*(trail*b.y+.19*age);
+      d+=(side*b.y-tangent*b.x)*position.y*.027;
+      tail=position.xy;
+      fade=smoothstep(0.,.19,age)*(1.-smoothstep(.59,1.,age));
+      fade*=smoothstep(.073,.205,d.y)*(.97-.46*victories.w+1.12*sunrise);
+      fade*=smoothstep(.17,.31,length(normalize(d)-normalize(vec3(-.18,.241,-1.))));
+      gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*d,1.)).xyww;
+      if(age>=1.)gl_Position=vec4(0.,0.,2.,1.);
+    }`,`
+    varying vec2 tail;
+    varying float fade,seed;
+    void main(){
+      float along=clamp(1.-tail.x/.31,0.,1.);
+      float glow=length(vec2(tail.x,tail.y*.027));
+      float core=exp(-abs(tail.y)*22.)+.115*exp(-abs(tail.y)*4.1);
+      vec3 col=mix(vec3(.24,.93,1.),vec3(1.,.536,.12),seed);
+      col*=2.37*core*along*along*smoothstep(-.003,.002,tail.x);
+      col+=vec3(4.7,3.32,1.56)*exp(-glow*278.);
+      gl_FragColor=vec4(col,fade*victories.z);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,starPaint)
+  mesh.frustumCulled=false;mesh.renderOrder=-51
+  return mesh
+}
+
+// The seven chart lights are knots in a single celestial ray above Manta
+// Quay. All star cores, luminous threads and the translucent fins draw once.
+function constellation(paint){
+  const points=[],ink=[],faces=[]
+  function add(x,y,kind,u,v,weight){
+    points.push(x,y,kind);ink.push(u,v,weight)
+  }
+  function join(){
+    const k=points.length/3-4
+    faces.push(k,k+2,k+1,k+2,k+3,k+1)
+  }
+  function star(x,y,size){
+    for(const u of [-1,1])for(const v of [-1,1])add(x,y,2,u,v,size)
+    join()
+  }
+  function thread(path,weight,smooth=false){
+    const curve=new T.CatmullRomCurve3(path.map(([x,y])=>new T.Vector3(x,y,0)))
+    const vertices=smooth?curve.getPoints(path.length*6):curve.points
+    for(let i=1;i<vertices.length;i++){
+      const a=vertices[i-1],b=vertices[i]
+      const n=new T.Vector2(a.y-b.y,b.x-a.x).normalize().multiplyScalar(.0041)
+      for(const [j,p] of [a,b].entries()){
+        for(const v of [-1,1])add(p.x+v*n.x,p.y+v*n.y,1,(i-1+j)/(vertices.length-1),v,weight)
+      }
+      join()
+    }
+  }
+
+  const center=[0,-.006],root=[0,-.109]
+  for(const side of [-1,1]){
+    const mirror=path=>path.map(([x,y])=>[side*x,y])
+    const wing=mirror([[0,.061],[.042,.056],[.102,.034],[.189,.031],[.288,.064],[.356,.114]])
+    const hem=mirror([[0,-.11],[.042,-.101],[.102,-.066],[.189,-.034],[.288,.023],[.356,.114]])
+    const front=new T.CatmullRomCurve3(wing.map(([x,y])=>new T.Vector3(x,y,0))).getPoints(36)
+    const back=new T.CatmullRomCurve3(hem.map(([x,y])=>new T.Vector3(x,y,0))).getPoints(36)
+    for(let i=0;i<=36;i++){
+      add(front[i].x,front[i].y,0,i/36,0,1)
+      add(back[i].x,back[i].y,0,i/36,1,1)
+      if(i)join()
+    }
+    thread(wing,.91,true);thread(hem,.7,true)
+    thread(mirror([[.029,.056],[.068,.076],[.063,.106],[.044,.117],[.056,.092],[.035,.061]]),.9,true)
+    const mid=wing[2],tip=wing[5],lower=hem[2]
+    thread([center,mid,tip,lower,root],.62)
+    thread([mid,lower,center],.36)
+    thread(mirror([[.013,-.065],[.057,-.027],[.178,-.004],[.268,.039],[.337,.091]]),.39,true)
+    for(const [x,y] of [mid,tip,lower])star(x,y,.025)
+    for(const [x,y] of [wing[1],wing[4],hem[3]])star(x,y,.012)
+    for(let g=0;g<3;g++){
+      const y=.027-g*.013
+      thread(mirror([[.042,y],[.061,y-.003],[.076,y+.003]]),.56)
+    }
+  }
+  const tail=[root,[.017,-.163],[.081,-.196],[.138,-.209],[.203,-.245],[.237,-.296]]
+  thread(tail,.79,true)
+  for(const [x,y] of tail)star(x,y,.012)
+  thread([[0,.058],center,root],.42)
+  star(...center,.048)
+
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  geometry.setAttribute('ink',new T.Float32BufferAttribute(ink,3))
+  geometry.setIndex(faces)
+  const mesh=paint('Seven lights over Manta Quay',geometry,`
+    attribute vec3 ink;
+    uniform float clockTime;
+    varying vec3 detail;
+    varying float kind,fromHeart;
+    void main(){
+      float phase=clockTime*.53;
+      vec2 v=position.xy;
+      float x=abs(v.x);
+      float wing=smoothstep(.025,.356,x)*smoothstep(-.182,-.055,v.y);
+      float fin=smoothstep(.124,.29,-v.y);
+      v.y+=.047*wing*sin(phase-x*4.4)+.015*sin(phase)+v.x*.067;
+      v.x+=fin*.028*cos(phase*1.31+v.y*14.);
+      vec3 d=vec3(-v.x,.521+.854*v.y,.854-.521*v.y);
+      d-=vec3(0.,.521,.854)*.074*wing*cos(phase-x*4.4);
+      if(position.z>1.5)d+=ink.z*vec3(-ink.x,.854*ink.y,-.521*ink.y);
+      kind=position.z;detail=ink;
+      fromHeart=length(v);
+      gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*d,1.)).xyww;
+    }`,`
+    uniform float reveal;
+    varying vec3 detail;
+    varying float kind,fromHeart;
+    void main(){
+      vec2 v=detail.xy;
+      float light=sin(clockTime*1.35-12.*fromHeart);
+      vec3 col=mix(vec3(.077,.733,1.),vec3(.73,.58,1.),smoothstep(.04,.276,fromHeart));
+      if(kind<.5){
+        float bands=.5+.5*sin(v.x*57.-v.y*9.-clockTime);
+        col*=.083+.024*bands+.063*(1.-v.y)+.037*light;
+      }else if(kind<1.5){
+        col*=detail.z*(.12+.88*exp(-abs(v.y)*4.))*(.94+.26*light);
+      }else{
+        float core=length(v);
+        float spike=exp(-32.*min(abs(v.x),abs(v.y)))*max(0.,1.-core);
+        col=vec3(1.,.754,.39)*(5.*exp(-11.*core)+.83*spike)+col*.73*exp(-3.2*core);
+        col*=1.+light*.36;
+      }
+      gl_FragColor=vec4(col,smoothstep(fromHeart,fromHeart+.123,reveal));
+      #ifdef TONE_MAPPING
+        // Direct output blends after the display transform. Temper the fog
+        // and line layers while leaving the seven stars at full brightness.
+        if(kind<1.5)gl_FragColor.a*=kind<.5?.34:.75;
+      #endif
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`,starPaint)
+  mesh.frustumCulled=false;mesh.renderOrder=-50
+  mesh.material.uniforms.reveal={value:0}
+  return mesh
+}
+
 export function orrerySky(scene,lite){
   let seed=41207
   const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
   const flow=currents(random),clockTime={value:0}
+  const days={value:new T.Vector4(0,0,0,0)},sunrise={value:0},arrival={value:0},resonance={value:new T.Vector2()}
   function paint(name,geometry,vertexShader,fragmentShader,options={}){
     const material=new T.ShaderMaterial({
-      uniforms:{flow:{value:flow},clockTime},vertexShader,fragmentShader:common+fragmentShader,...options
+      uniforms:{flow:{value:flow},clockTime,victories:days,sunrise,arrival,resonance},
+      vertexShader,fragmentShader:common+fragmentShader,...options
     })
     // The scene teardown collects texture properties on each material.
     material.map=flow
@@ -483,6 +787,7 @@ export function orrerySky(scene,lite){
       ray=position;
       gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*ray,1.)).xyww;
     }`,heavens,{side:T.BackSide,depthWrite:false})
+  const chart=sky.material.uniforms.chart={value:0}
   sky.frustumCulled=false;sky.renderOrder=40
   const ocean=paint('The drowned sea',new T.PlaneGeometry(264,264,lite?16:44,lite?16:44).rotateX(-Math.PI/2),`
     varying vec3 world;
@@ -494,5 +799,28 @@ export function orrerySky(scene,lite){
     }`,sea)
   ocean.renderOrder=35
   archipelago(paint,random,lite)
-  return time=>{clockTime.value=time}
+  const shower=meteors(paint,lite),manta=constellation(paint)
+  shower.visible=manta.visible=false
+  let litAt,seen=false
+  const {smoothstep}=T.MathUtils
+  return (time,d)=>{
+    clockTime.value=time
+    const state=d?.[1850],progress=d?.[1857]||0
+    const departing=state===7||state===9
+    const fraction=departing?smoothstep(progress,0,1):1
+    const rank=max(0,(d?.[1997]||0)-1+fraction)
+    days.value.set(min(rank,1),smoothstep(rank,1,2),smoothstep(rank,2,3),smoothstep(rank,3,4))
+    sunrise.value=smoothstep(rank,4,5)
+    resonance.value.set(progress,departing?sin(progress*Math.PI)**2:0)
+    arrival.value=state===11?smoothstep(progress,0,.95):state===12?1-smoothstep(progress,0,1):0
+    shower.visible=rank>2
+    manta.visible=d?.[2145]===127
+    chart.value=0
+    if(manta.visible){
+      litAt??=seen?time:time-3.5
+      chart.value=smoothstep(time-litAt,0,2.)
+      manta.material.uniforms.reveal.value=.57*smoothstep(time-litAt,0,3.5)
+    }else litAt=undefined
+    if(d)seen=true
+  }
 }

@@ -425,7 +425,7 @@ function bellPrior(scene,lite,map){
     head.position.set(0,1.484,.155)
     head.rotation.set(.393*dormant-.199*arrive+.143*stun+.37*dead-.29*fly,.075*roll,.019*sin(2*t))
     clapper.position.set(0,.392,0)
-    clapper.rotation.z=.11*roll+cast*sin(f.p*PI*5)*1.17
+    clapper.rotation.z=.11*roll+cast*sin(f.p*PI*5)*1.17+fly*sin(f.p*PI*8)*.38
     for(const row of limbs){
       const {s,thigh,shin,boot,upper,lower,hand,shoulder,sash,hip,ankle,palm,socket,pole,elbow}=row
       const phase=(stride+(s<0?.5:0))%1
@@ -440,7 +440,7 @@ function bellPrior(scene,lite,map){
       shoulder.position.set(s*.866,1.146,.038)
       shoulder.rotation.z=s*(.125+.116*wind+.058*roll)
       sash.position.set(s*.578,.98,.471)
-      sash.rotation.set(-.279-.14*roll*s-.081*sin(3*t+s),s*.36,s*(.062+.071*sin(2*t)))
+      sash.rotation.set(-.279-.14*roll*s-.081*sin(3*t+s),s*.36,s*(.062+.071*sin(2*t)+fly*(.124+.052*sin(11*t))))
       socket.copy(shoulder.position).applyQuaternion(shell.quaternion).add(shell.position)
       const unroll=smooth(wake*1.69)
       palm.set(s*(1.212+.165*wind+.317*cast),1.417+.105*roll*s,.563-s*.29*roll)
@@ -660,13 +660,16 @@ function astronomer(scene,lite,map){
   }
   submit()
   let angle=0
+  const wheels=[orbit,hours,hand]
+  const offsets=[1.437,1.843,1.323],levels=[3.37,2.28,1.155],cant=[.256,1.04,2.08]
   return {root,pulse,pose(d,f){
     const {state,t,p,dt,walk,wake,dormant,arrive,stun,dead,move,wind,cast,flare}=f
     const sweeping=(move===4||move===6)&&state===5
     const strike=move===2||move===5
     const spin=sweeping?Math.atan2(d[3240],d[3241])-root.rotation.y:0
     const swing=Math.atan2(sin(spin),cos(spin))*(1-smooth((p-.86)/.14))
-    const fall=.43*dormant+.24*stun+1.21*dead
+    const close=smooth((dead-.14)/.71)
+    const fall=.38*dormant+.24*stun+1.21*dead
     const hover=.28+.078*sin(1.75*t)-fall+.171*wind+.128*arrive
     robe.position.set(0,hover,0)
     robe.rotation.set(.049*walk+.144*stun-.071*wind+.096*flare,.062*sin(t)*wake,-.059*walk+.41*dead)
@@ -681,9 +684,14 @@ function astronomer(scene,lite,map){
       panel.rotation.set(-.361-.135*walk+.04*sin(t*2+s),.155*s,s*(.07+.068*sin(t*2.56+s)+wind*.113))
     }
     angle+=dt*(.084+.189*wake+wind*.481+cast*.73)*(1-dead)
-    for(const ring of [orbit,hours,hand]){
+    for(const ring of wheels){
       ring.position.set(0,2.91+hover,ring===orbit?-.899:ring===hours?-.792:-.711)
-      ring.rotation.set(.027*sin(t*1.34)+stun*.12,.081*sin(t*.83),ring===orbit?angle*.43:ring===hours?-angle:angle*1.75)
+      // On defeat the opposing trains disengage, folding the clock into
+      // a final armillary sphere before its six planetary seals return.
+      const phase=ring===orbit?angle*.43+close*2.49:ring===hours?-angle-close*4.03:angle*1.75
+      ring.rotation.set(.027*sin(t*1.34)+stun*.12+(ring===orbit?1.32:-.81)*close,
+        .081*sin(t*.83)+close*(ring===hours?1.51:0),phase)
+      ring.scale.setScalar(1-.57*close)
     }
     hand.rotation.z-=swing
     for(const a of arms){
@@ -695,8 +703,8 @@ function astronomer(scene,lite,map){
       socket.applyQuaternion(robe.quaternion).add(robe.position)
       // Arms fold in a prayer stack on sleep and bloom from the top down.
       const open=smooth((wake-i*.086)/.76)
-      const x=[1.437,1.843,1.323][i]+.086*sin(w)+.159*cast
-      const y=[3.37,2.28,1.155][i]+.087*sin(w)+.123*arrive
+      const x=offsets[i]+.086*sin(w)+.159*cast
+      const y=levels[i]+.087*sin(w)+.123*arrive
       wrist.set(s*lerp(.221,x-.471*wind-(strike?.667*cast:0),open),
         lerp(2.634-i*.46,y+wind*(strike?.718:.221)-.213*flare,open)+hover,
         lerp(.858,.437+.118*cos(w)+.294*wind+reachOut,open))
@@ -724,14 +732,25 @@ function astronomer(scene,lite,map){
         wrist.x=x*cos(angle)+z*sin(angle)
         wrist.z=z*cos(angle)-x*sin(angle)
       }
+      if(dead>0){
+        wrist.x=lerp(wrist.x,s*.36,close)
+        wrist.y=lerp(wrist.y,2.327+row*.331+hover,close)
+        wrist.z=lerp(wrist.z,1.,close)
+      }
       reach(upper,fore,socket,wrist,pole,.946)
       palm.position.copy(wrist)
-      const spread=lerp(-.48,[.256,1.04,2.08][i],open)-wind*.537
+      const spread=lerp(-.48,cant[i],open)-wind*.537
       palm.rotation.set(-.19+.098*wind,-s*.214+swing*.53,-s*spread)
       const levitate=.523+.049*sin(w*1.29)
       gift.position.set(0,levitate,.14).applyQuaternion(palm.quaternion).add(wrist)
       gift.rotation.set(.311*cos(w),.46*sin(w),i===1?t*s:.253*sin(w))
-      gift.scale.setScalar(Math.max(.001,open*(1+.32*wind-.36*flare)*(1-dead)))
+      if(dead>0){
+        const phase=s*(close*PI+i*.54)
+        gift.position.x=lerp(gift.position.x,.61*sin(phase),close)
+        gift.position.z=lerp(gift.position.z,.53+.51*cos(phase),close)
+        gift.position.y=lerp(gift.position.y,2.14+hover,close)
+      }
+      gift.scale.setScalar(Math.max(.001,open*(1+.32*wind-.36*flare)*(1-close)))
     }
   }}
 }
@@ -776,8 +795,9 @@ export function orreryIcons(scene,lite){
     root.scale.setScalar(scale*(1-.999*smooth((f.dead-.72)/.28)))
     shade.position.set(d[1851],.024,d[1852]);shade.scale.setScalar(scale)
     shade.material.uniforms.opacity.value=.51*(1-smooth(height/5))*(1-f.dead)
-    pulse.value.set((.092+f.wake*(.849+.114*sin(time*2))+.69*f.wind+f.flare*1.55)*(1-f.dead),
-      clamp(d[1863]||0,0,1),time)
+    const finalLight=state===9?sin(PI*p)*.53:state===7?sin(PI*f.dead)**4:0
+    pulse.value.set((.092+f.wake*(.849+.114*sin(time*2))+.69*f.wind+f.flare*1.55)*(1-f.dead)+1.6*finalLight,
+      clamp(d[1863]||0,0,1)+.43*finalLight,time)
     boss.pose(d,f)
   }
 }

@@ -1297,7 +1297,7 @@ export function buildArena(scene, index, interior, snapshot) {
     blocks: breaches.length ? map.blocks.concat(breachCameraBlocks(breaches)) : map.blocks, spawns: map.spawns, chest: map.chest,
     setGates,
     update(time,dt=0) {
-      if(celestial){sky(time);palace(time,currentMask);tide(snapshot,dt)}
+      if(celestial){sky(time,snapshot);palace(time,currentMask,snapshot);tide(snapshot,dt)}
       pyre?.update(time);
       windTime.value=time;
       if(portal){

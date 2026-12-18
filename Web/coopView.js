@@ -23,7 +23,7 @@ export function renderSplit(renderer,film,scene,map,cameras,selectView){
   }
 }
 
-export function overheadView(scene,{dungeon=false,endless=false}={}){
+export function overheadView(scene,{dungeon=false,endless=false,orrery=false}={}){
   // Clip high scenery only. Wizards, dragons, enemies and spell effects are
   // added after the arena and keep their complete silhouettes above the roofline.
   const surfaces=new Map(),origin=new T.Vector3()
@@ -62,7 +62,17 @@ export function overheadView(scene,{dungeon=false,endless=false}={}){
     const dx=Math.abs(x1-x2),dz=Math.abs(z1-z2)
     // Perspective magnifies the nearer wizard. Bias the center slightly
     // toward them on long north/south runs to balance the screen margins.
-    const x=(x1+x2)*.5,z=(z1+z2)*.5+(endless?Math.max(0,dz-9)*.085:0)
+    const midX=(x1+x2)*.5,midZ=(z1+z2)*.5
+    // Allow the nearby guardian's head and warning pose into view. Fall
+    // back to the normal framing when the players run apart or retreat.
+    let x=midX,z=midZ+(endless?Math.max(0,dz-9)*.085:0),room=0
+    if(orrery&&frame[1850]>=2&&frame[1850]<=7){
+      const sx=frame[1851]-midX,sz=frame[1852]-midZ
+      const weight=Math.min(1,Math.max(0,(18-Math.hypot(sx,sz))/6))*
+        Math.min(1,Math.max(0,(17-Math.hypot(dx,dz))/9))
+      x+=sx*.34*weight;z+=sz*.39*weight
+      room=weight*(frame[1990]===5?7:frame[1990]>=3?5:3)
+    }
     cutaway[1].constant=Math.min(x1,x2)-6
     cutaway[2].constant=-Math.max(x1,x2)-6
     cutaway[3].constant=Math.min(z1,z2)-5
@@ -89,7 +99,7 @@ export function overheadView(scene,{dungeon=false,endless=false}={}){
     if(endless){
       // Fit from the actual, damped center. Allow room for jumps, name
       // markers and the bottom HUD, even if a revive or resize is abrupt.
-      const side=dx*.5+Math.abs(x-origin.x)
+      const side=dx*.5+Math.abs(midX-origin.x)
       const near=Math.max(z1,z2)-origin.z,far=origin.z-Math.min(z1,z2)
       fit=Math.max(
         (side+1.3)/(tangent*camera.aspect*.9)+near*cos+3*sin,
@@ -98,7 +108,7 @@ export function overheadView(scene,{dungeon=false,endless=false}={}){
       )
       // Preserve the steady starting height. At long range make use of
       // the extra width on widescreens instead of shrinking the party.
-      desired=Math.max(base+Math.max(0,spread-9)*.62,fit*1.05)
+      desired=Math.max(base+room+Math.max(0,spread-9)*.62,fit*1.05)
     }else{
       desired=base+Math.max(0,spread-9)*1.2
       fit=Math.max((dx*.5+2)/(tangent*camera.aspect*.9),(dz*.5*sin+1.8)/(tangent*.8))+dz*.5*cos

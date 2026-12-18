@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {sight} from './bellDivers.js'
+import {orreryRitual} from './orreryRitual.js'
 import {starMantas} from './starMantas.js'
 import {orreryIcons} from './orreryIcons.js'
 
@@ -131,6 +132,6 @@ function hazard(scene,lite){
 }
 
 export function orreryCourt(scene,lite){
-  const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite)
-  return (d,dt)=>{icons(d,dt);rays(d);cast(d)}
+  const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
+  return (d,dt)=>{icons(d,dt);rays(d);cast(d);ritual(d)}
 }

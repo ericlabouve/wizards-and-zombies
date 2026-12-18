@@ -133,6 +133,10 @@ function rayGeometry(lite){
   return g
 }
 
+export function surfLift(left){
+  return Math.min(1,left*3,(8-left)*5)*.37
+}
+
 export function starMantas(scene,lite){
   const geo=rayGeometry(lite)
   function manta(name,light,dark){
@@ -144,11 +148,27 @@ export function starMantas(scene,lite){
     scene.add(m)
     return m
   }
+  const surfers=Array.from({length:4},(_,i)=>manta('Star skiff '+(i+1),0x5cffff,0x102d61))
+  const fire=new T.Color(0xff9633),ice=new T.Color(0x62eaff)
   const sky=manta('Keeper of the Quay',0x49fff3,0x201553)
   const boss=manta('Sirocco',0x53eeff,0x141651)
   const moon=manta('The Syzygy',0xee92ff,0x310741)
   return d=>{
     const now=d[10],state=d[1850],stage=d[1990],t=d[1857]
+    for(let i=0;i<4;i++){
+      const m=surfers[i],p=3250+i*3,remaining=d[p]
+      m.visible=remaining>0&&state!==11&&state!==12
+      if(!m.visible)continue
+      const u=m.material.uniforms
+      u.now.value=now*1.9
+      u.lightInk.value.copy(d[1997]>=3?fire:ice)
+      u.flare.value=.22+.12*Math.cos(now*4)
+      const height=surfLift(remaining)
+      m.position.set(d[32+16*i],height*.67+d[2500+8*i],d[33+16*i])
+      m.rotation.set(-.11,Math.atan2(d[p+1],d[p+2]),.065*Math.sin(now*3),'YXZ')
+      const size=height*.75
+      m.scale.set(size,size*.32,size*1.36)
+    }
     const chart=d[2145]===127
     const angle=now*.105-.69
     sky.visible=stage!==2&&stage!==4

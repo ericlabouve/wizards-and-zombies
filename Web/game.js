@@ -26,7 +26,9 @@ import {buildAdventureDungeon} from './adventureDungeon.js'
 import {createAdventureMonster,createNecromancer} from './adventureCast.js'
 import {createMirrorBolts} from './mirrorBolts.js'
 import {chambers,clues,caption,storyCamera} from './adventureStory.js'
+import {surfLift} from './starMantas.js'
 import {orreryCourt} from './orreryCourt.js'
+import {starPilgrims} from './starPilgrims.js'
 import {bellDivers} from './bellDivers.js'
 import {createDragon} from './dragon.js'
 import {createCentaur} from './centaur.js'
@@ -56,7 +58,7 @@ import {forestGuardians} from './forestGuardians.js'
 import {pyreHeight,pyreRelief} from './pyreHeight.js'
 import {realmScenes} from './realmScenes.js'
 import {renderSplit,overheadView,partnerFrame} from './coopView.js'
-import {drawCoopHUD,drawHUD,sizeHUD,clearHUD,sigil} from './hud.js'
+import {courtTitle,drawCoopHUD,drawHUD,sizeHUD,clearHUD,sigil} from './hud.js'
 
 const get=id=>document.getElementById(id)
 const menu=get('menu'),canvas=get('world')
@@ -75,7 +77,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):0
 function keeperPoint(out,id){
@@ -1521,7 +1523,7 @@ function release(){
   restoreRelief?.();restoreRelief=null
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
-  court=divers=null
+  pilgrims=court=divers=null
   dragonRig?.dispose();dragonRig=null
   dragonLair?.dispose();dragonLair=null
   schoolMagic?.clear();schoolMagic=null
@@ -1686,7 +1688,7 @@ function loadArena(continueAdventure,carry){
       attachHands()
       arena=meadowScene?buildAdventureMeadow(scene,{getTutorialBindings}):map===3?buildAdventureDungeon(scene):buildArena(scene,map,null,data)
       if(localPlayers===2){
-        overhead=overheadView(scene,{dungeon:map===3&&!meadowScene,endless:map!==3});renderer.localClippingEnabled=true
+        overhead=overheadView(scene,{dungeon:map===3&&!meadowScene,endless:map!==3,orrery:map===4});renderer.localClippingEnabled=true
         partnerCast=createCastArt(scene)
         camera.layers.enable(6);partnerCamera.layers.enable(7)
       }else{
@@ -1708,6 +1710,7 @@ function loadArena(continueAdventure,carry){
         if(map===0)mirrors=abbeyMirrors(scene,arena.environmentTexture)
         if(map===2)guardians=forestGuardians(scene)
         court=map===4?orreryCourt(scene,consoleView):null
+        pilgrims=map===4?starPilgrims(scene,consoleView):null
         divers=map===4?bellDivers(scene,consoleView):null
         realmMovie=realmScenes()
         dragonRig=createDragon(scene,map);dragonLair=createDragonLair(scene,map)
@@ -1869,10 +1872,11 @@ function syncActors(dt){
     if(remote)a.castPose(heroes[type].spells[data[pose+2]].kind,data[pose+3],data[pose+4],data[pose+2])
     if(i<4)poseSummoner(a,data,i)
     const riding=(remote||i<localPlayers)&&i===data[2451]&&data[1971]
-    a.update(data[10],data[p+10]>0||i>=4&&data[1995]?0:dt,riding?0:data[p+7],Math.min(1,data[p+8]*3),data[p+15],i===0&&!riding?data[7]:remote?data[pose]:i===1&&localPlayers===2?data[2407]:0)
+    const surfing=map===4&&i<4&&data[3250+3*i]>0
+    a.update(data[10],data[p+10]>0||i>=4&&data[1995]?0:dt,riding||surfing?0:data[p+7],Math.min(1,data[p+8]*3),data[p+15],i===0&&!riding?data[7]:remote?data[pose]:i===1&&localPlayers===2?data[2407]:0)
     if(remote||i<localPlayers){
       a.ride(riding?centaur.saddleY:0,centaur?.root.rotation.y||0,facing)
-      a.root.position.y+=data[remote?pose:i===0?7:2407]
+      a.root.position.y+=data[remote?pose:i===0?7:2407]+(surfing?surfLift(data[3250+i*3]):0)
     }
     if(i>=4 && map!==3 && data[p+4]>0){
       const e=2200+4*(i-4),phase=data[e];
@@ -1888,6 +1892,7 @@ function syncActors(dt){
       effects.sparks(data[p],1.4,data[p+1],data[p+10]>0?0x88eeff:0xd666ff,2)
   }
   divers?.(data,actors,dt)
+  pilgrims?.(data,actors,dt)
   if(!wandTrails)wandTrails=summonTrails(scene,ground)
   if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
   divineView(data,actors)
@@ -2032,8 +2037,16 @@ function events(){
       sound('dragonInhale',map,size);break
     case 18:sound(map===4&&data[3232]?'quake':'dragonFire',map,size);shake=.07;break
     case 19:if(!who){if(hitMark<=.06)sound('contact');hitMark=.16}break
-    case 20:notify(guardianName(map,data[1990])+' slain',size+' shards dropped',3);sound('dragonSlain',map);shake=.16;break
-    case 34:notify(guardianName(map,data[1990])+(map===4?' vanquished':' takes flight'),size+(map===4?' shards  ·  Next guardian next wave':' shards  ·  Returns next wave'),3.5);sound('dragonFled',map);break
+    case 20:{
+      const reward=map===4?['','','','Starfire doubles your skiff’s impact','Dials rewind spell cooldowns','Dawn breaks  ·  3 metre pickup range'][data[1990]]:''
+      notify(guardianName(map,data[1990])+' slain',size+' shards'+(reward?'  ·  '+reward:' dropped'),3.6)
+      sound('dragonSlain',map);shake=.16;break
+    }
+    case 34:{
+      const gift=data[1990]===1?'Dials stun nearby enemies':'Jump a tide to ride a star skiff'
+      notify(guardianName(map,data[1990])+(map===4?' vanquished':' takes flight'),size+' shards  ·  '+(map===4?gift:'Returns next wave'),3.5)
+      sound('dragonFled',map);break
+    }
     case 35:notify((map===4?guardianName(4,size)+' in ':'Wingbeats over ')+maps[map].gates[id].name,'Guardian encounter '+size+' of '+(map===4?5:3),4);break
     case 36:
       if(map===4){sound('bell');sound('quake');break}
@@ -2185,6 +2198,8 @@ function drawGround(dt,focus,overhead){
 // renderer and mounted targeting. Reuse a small record across simulation substeps.
 const gameplayView={x:0,z:0,height:0,heading:0,boom:0,ratio:1}
 function gameplayRay(focus,dt,eyes){
+  const lift=map===4?surfLift(data[3250]):0
+  const surf=lift/.37
   const view=gameplayView,riding=!!data[1971]&&data[2451]===0,s=Math.sin(yaw),c=Math.cos(yaw)
   if(eyes){
     const forward=riding?s*Math.sin(centaur.root.rotation.y)-c*Math.cos(centaur.root.rotation.y):0
@@ -2193,7 +2208,7 @@ function gameplayRay(focus,dt,eyes){
     view.x=c*lean;view.z=s*lean;view.height=1.64+(riding?.66:0)+bob
     view.heading=yaw;view.ratio=1;view.boom=boom
   }else{
-    const desired=riding?(focus?2.68:5.05):(focus?2.08:3.7),shoulder=riding?(focus?.82:1.10):(focus?.62:.86)
+    const desired=riding?(focus?2.68:5.05):(focus?2.08:3.7+2.15*surf),shoulder=riding?(focus?.82:1.10):(focus?.62:.86)
     const dx=-s*desired+c*shoulder,dz=c*desired+s*shoulder,height=(focus?2.0:2.46)+(riding?.48+centaur.bob*.36:0)
     const max=cameraClearance(data[32],data[33],dx,dz,height,arena.blocks,map===1?36:23)
     view.boom=Math.min(max*desired,boom+dt*8);view.ratio=view.boom/desired
@@ -2201,7 +2216,7 @@ function gameplayRay(focus,dt,eyes){
     view.height=height-(1-view.ratio)*.37-pitch*view.boom*.59
     view.heading=yaw-Math.atan(shoulder*view.ratio/13)
   }
-  view.height+=data[7]
+  view.height+=data[7]+lift
   // Keep the solo shoulder camera below even the lowest vault ribs on a jump.
   if(!eyes&&map===3&&!meadowScene)view.height=Math.min(view.height,4.35)
   return view
@@ -2223,7 +2238,7 @@ function poseHands(focus){
     const forward=riding?s*Math.sin(centaur.root.rotation.y)-c*Math.cos(centaur.root.rotation.y):0
     const lean=riding?.45*clamp((forward-.15)/.7,0,1):0
     const bob=riding?centaur.bob*.46:Math.sin(data[10]*10)*.018*data[55]
-    partnerCamera.position.set(data[48]+c*lean,1.64+data[2407]+(riding?.66:0)+bob,data[49]+s*lean)
+    partnerCamera.position.set(data[48]+c*lean,1.64+data[2407]+(riding?.66:map===4?surfLift(data[3253]):0)+bob,data[49]+s*lean)
     partnerCamera.rotation.set(secondPitch,-secondYaw,0,'YXZ')
     partnerHands.update(partnerCamera,data[10],data[55],secondFocus,summoningHands(secondFrame,data,1))
   }
@@ -2439,7 +2454,7 @@ function render(dt,focus){
     if(preview){camera.position.x=eyeX;camera.position.z=eyeZ}
     if(split)partnerCamera.position.y-=secondRise
   }
-  if(movie){clearHUD();get('hurt').style.opacity=0;noticeTime=0;return}
+  if(movie){clearHUD();if(map===4)courtTitle(data);get('hurt').style.opacity=0;noticeTime=0;return}
   let point=null
   if(!duo&&data[2452]&&data[8]===44){
     lockPoint.set(data[1851],map===3?(data[1875]===2?2.9:1.45):2.45*data[1992]+ground(data[1851],data[1852]),data[1852]).project(camera)

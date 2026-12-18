@@ -47,6 +47,30 @@ export function clearHUD(){
   if(consoleView)g.setTransform(canvas.width/innerWidth,0,0,canvas.height/innerHeight,0,0)
   g.clearRect(0,0,innerWidth,innerHeight)
 }
+// A single title card covers both halves of local split-screen.
+export function courtTitle(d){
+  const t=d[1857],arrive=d[1850]===12
+  const fade=arrive?clamp01((1-t)*5):clamp01(t*5)
+  const H=innerHeight,W=innerWidth,c=W*.5,scale=Math.min(W/1200,H/760)
+  const y=H*.84
+  g.save()
+  g.globalAlpha=fade
+  const curtain=g.createLinearGradient(0,H*.67,0,H)
+  curtain.addColorStop(0,'#03061500');curtain.addColorStop(1,'#030615e3')
+  rect(0,.67*H,W,.33*H,curtain)
+  g.translate(c,y)
+  g.scale(scale,scale)
+  g.shadowColor='#020510';g.shadowBlur=6
+  const a=arrive?clamp01(t*6):clamp01((1-t)*6)
+  g.globalAlpha=fade*a
+  const stage=d[1990]+(arrive?0:1)
+  const title=arrive?court[stage]:stage===4?'The two moons align':'The final hour strikes'
+  const w=arrive?200:134
+  text(stage===4?'I V':'V',0,-18,17,gold,'center','Cinzel')
+  for(const s of [-1,1])line(s*26,-24,s*w,-24,gold,1.15)
+  text(title,0,26,arrive?38:28,ivory,'center','Cinzel')
+  g.restore()
+}
 function text(t,x,y,size,color=ivory,align='left',face='Barlow'){
   g.fillStyle=color;g.font='600 '+size+'px '+face;g.textAlign=align;g.fillText(t,x,y)
 }
@@ -405,14 +429,15 @@ function lockMarker(x,y,color,r){
 }
 function playerTarget(glyph,camera,d,index,w,h,project,map){
   const p=32+16*index,at=(x,y,z)=>project.set(x,y+(map===1?pyreHeight(x,z):0),z).project(camera)
-  let v=at(d[p],1.99+d[index?2407:7],d[p+1]),x=(v.x+1)*w*.5,y=(1-v.y)*h*.5
+  const lift=map===4&&d[3250+3*index]>0?.37:0
+  let v=at(d[p],1.99+lift+d[index?2407:7],d[p+1]),x=(v.x+1)*w*.5,y=(1-v.y)*h*.5
   const hue=heroes[d[p+6]].color
   // At arena-wide zoom the original nameplate covers an entire wizard.
   // Keep a readable marker even against the shadows by the outer walls.
   const wide=d[1868]?0:clamp01((camera.position.y-18)/12)
   if(wide>0&&d[p+4]>0){
     const headX=x,headY=y
-    v=at(d[p],.9+d[index?2407:7],d[p+1])
+    v=at(d[p],.9+lift+d[index?2407:7],d[p+1])
     const cx=(v.x+1)*w*.5,cy=(1-v.y)*h*.5
     g.save();g.globalAlpha=wide
     circle(cx,cy,12,'#06121b');circle(cx,cy,11,hue)
@@ -500,14 +525,25 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
   groveStatus(d,19,60,true)
   if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2)}
   const top=split?48:30
-  text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
-  if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
-  if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]>=13){
-    const y=top+48,bw=Math.min(250,w*.3)
-    text(adventure?'Aster':guardianName(map,d[1990]),w*.5,y,17,gold,'center')
-    rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
+  const compact=map===4&&!split&&d[1850]>=2&&d[1850]<=6
+  if(compact){
+    // Keep the guardian's upper silhouette clear when looking north.
+    const bw=Math.min(260,w*.37),bx=w-20-bw
+    rect(12,8,bw+8,51,dark);rect(bx-8,8,bw+16,51,dark)
+    text('Wave '+d[0]+'   ·   '+d[1]+' undead left',22,30,17,ivory)
+    text(name,22,49,14,gold,'left','Cinzel')
+    text(guardianName(map,d[1990]),bx+bw/2,31,17,gold,'center','Cinzel')
+    rect(bx,42,bw,5,'#3b3443');rect(bx,42,bw*clamp01(d[1855]/d[1856]),5,'#ff765b')
+  }else{
+    text(outside?'Trail '+(d[1981]+1)+'  ·  '+name:adventure?'Chamber '+(d[1869]+1)+'  ·  '+name:'Wave '+d[0]+'  ·  '+name,w*.5,top,18,ivory,'center','Cinzel')
+    if(!adventure)text(d[6]>0?'Next wave in '+Math.ceil(d[6])+' s':d[1]+' undead left',w*.5,top+21,14,'#cddfea','center')
+    if((d[1850]>=2&&d[1850]<=6)||!adventure&&d[1850]>=13){
+      const y=top+48,bw=Math.min(250,w*.3)
+      text(adventure?'Aster':guardianName(map,d[1990]),w*.5,y,17,gold,'center')
+      rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
+    }
   }
-  if(message&&remaining>0){const y=top+97
+  if(message&&remaining>0){const y=compact?top:top+97
     text(message[0],w*.5,y,21,gold,'center','Cinzel');if(message[1])text(message[1],w*.5,y+21,14,ivory,'center')}
   if(fps)text(fps+' FPS',w-18,21,13,ivory,'right')
   g.restore()

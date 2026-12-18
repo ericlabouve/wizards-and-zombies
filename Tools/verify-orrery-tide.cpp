@@ -154,7 +154,36 @@ static void coop(){
         g.snapshotOrrery(a);for(auto q:a)assert(q==0);
     }
 }
+static void inheritance(){
+    prepare(2);
+    g.dragon.round=3;g.dragon.state=0;
+    g.party[0].p={0,8};g.party[1].p={-2,8};
+    g.jumpHeight=.7f;
+    waitForFront(8);
+    assert(g.surfing(0)&&!g.surfing(1));
+    g.clearShardPiles();g.dropShards({0,5.65f},1);g.collectShards();
+    assert(g.mana==1&&g.second.mana==0);
+    float surf[12];g.snapshotSurfers(surf,1);
+    assert(surf[0]==0&&surf[3]>7.99f);
+    g.jumpHeight=0;
+    auto* target=g.addDead({0,7},0);
+    target->hp=target->maxHp=200;
+    g.step(dt,{0,-1},{1,0},0,-1,false,false,false,false);
+    assert(target->hp==152&&g.party[0].p.z<7.83f);
+    g.dragon.round=4;
+    auto* next=g.addDead({0,7},0);next->hp=next->maxHp=200;
+    g.step(dt,{0,-1},{1,0},0,-1,false,false,false,false);
+    assert(next->hp==104);
+    g.orrery.surf[0]=.001f;step();assert(!g.surfing(0));
+    g.clearShardPiles();g.dropShards({0,5.35f},1);g.collectShards();assert(g.mana==1);
+    target->hp=next->hp=0;g.living=0; // isolate the pickup from new loot
+    g.dragon.round=5;g.cooldown[3]=8;
+    g.ringResonator(0,0);assert(g.cooldown[3]==7);
+    g.dragon.hp=0;g.collectShards();assert(g.mana==3);
+    prepare();g.dragon.round=4;g.orrery.surf[0]=3;
+    g.wound(0,{},1e6f);assert(!g.surfing(0)&&!g.orrery.surf[0]);
+}
 int main(){
-    jumpWindow();protections();reflect();survey();coop();
+    jumpWindow();protections();reflect();survey();coop();inheritance();
     std::puts("Orrery tide timing, protection, reflections, survey and multiplayer passed");
 }

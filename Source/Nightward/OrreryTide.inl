@@ -7,8 +7,13 @@
         float time,speed;
         // Display only. A catch is shared, but jumps and impacts are personal.
         int outcome[4];
-        float flash[7];
+        float flash[7],surf[4];
+        V bearing[4];
     } orrery;
+    static constexpr float SurfDuration=8;
+    bool surfing(int i)const{
+        return map==4&&!training&&!mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
+    }
     V tideHeading()const{
         constexpr V currents[]={{0,1},{-1,0},{0,-1},{1,0}};
         return currents[(orrery.serial-1)&3];
@@ -36,6 +41,8 @@
             auto& ps=player(i);
             ps.mana+=t.streak;
             ps.castMana=low(ps.maxMana,ps.castMana+8*t.streak);
+            // The Syzygy winds spell cooldowns back by a second per note.
+            if(dragonsSlain()>=4)for(float& cd:ps.cooldown)cd=decay(cd,float(t.streak));
             if(complete&&party[i].hp>0){
                 auto& a=party[i];
                 a.shield=high(a.shield,100.f);
@@ -46,6 +53,11 @@
         // Lock the nearest visible targets in slot order. This also keeps
         // friendly pacts and zombies still behind a sealed sill safe.
         const V origin=Resonators[index];
+        // The Bell Prior's clapper interrupts an entire close-packed crowd.
+        if(dragonsSlain()>=1)for(auto& e:dead){
+            if(e.hp<=0||e.entrySlot||e.pact||(e.p-origin).length()>6||!clear(origin,e.p))continue;
+            e.stun=high(e.stun,1.65f);e.casting=0;
+        }
         bool struck[MaxDead]={};
         for(int ray=0;ray<2+t.streak;ray++){
             int best=-1;
@@ -97,13 +109,26 @@
                 const int before=t.chart;
                 ringResonator(pad,i);
                 t.outcome[i]=(before!=127&&t.chart==127)?5:t.streak;
-            }else if(player(i).jumpHeight>=.2f)t.outcome[i]=-2;
+            }else if(player(i).jumpHeight>=.2f){
+                t.outcome[i]=-2;
+                if(dragonsSlain()>=2&&!mounted(i)){
+                    t.surf[i]=SurfDuration;
+                    t.bearing[i]=a.dir;
+                }
+            }
             else{
                 const float hp=a.hp;
                 wound(i,a.p-dir*2,low(30,15+1.5f*wave));
                 t.outcome[i]=a.hp<hp?-1:-3;
                 if(a.hp<hp&&a.hp>0)a.p=travel(a.p,dir*2.25f,mounted(i)?MountedRadius:.41f);
             }
+        }
+    }
+    void snapshotSurfers(float* out,int viewSeat)const{
+        for(int i=0;i<4;i++){
+            const int id=i==0?viewSeat:i==viewSeat?0:i;
+            out[3*i]=id<localPlayers&&surfing(id)?orrery.surf[id]:0;
+            out[3*i+1]=orrery.bearing[id].x;out[3*i+2]=orrery.bearing[id].z;
         }
     }
     void snapshotOrrery(float* out,int viewSeat=0)const{
