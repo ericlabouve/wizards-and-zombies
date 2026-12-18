@@ -35,15 +35,17 @@ Go north toward the eclipse to open the Crown of Noon for 75 shards. The two sid
 
 Most zombies patrol until they can see you within 6 m, or 5 m on the salt moon. Break sight or gain another 1.5 m to shake pursuit. When one raises its arms you have 0.36 seconds to step out of reach or move behind it. Brutes and guardians have their own attacks. After all reinforcements arrive the last four enemies seek you out.
 
-In the Inverted Sea, take the eastern shoal past the Crown of Noon to the Pearl Arcade dial. Circle the outside and return along the Manta Quay seawall. You can run this longer route with the gate still shut.
+When a guardian freezes combat for a cutscene, living players have at least 450 ms of protection when control returns. Watch for **Jump now**. A toll can reach each party member at a different point in the sweep.
+
+In the Inverted Sea, follow the blue streaks and paired shells along the eastern shoal past the Crown of Noon to the Pearl Arcade dial. Circle the outside and return along the Manta Quay seawall. You can run this longer route with the gate still shut.
 
 Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. Jump the tide as it approaches. The Last Hour begins after the landing wave and the following two waves have been cleared.
 
 ## Menus
 
-- **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins.
+- **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins. Leave the app open during brief outages so your seat can reconnect and replay missed frames. The fight keeps going.
 - **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
-- **Settings** saves camera, aim, performance, look sensitivity and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
+- **Settings** saves camera, aim, performance, look sensitivity, reduced flashes, reduced camera motion and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
 - **Feature Request** writes a text file under the game's local `Saved/FeatureRequests` directory. Click the text area, type the request, then press Enter to finish editing. The other fields are optional. No message is sent to a server.
 - **Adventure** and **Other grounds** open their playable browser editions. Choose the wizard and chapter or arena here, then confirm in your browser. The packaged HTML runs offline. The URL fragment carries only the map, chapter, wizard, camera and allies choices.
 
@@ -105,6 +107,10 @@ python3 Astra/verify.py 33 34 2 sea seafast
 python3 Astra/verify.py hour hourfull hourfast salt saltfast
 python3 Astra/verify.py native fast
 node --test Astra/Relay/party.test.mjs
+ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
+python3 -B Astra/Tests/check_package.py
+c++ -std=c++17 -O2 Astra/Tests/PostCutSwipe.cpp -o .web-build/swipe
+.web-build/swipe
 c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
 .web-build/cycles
 ```

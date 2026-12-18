@@ -3,7 +3,7 @@
 enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic };
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
-    FriendsToggle,View,Lock,Quality,Slower,Faster,Quieter,Louder,PartySize,
+    FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,Slower,Faster,Quieter,Louder,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
@@ -11,6 +11,7 @@ Screen Page=Screen::Home;
 struct Hit {int Id;float X,Y,W,H;};
 TArray<Hit> Buttons;
 FString Alias,Idea,Note,Preview;
+bool ReduceFlashes=false,ReduceMotion=false;
 bool Joining=false,Picked=false,Pointer=false,BookFirst=false;
 int Selected=Endless,Editing=0,Volume=8,BestWave=0,BestBoss=0,Reached=0;
 int Chapter=1,ClassicMap=0;
@@ -35,6 +36,8 @@ void Preferences(bool Save){
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
     num(TEXT("Volume"),Volume);Volume=FMath::Clamp(Volume,0,10);
     flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);flag(TEXT("AutoAim"),Auto);
+    flag(TEXT("ReduceFlashes"),ReduceFlashes);
+    flag(TEXT("ReduceMotion"),ReduceMotion);
     bool Perf=Fast;flag(TEXT("Performance"),Perf);
     if(Perf!=Fast)Picture();
     int Gain=FMath::RoundToInt(MouseGain/.065f);num(TEXT("Look"),Gain);MouseGain=FMath::Clamp(Gain,1,24)*.065f;
@@ -167,6 +170,8 @@ void Activate(int Id){
     case View:if(Reading()){BookFirst=!BookFirst;Demonstrate();return;}First=!First;break;
     case FriendsToggle:Friends=!Friends;break;
     case Quality:Picture();break;
+    case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
+    case SteadyCamera:ReduceMotion=!ReduceMotion;break;
     case Lock:Auto=!Auto;break;
     case Slower:case Faster:MouseGain=FMath::Clamp(MouseGain+(Id==Faster?.065f:-.065f),.065f,1.56f);break;
     case Quieter:case Louder:Volume=FMath::Clamp(Volume+(Id==Louder?1:-1),0,10);break;
@@ -300,7 +305,16 @@ void NavigationProbe(){
     case 4: Downward();Verify(Selected==Request);Activate(Selected);break;
     case 5: Activate(IdeaField);TypeChar('a');Verify(Idea==TEXT("a"));Activate(Back);Activate(Back);break;
     case 6: Navigate({-1,0});Verify(Selected==Settings);Activate(Selected);break;
-    case 7: Activate(View);Activate(View);Activate(Back);break;
+    case 7:
+        Activate(View);Activate(View);
+        Downward();Verify(Selected==Lock);Downward();Verify(Selected==Quality);
+        Downward();Verify(Selected==DimFlashes);Activate(Selected);Verify(ReduceFlashes);
+        Downward();Verify(Selected==SteadyCamera);Activate(Selected);Verify(ReduceMotion);
+        Navigate({0,-1});Activate(Selected);Downward();Activate(Selected);
+        Verify(!ReduceFlashes&&!ReduceMotion);
+        Downward();Verify(Selected==Slower);Right();Verify(Selected==Faster);
+        Downward();Verify(Selected==Louder);Navigate({-1,0});Verify(Selected==Quieter);
+        Downward();Verify(Selected==Back);Activate(Selected);break;
     case 8: Navigate({0,-1});Verify(Selected==Online);Navigate({0,-1});Verify(Selected==Endless);Activate(Selected);break;
     case 9: Activate(Launch);Verify(Menu&&!Picked);Right();Activate(Selected);Verify(Hero==1&&Picked);
         Downward();Downward();Downward();if(Selected==Back)Right();

@@ -9,7 +9,7 @@ import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 const frames=150
-const build='astral-3'
+const build='astral-4'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending){
@@ -20,52 +20,62 @@ async function exercise(size,binary,ending){
     const url='ws://127.0.0.1:'+room.server.address().port+'/online'
     await assert.rejects(once(new WebSocket(url),'open'),/403/)
     const output=await Promise.all(Array.from({length:size},(_,i)=>new Promise((resolve,reject)=>{
-      const socket=new WebSocket(url,options)
-      clients.push(socket)
+      let socket,token,run,dropped=false,resumed=false,retrying=false
       const name='Player'+(i+1)
       const history=[]
       let loaded=false, probe, outgoing=Buffer.alloc(0), sent=0
-      socket.on('error',reject)
-      socket.on('open',()=>send(socket,{t:'join',name,size,hero:3,build}))
-      socket.on('close',()=>reject(Error('closed early')))
-      socket.on('message',(data,isBinary)=>{
-        if(isBinary){
-          if(history.length>=frames)return
-          if(!probe||data.length!==4+10*size||data.readUInt32LE(0)!==history.length+1)return reject(Error('Frame gap'))
-          history.push(data)
-          probe.stdin.write(data)
-          return
-        }
-        const msg=JSON.parse(data)
-        if(msg.t==='error'||msg.t==='repair')return reject(Error(msg.message||msg.t))
-        if(msg.t!=='room')return
-        if(msg.phase==='loading'&&!loaded){
-          loaded=true
-          send(socket,{t:'loaded',run:msg.run})
-        }
-        if(msg.phase!=='play'||probe)return
-        const heroes=msg.players.map(p=>p.hero)
-        if(heroes[0]!==3||new Set(heroes).size!==size||msg.map!==4)return reject(Error('Wrong roster'))
-        const seat=msg.players.findIndex(p=>p.name===name)
-        probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String),{stdio:['pipe','pipe','inherit']})
-        probes.push(probe)
-        probe.on('error',reject)
-        probe.stdin.on('error',reject)
-        probe.stdout.on('data',bytes=>{
-          outgoing=Buffer.concat([outgoing,bytes])
-          while(outgoing.length>=10&&sent<frames){
-            socket.send(outgoing.subarray(0,10))
-            outgoing=outgoing.subarray(10)
-            sent++
+      function bind(){
+        socket=clients[i]=new WebSocket(url,options)
+        socket.on('error',reject)
+        socket.on('open',()=>send(socket,dropped?{t:'resume',token,run,tick:history.length,build}:{t:'join',name,size,hero:3,build,canResume:['resume','grace'].includes(ending)}))
+        socket.on('close',()=>{if(dropped&&!resumed&&history.length===30&&!retrying){retrying=true;setTimeout(bind,600)}else reject(Error('closed early'))})
+        socket.on('message',(data,isBinary)=>{
+          if(isBinary){
+            if(history.length>=frames)return
+            if(!probe||data.length!==4+10*size||data.readUInt32LE(0)!==history.length+1)return reject(Error('Frame gap'))
+            history.push(data)
+            probe.stdin.write(data)
+            if(ending==='resume'&&!i&&history.length===30){dropped=true;socket.terminate()}
+            return
           }
+          const msg=JSON.parse(data)
+          if(msg.t==='welcome')token=msg.token
+          if(msg.t==='resumed'){
+            if(!dropped||msg.run!==run||msg.tick!==history.length||msg.tick<35)return reject(Error('Incomplete replay'))
+            resumed=true
+          }
+          if(msg.t==='error'||msg.t==='repair')return reject(Error(msg.message||msg.t))
+          if(msg.t!=='room')return
+          if(msg.phase==='loading'&&!loaded){
+            run=msg.run;loaded=true
+            send(socket,{t:'loaded',run:msg.run})
+          }
+          if(msg.phase!=='play'||probe)return
+          const heroes=msg.players.map(p=>p.hero)
+          if(heroes[0]!==3||new Set(heroes).size!==size||msg.map!==4)return reject(Error('Wrong roster'))
+          const seat=msg.players.findIndex(p=>p.name===name)
+          probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String),{stdio:['pipe','pipe','inherit']})
+          probes.push(probe)
+          probe.on('error',reject)
+          probe.stdin.on('error',reject)
+          probe.stdout.on('data',bytes=>{
+            outgoing=Buffer.concat([outgoing,bytes])
+            while(outgoing.length>=10&&sent<frames){
+              if(socket.readyState===1&&(!dropped||resumed))socket.send(outgoing.subarray(0,10))
+              outgoing=outgoing.subarray(10)
+              sent++
+            }
+          })
+          probe.on('close',code=>{
+            if(code!==0||outgoing.length!==4)return reject(Error('Native probe failed: '+code))
+            if(dropped&&(!resumed||!history.slice(30,60).some(b=>b.readUInt16LE(6+10*seat)===0&&b.readInt8(11+10*seat)===-1&&b.readUInt16LE(12+10*seat)===0)))return reject(Error('No neutral frames'))
+            const digest=outgoing.readUInt32LE(0)
+            send(socket,{t:'check',run:msg.run,tick:frames,digest})
+            resolve({digest,history})
+          })
         })
-        probe.on('close',code=>{
-          if(code!==0||outgoing.length!==4)return reject(Error('Native probe failed: '+code))
-          const digest=outgoing.readUInt32LE(0)
-          send(socket,{t:'check',run:msg.run,tick:frames,digest})
-          resolve({digest,history})
-        })
-      })
+      }
+      bind()
     })))
     for(const peer of output){
       assert.deepEqual(peer,output[0])
@@ -83,6 +93,8 @@ async function exercise(size,binary,ending){
     const closed=Promise.all(clients.map(ws=>once(ws,'close')))
     const finish=ws=>send(ws,{t:'finished',run:room.room.run})
     if(ending==='abandon')clients[0].close()
+    else if(ending==='resume')clients[0].close(4001)
+    else if(ending==='grace'){room.room.graceMs=350;clients[0].terminate()}
     else{
       finish(clients[0])
       if(ending!=='together'){
@@ -113,7 +125,8 @@ async function exercise(size,binary,ending){
     const deadline=performance.now()
     await closed
     const elapsed=performance.now()-deadline
-    if(ending==='timeout')assert.ok(elapsed>8000&&elapsed<12000,'finish grace must expire')
+    if(ending==='grace')assert.ok(elapsed>=300&&elapsed<2000,'orphaned seat should expire')
+    else if(ending==='timeout')assert.ok(elapsed>8000&&elapsed<12000,'finish grace must expire')
     else assert.ok(elapsed<2000,'no waiting for timeout after acknowledgement or abandonment')
     assert.equal(room.room.phase,'lobby')
     assert.equal(room.room.endTimer,null)
@@ -130,7 +143,100 @@ test('2, 3 and 4 native seats agree through a complete relay check',{timeout:250
     execFileSync(process.env.CXX||'c++',['-std=c++17','-O2',fileURLToPath(new URL('./probe.cpp',import.meta.url)),'-o',binary])
     await Promise.all([
       exercise(2,binary,'together'),exercise(3,binary,'abandon'),
-      exercise(4,binary,'return'),exercise(2,binary,'timeout')
+      exercise(4,binary,'return'),exercise(2,binary,'timeout'),
+      exercise(4,binary,'resume'),exercise(2,binary,'grace')
     ])
   }finally{rmSync(temp,{recursive:true,force:true})}
+})
+
+// Drive the actual room directly to place transport failures on precise
+// simulation boundaries without relying on wall-clock scheduling.
+function seats(t,loading=false){
+  const group=relay(),room=group.room
+  const peer=()=>({
+    transport:{cork(){},uncork(){}},messages:[],
+    send(value){this.messages.push(value)},
+    reject(reason){this.rejected=reason},
+    socket:{close(){this.closing=true},terminate(){this.terminated=true}}
+  })
+  t.after(()=>{room.lobby();group.close()})
+  function start(){
+    const pair=[peer(),peer()]
+    pair.forEach((p,i)=>room.command(p,{t:'join',name:'Player'+i,size:2,build,canResume:true}))
+    if(!loading)pair.forEach(p=>room.command(p,{t:'loaded',run:room.run}))
+    clearTimeout(room.timer)
+    return pair
+  }
+  const [a,b]=start()
+  const token=a.player.token,run=room.run
+  const resume=fields=>{
+    const next=peer()
+    room.command(next,{t:'resume',token,run,tick:room.tick,build,...fields})
+    return next
+  }
+  return {room,a,b,resume,start}
+}
+
+test('stale clients cannot steal a seat and a half-open transport cannot evict its replacement',t=>{
+  const {room,a,b,resume}=seats(t)
+  for(let i=0;i<241;i++)room.broadcast(performance.now())
+  const original=a.player
+  for(const fields of [{tick:0},{tick:242},{run:0},{token:'expired'},{build:'wrong'}]){
+    assert.ok(resume(fields).rejected)
+    assert.equal(original.peer,a)
+  }
+  const next=resume({tick:1})
+  assert.equal(next.player,original)
+  assert.equal(a.socket.terminated,true)
+  assert.equal(next.messages.filter(Buffer.isBuffer).length,240)
+  assert.deepEqual(next.messages.at(-1),{t:'resumed',run:room.run,tick:241})
+  room.disconnect(a)
+  assert.equal(room.phase,'play')
+  assert.equal(original.peer,next)
+  room.command(b,{t:'leave'})
+  assert.equal(room.players.length,0)
+})
+
+test('a frame check lost on disconnect is required and compared when resuming',t=>{
+  const {room,a,b,resume}=seats(t)
+  for(let i=0;i<157;i++)room.broadcast(performance.now())
+  const digest=0xdeadbeef
+  room.command(b,{t:'check',tick:150,run:room.run,digest})
+  room.disconnect(a)
+  assert.ok(resume({tick:150}).rejected)
+  assert.ok(resume({tick:150,digest:-1}).rejected)
+  const next=resume({tick:150,digest})
+  assert.equal(next.messages.filter(Buffer.isBuffer).length,7)
+  assert.equal(room.checks.get(150).values.size,2)
+  assert.equal(room.checks.get(150).repaired,false)
+  assert.ok(resume({digest:0}).rejected)
+  assert.equal(room.players[0].peer,next)
+})
+
+test('a mismatched recovery digest ends every seat without a silent replay',t=>{
+  const {room,a,b,resume}=seats(t)
+  for(let i=0;i<150;i++)room.broadcast(performance.now())
+  room.command(b,{t:'check',tick:150,run:room.run,digest:0})
+  room.disconnect(a)
+  const next=resume({digest:1})
+  assert.ok(next.messages.some(m=>m.t==='repair'))
+  assert.ok(!next.messages.some(m=>m.t==='resumed'))
+  assert.equal(room.phase,'lobby')
+  assert.equal(room.players.length,0)
+  assert.equal(next.socket.closing,true)
+  assert.equal(b.socket.closing,true)
+})
+
+test('loading timeout releases the entire roster before delayed close callbacks',t=>{
+  const {room,a,b,start}=seats(t,true)
+  assert.equal(room.phase,'loading')
+  room.lobby('Loading timed out.')
+  assert.equal(room.players.length,0)
+  assert.equal(a.socket.closing,true)
+  assert.equal(b.socket.closing,true)
+  const fresh=start()
+  room.disconnect(a)
+  room.disconnect(b)
+  assert.equal(room.phase,'loading')
+  assert.deepEqual(room.players.map(p=>p.peer),fresh)
 })

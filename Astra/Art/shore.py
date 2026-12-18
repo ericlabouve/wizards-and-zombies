@@ -8,6 +8,7 @@ from math import sin,cos,tau,pi,exp,sqrt,atan2,hypot
 from mathutils import noise,Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
+import arcade_current
 import last_shores
 import wake_sky
 import inverted_sky
@@ -216,7 +217,12 @@ def drowned_shelf(x,y,w,n,t,grain,ripple):
     water=mix(water,'8ecfc4',.32*ease(4*(ripple+.34*grain-.85)))
     c=mix(stream,water,ease(d+.38))
     c=mix(c,salt,ease((rim+.09)*2.6))
-    return mix(c,'d4e1d1',.58*ease(1-abs(rim-.33)*3))
+    c=mix(c,'d4e1d1',.58*ease(1-abs(rim-.33)*3))
+    # The current runs into Pearl Arcade. A soft bed of darker lapis keeps
+    # the paired reflections readable where the route crosses exposed salt.
+    distance=arcade_current.depth(x,y)+.19*grain+.08*n
+    channel=mix('142e50','17597b',ease(.47+.32*ripple+.34*n))
+    return mix(c,channel,.86*ease((1.25-distance)*1.55))
 
 # Floor inlaid with mother-of-pearl, inverted surf, brass sectors, salt or grass.
 def floor(j):
@@ -328,11 +334,6 @@ def dress(j,m):
             n=11 if j!=3 else 8
             def trace(x,y,angle,length,width,n):
                 start=len(m.v)
-                if j==1:
-                    # Stagger reflected filaments on either side of the path.
-                    side=1 if i%2 else -1
-                    y=-24+48*(i//2+.5)/63-length*.5
-                    reach=(1.52,.64,1.63,.94,1.44)[i%5]+.12*sin(x)
                 if j==0:
                     side=1 if x>0 else -1
                     reach=.36+3.8*(abs(x)/22)**2
@@ -340,7 +341,9 @@ def dress(j,m):
                 for step in range(n+1):
                     t=step/n;g=width*(.08+sin(t*pi))*(.65+.98*R())
                     turn=angle+(.55*R()-.28)*(2 if j==3 else 1)+.66*sin(t*4)
+                    palette=accents
                     if j==0:
+                        palette=('56858b','dae4d6','77a3ab')
                         # Dropped crescents of lace parallel to the wet edge.
                         y+=length/n
                         d=strand(side,y)+reach*(1-.79*sin(t*pi))+.115*sin(turn)
@@ -348,16 +351,11 @@ def dress(j,m):
                         dx,dy=0,1
                         g*=.72
                     elif j==1:
-                        y+=length/n
-                        x=1.99*sin(.4*y)+side*(reach+.16*sin(.9*y+angle)+.035*sin(turn))
-                        dx,dy=0,1
-                        g*=.49
+                        x,y,dx,dy,span,palette=arcade_current.lace(i,t,angle)
+                        g=span*(.03+sin(pi*t))*(.87+.13*sin(t*9+angle))
                     else:
                         dx,dy=cos(turn),sin(turn)
                         x+=dx*length/n; y+=dy*length/n
-                    palette=('56858b','dae4d6','77a3ab') if j==0 else accents
-                    if j==1:
-                        palette=('16333e','55cfca' if reach>1.2 else '537b81','1a3740')
                     for h,c in enumerate(palette):
                         w=g*(h-1)
                         ridge=.007+(.014+.021*R() if h==1 else 0)

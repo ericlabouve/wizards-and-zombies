@@ -38,6 +38,14 @@ void SetLights(){
     post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.68f;post.VignetteIntensity=.38f;
 }
 void Camera(float dt){
+    // Device-local rendering controls only. Keep the warning geometry,
+    // simulation and dialogue clocks identical across network seats.
+    auto& Post=Lens->GetCameraComponent()->PostProcessSettings;
+    Post.BloomIntensity=ReduceFlashes?.08f:.68f;
+    Post.bOverride_ColorGainHighlights=ReduceFlashes;
+    Post.ColorGainHighlights=FVector4(.69,.69,.69,1.);
+    Post.bOverride_MotionBlurAmount=ReduceMotion;
+    Post.MotionBlurAmount=0.f;
     const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);
     const int region=life?4:G.crossing.depth;
     const FLinearColor sun[]={{1,.56f,.33f},{.34f,.87f,1},{.91f,.39f,.21f},{.83f,.84f,1},{1,.91f,.66f}};
@@ -52,21 +60,32 @@ void Camera(float dt){
     Lantern->SetIntensity(280.f);
     FRotator rot(Look,Bearing,0);
     FVector eye;
-    float fov=Focus?57:80;
+    float fov=Focus?(ReduceMotion?69.f:57.f):80.f;
     if(G.soaring(Seat)){
         eye=target-FRotator(-32,Bearing,0).Vector()*7;
         rot=FRotator(-34,Bearing,0);
-    }else if(G.whaleScene()){NacreCamera(eye,target,fov);rot=(target-eye).Rotation();}else if(life){
+    }else if(G.whaleScene()){
+        // One wide shot across the flight path replaces the three travelling
+        // cuts. The whale still crosses the scene and releases her pearls.
+        if(ReduceMotion){
+            eye=FVector(-22,-4,6);
+            target=FVector(6,-1,15);
+            fov=85;
+        }else NacreCamera(eye,target,fov);
+        rot=(target-eye).Rotation();
+    }else if(life){
         // Begin over the newly thawed river, then tilt up to the living
         // armillary. Carry the framing through to the victory panel.
-        const float t=G.won?1.f:Night::clamp(Transit(),0.f,1.f);
+        const float t=G.won||ReduceMotion?1.f:Night::clamp(Transit(),0.f,1.f);
         const float u=t*t*(3.f-2.f*t);
         target=Pos({0,-3.f-6.f*u},2.25f+1.15f*u);
-        eye=FVector(-14+5*u,(2.4-1.55*u)*FMath::Sin(Time*.29f),16.8-9.8*u);
+        eye=FVector(-14+5*u,ReduceMotion?0.:(2.4-1.55*u)*FMath::Sin(Time*.29f),16.8-9.8*u);
         rot=(target-eye).Rotation();rot.Yaw-=8.f*u;fov=76;
     }else if(Cinema()){
         const bool crossing=G.descending();
-        const float t=crossing?Transit():G.dragon.phase;
+        // Use a stationary midpoint framing for the reveal. The camera
+        // still tracks each boss and checks walls as it normally would.
+        const float t=ReduceMotion?.5f:crossing?Transit():G.dragon.phase;
         const auto& d=G.dragon;
         const V center=Reversal()?V{0,0}:crossing||G.won||G.whaleScene()?a.p:d.p;
         target=Pos(center,crossing?2.1f:1.65f*d.scale);
@@ -86,7 +105,7 @@ void Camera(float dt){
     }else if(LiveFirst()){
         eye=target-FVector(0,0,.28);
     }else{
-        float distance=Focus?3.4f:4.75f;
+        float distance=Focus&&!ReduceMotion?3.4f:4.75f;
         const V back=Forward(Bearing)*-1;
         while(distance>.36f&&!G.clear(a.p,a.p+back*distance,.13f))distance-=.14f;
         eye=target-rot.Vector()*distance+FVector(0,0,.62);

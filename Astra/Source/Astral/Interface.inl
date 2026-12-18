@@ -107,7 +107,7 @@ void Draw(UCanvas* canvas){
             const float left=x-span*.5f;
             box(left-1.5f,y-1.5f,span+3,thick+3,C(.006,.003,.011,.89f));
             box(left,y,span,thick,C(.18,.038,.04,.85));
-            box(left,y,span*FMath::Clamp(fraction,0.f,1.f),thick,hit?paper:strong?gold:rose);
+            box(left,y,span*FMath::Clamp(fraction,0.f,1.f),thick,hit&&!ReduceFlashes?paper:strong?gold:rose);
         };
         const auto& boss=G.dragon;
         if(boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
@@ -162,9 +162,10 @@ void Draw(UCanvas* canvas){
         // the player jumped it. Do not tell them to dodge it twice.
         if(a.hp>0&&(d.state==4||(d.state==5&&!(G.court.hits&(1<<Seat))))){
             box(m-146,86,292,39,ink);
-            const TCHAR* warn[]={TEXT(""),TEXT("Jump the toll"),TEXT("Dodge the hammer"),TEXT("Leave the undertow"),TEXT("Stand on a brass dial"),TEXT("Avoid the falling stars"),TEXT("Stand on a brass dial"),TEXT("Sunbreak   /   Move out"),TEXT("Moonfall   /   Move in"),TEXT("Jump the crossing blades")};
+            const TCHAR* warn[]={TEXT(""),TEXT("Watch the toll"),TEXT("Dodge the hammer"),TEXT("Leave the undertow"),TEXT("Stand on a brass dial"),TEXT("Avoid the falling stars"),TEXT("Stand on a brass dial"),TEXT("Sunbreak   /   Move out"),TEXT("Moonfall   /   Move in"),TEXT("Watch the blades")};
             int footing=G.courtFooting(Seat);
-            say(m,94,footing>0?TEXT("Clear of the strike"):warn[FMath::Clamp(G.court.move,0,9)],22,footing>0?ice:gold,true,276);
+            const bool Due=G.courtJumpDue(Seat);
+            say(m,94,Due?TEXT("Jump now"):footing>0?TEXT("Clear of the strike"):warn[FMath::Clamp(G.court.move,0,9)],Due?25:22,Due?rose:footing>0?ice:gold,true,276);
         }
     }
     const bool RegentAlive=G.ink.slot>0&&G.ink.slot<=Night::MaxDead&&G.dead[G.ink.slot-1].hp>0;
@@ -217,7 +218,7 @@ void Draw(UCanvas* canvas){
     if(!InFlight)for(int i=0;i<7;++i)if(!i||(G.opened&(1<<(i-1)))){
         const V q=Sim::Resonators[i];
         const float size=Expanded?16.f:7.f;
-        dot(q,size,G.orrery.flash[i]>0?paper:ice);
+        dot(q,size,G.orrery.flash[i]>0?(ReduceFlashes?gold:paper):ice);
         dot(q,size-3,ink);
     }
     for(int i=0;i<map.roomCount;i++)for(int j=0;j<map.seals[i].count;j++){
@@ -257,7 +258,7 @@ void Draw(UCanvas* canvas){
         const float remaining=(a.p.dot(G.tideHeading())-G.tideFront())/G.orrery.speed;
         if(remaining>0&&remaining<=2.75f&&!G.soaring(Seat)){
             box(m-146,131,292,32,ink);
-            say(m,137,G.resonatorAt(a.p)>=0?TEXT("Tide   /   Hold the dial"):TEXT("Tide   /   Jump the crest"),18,ice,true);
+            say(m,137,G.resonatorAt(a.p)>=0?TEXT("Tide   /   Hold the dial"):remaining<=Sim::JumpLead?TEXT("Tide   /   Jump now"):TEXT("Tide   /   Watch the crest"),18,ice,true);
             meter(m-146,161,292,remaining/2.75f,ice,3);
         }
     }
@@ -316,6 +317,7 @@ void Draw(UCanvas* canvas){
     else if(G.wardSite(Seat)>=0)hint=TEXT("Hold to seal breach");
     if(!hint.IsEmpty()&&id>=0)hint=TEXT("F  /  X     ")+hint;
     else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold F / X to seal breach");
+    if(!PartyNotice.IsEmpty())hint=PartyNotice;
     if(PartyActive()&&Time<LeaveUntil)hint=TEXT("Esc / Menu again ends the party");
     if(!hint.IsEmpty()||Time<HideAt){
         float y=h-269;

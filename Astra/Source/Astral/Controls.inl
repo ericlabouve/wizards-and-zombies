@@ -164,6 +164,22 @@ void Input(float dt){
     if(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){cast=int(Time*2)%5==1?2:0;aim=true;Auto=true;}
     if(PartyActive()){
         int flags=(jump?1:0)|(use?130:0)|(aim?4:0)|(sprint?8:0)|(Auto?256:0);
+        // Explicit loopback QA only. Exercise the same input, mana and
+        // cooldown path as players without writing to the simulation.
+        if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&
+            FParse::Param(FCommandLine::Get(),TEXT("PartyExercise"))){
+            const float t=PartyFrame/30.f+Seat*3.14159f;
+            move={.54f*FMath::Cos(t),.54f*FMath::Sin(t)};
+            float best=1.e6f;
+            for(const auto& enemy:G.dead){
+                if(enemy.hp<=0||enemy.entrySlot||enemy.pact)continue;
+                V delta=enemy.p-G.party[Seat].p;
+                const float dist=delta.dot(delta);
+                if(dist<best&&dist>.0001f){best=dist;face=delta.unit();}
+            }
+            cast=(PartyFrame+Seat*75)%240<8?1:0;
+            flags=260+int(PartyFrame%121<2);
+        }
         PartyTick(dt,{move,face,slope,cast,flags},!First);
         return;
     }

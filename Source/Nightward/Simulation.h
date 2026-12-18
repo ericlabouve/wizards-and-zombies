@@ -1160,7 +1160,20 @@ struct Simulation : PlayerState {
         if(over||won)return;
         // The final shot lives on the guardian clock. Preserve every
         // pending wave, attack and collection timer across the cut.
-        if(courtScene()&&!descending()&&!whaleScene()){advanceDragon(dt);return;}
+        if(courtScene()&&!descending()&&!whaleScene()){
+            advanceDragon(dt);
+            // An interrupted swipe can be a single tick from contact.
+            // Give native players one fresh reaction window when control
+            // returns. Crossings already protect players in arriveBelow.
+            if(nativeShore&&!courtScene()&&!descending()){
+                for(int i=0;i<localPlayers;++i){
+                    if(party[i].hp<=0)continue;
+                    auto& ps=player(i);
+                    ps.invulnerable=high(ps.invulnerable,.45f);
+                }
+            }
+            return;
+        }
         if(duelPhase==1){advancePotion(dt);return;}
         if(duelPhase==3){advanceEscape(dt);return;}
         if(dialogue)return;

@@ -72,15 +72,64 @@ Do not distribute a TLS private key with the game.
 Each client sends 10-byte controls to the relay. The relay timestamps them
 and returns ordered frames of 24, 34 or 44 bytes. Every client advances the
 same seed and canonical seat order, including its own seat. A checksum of
-selected gameplay state is compared every 150 ticks. A mismatch, lost frame,
-or disconnect during active play stops the run. This prototype does not perform reconnects,
-state repair or server-authoritative combat. Performance over a WAN and
-mixed hardware needs separate measurement.
+selected gameplay state is compared every 150 ticks. On a brief disconnect
+during play, current native clients keep their simulation in memory and retry
+automatically for up to eight seconds from the last frame. The party continues
+with neutral input for a disconnected seat. The relay retains that seat for
+ten seconds. The client must return with its original session token, run and
+roster, then process every missing tick in order (up to 240 frames) before
+returning to live play. Closing the app cannot restore a run on relaunch.
 
-The integration test opens four ephemeral loopback relays and starts eleven
+Explicitly leaving an active game still ends it for the group. A checksum
+mismatch, frame gap or expired connection ends play. The relay does not
+repair simulation state or run server-authoritative combat.
+
+The integration test opens six ephemeral loopback relays and starts seventeen
 independent headless C++ simulation processes. For each group it compares
 every received frame and the final state digest, checks extra connections
-cannot evict players and exercises simultaneous completion, early exit after
-completion, the ten-second deadline and mid-match disconnects.
-This tests the shared wire code and simulation. It does not exercise
-Unreal's rendered client, TLS or a live Mac mini.
+cannot evict players and exercises completion, early exit, deadlines,
+mid-match disconnects, neutral input, resumed play and explicit departure.
+
+After packaging on macOS, run the rendered two-client probe normally and with
+a forced disconnect at tick 45. Both variants compare frame 150 hashes.
+
+```sh
+node --test Astra/Relay/menu-probe.mjs
+ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
+```
+
+## Two-Mac exercise
+
+Use the same locally built app and this relay checkout on two trusted Macs.
+The current native protocol is `astral-4`. The server needs the shared
+`Server` modules and the installed `ws` dependency. This test runs an
+isolated listener. Pick unused loopback ports and a writable working directory.
+Forward the guest port to the host over an existing trusted SSH connection.
+Start the guest within a minute of starting the host.
+
+```sh
+# In a guest terminal, leave the private tunnel open during the exercise
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:18986:127.0.0.1:18987 your-host
+
+# On the host
+node Astra/Relay/pair-probe.mjs host /path/to/Astral.app 18987 baseline
+
+# In a second guest terminal
+node Astra/Relay/pair-probe.mjs guest /path/to/Astral.app 18986 baseline
+```
+
+Repeat on both machines with `recovery` to drop the guest at tick 451 and
+the host's own player socket at tick 789. The relay stays running during
+these two interruptions. Both clients must restore their original seats.
+The test drives two named wizards through normal movement, jump and spell
+inputs, with no invulnerability or extra resources. Each run compares ten
+state hashes over 1,500 ticks at 30 Hz. The app requests a viewport capture
+at tick 900 on both machines and writes an exercise log in the working
+directory. The screenshots capture the next rendered frame, which may
+include a later simulation tick. Test processes quit automatically. Close
+the tunnel afterwards.
+
+Ping times include WebSocket processing and any tunnel delay. The traffic
+counters include WebSocket overhead and the test pings after gameplay starts.
+SSH, IP and link overhead are outside those counters. A short test cannot
+establish internet performance or verify every cutscene across a full run.

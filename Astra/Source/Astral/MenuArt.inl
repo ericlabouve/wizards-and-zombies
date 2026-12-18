@@ -176,15 +176,21 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     }
     if(Page==Screen::Settings){
         Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
-        Button(View,X,Y+148,Width,60,First?TEXT("View   ·   First person"):TEXT("View   ·   Third person"));
-        Button(Lock,X,Y+222,Width,60,Auto?TEXT("Focus lock   ·   On"):TEXT("Focus lock   ·   Off"));
-        Button(Quality,X,Y+296,Width,60,Fast?TEXT("Graphics   ·   Performance"):TEXT("Graphics   ·   Full resolution"));
+        Button(View,X,Y+133,Width,51,First?TEXT("View   ·   First person"):TEXT("View   ·   Third person"));
+        Button(Lock,X,Y+195,Width,51,Auto?TEXT("Focus lock   ·   On"):TEXT("Focus lock   ·   Off"));
+        Button(Quality,X,Y+257,Width,51,Fast?TEXT("Graphics   ·   Performance"):TEXT("Graphics   ·   Full resolution"));
+        Button(DimFlashes,X,Y+319,Width,51,ReduceFlashes?TEXT("Reduce flashes   ·   On"):TEXT("Reduce flashes   ·   Off"));
+        Button(SteadyCamera,X,Y+381,Width,51,ReduceMotion?TEXT("Reduce camera motion   ·   On"):TEXT("Reduce camera motion   ·   Off"));
+        if(Selected==DimFlashes)
+            Text(X,Y+590,TEXT("Softens bright effects and removes health bar flashes."),19,Fog,false,false,Width);
+        if(Selected==SteadyCamera)
+            Text(X,Y+590,TEXT("Steadier cutscenes, less zoom and no motion blur."),19,Fog,false,false,Width);
         auto Stepper=[&](float Top,int Id,const FString& Value){
-            Button(Id,X,Top,80,58,TEXT("–"));Button(Id+1,X+Width-80,Top,80,58,TEXT("+"));
-            Text(X+Width/2,Top+29,Value,24,White,false,true);
+            Button(Id,X,Top,80,51,TEXT("–"));Button(Id+1,X+Width-80,Top,80,51,TEXT("+"));
+            Text(X+Width/2,Top+25,Value,23,White,false,true,Width-184);
         };
-        Stepper(Y+389,Slower,FString::Printf(TEXT("Look sensitivity    %.1fx"),MouseGain/.13f));
-        Stepper(Y+462,Quieter,FString::Printf(TEXT("Volume    %d%%"),Volume*10));
+        Stepper(Y+451,Slower,FString::Printf(TEXT("Look sensitivity    %.1fx"),MouseGain/.13f));
+        Stepper(Y+513,Quieter,FString::Printf(TEXT("Volume    %d%%"),Volume*10));
         Footer();return;
     }
     if(Page==Screen::Request){
