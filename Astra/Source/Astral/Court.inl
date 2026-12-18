@@ -41,6 +41,9 @@ void CourtChain(FVector Hand,FVector Collar,float Scale,float Pull) {
 
 // Clip indices 0 stride, 1 gather, 2 release, 3 stagger/dive,
 // 4 break, 5 arrive. All events, hit tests and timing remain in Night.
+// Accumulate each guardian's current upper silhouette in metres. The twins
+// can separate, but the same health pool belongs to both.
+FVector Crown[10]{};
 void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
                int Clip,float Phase,float Pull) {
     if(Size<.005f || Id<1 || Id>10) return;
@@ -59,6 +62,8 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
         Foot.Z+=Size*(2.60f+.17f*FMath::Cos(WingClock)+.27f*Pull);
     }
     FVector Grip=Foot,Collar=Foot;
+    const bool hostile=Id<10&&!Cinema();
+    if(hostile)Crown[Id]=Foot;
     for(int32 J=0;J<Rig.Count;J++){
         const FCourtPart& Piece=Parts[Rig.FirstPose+J];
         const FCourtKey& KeyA=Motion[Start+A*Rig.Count+J];
@@ -68,6 +73,13 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
         const FVector Scaled=FMath::Lerp(KeyA.Size(),KeyB.Size(),Blend)*Size;
         const FVector Origin=Foot+Swing.RotateVector(Offset*Size);
         Put(Piece.Mesh,Origin,Turn.Rotator(),Scaled);
+        if(hostile){
+            if(const auto* batch=Batches.Find(FName(Piece.Mesh))){
+                const auto bounds=batch->Component->GetStaticMesh()->GetBoundingBox();
+                const auto top=bounds.TransformBy(FTransform(Turn,Origin*100.,Scaled)).Max.Z;
+                Crown[Id].Z=FMath::Max(Crown[Id].Z,top*.01+.18);
+            }
+        }
         if(Id==6){
             if(Piece.Joint==154)Grip=Origin+Turn.RotateVector(FVector(1.209,-1.372,2.447)*Scaled);
             if(Piece.Joint==119)Collar=Origin+Turn.RotateVector(FVector(1.807,-1.896,1.538)*Scaled);

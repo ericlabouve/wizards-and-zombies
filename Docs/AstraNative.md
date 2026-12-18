@@ -27,3 +27,23 @@ An earlier full-resolution build measured 46.31 fps. The final version excludes 
 **Validation.** The shared simulation passed 18 accelerated two-crossing routes. The packaged tour independently reached victory with 12 scripted guardian kills, both Newt encounters and the rewind. Captures cover the entry, flying forks, first-person hands, Nacre, pearl journal, reversal, both final boss forms and restored dawn. The relay passed 2–4 seat headless checks. Two local Unreal processes matched hashes through frame 600 in a separate smoke test. These tests used a private loopback listener.
 
 **Next review.** Play a full, unassisted expedition with an Xbox controller and then test two physical Macs on separate connections. Review foreground occlusion and sustained GPU pacing before a distribution build. Local split-screen, a remote lobby UI, voice-generated God Mode, browser cross-play, other platforms and production hosting are outside this client checkpoint.
+
+## Salt Wake playtest revision
+
+**Space.** The original 341 m² enclosure is too small for four wizards. On both crossings the Indigo Loom and Pearl Arcade now form part of the starting beach, with their long dividing walls submerged. Crown of Noon, Manta Quay, Star Archive and Well of Hours remain gated. Flood fill from the spawn at 10 cm intervals, allowing 41 cm clearance for a wizard, measures about 777 m² of connected ground. Keep at least 720 m² in regression tests and preserve ways around the flanking rocks. Check turning space with three allies as well as solo.
+
+**Progression.** Keep the same wave size and brute schedule. The native client sends two scouts first, then feeds the rest in at 2.12 seconds per zombie on wave one. Later waves accelerate to a 0.56 second minimum interval. With seed 113, 771 or 405 the last arrival moves from 8.75–9.50 seconds to 27.73 seconds. Three idle 120-second simulations previously reached level 4 and now stay at level 1. CPU kills grant XP to wizards who participated in the preceding 12 seconds. Moving, casting, damaging enemies, warding a breach, opening a gate or reviving a teammate count. Human kills and guardian milestones retain shared XP. Allies can still clear a wave without the player. Native relay protocol astral-2 separates builds with different simulation rules.
+
+**Art audit.** Run `python3 Astra/inventory.py` for current counts. The previous 523 sections represented parts of models in five mesh banks. Rime has a separate Blender master, skeleton and animation. Many character, court and hand meshes are derived from earlier Nightward work. A Blender export alone does not constitute a full resculpt.
+
+| Native mesh bank | Sections | Origin |
+| --- | ---: | --- |
+| Court | 323 | Guardian and creature rigs including revenants, articulated with sampled poses |
+| Actors | 102 | Wizards, undead, mounts and details. 62 sections now carry UVs and tangent frames |
+| Shore | 52 | Blender terrain, skies, architecture and props for four regions and the restored world |
+| Light | 33 | Reusable spell and encounter geometry, including the retained legacy coffer |
+| Grips | 16 | First-person sections derived from the original modeled hands |
+
+The new shore uses individually fluted shell paving, woven brass gates, scaled seawalls, a pearl clasp chest and an engraved dial. Unreal adds contact shadows, atmospheric depth, moving surface relief and roughness variation. Character rendering now uses the original seven pairs of color and normal maps on 3D geometry. The portrait shader uses vertex alpha to distinguish textured faces and clothing from untextured inserts. Future art reviews should compare matching gameplay views and close-ups, especially facial movement, the court’s rigid joints and the low-poly horizon.
+
+**Performance check.** The 44-enemy packaged test recorded 53.0 fps full and 67.9 fps at 80% across 480 frames each while an earlier copy of Astral was also running. Repeat on an otherwise idle GPU before comparing with the original baseline.

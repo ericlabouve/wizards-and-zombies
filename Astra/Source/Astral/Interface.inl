@@ -95,6 +95,7 @@ void Draw(UCanvas* canvas){
                     }
                 }
                 const TCHAR* keys[]={TEXT("WASD   Move      Shift   Sprint      Space / A   Jump"),TEXT("Left / RT   Attack          Right / B   Defense"),TEXT("Both / Y   Special         Q E / LB RB   Cycle"),TEXT("F / X   Interact    or hold at a breach to seal"),TEXT("Wheel / LT   Focus       T   Toggle auto aim"),TEXT("V / R3   Camera           Esc / Menu   Resume")};
+                say(x,y+424,FString::Printf(TEXT("[   ]    Mouse / trackpad sensitivity    %.1fx"),MouseGain/.13f),18,ice,false,440);
                 for(int i=0;i<6;i++)say(x,y+221+34*i,keys[i],19,paper,false,440);
             }else say(x,y+226,FString::Printf(TEXT("Wave %d       %d defeated       Level %d"),G.wave,G.kills,p.characterLevel),21,paper);
             say(x,y+447,TEXT("Enter / A     Return to title"),24,gold);
@@ -102,6 +103,40 @@ void Draw(UCanvas* canvas){
         return;
     }
     if(Cinema()){box(0,0,w,54,ink);box(0,h-97,w,97,ink);}
+    if(!Cinema()){
+        // Project at the moving head, including climbs, uneven ground and brute scale.
+        auto vitality=[&](FVector top,float fraction,bool strong,bool hit){
+            FVector2D pixel;
+            if(!PC->ProjectWorldLocationToScreen(top*100.,pixel,true))return;
+            float x=pixel.X/scale,y=pixel.Y/scale;
+            if(y<8||y>h-12||x<12||x>w-12)return;
+            const float distance=FVector::Distance(Lens->GetActorLocation()*.01,top);
+            const float span=FMath::Clamp(620.f/FMath::Max(distance,1.f),27.f,69.f)*(strong?1.34f:1.f);
+            const float thick=strong?5:3;
+            const float left=x-span*.5f;
+            box(left-1.5f,y-1.5f,span+3,thick+3,C(.006,.003,.011,.89f));
+            box(left,y,span,thick,C(.18,.038,.04,.85));
+            box(left,y,span*FMath::Clamp(fraction,0.f,1.f),thick,hit?paper:strong?gold:rose);
+        };
+        const auto& boss=G.dragon;
+        if(boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
+            if(G.clear(a.p,boss.p))vitality(Crown[boss.round],boss.hp/boss.maxHp,true,boss.hurt>0);
+            if(boss.round==4&&G.twinsApart()&&G.clear(a.p,G.court.twin))
+                vitality(Crown[7],boss.hp/boss.maxHp,true,boss.hurt>0);
+        }
+        for(int i=0;i<Night::MaxDead;++i){
+            const auto& enemy=G.dead[i];
+            if(enemy.hp<=0||enemy.maxHp<=0||!G.visibleEnemy(a.p,enemy))continue;
+            if(G.newt.slot==i+1){
+                if(G.newt.phase>=Sim::Breach&&G.newt.phase<Sim::Shatter)
+                    vitality(Crown[9],G.newt.life/FMath::Max(1.f,G.newt.capacity),true,enemy.hurt>0);
+            }else{
+                const bool crab=G.ink.slot==i+1;
+                vitality(crab?Crown[8]:EnemyCrown[i],
+                         enemy.hp/enemy.maxHp,crab||enemy.type==2,enemy.hurt>0);
+            }
+        }
+    }
     if(!SpeechKey.IsEmpty()){
         struct FSpeech {const TCHAR *Id,*Who,*Line,*Second;};
         static const FSpeech lines[]={

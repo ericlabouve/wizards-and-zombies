@@ -181,15 +181,29 @@ def floor(j):
     a.grid(144,144,patch)
     a.shell('Floor'+str(j),('ice','matte','metal','matte','matte')[j])
     if j==0:
-        # Curled path of ridged shell plates, edged in gold.
-        for i in range(72):
-            def face(u,v):
-                y=-24+(i+.986*v)*48/72;x=1.99*sin(.4*y)+3.82*(u-.5)
-                c=mix('376271','e2b98a',.31+.15*sin(i*4+u*2)+.09*sin(u*18))
-                return (x,y,.043+.023*sin(v*pi)),color(c,.81+.27*v)
-            seams.grid(12,3,face)
-        for s in (-1,1):
-            seams.grid(140,1,lambda u,v:((1.99*sin(.4*(48*u-24))+s*(1.82+.086*v),48*u-24,.044),'ba8649'))
+        # Pearlway. Each course is a fan of fluted, overlapping shell scales.
+        def plate(x,y,z):
+            return x+1.99*sin(.4*y),y,z
+        for i in range(62):
+            for k in range(-3,4):
+                def tile(u,v):
+                    x=(k+.98*(u-.5))*.515
+                    y=-24+(i+.983*v)*48/62+.26*cos(x*1.6)+.042*sin(u*pi)
+                    rim=min(u,v,1-u,1-v)
+                    wave=.5+.5*cos(12*pi*u+.46*v)
+                    base=mix('143741','6899a3',.48+.23*sin(19*k+37*i)+.11*wave)
+                    sheen=mix(base,'dfba83',.82*exp(-42*rim)+.14*wave)
+                    return plate(x,y,.028+.035*ease(rim*10)+.006*wave),color(sheen,.67+.37*v)
+                seams.grid(8,5,tile)
+        for sign in (-1,1):
+            for off,r,col in [(1.806,.045,'b39464'),(1.86,.08,'0e1d28'),(1.958,.022,'d1ae6b')]:
+                seams.grid(250,1,lambda u,v:(plate(sign*(off+v*r),48*u-24,.044),col))
+        for i in range(32):
+            y=-23.25+i*1.5
+            for sign in (-1,1):
+                for k in range(2):
+                    x=sign*(1.902+.036*k)+1.99*sin(.4*y)
+                    seams.bulb(x,y,.052,.046-k*.019,.024,'e6c48e',6)
     elif j==2:
         for k,r in enumerate([3.7,7.45,14.6,20.9]):
             for i in range(3):
@@ -429,19 +443,23 @@ def monuments():
     a.shell('Belfry','metal');m.shell('Lamp','glow')
 
 def walls():
-    # Static rampart modules. C++ aligns each with the collision rectangles.
+    # Low sea wall with overlapping blue-black scales and sweeping brass fins.
     a=Mesh()
-    a.box(0,0,.308,1,.76,1.48,'223647')
-    for i in range(6):
-        a.box((i-2.5)*.164,.0,.32,.149,.803,.91,'3f5961')
-    for h in (.08,.966):
-        a.box(0,0,h,1,.815,.055,'b98c52')
+    a.box(0,0,.29,1,.68,1.56,'172f3d')
+    for z,c,w in ((.1,'976533',.82),(.22,'10202a',.86),(.94,'866342',.82),(1.04,'d4ac68',.78)):
+        a.box(0,0,z,1,w,.085,c)
     for s in (-1,1):
-        a.box(.46*s,0,1.24,.056,.34,.57,'372b2d')
-    a.box(0,0,1.44,1,.214,.085,'c89454')
-    # Leave open sight-lines between the teeth.
-    a.box(0,0,2.33,1,.078,.042,'917448')
-    a.box(.46,0,1.96,.041,.093,1.29,'715347')
+        for i in range(3):
+            x=(i-1)*.33
+            for k in (-1,1):
+                def scale(u,v):
+                    return (x+k*.154*(.08+.92*sin(v*pi*.72))*u,s*(.349+.092*(1-u*u)*sin(pi*v)),.265+.64*v),mix('15505b','b6af8b',v**7+.18*(1-u))
+                a.grid(3,6,scale)
+        for i in range(2):
+            x=i*.5-.25
+            a.branch((x,0,1),(x+.23*s,0,1.6),.065,.033,'b28b55')
+            a.branch((x+.23*s,0,1.6),(x+.08*s,0,2.08),.04,.008,'d9bd84')
+    a.ring(0,0,1.83,.21,.038,'cfad72',16,True)
     a.shell('Fence','metal',False)
     a=Mesh();m=Mesh()
     for r,b,z,h,c in [(.52,.489,-.32,.71,'28414a'),(.49,.395,.42,.14,'e2ad63'),(.391,.32,.56,1.68,'334455'),(.37,.42,2.24,.13,'b68e58'),(.433,.062,2.37,.364,'4f7168')]:
@@ -451,22 +469,69 @@ def walls():
     m.bulb(0,0,2.8,.146,.209,'ffd88a',9)
     a.shell('Tower','metal');m.shell('Light','glow')
     a=Mesh()
-    a.band(0,0,.12,.121,.079,2.31,'78503d')
-    a.band(0,0,2.43,.14,.008,.39,'daa86a')
+    # Crown of Noon. Each rib splits into a pointed pair of woven spines.
+    a.band(0,0,-.28,.13,.056,2.7,'633f29')
+    for h,r in ((.14,.158),(.26,.142),(1.83,.105),(2.33,.09)):
+        a.band(0,0,h,r,r*.9,.065,'e9bb74')
     for s in (-1,1):
-        a.box(0,0,1+s*.79,1,.112,.088,'bd8548')
-        a.branch((-.5,0,1.4+s*.34),(.5,0,1.4-s*.34),.041,.041,'c28a4c')
+        a.box(0,0,.18+s*.11,1,.112,.061,'bd8548')
+        a.grid(8,23,lambda u,v:((s*.515*sin(v*pi)+(.047-.029*v)*cos(tau*u),
+                    .08*cos(v*pi)+(.047-.029*v)*sin(tau*u),.13+v*2.22),mix('765433','e3c78c',v)))
+        a.branch((0,0,2.21),(.24*s,0,2.64),.073,.003,'97cbbe')
+    a.band(0,0,2.4,.14,.002,.63,'ffcb79',6,.035)
     a.shell('Tooth','metal')
-    a=Mesh()
-    a.ring(0,0,0,.54,.112,'906040',40,True)
-    a.bulb(0,0,0,.477,.477,'352c38',20)
-    a.shell('Lock','metal')
-    a=Mesh()
-    a.ring(0,0,0,.552,.029,'f88a4b',40,True)
+    a=Mesh();g=Mesh()
+    for r,w,c in ((.38,.09,'304450'),(.48,.045,'dea358'),(.592,.027,'af935b'),(.81,.032,'ffd996')):
+        a.ring(0,0,0,r,w,c,64,True)
+    a.bulb(0,0,0,.438,.438,'132030',40)
+    for i in range(48):
+        t=i*tau/48;dx,dy=cos(t),sin(t)
+        length=1.28 if i%12==0 else .98 if i%3==0 else .78
+        a.branch((dx*.61,0,dy*.61),(dx*length,0,dy*length),.052,.006,'e9b768',6)
+        if not i%3:g.bulb(dx*.819,0,dy*.819,.044,.044,'92f8ff',8)
     for s in (-1,1):
-        a.ring(0,s*.447,0,.172,.039,'fcb65a',26,True)
-        a.branch((0,s*.51,.055),(0,s*.49,-.219),.046,.092,'fb8554')
-    a.shell('Key','glow')
+        a.ring(0,s*.36,0,.272,.043,'be9556',40,True)
+        g.ring(0,s*.389,0,.245,.016,'ffd06e',48,True)
+        g.branch((0,s*.5,-.215),(0,s*.5,0),.005,.095,'9efaff')
+        g.branch((0,s*.5,0),(0,s*.5,.215),.095,.005,'fffbdc')
+    a.shell('Lock','metal')
+    g.shell('Key','glow')
+    # A sea chest built of lacquered ribs, brass straps and a clasp around a living pearl.
+    a=Mesh();g=Mesh()
+    for i in range(7):
+        a.box(0,0,.085+i*.09,1.48,.88,.083,'283a44' if i%2 else '324b54')
+    for z in (.04,.18,.58,.654):
+        a.box(0,0,z,1.55,.95,.05,'d0a264')
+    for i in range(17):
+        t=i*pi/17
+        def slat(u,v):
+            phi=t+pi*.955*v/17
+            return (1.48*(u-.5),.442*cos(phi),.68+.36*sin(phi)),mix('154249','7ba1a1',.15+.39*sin(16*u+phi)+.32*sin(phi))
+        a.grid(20,2,slat)
+    for x in (-.74,-.48,0,.48,.74):
+        for s in (-1,1):
+            a.box(x,.454*s,.345,.082,.045,.63,'b68a51')
+            for z in (.27,.48,.78):
+                a.bulb(x,.484*s,z,.027,.027,'fee3a6',7)
+        a.grid(12,32,lambda u,v:((x+.048*sin(tau*u),(.453+.028*cos(tau*u))*cos(pi*v),.68+(.37+.028*cos(tau*u))*sin(pi*v)),'e3bc73'))
+        if abs(x)>.7:
+            a.grid(28,3,lambda u,v:((x,.441*v*cos(pi*u),.67+.36*v*sin(pi*u)),'273a42'))
+    for s in (-1,1):
+        a.ring(0,s*.49,.592,.18,.047,'d7b875',36,True)
+        g.bulb(0,s*.505,.592,.117,.117,'46e6ea',24)
+    a.shell('Coffer','metal',False);g.shell('Clasp','glow')
+    a=Mesh()
+    for i in range(60):
+        t=i*tau/60
+        r=1.41 if i%5==0 else 1.59
+        a.branch((r*cos(t),r*sin(t),.064),(1.72*cos(t),1.72*sin(t),.064),.039,.011,'e4b66b')
+    for i in range(8):
+        t=i*tau/8
+        for s in (-1,1):
+            a.branch((.48*cos(t+.38*s),.48*sin(t+.38*s),.089),(1.31*cos(t),1.31*sin(t),.089),.071,.006,'ffdd98')
+    for r in (.22,.31,.52,1.37,1.76,1.84):
+        a.ring(0,0,.084,r,.018,'c19458',84)
+    a.shell('Carve','metal')
     a=Mesh()
     a.box(0,-1.53,.265,2.68,3,1.42,'0c2535')
     for i in range(16):

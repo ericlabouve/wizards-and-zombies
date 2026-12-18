@@ -23,6 +23,8 @@
 #include "Camera/CameraComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Engine/Texture2D.h"
 #include "Serialization/MemoryReader.h"
 #include "Misc/FileHelper.h"
 #include "CanvasItem.h"

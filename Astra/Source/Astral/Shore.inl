@@ -104,8 +104,7 @@ void Shore()
     // is open. Sample small spans to follow the sloping coast without clipping.
     for(int i=0;i<Night::arenas[4].count;i++)
     {
-        const auto& Rule=Night::tideLines[i];
-        if(Depth>=Rule.depth && (G.opened&Rule.mask)==Rule.mask) continue;
+        if(G.submerged(i)) continue;
         const auto& B=Night::arenas[4].walls[i];
         const bool Upright=B.d>B.w;
         if(B.h>=4)
@@ -144,7 +143,7 @@ void Shore()
             }
             const auto Medallion=Pos({H.x,H.z},1.51f);
             Put("SLock",Medallion,Facing);
-            Put("SKey",Medallion,Facing,FVector(1.+.037*FMath::Sin(T*3.5f)));
+            Put("SKey",Medallion,Facing,FVector(1.+.015*FMath::Sin(T*2.f)));
         }
     }
     for(int i=0;i<G.entryCount();++i)

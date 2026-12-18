@@ -23,7 +23,8 @@ struct FBatch {
 };
 TMap<FName,FBatch> Batches;
 TSet<FName> Absent;
-UMaterialInterface* Fin[8]{};
+UMaterialInterface* Fin[12]{};
+UMaterialInterface* Portraits[7]{};
 void Bank(const FString& Label) {
     TArray<uint8> bytes;
     if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+TEXT(".bank"))))){
@@ -35,12 +36,23 @@ void Bank(const FString& Label) {
     for(uint32 j=0;j<count;j++){
         uint32 k=0,kind=0,n=0,ni=0;
         stream<<k<<kind<<n<<ni;
-        if(k>=120||!k||kind>=5||ni%3||!n||n>4000000||ni>12000000||stream.Tell()+k+28*n+4*ni>stream.TotalSize())return;
+        const bool portrait=kind>=5;
+        const int stride=portrait?52:28;
+        if(k>=120||!k||kind>=12||ni%3||!n||n>4000000||ni>12000000||stream.Tell()+k+stride*n+4*ni>stream.TotalSize()){
+            UE_LOG(LogTemp,Error,TEXT("Invalid mesh record %u in %s"),j,*Label);
+            return;
+        }
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
-        const int finish=part.StartsWith(TEXT("SFloor"))?(kind==4?7:5):part.StartsWith(TEXT("SSurf"))||part.StartsWith(TEXT("SBank"))||part==TEXT("STower")?6:kind;
+        int finish=kind;
+        if(part==TEXT("SFloor0")||part==TEXT("SSurf0")||part==TEXT("SSurf1"))finish=8;
+        else if(part.StartsWith(TEXT("SFloor")))finish=kind==4?7:5;
+        else if(part.StartsWith(TEXT("SSurf"))||part.StartsWith(TEXT("SBank"))||part==TEXT("STower"))finish=6;
+        else if(part==TEXT("SLine0")||part==TEXT("SCarve"))finish=11;
+        else if(kind==1)finish=9;
+        else if(kind==0&&Label==TEXT("actors")&&part.EndsWith(TEXT("_0")))finish=10;
         UStaticMesh* m=NewObject<UStaticMesh>(GetTransientPackage(),NAME_None,RF_Transient);
-        m->GetStaticMaterials().Add(FStaticMaterial(Fin[finish],TEXT("Body")));
+        m->GetStaticMaterials().Add(FStaticMaterial(portrait?Portraits[kind-5]:Fin[finish],TEXT("Body")));
         m->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(333.33f);
         FMeshDescription desc; FStaticMeshAttributes attr(desc);attr.Register();
         FMeshDescriptionBuilder b;b.SetMeshDescription(&desc); b.SetNumUVLayers(1);
@@ -54,9 +66,17 @@ void Bank(const FString& Label) {
             if(!N.Normalize())N=FVector::UpVector;
             N.FindBestAxisVectors(T,B);
             auto id=b.AppendInstance(b.AppendVertex(pt));
-            b.SetInstanceTangentSpace(id,N,T,1);
-            b.SetInstanceUV(id,{(pt.X+.47*pt.Z)*.00175,(pt.Y+.71*pt.Z)*.00175});
-            b.SetInstanceColor(id,FVector4f(c[0]/255.f,c[1]/255.f,c[2]/255.f,1));
+            if(portrait){
+                float uv[6];stream.Serialize(uv,sizeof(uv));
+                FVector tangent(uv[2],uv[3],uv[4]);
+                if(tangent.Normalize())T=tangent;
+                b.SetInstanceTangentSpace(id,N,T,uv[5]<0?-1:1);
+                b.SetInstanceUV(id,{uv[0],uv[1]});
+            }else{
+                b.SetInstanceTangentSpace(id,N,T,1);
+                b.SetInstanceUV(id,{(pt.X+.47*pt.Z)*.00175,(pt.Y+.71*pt.Z)*.00175});
+            }
+            b.SetInstanceColor(id,FVector4f(c[0]/255.f,c[1]/255.f,c[2]/255.f,c[3]/255.f));
         }
         for(uint32 i=0;i<ni;i+=3){
             int32 a,d,e;stream<<a<<d<<e;
@@ -93,10 +113,21 @@ FVector Rime(FVector p,float yaw,float size){
 }
 void LoadArt(){
     int i=0;
-    for(auto name:{TEXT("matte"),TEXT("metal"),TEXT("glow"),TEXT("sky"),TEXT("ice"),TEXT("shore"),TEXT("basalt"),TEXT("quartz")}){
+    for(auto name:{TEXT("matte"),TEXT("metal"),TEXT("glow"),TEXT("sky"),TEXT("ice"),TEXT("shore"),TEXT("basalt"),TEXT("quartz"),TEXT("breaker"),TEXT("alloy"),TEXT("brocade"),TEXT("shell")}){
         auto path=FString::Printf(TEXT("/Game/AstralArt/M_%s.M_%s"),name,name);
         Fin[i++]=LoadObject<UMaterialInterface>(nullptr,*path);
         if(!Fin[i-1])UE_LOG(LogTemp,Error,TEXT("Material unavailable %s"),*path);
+    }
+    auto* parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Portrait.M_Portrait"));
+    for(int actor=0;actor<7;actor++){
+        auto* cloth=UMaterialInstanceDynamic::Create(parent,Root);
+        for(const auto* suffix:{TEXT(""),TEXT("_normal")}){
+            const auto path=FString::Printf(TEXT("/Game/AstralArt/actor%d%s.actor%d%s"),actor,suffix,actor,suffix);
+            auto* atlas=LoadObject<UTexture2D>(nullptr,*path);
+            if(!atlas||!cloth){UE_LOG(LogTemp,Error,TEXT("Missing character finish %s"),*path);}
+            else cloth->SetTextureParameterValue(*suffix?TEXT("Grain"):TEXT("Dye"),atlas);
+        }
+        Portraits[actor]=cloth?static_cast<UMaterialInterface*>(cloth):Fin[0];
     }
     for(auto label:{TEXT("shore"),TEXT("actors"),TEXT("court"),TEXT("light"),TEXT("grips")})Bank(label);
     Pet=NewObject<USkeletalMeshComponent>(Root);

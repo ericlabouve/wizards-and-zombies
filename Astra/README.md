@@ -13,6 +13,7 @@ Open `.web-build/Astra/Astral.app` after building. Each machine has one local se
 | Enter | Enter or click | A |
 | Change rendering preset | G | D-pad up |
 | Move, look | WASD, mouse | Left stick, right stick |
+| Adjust look sensitivity | [ / ] | Stick speed unchanged |
 | Sprint, jump | Left Shift, Space | Press left stick, A |
 | Attack, defense, selected spell | Left, right, both | RT, B, Y |
 | Change equipped spell | Q / E | LB / RB |
@@ -23,7 +24,7 @@ Open `.web-build/Astra/Astral.app` after building. Each machine has one local se
 | Hold for map | Tab | D-pad down |
 | Pause locally or leave a network run | Esc | Menu |
 
-Go north toward the eclipse to open the Crown of Noon for 75 shards. Side gates offer cheaper routes to power and protection. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
+Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
 ## Build
 
@@ -52,12 +53,15 @@ node Astra/Art/audio.mjs
 node Astra/Art/lines.mjs
 ```
 
-The eight Unreal materials are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the material graphs in /Game/AstralArt. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
+The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
 
 ## Verification
 
 ```sh
-python3 Astra/verify.py title beach 2 4 18 19 20 21 turn returned dawn
+python3 Astra/inventory.py
+c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
+.web-build/shore-test
+python3 Astra/verify.py title beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour
 python3 Astra/verify.py native fast
 node --test Astra/Relay/party.test.mjs

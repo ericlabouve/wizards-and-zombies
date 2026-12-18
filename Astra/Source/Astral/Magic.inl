@@ -42,8 +42,8 @@ void Magic(float dt){
     const auto& arena=G.arena();
     const FRotator spin(0,t*64,0);
     const V center=arena.chest;
-    Put("LChest",Pos(center),FRotator(0,45,0),FVector(.72,1.05,.87));
-    Band(Pos(center,.57),.56,5);
+    Put("SCoffer",Pos(center),FRotator(0,-28,0));
+    Put("SClasp",Pos(center),FRotator(0,-28,0));
     for(int j=0;j<2;j++)if(!(G.blessings&(1<<j))){
         V p=j?arena.relic:arena.altar;
         Put("LFont",Pos(p));Put(Gems(j?3:2),Pos(p,1.23f+.1f*FMath::Cos(t*2)),spin,FVector(.18,.18,.34));
@@ -58,6 +58,7 @@ void Magic(float dt){
     for(int i=0;i<7;i++){
         const V point=Sim::Resonators[i];
         Put("LPlate",Pos(point));
+        Put("SCarve",Pos(point),FRotator(0,t*2.f,0));
         bool live=(i==0||(G.opened&(1<<(i-1))));
         if(!live)continue;
         int color=G.orrery.chart&(1<<i)?5:0;

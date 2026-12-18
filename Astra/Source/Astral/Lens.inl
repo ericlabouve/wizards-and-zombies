@@ -14,7 +14,17 @@ template<typename T>T* Component(){
     c->SetMobility(EComponentMobility::Movable);c->RegisterComponent();return c;
 }
 void SetLights(){
+    auto* haze=Component<UExponentialHeightFogComponent>();
+    haze->SetFogDensity(.018f);
+    haze->SetFogHeightFalloff(.23f);
+    haze->SetFogInscatteringColor({.13f,.195f,.29f});
+    haze->SetFogMaxOpacity(.72f);
+    haze->SetStartDistance(880.f);
+    haze->SetFogCutoffDistance(17000.f);
+    haze->SetDirectionalInscatteringColor({.82f,.46f,.27f});
+    haze->SetDirectionalInscatteringExponent(21.f);
     Sun=Component<UDirectionalLightComponent>();
+    Sun->ContactShadowLengthInWS=true;Sun->ContactShadowLength=28.f;
     Rim=Component<UDirectionalLightComponent>();
     Fill=Component<UDirectionalLightComponent>();
     Lantern=Component<UPointLightComponent>();
@@ -25,7 +35,7 @@ void SetLights(){
     Lantern->SetLightColor({.48f,.76f,1.f});Lantern->SetAttenuationRadius(620);Lantern->SetIntensity(380.f);
     auto& post=Lens->GetCameraComponent()->PostProcessSettings;
     post.bOverride_AutoExposureMethod=post.bOverride_AutoExposureBias=post.bOverride_BloomIntensity=post.bOverride_VignetteIntensity=true;
-    post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.44f;post.VignetteIntensity=.38f;
+    post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.68f;post.VignetteIntensity=.38f;
 }
 void Camera(float dt){
     const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);

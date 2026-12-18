@@ -81,7 +81,7 @@ void PartyMessage(const FString& Line){
     }
     if(LocalSeat<0)return PartyFail(TEXT("Seat no longer available"));
     Seat=LocalSeat;Hero=Heroes[Seat];
-    G.start(Heroes[0],4,Seed);
+    G.start(Heroes[0],4,Seed,true);
     G.configureOnline(PartyCount,Heroes);
     PartyPlaying=true;Menu=Paused=Focus=false;
     OnPartyStart();
@@ -99,7 +99,7 @@ bool PartyBoot(){
     FParse::Value(FCommandLine::Get(),TEXT("PartyHero="),Wish);
     FParse::Value(FCommandLine::Get(),TEXT("PartySize="),PartyCount);
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-1"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-2"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -116,7 +116,7 @@ bool PartyBoot(){
     PartySocket->OnConnected().AddLambda([this,Name,Wish](){
         auto Msg=MakeShared<FJsonObject>();
         Msg->SetStringField(TEXT("t"),TEXT("join"));
-        Msg->SetStringField(TEXT("build"),TEXT("astral-1"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-2"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);

@@ -62,11 +62,16 @@
         }
         return -1;
     }
+    bool submerged(int i)const{
+        const auto& b=tideLines[i];
+        // The two side beaches and their long divider runs form one open strand.
+        return (opened&b.mask)==b.mask&&(crossing.depth>=b.depth||
+                (nativeShore&&(b.mask==1||b.mask==2)));
+    }
     void rebuildShore(){
         int count=0;
         for(int i=0;i<activeMap.count;i++){
-            const auto& b=tideLines[i];
-            if(crossing.depth>=b.depth&&(opened&b.mask)==b.mask)continue;
+            if(submerged(i))continue;
             activeMap.walls[count++]=activeMap.walls[i];
         }
         const auto& banks=tideBanks[crossing.depth];
@@ -80,7 +85,9 @@
         // Retain the run, including its RNG streams, earned spells, keys,
         // collected shards, pearl memories, XP and permanent spell damage.
         // Active magic and corpses belong to the world that just collapsed.
-        opened=blessings=arrivalSequence=0;
+        opened=nativeShore?3:0;
+        for(auto& t:assistLeft)t=0;
+        blessings=arrivalSequence=0;
         pause=bellRest=dragonSlow=0;
         pending=living=fallenCursor=0;
         clearShardPiles();

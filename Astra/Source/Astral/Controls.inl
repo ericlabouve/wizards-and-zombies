@@ -5,6 +5,7 @@ float Axis(FKey key)const{
     return FMath::Abs(v)>.16f?FMath::Sign(v)*(FMath::Abs(v)-.16f)/.84f:0;
 }
 bool Auto=false,Fast=false;
+float MouseGain=.52f;
 void Picture(){
     Fast=!Fast;
     PC->ConsoleCommand(Fast?TEXT("r.ScreenPercentage 80"):TEXT("r.ScreenPercentage 100"),false);
@@ -17,7 +18,7 @@ void Picture(){
 }
 void Start(){
     for(auto& name:PartyNames)name.Reset();
-    G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff));G.configureParty(1,Friends,(Hero+1)%4,false);
+    G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;Time=Acc=0;
     Menu=false;Paused=Focus=false;ResetFX();
 }
@@ -27,6 +28,14 @@ void Fixture(int idx){
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90)return;
     if(idx==18){G.opened=63;G.rebuildMap();G.nacre.chorus=1;G.manta[0].left=Sim::SkyTime;G.party[0].p={0,-21};Bearing=180;return;}
+    if(idx==22){
+        G.pending=0;G.spawn=999;G.invulnerable=600;
+        for(int i=0;i<5;i++){
+            auto* e=G.addDead({(i-2)*1.95f,float((i%2)*3)-2},i==2?2:0);
+            e->hp*=.3f+.14f*i;
+        }
+        return;
+    }
     if(idx==19){G.wave=2;G.callNacre();return;}
     if(idx==20){First=true;return;}
     if(idx==8){G.won=true;G.crossing.depth=3;G.opened=63;G.rebuildMap();return;}
@@ -63,6 +72,10 @@ void Input(float dt){
         if(back){PartyStop();Start();Menu=true;}
         return;
     }
+    if(Tap(EKeys::LeftBracket)||Tap(EKeys::RightBracket)){
+        MouseGain=FMath::Clamp(MouseGain+(Tap(EKeys::RightBracket)?.065f:-.065f),.065f,1.56f);
+        Notify(FString::Printf(TEXT("Look sensitivity   %.1fx"),MouseGain/.13f));
+    }
     if(Menu){
         int d=(Tap(EKeys::Right)||Tap(EKeys::D)||Tap(EKeys::Gamepad_DPad_Right))-
               (Tap(EKeys::Left)||Tap(EKeys::A)||Tap(EKeys::Gamepad_DPad_Left));
@@ -88,8 +101,8 @@ void Input(float dt){
     float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
     bool aim=Focus||Down(EKeys::Gamepad_LeftTrigger)||Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f;
     if(!Cinema()){
-        Bearing+=(aim?.6f:1.f)*(.13f*dx+Axis(EKeys::Gamepad_RightX)*165*dt);
-        Look=FMath::Clamp(Look+.13f*dy+Axis(EKeys::Gamepad_RightY)*95*dt,-59.f,57.f);
+        Bearing+=(aim?.6f:1.f)*(MouseGain*dx+Axis(EKeys::Gamepad_RightX)*165*dt);
+        Look=FMath::Clamp(Look+MouseGain*(aim?.6f:1.f)*dy+Axis(EKeys::Gamepad_RightY)*95*dt,-59.f,57.f);
     }
     V face=Forward(Bearing);
     const float h=Down(EKeys::D)-Down(EKeys::A)+Axis(EKeys::Gamepad_LeftX);

@@ -134,6 +134,16 @@ struct Simulation : PlayerState {
     int localPlayers, eventCount, map, wave, pending, living, kills, opened, blessings, mountOwner;
     bool fillParty, sharedCamera, training, raisedTerrain;
     float pause, spawn, age;
+    bool nativeShore;
+    float assistLeft[4]{};
+    void participate(int who){
+        if(nativeShore&&who>=0&&who<localPlayers)assistLeft[who]=12.f;
+    }
+    float arrivalInterval()const{
+        // Longer early waves, converging to a sustained horde on the return.
+        if(nativeShore)return high(.56f,2.12f/(1.f+.19f*(wave-1)));
+        return high(.24f,.8f-wave*.06f);
+    }
     PlayerState& player(int id){return id==1?second:id>=2&&id<4?extraPlayers[id-2]:static_cast<PlayerState&>(*this);}
     const PlayerState& player(int id)const{return id==1?second:id>=2&&id<4?extraPlayers[id-2]:static_cast<const PlayerState&>(*this);}
     unsigned seed;
@@ -348,7 +358,7 @@ struct Simulation : PlayerState {
         // Never turn their second rescue press into a purchase at the chest.
         if(expected>=0&&id!=expected)return;
         if(id==12){
-            reviveHuman(reviveTarget(who),false);ps.buyDelay=.5f;return;
+            participate(who);reviveHuman(reviveTarget(who),false);ps.buyDelay=.5f;return;
         }
         if(id<0)return;
         if(meadowActive){interactMeadow(id,who);return;}
@@ -360,7 +370,7 @@ struct Simulation : PlayerState {
             if(adventure&&(encounterLeft()||id!=chapter+1||awaitingRoom))return;
             int cost=arena().seals[id-1].cost;
             if(ps.mana<cost)return;
-            ps.mana-=cost; opened|=1<<(id-1); rebuildMap();
+            participate(who);ps.mana-=cost; opened|=1<<(id-1); rebuildMap();
             if(adventure)enterChapter(id);else emit(Opened,who,party[who].p,{},1,id);
         }else{
             blessings|=1<<(id-6);
@@ -503,19 +513,21 @@ struct Simulation : PlayerState {
     void nextWave(){
         // The dragon can still down a player during the intermission.
         revivePartnerOnClear();
-        wave++; pending=10+wave*5; spawn=0.5f;
+        wave++; pending=10+wave*5; spawn=nativeShore?arrivalInterval():.5f;
         emit(Round,0,party[0].p,{},float(wave));
         if(dragon.state==10&&wave>=dragon.returnWave)relocateDragon();
         if(map==4)wakeNewt();
         if(wave==1){
-            for(int i=0;i<6;i++){
+            for(int i=0;i<(nativeShore?2:6);i++){
                 if(spawnAtEntry(i%2,0,i/2,.08f+.18f*(i/2)))--pending;
             }
         }
     }
     static constexpr V OpeningPlaces[]={{0,9},{-2.7f,8},{2.7f,8},{0,11.6f}};
-    void start(int hero,int level,unsigned randomSeed){
+    void start(int hero,int level,unsigned randomSeed,bool expedition=false){
         *this={}; localPlayers=1;fillParty=true;handsReady=1; alertHandsFor=1.15f; seed=randomSeed; lootSeed=randomSeed^0xc53e394du; map=level; learned=7; powerScale=1;target=-1;
+        nativeShore=expedition&&level==4;
+        opened=nativeShore?3:0;
         adventure=level==3;meadowActive=adventure;
         rebuildMap();
         if(adventure){dragon.p=dragon.lair=adventureBoss;dragon.maxHp=dragon.hp=920;dragon.range=14;dragon.dir={0,-1};}
@@ -666,6 +678,7 @@ struct Simulation : PlayerState {
         const bool glass=map==4&&glassBody(e);
         const bool openShell=map==4&&((ink.phase==Unbound&&regent(e))||(glass&&newt.grounded));
         const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1)*(openShell?2:1);
+        if(personal&&harm>0)participate(who);
         e.hp-=harm;
         if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
         e.hurt=0.14f;
@@ -680,7 +693,10 @@ struct Simulation : PlayerState {
         else rememberFallen(e);
         e.hp=0; living--; kills++;
         if(training){emit(Fall,e.type,e.p,{},1);return;}
-        grantXP(e.type==2?40:e.type==1?30:20);
+        const int rewardXP=e.type==2?40:e.type==1?30:20;
+        if(nativeShore&&!personal){
+            for(int i=0;i<localPlayers;++i)if(assistLeft[i]>0)grantPlayerXP(rewardXP,i);
+        }else grantXP(rewardXP);
         const int commonDrop=int(lootRoll(2));
         if(e.type<=2)dropShards(entryLootSpot(e),(e.type==2?4:0)+commonDrop);
         else {
@@ -883,6 +899,7 @@ struct Simulation : PlayerState {
         if(spell(slot,who).kind==sentry&&activeSentry(who))return;
         const int cost=spellManaCost(slot);
         if(ps.castMana<cost)return;
+        participate(who);
         ps.castMana-=cost;
         const Spell& s=spell(slot,who);
         ps.gestureSlot=slot;
@@ -1114,6 +1131,10 @@ struct Simulation : PlayerState {
             if(delta.dot(delta)>.0001f)hero.dir=delta.unit();
         }
         if(!adventure)workOnWard(dt,wardHeld,who);
+        if(nativeShore){
+            assistLeft[who]=decay(assistLeft[who],dt);
+            if(ps.wardWork>0||traveled.dot(traveled)>.000001f)participate(who);
+        }
         if(use&&aimedEntry(who)<0){
             const bool outside=meadowActive;
             interact(who,expected);
@@ -1263,7 +1284,7 @@ struct Simulation : PlayerState {
                 const bool heavy=(wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);
                 const int kind=heavy?2:wave>=10&&roll(100)<30?1:0;
                 if(spawnSurvivorWaveEnemy(kind))--pending;
-                spawn=high(0.24f,0.8f-wave*0.06f);
+                spawn=arrivalInterval();
             }
         }
         if(!living&&!pending&&!over&&!(map==4&&(belowGlass()||dragon.round==6))){

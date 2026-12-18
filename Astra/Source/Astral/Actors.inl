@@ -7,6 +7,7 @@ float CastHeading[Night::MaxDead+4] = {};
 float CastStill[Night::MaxDead+4] = {};
 int CastLastModel[Night::MaxDead+4] = {};
 FVector WandPoint[4] = {};
+FVector EnemyCrown[Night::MaxDead] = {};
 
 void Actors()
 {
@@ -169,7 +170,7 @@ void Actors()
                 const FVector contact=knee[k]+shin[k].RotateVector(FVector(edge,0,-b[j+1].Z));
                 const FVector world=facing.RotateVector(contact)*scale;
                 const Night::V probe={a.p.x+float(world.Y),a.p.z-float(world.X)};
-                const float floorDelta=walker||pace<.05f?0.f:FMath::Clamp(Height(probe)-Height(a.p),-.13f,.13f);
+                const float floorDelta=pace<.05f?0.f:FMath::Clamp(Height(probe)-Height(a.p),-.13f,.13f);
                 sole=FMath::Min(sole,world.Z-floorDelta);
             }
         }
@@ -189,6 +190,7 @@ void Actors()
         const FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*(walker?9.f:2.f),
             walker?variation*7.+3.*breath:breath*.8);
         const FVector headPoint=upper(1);
+        if(walker)EnemyCrown[slot]=headPoint+FVector(0,0,scale*(diver?.77:.52));
         Emit(Part[model][1],headPoint,head,scale);
         if(diver){
             Emit("ADiver",headPoint,head,scale);
