@@ -35,6 +35,33 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode==='recap'){
+      for(const reduced of [false,true]){
+        await p.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})
+        await p.evaluate(()=>siege(1))
+        await p.waitForTimeout(reduced?1420:9400)
+        await p.evaluate(()=>loseCourt())
+        await p.waitForSelector('.last-watch')
+        const {samples,down}=await p.evaluate(()=>lastStand())
+        assert.deepEqual(down,[true,true])
+        assert(reduced?samples<22:samples>=55&&samples<=81)
+        const title=p.locator('.orrery-chart .kicker')
+        const legend=p.locator('.last-watch span').nth(1)
+        assert.equal(await legend.evaluate(el=>getComputedStyle(el,'::before').content.includes('●')),true)
+        assert.match(await title.textContent(),reduced?/Last stand/:/before defeat/)
+        await snap(reduced?'still':'recap')
+        if(!reduced){
+          await p.waitForFunction(()=>document.querySelector('.orrery-chart .kicker').textContent.includes('Last stand'))
+          await snap('ending')
+          await click('start')
+          await p.waitForFunction(()=>document.querySelector('#loading').hidden&&!document.querySelector('#menu').childElementCount)
+          assert((await p.evaluate(()=>lastStand())).samples<12)
+        }
+      }
+      assert.deepEqual(errors,[])
+      console.log('Final approach, both fallen players, retry and reduced motion passed')
+      return
+    }
     if(mode==='wardrobe'){
       // Check the material bound by the live renderer, including reused
       // enemy templates after leaving and returning to the Orrery.
@@ -284,6 +311,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['recap',false,true,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

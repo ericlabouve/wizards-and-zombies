@@ -23,7 +23,9 @@ static constexpr int heroes[] = {3, 2, 0, 1};
 static Simulation clients[4];
 
 static void fill(Simulation& g) {
-    while (g.living < MaxDead) {
+    // The Glass Newt borrows one horde slot when it breaches.
+    const int reserved = g.map == 4 && g.belowGlass();
+    while (g.living < MaxDead - reserved) {
         V p;
         do {
             const auto axis = [&] { return (int(g.roll(2001)) - 1000) * (g.mapLimit() - 1) / 1000; };
@@ -35,11 +37,18 @@ static void fill(Simulation& g) {
     }
 }
 
-static void setup(Simulation& g, int map) {
+static void setup(Simulation& g, int map, int coast) {
     g.start(heroes[0], map, 82131 + map);
     g.configureOnline(4, heroes);
     g.raisedTerrain = map == 1;
     g.opened = (1 << g.arena().roomCount) - 1;
+    if (map == 4) {
+        g.crossing.depth = coast;
+        g.placeDragon(coast == 0 ? 1 : coast == 1 ? 3 : coast == 2 ? 4 : 5, 5);
+        g.dragonPhase(coast == 3 ? 8 : 3, 1);
+        if (coast == 3) g.dragon.hp = 0;
+        else g.dragon.hp = g.dragon.maxHp = 1000000;
+    }
     g.rebuildMap();
     for (auto& e : g.dead) e = {};
     g.living = 0;
@@ -52,7 +61,7 @@ static void setup(Simulation& g, int map) {
         g.player(i).powerScale = 9;
     }
     fill(g);
-    g.pending -= MaxDead;
+    g.pending -= g.living;
 }
 
 static void check(V a, V b) { assert(a.x == b.x && a.z == b.z); }
@@ -68,6 +77,13 @@ static void actor(const Actor& a, const Actor& b) {
 static void compare(const Simulation& a, const Simulation& b) {
     assert(a.seed == b.seed && a.lootSeed == b.lootSeed);
     assert(a.kills == b.kills && a.living == b.living && a.pending == b.pending && a.wave == b.wave);
+    if (a.map == 4) {
+        check(a.court.twin,b.court.twin);
+        check(a.newt.point,b.newt.point);
+        assert(a.court.move == b.court.move && a.newt.phase == b.newt.phase && a.newt.slot == b.newt.slot);
+        assert(a.orrery.serial == b.orrery.serial && a.orrery.crossed == b.orrery.crossed);
+        assert(a.ink.phase == b.ink.phase && a.nacre.mask == b.nacre.mask);
+    }
     check(a.dragon.p, b.dragon.p);
     assert(a.dragon.hp == b.dragon.hp && a.dragon.state == b.dragon.state);
     for (int j = 0; j < MaxDead; ++j) actor(a.dead[j], b.dead[j]);
@@ -89,16 +105,19 @@ static void compare(const Simulation& a, const Simulation& b) {
 }
 
 int main() {
-    for (int map = 0; map < 3; ++map) {
-        for (auto& g : clients) setup(g, map);
+    constexpr const char* shores[] = {"Salt Wake","Inverted Sea","Dead Engine","White Strand"};
+    for (int scenario = 0; scenario < 7; ++scenario) {
+        const int map = scenario < 3 ? scenario : 4, coast = scenario - 3;
+        for (auto& g : clients) setup(g, map, coast);
         auto& ref = clients[0];
-        int peak = 0, crowded = 0, releases = 0, maxEvents = 0;
+        int breached = 0, peak = 0, crowded = 0, releases = 0, maxEvents = 0;
         double samples[ticks * 4], sum = 0;
         const auto start = Clock::now();
         for (int t = 0; t < ticks; ++t) {
             // Replace casualties immediately to keep the measured load
             // at the cap rather than timing an empty courtyard.
             for (auto& g : clients) fill(g);
+            breached += ref.newt.slot != 0;
             peak = std::max(peak, ref.living);
             crowded += ref.living >= 200;
             Simulation::PlayerInput controls[4];
@@ -136,10 +155,11 @@ int main() {
         std::printf("%s: peak %d, %d/%d ticks at 200+, %d kills, %d releases, peak %d events. "
                     "Native per client mean %.1f, p95 %.1f, p99 %.1f us, %.0f client ticks/s. "
                     "Four-client wall including comparisons %.3f s.\n",
-                    arenas[map].name, peak, crowded, ticks, ref.kills, releases, maxEvents,
+                    map == 4 ? shores[coast] : arenas[map].name, peak, crowded, ticks, ref.kills, releases, maxEvents,
                     sum/total, samples[total*95/100], samples[total*99/100], 1.e6*total/sum, wall);
         std::fflush(stdout);
         assert(peak == MaxDead && releases > 100 && ref.kills > 0 && maxEvents < MaxEvents);
+        if (coast == 3) assert(breached > 0);
         if (MaxDead >= 256) assert(crowded >= ticks*9/10);
     }
 }

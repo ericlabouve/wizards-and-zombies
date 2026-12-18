@@ -136,3 +136,9 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - The [crowd study](Orrery/Play/README.md#the-same-horde-in-four-places) compares identical approaches across four shores. Moving pools of light, clock markings and salt deposits follow the animated figures. Watch the light on a Bell Diver’s clock for its attack.
 - The 44-enemy local Chrome benchmark ran at 60 FPS with capture off in each six-second sample. Rebuild the benchmark and run `node Tools/verify-orrery-web.mjs wardrobe` to check that the active uniforms follow all four zones and clear in all three original arenas.
+
+## Last stand
+
+- On defeat the chart redraws up to eight seconds of a party’s approach at double speed, then leaves the final positions visible. A change of zone or gate resets the trail. Reduced motion shows the final frame directly. Online players still return to the party at the usual time. The summary stays in local memory.
+- The `recap` Chrome fixture checks two fallen players, the end frame, restart and reduced motion. The online regression passed four browser clients on loopback. Four WebAssembly simulations matched through each entire first diagonal crossing, including the independently timed contact of all four seats.
+- `Tools/verify-horde-sync.cpp` runs all four shores as well as the original arenas. Four native clients agreed through 1,800 ticks per shore at the production cap and in an isolated 256-enemy fixture, including a Glass Newt breach. The enlarged test never reaches the browser renderer or production build.

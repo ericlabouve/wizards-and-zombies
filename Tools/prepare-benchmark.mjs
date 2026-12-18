@@ -9,6 +9,14 @@ extern "C" void finishCareerRun(){
     game.over=true;
     snapshot();
 }
+extern "C" void loseCourt(){
+    if(game.map!=4)return;
+    for(int i=0;i<game.localPlayers;i++){
+        game.player(i).invulnerable=0;
+        game.wound(i,game.party[i].p,10000);
+    }
+    snapshot();
+}
 extern "C" void visitBreach(int index){
     if(!game.entryActive(index))return;
     const auto& site=game.entry(index);
@@ -342,7 +350,7 @@ extern "C" void horde(int chapter){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=rideCrest','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=loseCourt','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=rideCrest','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -350,6 +358,12 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.skipToSummit=()=>{core.finishCareerRun();startPursuit()};
     window.emberProbe=()=>flight?.trial;
     window.finishCareerRun=()=>core.finishCareerRun();
+    window.loseCourt=()=>core.loseCourt()
+    window.lastStand=()=>{
+      const {frames,show}=watch.ending(data)
+      const final=frames.length&&show(frames.length-1)
+      return {samples:frames.length,down:final?Array.from({length:data[2438]},(_,i)=>final[36+i*16]<=0):[]}
+    }
     window.equipCycleTestSpells=()=>{core.restoreProgress(200,128)};
     window.visitBreach=(index=0)=>{core.visitBreach(index);yaw=Math.atan2(data[34],-data[35]);pitch=.01;noticeTime=0};
     window.approachBreach=(index=0)=>core.approachBreach(index);

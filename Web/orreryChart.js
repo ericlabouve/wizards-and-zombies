@@ -1,3 +1,4 @@
+import {tracks} from './lastWatch.js'
 import {drawBearing} from './tideBearing.js'
 import {shoreMap} from './orreryRoutes.js'
 import {pathX,pathWidth,beach,outer,east,current,salt,width,stream,pools} from './shoreChannels.js'
@@ -214,7 +215,9 @@ function pointers(g,d){
     const x=px*unit,z=pz*unit
     g.save();g.translate(x,z)
     arc(g,0,0,12,'#ffd290',1.7,'#992c2a')
-    stroke(g,-4,-8,4,7,paper,2);stroke(g,4,-8,-4,7,paper,2)
+    g.fillStyle=paper;g.beginPath()
+    g.moveTo(-8,-5);g.lineTo(-3,0);g.lineTo(0,-8);g.lineTo(3,0);g.lineTo(8,-5)
+    g.lineTo(6,5);g.lineTo(-6,5);g.fill()
     g.restore()
   }
   if(d[1850]<8||d[1850]===11||d[1850]===12)foe(d[1851],d[1852])
@@ -231,6 +234,12 @@ function pointers(g,d){
     if(!h)continue
     g.save();g.translate(unit*d[p],unit*d[p+1]);g.rotate(Math.atan2(d[p+2],-d[p+3]))
     arc(g,0,0,11,i?'#ffe8b5':'white',1.6,ink)
+    if(d[p+4]<=0){
+      stroke(g,-5,-5,5,5,'#ff9382',3)
+      stroke(g,-5,5,5,-5,'#ff9382',3)
+      g.restore()
+      continue
+    }
     g.beginPath();g.moveTo(0,-17);g.lineTo(9,8);g.lineTo(0,4);g.lineTo(-9,8);g.closePath()
     g.lineWidth=3;g.strokeStyle=ink;g.stroke()
     g.fillStyle=d[p+4]>0?h.color:'#ff7f76';g.fill()
@@ -238,7 +247,7 @@ function pointers(g,d){
   }
 }
 
-export function addChart(menu,d){
+export function addChart(menu,d,watch=null){
   const sheet=document.createElement('aside')
   sheet.className='orrery-chart'
   sheet.innerHTML='<div class="kicker"></div><canvas width="1400" height="1400" role="img"></canvas><div class="chart-key"><span>Gate cost</span><span>Shield</span><span>Relic</span><span>Chest</span></div><p></p>'
@@ -271,8 +280,44 @@ export function addChart(menu,d){
     g.save();g.setTransform(2,0,0,2,700,700);pointers(g,d);g.restore()
   }
   update(d)
+  if(watch?.frames.length)finalChart(sheet,watch,g,plate,d)
   return update
 }
 function mapLegend(d){
   return shoreMap(d[3412],d[24]).gates.map((gate,i)=>gate.name+' '+(d[24]&(1<<i)?'open':gate.cost+' shards')).join(', ')
+}
+
+// A single sweep through the last approach. The menu remains interactive.
+// Any navigation, including the party's automatic return, ends playback.
+function finalChart(sheet,watch,g,plate,d){
+  const last=watch.frames.length-1,duration=watch.time(last)-watch.time(0)
+  const title=sheet.querySelector('.kicker'),zone=title.textContent
+  const caption=sheet.querySelector('p')
+  const pearls=d[3283].toString(2).split('1').length-1
+  const stars=d[2145].toString(2).split('1').length-1
+  const recap=d[1997]+'/5 guardians   ·   '+pearls+'/7 pearls   ·   '+stars+'/7 dials'
+  const key=sheet.querySelector('.chart-key')
+  key.classList.add('last-watch')
+  key.innerHTML='<span>Path</span><span>Undead</span><span>Brute</span><span>Fallen</span><span>Boss</span>'
+  sheet.querySelector('canvas').setAttribute('aria-label',zone+' · final positions and party trails. '+recap)
+  caption.textContent=recap
+  const still=duration<.7||matchMedia('(prefers-reduced-motion: reduce)').matches
+  let frame=-1
+  const start=performance.now()
+  function paint(now){
+    if(!sheet.isConnected)return
+    const tick=still?watch.time(last):watch.time(0)+Math.max(0,now-start)*.002
+    let next=Math.max(0,frame)
+    while(next<last&&watch.time(next+1)<=tick)next++
+    if(next!==frame){
+      frame=next
+      title.textContent=zone+'  ·  '+(frame===last?'Last stand':(watch.time(last)-watch.time(frame)).toFixed(1)+' s before defeat')
+      g.drawImage(plate,0,0)
+      g.save();g.setTransform(2,0,0,2,700,700)
+      pointers(g,tracks(g,watch,frame,unit,heroes))
+      g.restore()
+    }
+    if(frame<last)requestAnimationFrame(paint)
+  }
+  paint(start)
 }

@@ -224,7 +224,9 @@ if(process.argv.includes('--descents')){
     const d=clients[0].d
     assert.equal(d[3413],chapter>=3?0:chapter)
     let landed=0,twinTicks=0,breachTicks=0,divers=0
-    for(let tick=1;tick<=480;tick++){
+    const crossing=chapter===1||chapter===2||chapter===5
+    let swept=0
+    for(let tick=1;tick<=(crossing?600:480);tick++){
       const frame=new DataView(new ArrayBuffer(44))
       frame.setUint32(0,tick,true)
       for(const c of clients){
@@ -240,6 +242,11 @@ if(process.argv.includes('--descents')){
         if(c.seat)compare(d,c,4,tick)
       }
       if(!landed&&(chapter===5?d[3412]===3:chapter===3?d[3426]===1:!d[3413]))landed=tick
+      if(crossing&&landed&&swept!==15){
+        assert.equal(d[3451],35)
+        assert.ok(Math.abs(d[3449]*d[3450])>.49)
+        swept|=d[2143]&15
+      }
       if(d[3233]===9&&d[1850]===5)twinTicks++
       if(d[3427]===3)breachTicks++
       if(chapter===5)for(let j=800;j<800+8*d[12];j+=8){
@@ -251,6 +258,7 @@ if(process.argv.includes('--descents')){
         assert.ok(clients[3].history.repair(tick,digest))
       }
     }
+    if(crossing)assert.equal(swept,15,'The diagonal crest must reach all four seats at crossing '+chapter)
     if(chapter===5){
       assert.equal(d[3412],3)
       assert.ok(landed>=193&&landed<=196)

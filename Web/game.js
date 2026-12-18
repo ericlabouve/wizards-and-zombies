@@ -55,6 +55,7 @@ import {firstPersonGrips as illustratedGrips} from './illustratedGrips.js'
 import {createSchoolMagic} from './schoolMagic.js'
 import {Effects,makeChest} from './effects.js'
 import {addChart} from './orreryChart.js'
+import {lastWatch} from './lastWatch.js'
 import {glassWake} from './glassWake.js'
 import {orreryChest} from './orreryChest.js'
 import {sound,wake,mute,soundscape,prepareAudio,prepareFlightAudio} from './audio.js'
@@ -717,6 +718,7 @@ function networkFrame(dt,time){
     }else{
       const beat=data[1870]
       storyTicks=n.history.step(frame)
+      watch?.observe(data)
       if(frame.getInt8(11+10*n.seat)>=48)n.pendingMana.shift()
       if(n.ids.length>1&&n.history.tick%150===0)n.check(n.history.tick,n.history.digest())
       if(map===3&&meadowScene!==!!data[1980]){saveCareer();loadTogether(1,frame);return}
@@ -753,7 +755,7 @@ function endLocalSession(){
 if(hosted)window.addEventListener('pagehide',()=>{
   if(releaseSlot){endLocalSession();clearRun();page('home')}
 })
-let pauseChart=null
+let pauseChart=null,watch=null
 function page(name,selected=0){
   pauseChart=null
   if(name!=='play'&&god.enabled)god.cancel()
@@ -868,6 +870,7 @@ function page(name,selected=0){
   }
   menu.innerHTML=html
   if(name==='pause'&&map===4&&data)pauseChart=addChart(menu,data)
+  if(name==='over'&&map===4&&watch)addChart(menu,data,watch.ending(data))
   if(name==='room')updateDownloads()
   setFocus(selected)
   if(name==='choose')updateWizardRow()
@@ -1662,6 +1665,7 @@ function loadArena(continueAdventure,carry){
           base=core.restoreProgress(xp,careers[hero].chest)
         }
         data=new Float32Array(core.memory.buffer,base,8193+17*252)
+        watch=map===4?lastWatch():null
         if(online&&!airborne)online.history=new GroundHistory(core,data,online.seat,online.ids.length,online.creations)
         spell=2;laptopSpell=0;resolution=1
       }
@@ -2206,6 +2210,7 @@ function simulate(dt,time){
       core.advance(dt/steps,mx,mz,s,-c,pitch,chosen,action|64,
         ray.x,ray.z,Math.sin(ray.heading),-Math.cos(ray.heading),ray.height,Math.tan(pitch))
     }else core.advance(dt/steps,mx,mz,s,-c,pitch,chosen,action)
+    watch?.observe(data)
     action&=396
     if(map===3&&meadowScene!==!!data[1980]){saveCareer();start(true);return}
     if(pending>=0&&data[14+pending]>0)pending=-1
