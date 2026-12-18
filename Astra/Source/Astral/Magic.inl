@@ -37,7 +37,7 @@ void AfterStep(){
     }
 }
 void Magic(float dt){
-    if(Menu)return;
+    if(Menu&&!Reading())return;
     const float t=Time;
     const auto& arena=G.arena();
     const FRotator spin(0,t*64,0);
@@ -93,9 +93,12 @@ void Magic(float dt){
     }
     for(int i=0;i<G.shardPileCount;i++){
         auto& pile=G.shardPiles[i];
-        V p=pile.p;float lift=.31f+.085f*FMath::Cos(i+t*3);
-        if(pile.shards(Seat))Put("LD0",Pos(p,lift),spin,FVector(.074,.074,.18));
-        if(pile.orbs(Seat))Put("LPearl",Pos(p+V{.18,.18},lift),spin,FVector(.55));
+        const V p=pile.p;
+        // Seed phase from position so compacting the loot list cannot jerk other drops.
+        const float phase=p.x*1.7f+p.z*2.3f;
+        const float bob=FMath::Cos(phase+t*3.f);
+        if(pile.shards(Seat))Put("LShard",Pos(p,.31f+.065f*bob),FRotator(0,t*64+phase*57.f,0));
+        if(pile.orbs(Seat))Put("LMana",Pos(p+V{.18,.18},.25f-.055f*bob),FRotator(12,-t*48+phase*57.f,18));
     }
     for(int i=0;i<G.partySize();i++)if(G.party[i].shieldTime>0&&G.party[i].shield>0){
         Band(Pos(G.party[i].p,.25f),.73f,0);
@@ -108,14 +111,14 @@ void Magic(float dt){
         const FVector origin=Pos(caster.p,1.67f+state.jumpHeight+G.riderLift(Seat));
         const float pull=state.windup>0?state.castPhase():0.f;
         const float thrust=state.recovery>0?1-state.castPhase():0.f;
-        const float framing=Focus?.705f:1.f;
+        const float framing=Reading()?.445f:Focus?.705f:1.f;
         for(int side=0;side<2;side++){
             const float dir=side?1.f:-1.f;
             const float breath=.004f*FMath::Sin(t*1.7f)+.009f*caster.moving*FMath::Sin(t*10)*dir;
             const int hand=caster.type*2+side;
             const FVector wrist=origin+view.RotateVector(FVector((side?.417:.424)+.078*thrust-.034*pull,
                 dir*((side?.269:.242)-.054*pull-.073*thrust)*framing,
-                (-.118-.049*(1-state.handsReady)+breath+.062*pull+.03*thrust)*framing));
+                ((Reading()?-.26:-.118)-.049*(1-state.handsReady)+breath+.062*pull+.03*thrust)*framing));
             const FQuat turn=view*FRotator(14*pull-24*thrust,dir*(-9*thrust+5*pull),dir*(5*pull+.6*breath)).Quaternion();
             for(int k=0;k<2;k++){
                 char key[]="Grip00";key[4]+=(char)hand;key[5]+=(char)k;

@@ -28,6 +28,11 @@
 #include "Serialization/MemoryReader.h"
 #include "Misc/FileHelper.h"
 #include "CanvasItem.h"
+#include "GlobalRenderResources.h"
+#include "Fonts/CompositeFont.h"
+#include "ImageUtils.h"
+#include "Misc/ConfigCacheIni.h"
+#include "HAL/PlatformApplicationMisc.h"
 #include "Styling/CoreStyle.h"
 #include "Engine/Font.h"
 #include "Misc/Paths.h"
@@ -68,6 +73,8 @@ struct FExpedition {
     #include "Party.inl"
     #include "Controls.inl"
     #include "Lens.inl"
+    #include "FrontEnd.inl"
+    #include "MenuArt.inl"
     #include "Interface.inl"
     FExpedition(AExpeditionMode* Mode):Root(Mode),World(Mode->GetWorld()),PC(World->GetFirstPlayerController()){
         Lens=World->SpawnActor<ACameraActor>();
@@ -80,14 +87,26 @@ struct FExpedition {
         if(Test==90)Friends=false;
         SetLights(); LoadArt(); Start();
         if(Test){Menu=false;Fixture(Test);}
-        else { Menu=true; PartyBoot(); }
+        else { Menu=true; OpenFront(); }
         UE_LOG(LogTemp,Display,TEXT("ASTRA READY | trial %d | %d assemblies"),Test,Batches.Num());
     }
+    bool RenderedWorld=false;
     void Frame(float dt){
         dt=FMath::Min(dt,.10f);
-        Input(dt); Story(); Sound(dt,SpeechKey);
+        Input(dt); SyncPointer(); Story(); Sound(dt,SpeechKey);
+        if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(Volume*.1f);
+        if(Menu&&!Reading()){
+            if(RenderedWorld){
+                for(auto& kv:Batches)kv.Value.Flush();
+                Pet->SetVisibility(false);
+                RenderedWorld=false;
+            }
+            return;
+        }
+        RenderedWorld=true;
+        if(!Menu)RecordRun();
         if(!Paused)Time+=dt;
-        Eyes=First&&!Menu&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
+        Eyes=LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
         PetDraw=false;
         Shore();
         if(!Reversal()){Actors();Court();Magic(dt);}
@@ -108,4 +127,10 @@ void AExpeditionHUD::DrawHUD(){
     Super::DrawHUD();
     auto* mode=GetWorld()->GetAuthGameMode<AExpeditionMode>();
     if(Canvas&&mode&&mode->Run)mode->Run->Draw(Canvas);
+}
+
+bool UAstralViewport::InputChar(FViewport* View,int32 Id,TCHAR Ch){
+    auto* Mode=GetWorld()?GetWorld()->GetAuthGameMode<AExpeditionMode>():nullptr;
+    if(Mode&&Mode->Run&&Mode->Run->TypeChar(Ch))return true;
+    return Super::InputChar(View,Id,Ch);
 }

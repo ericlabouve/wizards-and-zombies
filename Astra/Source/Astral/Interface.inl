@@ -57,26 +57,14 @@ void Draw(UCanvas* canvas){
     };
     const auto& a=G.party[Seat];const auto& p=G.player(Seat);
     auto fmt=[](const char* s){return FString(UTF8_TO_TCHAR(s));};
-    const auto& wizard=Night::roster[Hero];
-    if(Menu||Paused||G.over||G.won||(PartyActive()&&!PartyPlaying)){
+    if(Menu){DrawFront(canvas,w,h,scale);return;}
+    if(Paused||G.over||G.won){
         float x=w*.06f,y=h*.5f-253;
         box(0,0,x+492,h,ink);box(x+492,0,1,h,C(1,.6f,.21f,.31f));
         say(x,y,TEXT("N I G H T W A R D     /     E N D L E S S"),17,gold);
         say(x,y+36,TEXT("Astra's World"),66,paper,false,450);
         box(x,y+133,430,1,gold);
-        if(PartyActive()&&!PartyPlaying){
-            say(x,y+179,PartyStatus,24,ice,false,435);say(x,y+399,TEXT("Esc    Leave party"),19,paper);return;
-        }
-        if(Menu){
-            say(x,y+166,TEXT("CHOOSE YOUR WIZARD     /     A   D   or   D-pad"),17,gold);
-            say(x,y+205,fmt(wizard.name)+TEXT("   /   ")+fmt(wizard.title),35,ice);
-            say(x,y+257,fmt(wizard.spells[0].name)+TEXT("    +    ")+fmt(wizard.spells[1].name)+TEXT("    +    ")+fmt(wizard.spells[2].name),20,paper,false,422);
-            say(x,y+325,Friends?TEXT("C  /  X       Three allies"):TEXT("C  /  X       Alone"),20,paper);
-            say(x,y+364,First?TEXT("V  /  Y       First person"):TEXT("V  /  Y       Third person"),20,paper);
-            say(x,y+399,Fast?TEXT("G  /  Up    Performance"):TEXT("G  /  Up    Full resolution"),20,paper);
-            box(x,y+437,430,61,C(.23f,.107f,.036f,.96f));box(x,y+437,430,2,gold);
-            say(x+215,y+453,TEXT("Enter the tide     /     Enter  or  A"),25,gold,true);
-        }else{
+        {
             say(x,y+164,G.won?TEXT("One minute past noon"):G.over?TEXT("The tide took you"):TEXT("Paused"),34,ice);
             if(Paused){
                 if(G.nacre.serial){

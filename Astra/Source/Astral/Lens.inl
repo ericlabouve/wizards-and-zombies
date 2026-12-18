@@ -49,17 +49,11 @@ void Camera(float dt){
     FVector target=Pos(a.p,1.95f+ps.jumpHeight+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
     Lantern->SetWorldLocation((target+FVector(0,0,.5))*100);
     Lantern->SetLightColor(Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
-    Lantern->SetIntensity(Menu?3200.f:280.f);
+    Lantern->SetIntensity(280.f);
     FRotator rot(Look,Bearing,0);
     FVector eye;
     float fov=Focus?57:80;
-    if(Menu){
-        target=Pos(a.p,1.31f);
-        float yaw=Yaw(a.dir)+17+9*FMath::Sin(Time*.29f);
-        eye=target+FRotator(2,yaw,0).Vector()*4.24;
-        rot=(target-eye).Rotation();rot.Yaw-=12;fov=54;
-        Lantern->SetWorldLocation((target+FRotator(-2,yaw-16,0).Vector()*1.67+FVector(0,0,.46))*100);
-    }else if(G.soaring(Seat)){
+    if(G.soaring(Seat)){
         eye=target-FRotator(-32,Bearing,0).Vector()*7;
         rot=FRotator(-34,Bearing,0);
     }else if(G.whaleScene()){NacreCamera(eye,target,fov);rot=(target-eye).Rotation();}else if(life){
@@ -86,7 +80,7 @@ void Camera(float dt){
         }
         eye=target+FRotator(crossing&&!Reversal()?12+42*FMath::Sin(PI*t):10,yaw,0).Vector()*distance;
         rot=(target-eye).Rotation();fov=Reversal()?67:60;
-    }else if(First){
+    }else if(LiveFirst()){
         eye=target-FVector(0,0,.28);
     }else{
         float distance=Focus?3.4f:4.75f;
@@ -95,5 +89,6 @@ void Camera(float dt){
         eye=target-rot.Vector()*distance+FVector(0,0,.62);
         eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
     }
+    if(Reading()){rot.Yaw-=21;fov=76;}
     Lens->SetActorLocationAndRotation(eye*100,rot);Lens->GetCameraComponent()->SetFieldOfView(fov);
 }

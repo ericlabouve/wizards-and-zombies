@@ -87,9 +87,13 @@ void PartyMessage(const FString& Line){
     OnPartyStart();
     UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | run %d | seat %d of %d | seed %d"),PartyRun,Seat+1,PartyCount,Seed);
 }
-bool PartyBoot(){
+bool PartyBoot(bool FromMenu=false){
     FString URL;
-    if(!FParse::Value(FCommandLine::Get(),TEXT("PartyURL="),URL))return false;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("PartyURL="),URL)){
+        if(!FromMenu)return false;
+        URL=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL"));
+        if(URL.IsEmpty())URL=TEXT("ws://127.0.0.1:8488/online");
+    }
     PartyOn=true; PartyFailed=false; Menu=true;
     PartyRun=PartyID=PartyEdges=0; PartyElapsed=0;
     PartyCast=-1; PartySequence=PartyFrame=0;
@@ -97,7 +101,8 @@ bool PartyBoot(){
     FString Name=FString::Printf(TEXT("Wizard%d"),FMath::RandRange(1,9999));
     FParse::Value(FCommandLine::Get(),TEXT("PlayerName="),Name);
     FParse::Value(FCommandLine::Get(),TEXT("PartyHero="),Wish);
-    FParse::Value(FCommandLine::Get(),TEXT("PartySize="),PartyCount);
+    if(FromMenu){Wish=Hero;if(!Alias.IsEmpty())Name=Alias;}
+    else FParse::Value(FCommandLine::Get(),TEXT("PartySize="),PartyCount);
     TMap<FString,FString> Headers;
     Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-2"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
@@ -129,7 +134,9 @@ bool PartyBoot(){
     PartySocket->OnMessage().AddLambda([this](const FString& Line){PartyMessage(Line);});
     PartySocket->OnBinaryMessage().AddLambda([this](const void* Data,SIZE_T Size,bool Last){
         if(!PartyOn||PartyFailed)return;
-        if(Size>44||PartyFragment.Num()+int(Size)>44||PartyQueue.Num()>=120)
+        // Keep a bounded backlog through initial Metal pipeline creation.
+        // The relay retains digest history for 300 ticks. Never skip a tick.
+        if(Size>44||PartyFragment.Num()+int(Size)>44||PartyQueue.Num()>=300)
             return PartyFail(TEXT("Party stream overflow"));
         PartyFragment.Append(static_cast<const uint8*>(Data),int(Size));
         if(Last)PartyQueue.Add(MoveTemp(PartyFragment));
@@ -154,7 +161,8 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         PartySocket->Send(Bytes,sizeof Bytes,true);
         PartyEdges=0;PartyCast=-1;
     }
-    for(int i=0;i<8&&PartyQueue.Num();i++){
+    const int Budget=PartyQueue.Num()>30?32:8;
+    for(int i=0;i<Budget&&PartyQueue.Num();i++){
         const auto& FrameData=PartyQueue[0];
         if(!FAstraWire::Apply(G,FrameData.GetData(),FrameData.Num(),++PartyFrame))
             return PartyFail(TEXT("Lost a synchronized game frame"));

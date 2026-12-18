@@ -7,6 +7,12 @@ Use the **same packaged build** for everyone. This listener reuses Nightward's
 its passwords, and production deployment are independent. Browser clients and
 native clients cannot join the same run.
 
+## Join from the game
+
+Start the relay before joining. **Online Party** defaults to `ws://127.0.0.1:8488/online`. For a remote private relay set `ASTRA_PARTY_URL` to its trusted `wss://` endpoint and `ASTRA_PARTY_KEY` in the native process environment. The key is never part of the address or the menu. Only configure a host you trust with this key. The existing `-PartyURL` command line still connects directly.
+
+Choose an unclaimed wizard, enter a unique name or leave it blank for an automatic name, and set the same party size as the other players. Choose **Join party**. Press Escape or B to leave the waiting room.
+
 ## Local test
 
 From the repository root, install the project's npm dependencies if needed.

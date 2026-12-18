@@ -28,6 +28,9 @@ ditto Astra/Binaries/Mac/Astral.app "$app"
 ditto "$stage/Astral" "$app/Contents/UE/Astral"
 ditto "$stage/Engine" "$app/Contents/UE/Engine"
 plutil -replace CFBundleIdentifier -string local.nightward.Astral "$app/Contents/Info.plist"
+if [[ -s "Play Nightward.html" ]]; then
+  ditto "Play Nightward.html" "$app/Contents/Resources/Nightward.html"
+fi
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
 echo "ASTRAL_PACKAGED $app"

@@ -1,0 +1,275 @@
+TMap<FString,TStrongObjectPtr<UTexture2D>> Gallery;
+TSharedPtr<FCompositeFont> Cinzel,Barlow;
+void LoadGallery(){
+    const FString Folder=DataDir()/TEXT("Menu");
+    auto Font=[&](const TCHAR* Name){return MakeShared<FCompositeFont>(FName(TEXT("Regular")),Folder/Name,EFontHinting::Default,EFontLoadingPolicy::LazyLoad);};
+    Cinzel=Font(TEXT("Cinzel.ttf"));Barlow=Font(TEXT("Barlow.ttf"));
+    auto Add=[&](const FString& Name){
+        auto* Image=FImageUtils::ImportFileAsTexture2D(Folder/Name);
+        if(Image)Gallery.Add(Name,TStrongObjectPtr<UTexture2D>(Image));
+        else UE_LOG(LogTemp,Error,TEXT("Missing menu image %s"),*Name);
+    };
+    Add(TEXT("logo.png"));Add(TEXT("title.jpg"));Add(TEXT("level4.jpg"));Add(TEXT("level3.jpg"));
+    for(int I=0;I<4;I++){Add(FString::Printf(TEXT("hero%d.png"),I));Add(FString::Printf(TEXT("sigil%d.png"),I));}
+}
+void DrawFront(UCanvas* Canvas,float W,float H,float K){
+    using C=FLinearColor;
+    Buttons.Reset();Ratio=K;
+    C Gold(1,.68f,.30f),White(.94,.96,1),Ivory(1,.914,.68),Fog(.60,.73,.80),Blue(.25,.76,1);
+    C Tint[]={C(.23,.85,1),C(1,.31,.09),C(.18,1,.52),C(.70,.38,1)};
+    auto Rect=[&](float X,float Y,float Width,float Height,C Color){
+        FVector2D P(FMath::RoundToFloat(X*K),FMath::RoundToFloat(Y*K));
+        FVector2D D(FMath::RoundToFloat((X+Width)*K),FMath::RoundToFloat((Y+Height)*K));
+        FCanvasTileItem Item(P,D-P,Color);Item.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Item);
+    };
+    auto Frame=[&](float X,float Y,float Width,float Height,C Color,float T=1){
+        Rect(X,Y,Width,T,Color);Rect(X,Y+Height-T,Width,T,Color);
+        Rect(X,Y,T,Height,Color);Rect(X+Width-T,Y,T,Height,Color);
+    };
+    auto Art=[&](const FString& Name,float X,float Y,float Width,float Height,C Color=C::White,bool Cover=false){
+        auto* Entry=Gallery.Find(Name);if(!Entry||!Entry->Get()->GetResource())return;
+        auto* Image=Entry->Get();
+        FVector2D UV(0,0);
+        if(Cover){
+            float R=Width/Height*Image->GetSizeY()/Image->GetSizeX();
+            if(R<1)UV.X=.5*(1-R);else UV.Y=.5*(1-1/R);
+        }
+        FCanvasTileItem Item(FVector2D(X*K,Y*K),Image->GetResource(),FVector2D(Width*K,Height*K),UV,FVector2D(1,1)-UV,Color);
+        Item.BlendMode=SE_BLEND_Translucent;Canvas->DrawItem(Item);
+    };
+    auto Text=[&](float X,float Y,const FString& Line,float Size,C Color,bool Title=false,bool Center=false,float Limit=2000){
+        struct Label:FCanvasTextItem{using FCanvasTextItem::FCanvasTextItem;using FCanvasTextItem::GetTextSize;};
+        Label Item(FVector2D(X*K,Y*K),FText::FromString(Line),GEngine->GetLargeFont(),Color);
+        Item.SlateFontInfo=FSlateFontInfo(Title?Cinzel:Barlow,FMath::Max(9.f,FMath::RoundToFloat(Size*K*.72f)));
+        auto Ext=Item.GetTextSize(1);
+        float S=K*FMath::Min(Size/FMath::Max(1.f,float(Ext.Y)),Limit/FMath::Max(1.f,float(Ext.X)));
+        Item.Scale=FVector2D(S,S);Item.bCentreX=Center;Item.Position.Y-=Ext.Y*S*.5;
+        Canvas->DrawItem(Item);
+    };
+    auto Key=[&](int Id,float X,float Y,float Width,float Height,bool Main=false,bool On=false,C Hue=C::White){
+        Buttons.Add({Id,X,Y,Width,Height});
+        bool Focused=Selected==Id;
+        if(Main){
+            // A continuous gold gradient, including the two tapered tips.
+            float Mid=Y+Height/2,End=X+Width,Tip=Height*.2f;
+            FVector2D Corners[]={{X,Mid},{X+Tip,Y},{X+Width/2,Y},{End-Tip,Y},
+                                 {End,Mid},{End-Tip,Y+Height},{X+Width/2,Y+Height},{X+Tip,Y+Height}};
+            auto Gilt=[&](double Px){
+                float U=1-FMath::Abs(float(Px-X)*2/Width-1);
+                C Shade=FMath::Lerp(C(.49,.28,.089),C(1,.84,.48),U);
+                return Focused?FMath::Lerp(Shade,Ivory,.42f):Shade;
+            };
+            TArray<FCanvasUVTri> Tris;
+            for(int I=0;I<8;I++){
+                const auto& A=Corners[I];const auto& B=Corners[(I+1)%8];
+                FCanvasUVTri Tri{};
+                Tri.V0_Pos=FVector2D(X+Width/2,Mid)*K;Tri.V1_Pos=A*K;Tri.V2_Pos=B*K;
+                Tri.V0_Color=Gilt(X+Width/2);Tri.V1_Color=Gilt(A.X);Tri.V2_Color=Gilt(B.X);
+                Tris.Add(Tri);
+            }
+            FCanvasTriangleItem Badge(Tris,GWhiteTexture);
+            Canvas->DrawItem(Badge);
+            for(float DY:{4.f,Height-5.f})Rect(X+Height*.2,Y+DY,Width-.4*Height,1,C(.16,.07,.015,.7));
+        }else{
+            C Pane=On?C(Hue.R*.10f,Hue.G*.10f,Hue.B*.10f,.86f):Focused?C(.13,.092,.041,.94):C(.004,.013,.024,.8);
+            Rect(X,Y,Width,Height,Pane);
+            Frame(X,Y,Width,Height,On?Hue:Focused?Gold:C(.62,.72,.77,.32),On?1.6f:1.f);
+        }
+        if(Focused)Frame(X-3,Y-3,Width+6,Height+6,Ivory,1.6f);
+    };
+    auto Button=[&](int Id,float X,float Y,float Width,float Height,const FString& Title,bool Main=false){
+        Key(Id,X,Y,Width,Height,Main);
+        Text(X+Width/2,Y+Height*.49f,Title,Main?24:21,Main?C(.024,.012,.004):Selected==Id?Ivory:White,true,true,Width-24);
+    };
+    auto Utf=[](const char* S){return FString(UTF8_TO_TCHAR(S));};
+    bool Home=Page==Screen::Home&&!PartyActive(),Choose=Page==Screen::Choose&&!PartyActive();
+    if(!Reading()){
+        Art(Home||Page==Screen::Request||Page==Screen::Settings||Page==Screen::Guides?TEXT("title.jpg"):Page==Screen::Adventure?TEXT("level3.jpg"):TEXT("level4.jpg"),0,0,W,H,C::White,true);
+        for(int I=0;I<160;I++)Rect(W*I/220,0,W/220,H,C(.001,.004,.012,.78f*(1-I/160.f)));
+    }
+    if(Home){
+        float Width=FMath::Min(W*.421f,641.f),X=W*.255f-Width/2,Y=H*.5f-318;
+        float Half=(Width-12)/2;
+        Art(TEXT("logo.png"),X-Width*.05f,Y,Width*1.10f,Width*.415f);
+        Y+=285;
+        Button(Endless,X,Y,Half,66,TEXT("Endless Survival"),true);
+        Button(Adventure,X+Half+12,Y,Half,66,TEXT("Adventure"),true);
+        Button(Online,X,Y+81,Half,56,TEXT("Online Party"));
+        Button(Guides,X+Half+12,Y+81,Half,56,TEXT("Guides"));
+        Button(Settings,X,Y+149,Half,56,TEXT("Settings"));
+        Button(Request,X+Half+12,Y+149,Half,56,TEXT("Feature Request"));
+        Rect(X,Y+235,Width,1,C(.91,.66,.36,.5));
+        const TCHAR* Labels[]={TEXT("BEST WAVE"),TEXT("FURTHEST BOSS"),TEXT("BOSSES DEFEATED")};
+        int Records[]={BestWave,Reached,BestBoss};
+        for(int I=0;I<3;I++){
+            float Mid=X+Width*(I+.5f)/3;
+            Text(Mid,Y+266,Labels[I],15,Gold,false,true);
+            Text(Mid,Y+299,FString::Printf(TEXT("%02d"),Records[I]),29,Ivory,true,true);
+        }
+        return;
+    }
+    float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
+    if((Choose||Page==Screen::Adventure||Page==Screen::Classic)&&Picked&&!PartyActive()){
+        float Tall=FMath::Min(H*1.14f,W*.72f);
+        Art(FString::Printf(TEXT("hero%d.png"),Hero),W*.75f-Tall/3,H*.03f,Tall*2/3,Tall);
+    }
+    Rect(X-34,Y-12,Width+68,730,C(.002,.006,.013,Reading()?.96f:.9f));
+    for(float DY:{-12.f,717.f})Rect(X-34,Y+DY,Width+68,1,C(.98,.65,.30,.6));
+    auto Heading=[&](const FString& Line,const FString& Caption){
+        Text(X,Y+41,Caption,17,Gold);
+        Text(X,Y+91,Line,43,Ivory,true,false,Width);
+    };
+    auto Footer=[&](int Id=0,const FString& Line=TEXT("")){
+        Button(Back,X,Y+619,145,55,TEXT("Back"));
+        if(Id)Button(Id,X+Width-311,Y+616,311,61,Line,true);
+        if(!Note.IsEmpty())Text(X,Y+582,Note,20,Gold,false,false,Width);
+    };
+    auto Cards=[&](float Top,bool Small){
+        for(int I=0;I<4;I++){
+            float CW=(Width-30)/4,X0=X+I*(CW+10),CH=Small?52:114;
+            bool On=Small?I==PreviewHero:Picked&&Hero==I;
+            Key(ChooseHero+I,X0,Top,CW,CH,false,On,Tint[I]);
+            if(!Small)Art(FString::Printf(TEXT("sigil%d.png"),I),X0+CW*.5-24,Top+15,48,48,Tint[I]);
+            Text(X0+CW*.5,Top+(Small?26:86),Utf(Night::roster[I].name),21,On?Tint[I]:White,true,true,CW-10);
+        }
+    };
+    if(PartyActive()){
+        Heading(TEXT("Online Party"),TEXT("ASTRA'S WORLD    /    PRIVATE RELAY"));
+        Text(X,Y+215,PartyStatus,25,PartyFailed?Gold:Blue,false,false,Width);Footer();return;
+    }
+    if(Choose){
+        Text(X,Y+41,Joining?TEXT("ONLINE PARTY    /    CHOOSE YOUR WIZARD"):TEXT("ENDLESS SURVIVAL    /    CHOOSE YOUR WIZARD"),18,Gold);
+        Cards(Y+81,false);
+        Rect(X,Y+230,Width,1,C(1,.72,.35,.35));
+        Text(X,Y+267,TEXT("C H O O S E   Y O U R   G R O U N D"),16,Gold);
+        Text(X,Y+318,TEXT("Astra's World"),44,Ivory,true);
+        Text(X,Y+365,TEXT("Break the cycle of the six guardians and bring life back to the shore."),21,Fog,false,false,Width);
+        float Half=(Width-12)/2;
+        if(Joining){
+            Button(NameField,X,Y+419,Half,58,Editing==NameField?Alias+TEXT("|"):Alias.IsEmpty()?TEXT("Enter name"):Alias);
+            Button(PartySize,X+Half+12,Y+419,Half,58,FString::Printf(TEXT("Players  ·  %d"),PartyCount));
+            Text(X,Y+518,TEXT("Private relay   /   Each wizard needs a native client."),20,Fog);
+        }else{
+            Button(FriendsToggle,X,Y+419,Half,58,Friends?TEXT("CPU allies  ·  On"):TEXT("CPU allies  ·  Off"));
+            Button(View,X+Half+12,Y+419,Half,58,First?TEXT("First person"):TEXT("Third person"));
+            Button(Classic,X,Y+492,Width,54,TEXT("Other grounds  ·  Browser edition"));
+        }
+        Footer(Launch,Joining?TEXT("Join party"):TEXT("Enter the fray"));return;
+    }
+    if(Page==Screen::Adventure||Page==Screen::Classic){
+        bool StoryMode=Page==Screen::Adventure;
+        Heading(StoryMode?TEXT("Adventure"):TEXT("Other grounds"),TEXT("NIGHTWARD    /    BROWSER EDITION"));
+        Cards(Y+146,false);
+        Text(X,Y+299,StoryMode?TEXT("CHOOSE STARTING LEVEL"):TEXT("CHOOSE YOUR GROUND"),18,Gold);
+        const TCHAR* Chapters[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
+        const TCHAR* Grounds[]={TEXT("Vesper Abbey"),TEXT("Mount Pyre"),TEXT("Cursed Elvin Forest")};
+        float Half=(Width-12)/2;
+        for(int I=0;I<(StoryMode?4:3);I++){
+            float Left=X+(I%2)*(Half+12),Top=Y+337+I/2*75;
+            bool On=StoryMode?Chapter==I+1:ClassicMap==I;
+            Key(Destination+I,Left,Top,Half,62,false,On,Blue);
+            FString Value=StoryMode?FString::Printf(TEXT("%d   %s"),I+1,Chapters[I]):FString(Grounds[I]);
+            Text(Left+Half*.5,Top+31,Value,20,On?Blue:White,true,true,Half-22);
+        }
+        Text(X,Y+528,TEXT("Continue with these choices in the offline browser edition."),21,Fog,false,false,Width);
+        Footer(Web,TEXT("Open in browser"));return;
+    }
+    if(Page==Screen::Settings){
+        Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
+        Button(View,X,Y+148,Width,60,First?TEXT("View   ·   First person"):TEXT("View   ·   Third person"));
+        Button(Lock,X,Y+222,Width,60,Auto?TEXT("Focus lock   ·   On"):TEXT("Focus lock   ·   Off"));
+        Button(Quality,X,Y+296,Width,60,Fast?TEXT("Graphics   ·   Performance"):TEXT("Graphics   ·   Full resolution"));
+        auto Stepper=[&](float Top,int Id,const FString& Value){
+            Button(Id,X,Top,80,58,TEXT("–"));Button(Id+1,X+Width-80,Top,80,58,TEXT("+"));
+            Text(X+Width/2,Top+29,Value,24,White,false,true);
+        };
+        Stepper(Y+389,Slower,FString::Printf(TEXT("Look sensitivity    %.1fx"),MouseGain/.13f));
+        Stepper(Y+462,Quieter,FString::Printf(TEXT("Volume    %d%%"),Volume*10));
+        Footer();return;
+    }
+    if(Page==Screen::Request){
+        Heading(TEXT("Feature Request"),TEXT("NIGHTWARD    /    LOCAL FEEDBACK"));
+        Text(X,Y+143,TEXT("What would you change? Your request is saved on this Mac."),21,Fog,false,false,Width);
+        Key(IdeaField,X,Y+183,Width,197,false,Editing==IdeaField,Blue);
+        FString Draft=Idea+(Editing==IdeaField?TEXT("|"):TEXT(""));
+        if(Draft.IsEmpty())Draft=TEXT("Write an idea…");
+        for(int I=0;I*50<Draft.Len();I++)Text(X+17,Y+206+24*I,Draft.Mid(50*I,50),20,White,false,false,Width-34);
+        float Half=(Width-12)/2;
+        Button(Category,X,Y+407,Half,58,Topic());
+        Button(Subject,X+Half+12,Y+407,Half,58,SubjectName());
+        Button(Ground,X,Y+478,Width,55,PlaceName());
+        Footer(SaveIdea,TEXT("Save request"));return;
+    }
+    if(Page==Screen::Guides){
+        Heading(TEXT("Guides"),TEXT("NIGHTWARD    /    ASTRA'S WORLD"));
+        Button(Book,X,Y+195,Width,78,TEXT("Spellbook"),true);
+        Button(Controls,X,Y+291,Width,69,TEXT("Controls"));
+        Button(Shards,X,Y+376,Width,69,TEXT("Shard guide"));
+        Footer();return;
+    }
+    if(Reading()){
+        for(int I=0;I<Night::MaxDead;I++){
+            const auto& Target=G.dead[I];
+            FVector2D Pixel;
+            if(Target.hp<=0||!PC->ProjectWorldLocationToScreen(EnemyCrown[I]*100.,Pixel,true))continue;
+            float Left=Pixel.X/K-22,Top=Pixel.Y/K;
+            if(Left<X+Width+36||Top<10||Top>H-10)continue;
+            Rect(Left-1,Top-1,46,6,C(.005,.009,.012,.9));
+            Rect(Left,Top,44*Target.hp/Target.maxHp,4,C(.93,.17,.11));
+        }
+        const auto& Mage=Night::roster[PreviewHero];
+        Text(X,Y+36,TEXT("Spellbook"),36,Ivory,true);
+        Button(View,X+Width-218,Y+12,218,47,BookFirst?TEXT("Third person"):TEXT("First person"));
+        Cards(Y+83,true);
+        Text(X+9,Y+166,TEXT("SPELL"),16,Gold);Text(X+261,Y+166,TEXT("CATEGORY"),16,Gold);
+        Text(X+430,Y+166,TEXT("MANA"),16,Gold);Text(X+507,Y+166,TEXT("COOLDOWN"),16,Gold);
+        for(int I=0;I<10;I++){
+            float Top=Y+186+I*37;
+            const auto& Entry=Mage.spells[I];
+            Key(ChooseSpell+I,X,Top,Width,33,false,I==Spell,Tint[PreviewHero]);
+            Text(X+9,Top+16,Utf(Entry.name),19,I==Spell?Tint[PreviewHero]:White,false,false,239);
+            Text(X+261,Top+16,Utf(Entry.category),18,Fog,false,false,157);
+            Text(X+448,Top+16,FString::FromInt(Night::spellManaCost(I)),19,White,false,true);
+            Text(X+545,Top+16,FString::Printf(TEXT("%.1fs"),Entry.cooldown),19,White,false,true);
+        }
+        Text(X,Y+582,Utf(Mage.spells[Spell].description),21,Ivory,false,false,Width);
+        FString Type=Utf(Mage.spells[Spell].category);
+        const TCHAR* Meaning=Type==TEXT("Attack")?TEXT("Deals direct or area damage."):
+            Type==TEXT("Defense")?TEXT("Protects against incoming hits."):
+            Type==TEXT("Healing")?TEXT("Restores lost health."):
+            Type==TEXT("Control")?TEXT("Disrupts enemy movement."):
+            Type==TEXT("Summon")?TEXT("Calls an ally to fight for you."):TEXT("Strengthens your party.");
+        Text(X+171,Y+645,Type+TEXT("   /   ")+Meaning,19,Fog,false,false,Width-173);
+        Footer();return;
+    }
+    bool Keys=Page==Screen::Controls;
+    Heading(Keys?TEXT("Controls"):TEXT("Shard guide"),TEXT("GUIDES    /    ASTRA'S WORLD"));
+    int RowIndex=0;
+    auto Row=[&](const TCHAR* Label,const TCHAR* Value){
+        float Top=Y+156+RowIndex++*44;
+        Text(X,Top,Label,21,Blue);Text(X+219,Top,Value,21,White,false,false,Width-220);
+    };
+    if(Keys){
+        Row(TEXT("Move / look"),TEXT("WASD + mouse   /   Left + right sticks"));
+        Row(TEXT("Attack"),TEXT("Left click   /   RT"));
+        Row(TEXT("Defend"),TEXT("Right click   /   B"));
+        Row(TEXT("Equipped spell"),TEXT("Both clicks   /   Y"));
+        Row(TEXT("Change spell"),TEXT("Q and E   /   LB and RB"));
+        Row(TEXT("Focus"),TEXT("Wheel up or down   /   Hold LT"));
+        Row(TEXT("Interact"),TEXT("Hold F   /   Hold X"));
+        Row(TEXT("Jump / sprint"),TEXT("Space + Shift   /   A + left stick click"));
+        Row(TEXT("Camera"),TEXT("V   /   Right stick click"));
+        Row(TEXT("Pause / leave party"),TEXT("Escape   /   Menu"));
+    }else{
+        Row(TEXT("Common drowned"),TEXT("0 or 1 shard"));
+        Row(TEXT("Brute"),TEXT("4 or 5 shards"));
+        Row(TEXT("Manta Quay"),TEXT("25 shards"));
+        Row(TEXT("Star Archive"),TEXT("30 shards"));
+        Row(TEXT("The Well"),TEXT("30 shards"));
+        Row(TEXT("Crown"),TEXT("75 shards"));
+        Row(TEXT("Spell chest"),TEXT("400 shards"));
+        Text(X,Y+514,TEXT("Collect pointed shards to unlock gates and spells."),21,Fog,false,false,Width);
+        Text(X,Y+548,TEXT("Round blue orbs restore mana."),21,Fog);
+    }
+    Footer();
+}

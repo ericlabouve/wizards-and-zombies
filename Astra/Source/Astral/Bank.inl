@@ -24,6 +24,7 @@ struct FBatch {
 TMap<FName,FBatch> Batches;
 TSet<FName> Absent;
 UMaterialInterface* Fin[12]{};
+UMaterialInterface* Squall=nullptr;
 UMaterialInterface* Portraits[7]{};
 void Bank(const FString& Label) {
     TArray<uint8> bytes;
@@ -44,6 +45,7 @@ void Bank(const FString& Label) {
         }
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
+        const bool vault=part.StartsWith(TEXT("SVault"));
         int finish=kind;
         if(part==TEXT("SFloor0")||part==TEXT("SSurf0")||part==TEXT("SSurf1"))finish=8;
         else if(part.StartsWith(TEXT("SFloor")))finish=kind==4?7:5;
@@ -52,7 +54,7 @@ void Bank(const FString& Label) {
         else if(kind==1)finish=9;
         else if(kind==0&&Label==TEXT("actors")&&part.EndsWith(TEXT("_0")))finish=10;
         UStaticMesh* m=NewObject<UStaticMesh>(GetTransientPackage(),NAME_None,RF_Transient);
-        m->GetStaticMaterials().Add(FStaticMaterial(portrait?Portraits[kind-5]:Fin[finish],TEXT("Body")));
+        m->GetStaticMaterials().Add(FStaticMaterial(vault&&Squall?Squall:portrait?Portraits[kind-5]:Fin[finish],TEXT("Body")));
         m->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(333.33f);
         FMeshDescription desc; FStaticMeshAttributes attr(desc);attr.Register();
         FMeshDescriptionBuilder b;b.SetMeshDescription(&desc); b.SetNumUVLayers(1);
@@ -74,7 +76,16 @@ void Bank(const FString& Label) {
                 b.SetInstanceUV(id,{uv[0],uv[1]});
             }else{
                 b.SetInstanceTangentSpace(id,N,T,1);
-                b.SetInstanceUV(id,{(pt.X+.47*pt.Z)*.00175,(pt.Y+.71*pt.Z)*.00175});
+                if(vault){
+                    // Two mirrored quadrants on either side of the eclipse. Keep
+                    // the disc, stars, horizon and pole free of texture seams.
+                    const double Azi=FMath::Atan2(pt.Y,pt.X);
+                    const double Z=pt.Z/26000.;
+                    const double U=.5+FMath::Asin(FMath::Sin(2*Azi))*.29;
+                    const double VCoord=FMath::Clamp(.78-Z*1.05,.04,.96);
+                    b.SetInstanceUV(id,{U,VCoord});
+                    c[3]=pt.Size()>24000?uint8(255*FMath::Clamp(FMath::Min((.72-Z)*4.,(Z+.08)*7.),0.,1.)):0;
+                }else b.SetInstanceUV(id,{(pt.X+.47*pt.Z)*.00175,(pt.Y+.71*pt.Z)*.00175});
             }
             b.SetInstanceColor(id,FVector4f(c[0]/255.f,c[1]/255.f,c[2]/255.f,c[3]/255.f));
         }
@@ -118,6 +129,13 @@ void LoadArt(){
         Fin[i++]=LoadObject<UMaterialInterface>(nullptr,*path);
         if(!Fin[i-1])UE_LOG(LogTemp,Error,TEXT("Material unavailable %s"),*path);
     }
+    auto* weather=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Squall.M_Squall"));
+    auto* sky=FImageUtils::ImportFileAsTexture2D(DataDir()/TEXT("storm.png"));
+    if(weather&&sky){
+        auto* cloud=UMaterialInstanceDynamic::Create(weather,Root);
+        cloud->SetTextureParameterValue(TEXT("Clouds"),sky);
+        Squall=cloud;
+    }else UE_LOG(LogTemp,Error,TEXT("Missing storm layer"));
     auto* parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Portrait.M_Portrait"));
     for(int actor=0;actor<7;actor++){
         auto* cloth=UMaterialInstanceDynamic::Create(parent,Root);

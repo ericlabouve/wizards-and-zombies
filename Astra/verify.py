@@ -8,6 +8,8 @@ profiles={'native':'r.ScreenPercentage 100','fast':'r.ScreenPercentage 80,r.SSR.
           'cinema':'r.ScreenPercentage 100,r.DynamicGlobalIlluminationMethod 1,r.ReflectionMethod 1,r.AntiAliasingMethod 4,r.Shadow.MaxResolution 2048'}
 for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90}.get(key,int(key) if key.isdigit() else 6)
+    menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards')
+    if menu:stage=0
     log=out/(key+'.log')
     shot=out/(key+'.png')
     profile=key in profiles
@@ -15,11 +17,13 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
               'DEFER '*69+'Shot showui filename='+str(shot)+' -nosuffix']
     if key!='tour':commands.append('DEFER ' * 100+('csvprofile frames=480' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
+    if menu:args+=['-MenuTrial='+key]
     if profile:args+=['-ExitAfterCsvProfiling','-Crowd']
     start=time.time()
     with log.open('w') as f:
         subprocess.run(args,stdout=f,stderr=subprocess.STDOUT,timeout=200,check=True)
     lines=log.read_text(errors='replace')
+    if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if key=='tour':assert 'ASTRA TOUR victory after 12 guardians' in lines
     assert shot.exists() and shot.stat().st_mtime>=start and 'ASTRA READY' in lines,key
     for term in ('Error:','Fatal error','Ensure condition','Unknown mesh','Missing bank'):

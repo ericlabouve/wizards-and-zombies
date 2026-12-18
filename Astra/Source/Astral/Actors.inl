@@ -74,7 +74,6 @@ void Actors()
     }
 
     for(int index=0;index<4+Night::MaxDead;index++){
-        if(Menu&&index!=Seat)continue;
         const bool walker=index>=4;
         const int slot=index-4;
         if((!walker&&index>=G.partySize())||(walker&&(G.dead[slot].hp<=0||Mini(slot)))){

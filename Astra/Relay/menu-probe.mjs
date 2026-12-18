@@ -1,0 +1,39 @@
+// Run explicitly after packaging on macOS. These are two actual game processes.
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {fileURLToPath} from 'node:url'
+import {relay} from './server.mjs'
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+const exe=fileURLToPath(new URL('../../.web-build/Astra/Astral.app/Contents/MacOS/Astral',import.meta.url))
+test('two menu clients reach the same frame 150',{skip:process.platform!=='darwin'},async()=>{
+  const group=relay(), children=[]
+  try{
+    group.server.listen(0,'127.0.0.1')
+    await once(group.server,'listening')
+    const url='ws://127.0.0.1:'+group.server.address().port+'/online'
+    const states=await Promise.all(['alice','ben'].map(name=>new Promise((resolve,reject)=>{
+      const child=spawn(exe,['-windowed','-ForceRes','-ResX=704','-ResY=432','-WinY=92','-WinX='+(name==='alice'?24:744),'-abslog='+fileURLToPath(new URL('../../.web-build/Astra/'+name+'.log',import.meta.url)),'-nosplash','-unattended','-stdout',
+        '-FullStdOutLogOutput','-NoSound','-MenuTrial='+name,'-ExecCmds=t.MaxFPS 45,t.IdleWhenNotForeground 0'],
+        {env:{...process.env,ASTRA_PARTY_URL:url},stdio:['ignore','pipe','pipe']})
+      children.push(child)
+      const timeout=setTimeout(()=>reject(Error('Timeout joining the party from '+name)),90000)
+      child.once('error',reject)
+      child.once('exit',()=>{clearTimeout(timeout);reject(Error(name+' exited early'))})
+      let tail=''
+      function inspect(block){
+        tail=(tail+block).slice(-16384)
+        if(/ASTRA PARTY . (Party |Lost |Connection |Simulation )/.test(tail))reject(Error(name+' disconnected before frame 150'))
+        const match=tail.match(/ASTRA PARTY \| frame 150 \| state ([0-9a-f]{8})/)
+        if(match){clearTimeout(timeout);resolve(match[1])}
+      }
+      child.stdout.on('data',inspect)
+      child.stderr.on('data',inspect)
+    })))
+    assert.equal(states[0],states[1])
+    console.log('Frame 150',states)
+  }finally{
+    for(const child of children)if(child.exitCode===null)child.kill()
+    group.close()
+  }
+})

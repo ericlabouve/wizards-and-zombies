@@ -4,12 +4,14 @@ A standalone Nightward client for Apple Silicon. [Design and performance record]
 
 ## Play
 
-Open `.web-build/Astra/Astral.app` after building. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
+Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choose **Endless Survival**, select a wizard and press **Enter the fray**. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
 
 | Action | Keyboard and mouse | Xbox |
 | --- | --- | --- |
-| Choose wizard on the title screen | A / D or 1–4 | D-pad left / right |
-| Change allies or view on title | C or V | X or Y |
+| Navigate menus | Arrows or pointer | D-pad or left stick |
+| Select wizard | 1–4, click or Enter | A |
+| Back | Escape | B |
+| Change allies or view during selection | C or V | X or Y |
 | Enter | Enter or click | A |
 | Change rendering preset | G | D-pad up |
 | Move, look | WASD, mouse | Left stick, right stick |
@@ -26,11 +28,22 @@ Open `.web-build/Astra/Astral.app` after building. Each machine has one local se
 
 Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
+## Menus
+
+- **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins.
+- **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
+- **Settings** saves camera, aim, performance, look sensitivity and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
+- **Feature Request** writes a text file under the game's local `Saved/FeatureRequests` directory. Click the text area, type the request, then press Enter to finish editing. The other fields are optional. No message is sent to a server.
+- **Adventure** and **Other grounds** open their playable browser editions. Choose the wizard and chapter or arena here, then confirm in your browser. The packaged HTML runs offline. The URL fragment carries only the map, chapter, wizard, camera and allies choices.
+
 ## Build
 
 The tested setup used UE 5.7.4 with the Metal toolchain and the Xcode 26.6 SDK for compilation. Point `UE_ROOT` to a different UE 5.7 installation if needed. The command below builds the editor module, cooks the content, builds the native executable and packages a locally signed Development app. The app itself runs without the editor, Blender or Node.
 
 ```sh
+# Include the offline browser campaigns in the Mac app
+npm ci
+npm run build
 bash Astra/build.sh full
 open .web-build/Astra/Astral.app
 ```
@@ -49,11 +62,14 @@ for set in court shore actors light grips
 do
   "$BLENDER" -b --factory-startup --python-exit-code 1 --python "Astra/Art/$set.py"
 done
+# To refresh the original menu paintings, sigils, logo and type
+npx playwright install chromium
+node Astra/Art/menu.mjs
 node Astra/Art/audio.mjs
 node Astra/Art/lines.mjs
 ```
 
-The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
+The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py, Art/squall.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
 
 ## Verification
 
@@ -61,7 +77,10 @@ The native materials and imported textures are checked in. To edit them, use the
 python3 Astra/inventory.py
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
-python3 Astra/verify.py title beach 22 2 4 18 19 20 21 turn returned dawn
+python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
+python3 Astra/verify.py 23 24 25 26
+node Astra/Relay/menu-probe.mjs
+python3 Astra/verify.py beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour
 python3 Astra/verify.py native fast
 node --test Astra/Relay/party.test.mjs

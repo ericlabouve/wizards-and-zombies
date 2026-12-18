@@ -2,7 +2,15 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
+#include "Engine/GameViewportClient.h"
 #include "Astral.generated.h"
+class FViewport;
+UCLASS()
+class UAstralViewport : public UGameViewportClient {
+    GENERATED_BODY()
+public:
+    virtual bool InputChar(FViewport*,int32,TCHAR) override;
+};
 struct FExpedition;
 UCLASS()
 class AExpeditionMode : public AGameModeBase {

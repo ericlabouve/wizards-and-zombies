@@ -47,3 +47,25 @@ An earlier full-resolution build measured 46.31 fps. The final version excludes 
 The new shore uses individually fluted shell paving, woven brass gates, scaled seawalls, a pearl clasp chest and an engraved dial. Unreal adds contact shadows, atmospheric depth, moving surface relief and roughness variation. Character rendering now uses the original seven pairs of color and normal maps on 3D geometry. The portrait shader uses vertex alpha to distinguish textured faces and clothing from untextured inserts. Future art reviews should compare matching gameplay views and close-ups, especially facial movement, the court’s rigid joints and the low-poly horizon.
 
 **Performance check.** The 44-enemy packaged test recorded 53.0 fps full and 67.9 fps at 80% across 480 frames each while an earlier copy of Astral was also running. Repeat on an otherwise idle GPU before comparing with the original baseline.
+
+## Nightward front end and the first shared asset pass
+
+The native entry point now follows the browser title and wizard selection layout using the original paintings, fonts, logo and sigils. [Play instructions](../Astra/README.md) describe the controls and offline browser handoff. Astra’s World runs in Unreal. Adventure and the other grounds have native selectors but still use the packaged web game. This checkpoint does not change the live service. Native feedback stays local and the private relay is separate.
+
+The [art queue](Orrery/AssetQueue.md) ranks 66 active visual tasks by expected visibility. The first pass covers rows 1–27. Costumes gained fitted relief on the backs seen in combat, the drowned have joint coverings and the Bell Diver wears an articulated bell. Shards and mana have independent meshes, keeping spell sparks and quest pearls distinct. The new shared fittings, walls, chests, casting tools and Rowan use the original transforms. New cirque profiles and moving cloud detail support the existing eclipse and regional colors. The next inspection starts at row 28 with ground materials, shoreline transitions and the silhouette of the beacon.
+
+There are now 528 banked mesh sections, six Blender masters, a separate skeletal Rime, 52 Unreal asset packages including 30 materials, and 106 audio clips. Counts describe all variants on disk. The runtime does not draw every triangle of every variant in each frame.
+
+**Packaged checks** on the same M1 Pro at 1560 × 900, with 44 enemies, the Last Hour, Rime, three allies and an auto-casting wizard. Each sample covers 480 frames after 100 warmup frames.
+
+| Preset | Before this pass | New average | Median | 95th percentile | 99th percentile |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Full | 53.0 fps | 48.07 fps | 20.57 ms | 24.20 ms | 27.21 ms |
+| Performance | 67.9 fps | 60.94 fps | 16.21 ms | 18.48 ms | 20.70 ms |
+
+The new visuals cost measurable GPU time. Prioritize distance-based simplification of repeated props, horizon geometry and crowd adornments before further increasing geometric detail. Browser results and a sustained 60 fps minimum cannot be inferred from these measurements.
+
+- The automated menu check traversed the four directions, cast every standard spell in practice, and entered an unmodified wave-one run. First- and third-person screenshots confirmed the targets and health bars.
+- The accelerated packaged tour reached victory after both crossings and all twelve guardian encounters.
+- The two-client loopback check initially overflowed during startup. The queue now covers the relay’s ten-second digest history and drains large backlogs in bounded batches. The two clients reached the same state digest at tick 150 on retest. This is a synchronization check on one Mac. Network latency and prolonged background suspension remain separate tests.
+- The offline browser handoff opened Ivara at Stormflight and Sable at Mount Pyre with CPU allies disabled. These checks covered selection and launch readiness.

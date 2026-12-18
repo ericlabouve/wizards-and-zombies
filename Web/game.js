@@ -2690,7 +2690,17 @@ sizeHUD()
 if(location.hash==='#sky'){map=3;chapter=2}
 if(location.hash==='#adventure')map=3
 if(location.hash==='#coop')localPlayers=2
-page(['#choose','#adventure','#coop','#sky'].includes(location.hash)?'choose':'home')
+// Only the bundled offline edition accepts this fixed-format native handoff.
+// Leave the final Start click to the player so audio and mouse capture work.
+const nativeChoice=location.protocol==='file:'&&/^#astral-([0-3])-([1-4])-([0-3])-([01])-([01])$/.exec(location.hash)
+if(nativeChoice){
+  map=Number(nativeChoice[1])
+  if(map===3)chapter=Number(nativeChoice[2])
+  firstPerson=nativeChoice[4]==='1'
+  cpuFill=nativeChoice[5]==='1'
+  page('choose')
+  confirmWizard(0,Number(nativeChoice[3]))
+}else page(['#choose','#adventure','#coop','#sky'].includes(location.hash)?'choose':'home')
 if(location.hash==='#god-mode'){
   openSection('guides')
   openSection('book')

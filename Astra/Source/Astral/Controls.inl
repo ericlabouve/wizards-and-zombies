@@ -28,6 +28,17 @@ void Fixture(int idx){
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90)return;
     if(idx==18){G.opened=63;G.rebuildMap();G.nacre.chorus=1;G.manta[0].left=Sim::SkyTime;G.party[0].p={0,-21};Bearing=180;return;}
+    if(idx>=23&&idx<=26){
+        // Deterministic close encounters for checking equipment, loot and
+        // windup legibility from the playable camera with each wizard.
+        Hero=idx-23;Friends=false;Start();
+        G.pending=0;G.spawn=999;G.invulnerable=60;
+        G.party[0].p={2.4f,8.2f};
+        G.addDead({.6f,3.7f},0);G.addDead({2.5f,2.3f},2);G.addDead({5.4f,2.9f},1);
+        G.dropShards({1.2f,5.8f},1);G.dropShards({3.6f,6.1f},1);
+        G.training=true;First=true;Look=-11;
+        return;
+    }
     if(idx==22){
         G.pending=0;G.spawn=999;G.invulnerable=600;
         for(int i=0;i<5;i++){
@@ -65,6 +76,7 @@ void Change(int dir){
 #include "Tour.inl"
 void Input(float dt){
     if(Test==90){Tour();return;}
+    if(Menu){MenuInput(dt);return;}
     if(Tap(EKeys::G)||Tap(EKeys::Gamepad_DPad_Up))Picture();
     const bool accept=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
     const bool back=Tap(EKeys::Escape)||Tap(EKeys::Gamepad_Special_Right);
@@ -76,20 +88,10 @@ void Input(float dt){
         MouseGain=FMath::Clamp(MouseGain+(Tap(EKeys::RightBracket)?.065f:-.065f),.065f,1.56f);
         Notify(FString::Printf(TEXT("Look sensitivity   %.1fx"),MouseGain/.13f));
     }
-    if(Menu){
-        int d=(Tap(EKeys::Right)||Tap(EKeys::D)||Tap(EKeys::Gamepad_DPad_Right))-
-              (Tap(EKeys::Left)||Tap(EKeys::A)||Tap(EKeys::Gamepad_DPad_Left));
-        for(int i=0;i<4;i++)if(Tap(FKey(*FString(i==0?TEXT("One"):i==1?TEXT("Two"):i==2?TEXT("Three"):TEXT("Four")))))d=i-Hero;
-        if(d){Hero=(Hero+d+4)%4;Start();Menu=true;}
-        if(Tap(EKeys::C)||Tap(EKeys::Gamepad_FaceButton_Left)){Friends=!Friends;Start();Menu=true;}
-        if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top))First=!First;
-        if(accept||Tap(EKeys::LeftMouseButton))Start();
-        return;
-    }
-    if(back&&PartyActive()){PartyStop();Start();Menu=true;return;}
+    if(back&&PartyActive()){ReturnHome();return;}
     if(back&&!G.over&&!G.won)Paused=!Paused;
     if(Paused||G.over||G.won){
-        if(accept||Tap(EKeys::R)){Test=0;Start();Menu=true;}
+        if(accept||Tap(EKeys::R)){Test=0;ReturnHome();}
         return;
     }
     if(Tap(EKeys::V)||Tap(EKeys::Gamepad_RightThumbstick))First=!First;
