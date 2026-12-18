@@ -64,6 +64,6 @@ Each test puts 44 enemies on the same approach. Look for the copper diving bells
 
 ## Inside a pearl
 
-After the whale passes, open **Pause → Pearl voices**. Each empty setting carries a compass clue. Each discovery uncovers an engraving, a musical note and a few lines from a witness. Use left and right on the D-pad or click a pearl. B returns to the chart.
+After the whale passes, open **Pause → Pearl voices**. Each empty setting carries a compass clue. The brief seal you see on pickup and the note you hear both belong to that witness. Open the page again to read the latest account. The chart always shows your total. Use left and right on the D-pad or click a pearl. B returns to the chart.
 
 ![The pearl diver’s story and the engraved spiral on the back of the tide chart](voices.jpg)

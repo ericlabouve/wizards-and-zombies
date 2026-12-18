@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {memoryStamp} from './pearlVoices.js'
 import {tideFront as front,drawBearing,offeringMark} from './tideBearing.js'
 import {sound,tideWash} from './audio.js'
 
@@ -278,13 +279,13 @@ export function orreryRadar(g,d,unit,map){
 }
 
 const results=['','Tide turned','Double chord','Triple chord','Full chord','Seven stars · Party shield','Shared shelter']
-export function orreryHUD(g,d,x,y,half=0){
+export function orreryHUD(g,d,x,y,half=0,witness,shared=false){
   if(!d[base]||d[9])return
   g.save()
   g.font='600 16px Barlow';g.textAlign='left'
   for(let i=0;i<(half?2:1);i++){
     if(d[36+i*16]<=0)continue
-    if(d[3282]>0||d[3284]>0)pearlNotice(g,d,x,y+99,i,half)
+    if(d[3282]>0||d[3284]>0)pearlNotice(g,d,x,y+99,i,half,witness,shared)
     if(d[3380+8*i])continue
     const eta=arrival(d,i),pad=shelter(d,i),outcome=d[base+7+i]
     if(outcome===-4)continue // already passed while down or aloft
@@ -335,7 +336,7 @@ export function orreryHUD(g,d,x,y,half=0){
 
 // Show a glint when a living wizard is close. The radar only reveals
 // the southern launch point after the party has found all seven.
-function pearlNotice(g,d,x,y,i,half){
+function pearlNotice(g,d,x,y,i,half,witness,shared){
   const width=half?Math.min(half-96,260):243
   const left=i?2*half-x-width+12:x
   const p=32+i*16,active=d[3282]>0,mask=d[3283],f=3380+8*i
@@ -346,6 +347,14 @@ function pearlNotice(g,d,x,y,i,half){
     if(open(d,j)&&Math.hypot(d[3285+2*j]-d[p],d[3286+2*j]-d[p+1])<5.3)near=true
   }
   const pier=Math.hypot(d[p],d[p+1]-21.6)<6
+  // Leave the permanent counter on the chart. Shared overhead gets one
+  // team update, while proximity, flight and cooldown remain personal.
+  const personal=active?near:!!(pier||flying||d[f+2])
+  if(!personal){
+    const recent=witness?.until>d[10]
+    if(!recent&&(!active||d[3278]>=12))return
+    if(shared&&i&&d[36]>0)return
+  }
   const label=active?(near?'A pearl glimmers nearby':'Hidden pearls')+'   '+collected+'/7':
     flying?'Fly over foes  ·  Jump to dive  '+Math.ceil(d[f])+'s':
     d[f+2]?'Sky gate  ·  '+Math.ceil(d[f+2])+'s':
@@ -355,12 +364,17 @@ function pearlNotice(g,d,x,y,i,half){
   g.fillStyle='#081828cb';g.fillRect(0,0,width,32)
   g.fillStyle=near||flying?'#ffe2ae':'#e0e7e8';g.textAlign='left'
   g.font='600 16px Barlow'
-  g.fillText((half?'P'+(1+i)+'   ':'')+label,10,18,width-18)
+  const remembered=active&&!near&&witness?.until>d[10]
+  if(remembered){
+    g.fillStyle='#ffe2ae'
+    g.fillText(memoryStamp(g,witness.index)+'   ·   '+collected+'/7',36,18,width-42)
+  }else g.fillText((half&&(personal||!shared)?'P'+(1+i)+'   ':'')+label,10,18,width-18)
   if(flying){
     g.fillStyle='#63dedc';g.fillRect(8,25,(width-16)*d[f+7],2)
   }else if(active)for(let j=0;j<7;j++){
     g.fillStyle=mask&(1<<j)?'#ffc575':'#51617a'
-    g.fillRect(8+j*(width-16)/7,25,(width-16)/7-3,2)
+    const inset=remembered?36:8,step=(width-inset-8)/7
+    g.fillRect(inset+j*step,25,step-3,2)
   }
   g.restore()
 }

@@ -878,7 +878,7 @@ function page(name,selected=0){
     html='<section class="panel compact"><div class="kicker">'+selectedArena().name+'</div><h2>'+(paused?'Vigil paused':'The veil falls')+'</h2><p>'+(map===3?(meadowScene?meadow.name:chambers[data[1869]]):'Wave '+data[0])+' &nbsp; · &nbsp; '+data[4]+' slain &nbsp; · &nbsp; '+core.playerXP(0)+' XP</p><nav>'+(paused?primary('Resume','resume')+button('Guides','guides')+button('Settings','settings'):primary('Try again','start')+button('Change wizard','choose'))+button('Main menu','home')+'</nav></section>'
   }
   menu.innerHTML=html
-  if(name==='pause'&&map===4&&data)pauseChart=addChart(menu,data)
+  if(name==='pause'&&map===4&&data)pauseChart=addChart(menu,data,null,watch?.witness)
   if(name==='over'&&map===4&&watch)addChart(menu,data,watch.ending(data))
   if(name==='room')updateDownloads()
   setFocus(selected)
@@ -2605,8 +2605,8 @@ function render(dt,focus){
   if(duo){
     drawCoopHUD(data,secondFrame,map,[keyboardSeat&&keyboardId==='laptop'?laptopSpell:spell,secondSpell],
       split,camera,projection,notice,noticeTime,showFPS?fps:0,[keyboardSeat?keyboardId:padId,padId],
-      [{spell:spellNotice,time:spellNoticeTime},{spell:secondNotice,time:secondNoticeTime}])
-  }else drawHUD(data,hero,map,yaw,spell,laptopSpell,pad,noticeTime>0?notice:null,point,showFPS?fps:0,hitMark,noticeTime,spellNotice,spellNoticeTime,data[2452]?lockPoint:null,online?{camera,project:projection,players:online.room.players,seat:online.seat}:undefined)
+      [{spell:spellNotice,time:spellNoticeTime},{spell:secondNotice,time:secondNoticeTime}],watch?.witness)
+  }else drawHUD(data,hero,map,yaw,spell,laptopSpell,pad,noticeTime>0?notice:null,point,showFPS?fps:0,hitMark,noticeTime,spellNotice,spellNoticeTime,data[2452]?lockPoint:null,online?{camera,project:projection,players:online.room.players,seat:online.seat}:undefined,watch?.witness)
   levelView?.banners(camera,eyes,split)
 }
 let last=performance.now()

@@ -663,7 +663,20 @@ async function exercise(map, chapter = 1) {
   if(airborne&&chapter===2){
     const start=host.frames.length
     await Promise.all([pressPad(host,7),pressPad(players[2],6)])
-    await until(()=>[0,2].every(i=>host.frames.slice(start).some(f=>f.readUInt16LE(12+10*i)&2048)), 'independent Xbox casts in flight')
+    // Both browser frames may fit in a single server tick. The cast slot
+    // and press counter survive a quick release, the held flag need not.
+    const bothSince=(n,check)=>[0,2].every(i=>host.frames.slice(n).some(f=>check(f,4+10*i)))
+    await until(()=>bothSince(start,(f,p)=>f.readInt8(p+7)===0&&(f.readUInt16LE(p+4)&0xf00)===256),
+      'independent Xbox taps in flight')
+    const hold=host.frames.length
+    const triggers=down=>Promise.all([host,players[2]].map((player,index)=>
+      player.page.evaluate(([button,value])=>testButton(button,value),[index?6:7,down])))
+    try{
+      await triggers(true)
+      await until(()=>bothSince(hold,(f,p)=>f.readUInt16LE(p+8)&2048),'held Xbox casts in flight')
+    }finally{await triggers(false)}
+    const release=host.frames.length
+    await until(()=>bothSince(release,(f,p)=>(f.readUInt16LE(p+8)&2112)===64),'Xbox trigger release in flight')
   }
   await host.page.keyboard.press('Escape')
   await click(host, 'end')

@@ -238,7 +238,8 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       const f=notes[tone-1]
       play(pearl,f,f,.8,.21)
       play(brass,f*2,f*2,.27,.11,.02)
-      if(tone===7&&event==='pearlNote')for(const n of [277.18,370,554.37,739.99,1108.73])bell(n,1.52,.115,.18)
+    }else if(event==='pearlChord'){
+      for(const n of [277.18,370,554.37,739.99,1108.73])bell(n,1.52,.115,.18)
     }else if(event==='courtTell'){
       priority=3
       dip(event,.61,duration)
@@ -383,10 +384,11 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     const fresh=previous<0||dt<0||dt>.5
     previous=age
     if(d[3281]>6&&passage!==d[3280])cue('whaleSong')
-    if(d[3283]!==caught&&d[3283]&&!fresh){
-      let count=0
-      for(let bits=d[3283];bits;bits>>=1)count+=bits&1
-      cue('pearlNote',count)
+    // Match each witness's note on the chart, in any discovery order.
+    const found=d[3283]&~caught
+    if(found&&!fresh){
+      for(let j=0;j<7;j++)if(found&(1<<j))cue('pearlNote',j+1)
+      if(d[3283]===127)cue('pearlChord')
     }
     passage=d[3280];caught=d[3283]
     let speed=0,afloat=false

@@ -149,8 +149,26 @@ function engrave(g,index,found){
   g.restore()
 }
 
-export function pearlVoices(sheet,nav){
-  let index=0,mask=-1,shown=false
+// Show the same plate briefly in the existing strip, never over the fight.
+// Rasterize each miniature just once, even with two local views.
+const stamps=[]
+export function memoryStamp(g,index){
+  if(!stamps[index]){
+    const seal=document.createElement('canvas')
+    seal.width=seal.height=128
+    const ctx=seal.getContext('2d')
+    ctx.translate(64,64);ctx.lineJoin='round'
+    arc(ctx,0,0,61,gold,sea,5)
+    ctx.scale(.44,.44)
+    etching(ctx,index)
+    stamps[index]=seal
+  }
+  g.drawImage(stamps[index],4,1,28,28)
+  return voices[index][0]
+}
+
+export function pearlVoices(sheet,nav,witness){
+  let index=witness?.index??0,mask=-1,shown=false
   const button=document.createElement('button')
   button.dataset.action='pearl-voices';button.textContent='Pearl voices'
   button.setAttribute('aria-expanded','false')
@@ -215,6 +233,7 @@ export function pearlVoices(sheet,nav){
       if(mask===d[3283])return
       mask=d[3283]
       if(shown)paint()
+      else index=witness?.index??0
     },
     toggle(){
       shown=!shown

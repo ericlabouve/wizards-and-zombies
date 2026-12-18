@@ -390,7 +390,7 @@ function teammateLabels(d,map,w,h,online){
   }
 }
 const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine','The White Strand']
-export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online){
+export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online,witness){
   clearHUD()
   const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
   const w=innerWidth/k,H=innerHeight/k,c=w/2
@@ -413,7 +413,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?(d[1981]?meadow.gates[d[1981]-1].name:meadow.name):adventure?chambers[d[1869]]:m===4?shoreNames[d[3412]|0]:map.name,130,56,20,ivory,'left','Cinzel')
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
-  if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
+  if(m===4){orreryHUD(g,d,36,119,0,witness);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
   if(m===4){
     glassStatus(d,c,message?117:19,w,false,online?.seat??0)
     fangWarning(d,0,c,H*.64)
@@ -601,7 +601,7 @@ function coopPrompt(d,p,m){
   return ({6:'Claim shields',7:'Claim relic',8:'Speak to Aster',9:m===4?'Ride Brine':'Ride the Rowan Guide',10:'Dismount',11:d[1984]?'Clear the trail first':'Enter the Drowned Reliquary',12:'Revive your partner'})[near]||''
 }
 
-export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,remaining,fps,devices,spellNotices){
+export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,remaining,fps,devices,spellNotices,witness){
   clearHUD()
   const k=Math.max(.65,Math.min(innerWidth/1150,innerHeight/720,1.35))
   const w=innerWidth/k,H=innerHeight/k,half=w/2
@@ -645,7 +645,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
     if(notice?.time>0)drawSpellNotice(notice.spell,notice.time,pane+half/2,H-(promptText?120:92),half-28)
   }
   groveStatus(d,19,60,true)
-  if(map===4){orreryHUD(g,d,19,78,w/2);bellDiverHUD(g,d,19,111,w/2);regentHUD(g,d,19,144,w/2)}
+  if(map===4){orreryHUD(g,d,19,78,w/2,witness,!split);bellDiverHUD(g,d,19,111,w/2);regentHUD(g,d,19,144,w/2)}
   const top=split?48:30
   if(map===4)glassStatus(d,w*.5,top+29,w,true,0)
   const compact=map===4&&!split&&d[1850]>=2&&d[1850]<=6

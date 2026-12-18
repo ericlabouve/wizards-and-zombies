@@ -6,8 +6,19 @@ const wave=people*7+foes*3
 export function lastWatch(){
   const records=Array.from({length:capacity},()=>new Float32Array(wave+fields.length))
   let write=0,count=0,last=-1,depth=-1,mask=-1
+  const witness={mask:0,index:0,until:0}
   function observe(d){
     const now=d[10]
+    // Track discoveries before the replay sampler decimates the frames.
+    // A reconnect or rewind adopts the new state without replaying a catch.
+    const maskNow=d[3283],found=maskNow&~witness.mask
+    if(now<last||!d[3280]||(witness.mask&~maskNow)){
+      witness.index=witness.until=0
+    }else if(found&&last>=0){
+      witness.index=31-Math.clz32(found)
+      witness.until=now+3.4
+    }
+    witness.mask=maskNow
     // Never draw trails through sealed walls or over a previous shoreline.
     if(depth!==d[3412]||mask!==d[24]||now<last){
       last=-1;count=write=0;depth=d[3412];mask=d[24]
@@ -39,7 +50,7 @@ export function lastWatch(){
     }
     return {frames,time,show}
   }
-  return {observe,ending}
+  return {observe,ending,witness}
 }
 
 export function tracks(g,watch,index,unit,heroes){

@@ -69,7 +69,7 @@ async function run(mode,first,duo,lite){
       console.log(mode,await p.evaluate(()=>tells))
       return
     }
-    if(mode==='voices'){
+    if(mode.startsWith('voices')){
       const pause=async()=>{
         await p.keyboard.press('Escape')
         await p.waitForSelector('.orrery-chart canvas')
@@ -96,10 +96,34 @@ async function run(mode,first,duo,lite){
       await tap(1)
       assert(await canvas.isHidden())
       await click('resume')
-      for(let i=0;i<7;i++){
+      // Start in a different chamber so a counter cannot impersonate
+      // the latest witness. Finish in the arrival court.
+      await p.evaluate(()=>{
+        window.heard=[]
+        const g=document.querySelector('#hud').getContext('2d'),draw=g.fillText
+        g.fillText=function(s,...args){
+          if(/The weaver|Manta Quay/.test(s))heard.push(s)
+          draw.call(this,s,...args)
+        }
+      })
+      for(const i of [1,6,2,4,3,5,0]){
         await p.evaluate(i=>visitPearl(i),i)
         await p.waitForFunction(i=>orreryProbe().caught&(1<<i),i)
+        if(i===1){
+          await p.waitForFunction(()=>heard.some(s=>s.includes('The weaver')&&s.includes('1/7')))
+          await snap('caught')
+          const copies=await p.evaluate(async()=>{
+            heard=[]
+            await new Promise(requestAnimationFrame)
+            return heard.filter(s=>s.includes('The weaver')).length
+          })
+          assert.equal(copies,first&&duo?2:1)
+          await pause();await click('pearl-voices')
+          assert.match(await line(),/The weaver/)
+          await click('resume')
+        }
       }
+      await p.waitForFunction(()=>heard.some(s=>s.includes('Sky gate open')))
       await p.evaluate(()=>visitDescent(3,.98))
       await p.waitForFunction(()=>orreryProbe().depth===3)
       await pause();await click('pearl-voices')
@@ -408,6 +432,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

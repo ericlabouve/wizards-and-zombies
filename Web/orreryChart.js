@@ -248,7 +248,7 @@ function pointers(g,d){
   }
 }
 
-export function addChart(menu,d,watch=null){
+export function addChart(menu,d,watch=null,witness){
   const sheet=document.createElement('aside')
   sheet.className='orrery-chart'
   sheet.innerHTML='<div class="kicker"></div><canvas width="1400" height="1400" role="img"></canvas><div class="chart-key"><span>Gate cost</span><span>Shield</span><span>Relic</span><span>Chest</span></div><p></p>'
@@ -261,7 +261,7 @@ export function addChart(menu,d,watch=null){
   wrapper.className='orrery-atlas'
   wrapper.append(menu.firstElementChild,sheet)
   menu.append(wrapper)
-  const voices=!watch&&d[3280]?pearlVoices(sheet,wrapper.querySelector('nav')):null
+  const voices=!watch&&d[3280]?pearlVoices(sheet,wrapper.querySelector('nav'),witness):null
   let key='',last=-1
   function update(d){
     if(last>=0&&d[10]>=last&&d[10]-last<.18)return
