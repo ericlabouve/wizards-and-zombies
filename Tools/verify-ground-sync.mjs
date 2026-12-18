@@ -117,7 +117,7 @@ function compare(ref, {d,seat}, map, tick) {
   assert.equal(swap(d[1867]),ref[1867])
   check(1868,12)
   check(1952,5)
-  check(1970,7)
+  check(1970,8)
   check(1980,5)
   check(1990,8)
   check(2000,36)

@@ -90,13 +90,13 @@ function play(ctx,bus,map){
   fade(retiring,time,.022)
   retiring=voice
   fade(retiring,time,.35)
-  const group={map,lanes:[]}
+  const group={map,start:time+.025,lanes:[]}
   for(const buffer of buffers[map]){
     const source=ctx.createBufferSource(),gain=ctx.createGain()
     const lane={source,gain,target:0,ended:false}
     group.lanes.push(lane)
     gain.gain.value=0;source.buffer=buffer;source.loop=true
-    source.connect(gain).connect(bus);source.start(time+.025)
+    source.connect(gain).connect(bus);source.start(group.start)
     source.onended=()=>{
       source.disconnect();gain.disconnect();lane.ended=true
       if(retiring===group&&group.lanes.every(part=>part.ended))retiring=undefined
@@ -104,7 +104,7 @@ function play(ctx,bus,map){
   }
   voice=group
 }
-export function scoreFrame(ctx,bus,map,playing,paused,intensity){
+export function scoreFrame(ctx,bus,map,playing,paused,intensity,arrange){
   // Leave the previous loop playing until both new stems can start together.
   if((!voice||voice.map!==map)&&prepareScore(ctx,map))play(ctx,bus,map)
   if(!voice)return
@@ -112,6 +112,9 @@ export function scoreFrame(ctx,bus,map,playing,paused,intensity){
   // The Orrery carries the low string ostinato on the percussion stem.
   const rhythm=voice.map===orreryTrack?.23+.68*intensity:.40+.47*intensity
   const levels=[volume,voice.map===menuTrack?volume*.55:playing&&!paused?volume*rhythm:0]
+  // Start the live parts on the decoded loop's clock, including when
+  // the hosted score has only just arrived after a slow connection.
+  if(voice.map===orreryTrack&&arrange)arrange(voice.start,levels)
   voice.lanes.forEach((lane,i)=>{
     if(lane.target===levels[i])return
     lane.target=levels[i]

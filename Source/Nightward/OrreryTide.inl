@@ -14,6 +14,11 @@
     bool surfing(int i)const{
         return map==4&&!training&&!mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
     }
+    // A ridden hippocamp can catch a crest from wave one. The clock is
+    // shared with the skiff, but neither bonus transfers on a mount change.
+    bool ridingCrest(int i)const{
+        return map==4&&!training&&mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
+    }
     V tideHeading()const{
         constexpr V currents[]={{0,1},{-1,0},{0,-1},{1,0}};
         return currents[(orrery.serial-1)&3];
@@ -102,7 +107,7 @@
             Actor& a=party[i];
             if((t.crossed&(1<<i))||a.p.dot(dir)>tideFront())continue;
             t.crossed|=1<<i;
-            if(soaring(i))continue;
+            if(soaring(i)){t.outcome[i]=-4;continue;}
             if(a.hp<=0){t.outcome[i]=-4;continue;}
             const int pad=resonatorAt(a.p);
             if(pad>=0){
@@ -112,7 +117,7 @@
                 t.outcome[i]=(before!=127&&t.chart==127)?5:t.streak;
             }else if(player(i).jumpHeight>=.2f){
                 t.outcome[i]=-2;
-                if(dragonsSlain()>=2&&!mounted(i)){
+                if(mounted(i)||dragonsSlain()>=2){
                     t.surf[i]=SurfDuration;
                     t.bearing[i]=a.dir;
                 }

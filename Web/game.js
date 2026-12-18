@@ -33,6 +33,8 @@ import {procession} from './inkStroke.js'
 import {starPilgrims} from './starPilgrims.js'
 import {bellDivers} from './bellDivers.js'
 import {createDragon} from './dragon.js'
+import {createBrine} from './brine.js'
+import {riptideWake} from './riptideWake.js'
 import {createCentaur} from './centaur.js'
 import {createDragonLair} from './dragonLair.js'
 import {preview,warmPortraits} from './selection.js'
@@ -83,7 +85,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let newt,descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let riptide,newt,descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0
 function keeperPoint(out,id){
@@ -817,11 +819,11 @@ function page(name,selected=0){
     const gates=maps[guideMap].gates.slice().sort((a,b)=>a.cost-b.cost)
     const rows=gates.map(gate=>'<div class="row"><strong>'+gate.name+'</strong><small>'+gate.cost+' shards</small></div>').join('')
     html='<section class="panel wide"><h2>Shard guide</h2>'+guideTabs('guide-map',maps,guideMap)+
-      (guideMap===4?'<p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
+      (guideMap===4?'<p>Follow the gold marker to the Crown of Noon. Spend 75 shards to wake the Bell Prior. Find Brine in the Indigo Loom and jump the tide while riding to double your stampede damage.</p><p>Zombies drop 0 or 1 shard. Brutes and Bell Divers drop 4 or 5. The Ink Regent carries an ivory key every fourth wave. After dawn, lure the Glass Newt onto a brass dial for double damage. It carries another key. Take it to the chest for a free draw. Catch the tide on a brass dial to earn shards and mana for the whole party. Change dials on consecutive tides to raise the reward. The first three guardians drop 10–12 shards, the Syzygy 50–60 and the Last Astronomer 75–90.</p>':
       '<p>Zombies drop 0 or 1 teal shard and brutes drop 4 or 5, with equal odds. Dragons drop 10–12, Big Mamma 50–60 and Big Daddy 75–90. The Cursed Ent drops 55. Each Survival shard comes with a blue orb worth 1 mana. In Adventure, each cave enemy has a 50% chance to drop one orb. Walk over your drops within 3 minutes. Orbs wait if your mana is full.</p>')+
       '<div class="kicker section">Area unlocks</div><div class="grid">'+rows+'</div>'+
       '<p><b>Mystery chest · 400 shards per draw.</b> Learn one of your missing chest spells. After all three, each draw adds 15% of base spell damage for this run.</p>'+
-      '<p>The altar, relic and centaur are free to use once you reach them. Shards last for the current run. Casting uses a separate mana pool.</p>'+
+      '<p>The altar, relic and mount are free to use once you reach them. Shards last for the current run. Casting uses a separate mana pool.</p>'+
       '<div class="actions">'+back()+'</div></section>'
   }else if(name==='book'&&!inGame){
     menu.innerHTML=bookMarkup()
@@ -1534,6 +1536,7 @@ function release(){
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
   descent?.dispose();descent=null
+  riptide?.dispose();riptide=null
   newt?.dispose();newt=null
   regent=pilgrims=court=divers=null
   dragonRig?.dispose();dragonRig=null
@@ -1739,7 +1742,8 @@ function loadArena(continueAdventure,carry){
             a.root.visible=false;scene.add(a.root);panicCast.push(a)
           }
         }
-        centaur=createCentaur();scene.add(centaur.root)
+        centaur=map===4?createBrine(consoleView,!!online):createCentaur();scene.add(centaur.root)
+        if(map===4)riptide=riptideWake(scene)
       }
       createContactShadows(scene,{actors,centaur,dragon:dragonRig,aster,data,arena})
       yaw=continueAdventure?Math.atan2(data[34],-data[35]):0
@@ -1906,6 +1910,7 @@ function syncActors(dt){
   pilgrims?.(data,actors,dt)
   regent?.(data,actors,dt)
   newt?.(data)
+  riptide?.(data)
   if(map===4&&data[3436])actors[3+data[3436]].root.visible=false
   if(!wandTrails)wandTrails=summonTrails(scene,ground)
   if(!divineView)divineView=divineArt(scene,ground,online?.creations??localCreations,sound)
@@ -2053,7 +2058,8 @@ function events(){
     }
     case 29:
       if(online&&who>0)break
-      notify(id?'The Rowan Guide':'Dismounted',id?'Ride through zombies to knock them back':'Your guide waits here',2.7)
+      if(map===4)notify(id?'Brine':'Dismounted',id?'Jump the tide for an eight-second charge':'Brine waits here',2.7)
+      else notify(id?'The Rowan Guide':'Dismounted',id?'Ride through zombies to knock them back':'Your guide waits here',2.7)
       sound(id?'mount':'dismount');break
     case 30:notify(meadow.gates[id-1].name,'The path is open',2.7);sound('gate');break
     case 31:sound('gate');break
@@ -2249,7 +2255,11 @@ function gameplayRay(focus,dt,eyes){
     view.x=c*lean;view.z=s*lean;view.height=1.64+(riding?.66:0)+bob
     view.heading=yaw;view.ratio=1;view.boom=boom
   }else{
-    const desired=riding?(focus?2.68:5.05):(focus?2.08:3.7+2.15*surf),shoulder=riding?(focus?.82:1.10):(focus?.62:.86)
+    // The coiled tail opens to its full span at speed. Pull out along
+    // the same aiming ray and let the camera ease back as the crest fades.
+    const wake=map===4&&riding?clamp(Math.min(8-data[1977],data[1977])*1.64,0,1):0
+    const rideDistance=map===4?6.17+1.54*wake:5.05
+    const desired=riding?(focus?2.68:rideDistance):(focus?2.08:3.7+2.15*surf),shoulder=riding?(focus?.82:1.10):(focus?.62:.86)
     const dx=-s*desired+c*shoulder,dz=c*desired+s*shoulder,height=(focus?2.0:2.46)+(riding?.48+centaur.bob*.36:0)
     const max=altitude>5?1:cameraClearance(data[32],data[33],dx,dz,height,arena.blocks,map===1?36:23)
     view.boom=Math.min(max*desired,boom+dt*8);view.ratio=view.boom/desired

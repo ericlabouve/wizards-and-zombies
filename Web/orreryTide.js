@@ -271,11 +271,15 @@ export function orreryHUD(g,d,x,y,half=0){
     if(d[3282]>0||d[3284]>0)pearlNotice(g,d,x,y+99,i,half)
     if(d[3380+8*i])continue
     const eta=arrival(d,i),pad=shelter(d,i),outcome=d[base+7+i]
-    if(outcome===-4)continue // down during the crossing, later revived
+    if(outcome===-4)continue // already passed while down or aloft
     const prefix=half?'P'+(i+1)+'  ·  ':''
     let label='',color='#a9ffff'
     const ride=d[3250+i*3]
-    if(ride>0){
+    const mounted=d[1971]&&d[2451]===i
+    if(mounted&&d[1977]>0){
+      label='Riptide  ·  Charge through foes  '+Math.ceil(d[1977])+'s'
+      color='#fff2c0'
+    }else if(ride>0){
       label='Star skiff  ·  Charge through foes  '+Math.ceil(ride)+'s'
       color='#fff2c0'
     }else if(outcome){
@@ -288,7 +292,7 @@ export function orreryHUD(g,d,x,y,half=0){
     }else if(eta<=5){
       if(pad>=0){label='Resonator ready';color='#ffe099'}
       else if(eta<=.5){label='Jump now';color='#ffb8b0'}
-      else label='Jump or stand on a gold dial'
+      else label=mounted?'Jump the tide to charge':'Jump or stand on a gold dial'
       label+='   '+Math.max(0,eta).toFixed(1)+' s'
     }else if(pad>=0){
       const previous=d[base+3]>>11

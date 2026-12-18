@@ -96,3 +96,10 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - Open the pause menu in this arena to inspect the current shore, gate prices, team positions and the rooms still hiding a pearl. The chart leaves the precise hiding places secret.
 - Checked at desktop, laptop and phone widths. A four-client loopback test watched the live chart change while the host moved and another player had the party menu open. The same run passed all four arenas and four Adventure chapters.
+
+## Brine and the score
+
+- Ride Brine in the Indigo Loom. Jump a crest away from a dial for eight seconds of wider, double-damage stampedes at 12.2 metres per second. On foot, Sirocco's skiff still unlocks after the second victory. The radar now points to the next guardian’s gate and shows the price. If another seal blocks the way, it points there first.
+- A shared-camera rider could revive inside a closed room. The wider landing check reduced 1,158 inaccessible revivals to zero in 38,382 wall-adjacent placements. Airborne crossings no longer repeat jump warnings after landing.
+- Checked gait, seated spells, perspective switching and dismounting in Chrome on four maps. C++ timing, Riptide and Star Passage tests passed. Four-seat replay matched on both descents, dawn, the Shears and the Glass Newt.
+- The original score now has live instrumental parts aligned to each chapter, including the final hunt and dawn. Offline mix tests covered 184 seconds, all nine windups and muting. The first three arenas and Adventure matched the previous render byte for byte.

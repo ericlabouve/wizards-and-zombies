@@ -107,6 +107,7 @@ static float* snapshot(){
     V mount=g.centaurPosition();
     *p++=g.centaurVisible();*p++=g.centaur.riding;*p++=mount.x;*p++=mount.z;
     *p++=g.centaur.dir.x;*p++=g.centaur.dir.z;*p++=g.centaur.discovered;
+    *p++=g.ridingCrest(g.mountOwner)?g.orrery.surf[g.mountOwner]:0;
     p=output+1980;
     *p++=g.meadowActive;*p++=g.meadowStage;*p++=g.meadowOpened;
     *p++=g.meadowStarted;*p++=g.meadowActive?g.encounterLeft():0;

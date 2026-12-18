@@ -113,6 +113,7 @@ static void tide(){
     assert(g.orrery.crossed==3&&!g.orrery.fired&&!g.orrery.chart);
     assert(g.party[0].hp<g.party[0].maxHp&&g.party[1].hp==g.party[1].maxHp);
     assert(!g.surfing(1)&&g.soaring(1));
+    assert(g.orrery.outcome[1]==-4);
 }
 static void strikes(){
     setup(2);cross(1);

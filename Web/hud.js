@@ -3,7 +3,7 @@ import {bellDiverHUD} from './bellDivers.js'
 import {orreryHUD,orreryRadar} from './orreryTide.js'
 import {consoleView} from './graphics.js'
 import {pyreHeight} from './pyreHeight.js'
-import {shoreMap} from './orreryRoutes.js'
+import {shoreMap,nextSeal} from './orreryRoutes.js'
 import {courtHeight} from './orreryHeight.js'
 import {mirrorSites} from './abbeyMirrors.js'
 import heroes from './magic.json'
@@ -258,9 +258,12 @@ function radar(d,yaw,map,x,y){
     rect(-1.5,-5,3,10,hue);rect(-5,-1.5,10,3,hue)
     g.restore()
   }
-  const mark=map===meadow?(d[1981]<3?meadow.gates[d[1981]].openings[0]:meadow.entrance):map===dungeon?(d[1869]<5?map.gates[d[1869]].openings[0]:map.boss):map.chest
+  const route=map===maps[4]&&nextSeal(d)
+  const mark=route?route.gap:map===meadow?(d[1981]<3?meadow.gates[d[1981]].openings[0]:meadow.entrance):map===dungeon?(d[1869]<5?map.gates[d[1869]].openings[0]:map.boss):map.chest
   const dx=(mark.cx??mark.x)-d[32],dz=(mark.cz??mark.z)-d[33],scale=Math.min(unit,57/Math.hypot(dx,dz))
-  g.save();g.translate(dx*scale,dz*scale);g.rotate(.785);rect(-3.5,-3.5,7,7,gold);g.restore()
+  g.save();g.translate(dx*scale,dz*scale);g.rotate(.785)
+  if(route){circle(0,0,6,dark,true);circle(0,0,6,gold)}
+  rect(-3.5,-3.5,7,7,gold);g.restore()
   g.rotate(yaw);g.fillStyle='white';g.fill(radarArrow);g.restore()
 }
 const spellColors={
@@ -378,7 +381,9 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   if(m===4)glassStatus(d,c,message?117:19,w,false,online?.seat??0)
   radar(d,yaw,map,w-98,96)
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
-  if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
+  const route=m===4&&nextSeal(d)
+  if(route)text(route.hint,w-98,205,14,gold,'center')
+  else if(!adventure&&d[1990]>1&&d[1850]!==8&&d[1850]!==10){
     const room=map.gates[d[1991]]?.name
     if(room)text(room,w-98,205,14,gold,'center')
   }
@@ -451,7 +456,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     action=outside?(d[1984]?'Clear the trail first':'Open '+gate.name+'   ·   '+gate.cost+' shards'):adventure?(d[1872]?'Defeat the chamber guardians':'Unseal '+gate.name):'Open '+gate.name+'   ·   '+gate.cost+' shards'
   }else if(near===6)action=adventure?'Claim a shield':'Claim party shields'
   else if(near===8 && adventure)action='Speak to Aster'
-  else if(near===9)action='Ride the Rowan Guide'
+  else if(near===9)action=m===4?'Ride Brine':'Ride the Rowan Guide'
   else if(near===10)action='Dismount'
   else if(near===11)action=d[1984]?'Clear the trail first':'Enter the Drowned Reliquary'
   else if(near===7)action='Claim relic   ·   +50% spell damage'
@@ -549,7 +554,7 @@ function coopPrompt(d,p,m){
     if(adventure&&!(d[1980]))return d[1872]?'Defeat the chamber guardians':'Unseal '+gate.name
     return d[1980]&&d[1984]?'Clear the trail first':gate.name+'  ·  '+gate.cost+' shards'
   }
-  return ({6:'Claim shields',7:'Claim relic',8:'Speak to Aster',9:'Ride the Rowan Guide',10:'Dismount',11:d[1984]?'Clear the trail first':'Enter the Drowned Reliquary',12:'Revive your partner'})[near]||''
+  return ({6:'Claim shields',7:'Claim relic',8:'Speak to Aster',9:m===4?'Ride Brine':'Ride the Rowan Guide',10:'Dismount',11:d[1984]?'Clear the trail first':'Enter the Drowned Reliquary',12:'Revive your partner'})[near]||''
 }
 
 export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,remaining,fps,devices,spellNotices){
@@ -616,6 +621,8 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
       rect((w-bw)/2,y+7,bw,5,dark);rect((w-bw)/2,y+7,bw*clamp01(d[1855]/d[1856]),5,d[1990]===5?'#ff483b':'#e17458')
     }
   }
+  const route=map===4&&!message&&nextSeal(d)
+  if(route)text(route.hint,w*.5,top+42,14,gold,'center')
   const jump=map===4&&(d[3424]||d[3425])
   const warning=jump?(d[3424]===d[3425]?'Jump now':(d[3424]?'P1':'P2')+' · Jump now'):
     map===4&&d[1850]===4?courtCue[d[3233]]:''

@@ -1,3 +1,4 @@
+import {tideMusic} from './tideMusic.js'
 import {createOrreryAudio} from './orreryAudio.js'
 import {connectVoices,pauseVoice} from './storyVoices.js'
 import {scoreFrame,prepareScore,menuTrack,realmTrack,motherTrack,flightTrack,tempestTrack} from './score.js'
@@ -13,7 +14,7 @@ const encounterSamples={dragonWake:dragonCall,dragonFled:ascent,hordeScream:scre
   motherArrival:descent,motherLanded:landing,dragonClaw:claw}
 const encounterLevel={dragonWake:.96,dragonFled:.78,hordeScream:.87,
   motherArrival:.76,motherLanded:.83,dragonClaw:.73}
-let courtAudio,courtDucker
+let courtAudio,courtDucker,tideScore
 function orrery(){
   return courtAudio??=createOrreryAudio(audio,master,reflections,noise,courtDucker.gain)
 }
@@ -57,12 +58,13 @@ export function prepareFlightAudio(){
 export function prepareAudio(map,meadow=false){
   if(!audio)return
   courtAudio?.stop()
-  if(map===4)orrery()
+  tideScore?.stop()
+  if(map===4){orrery();tideScore??=tideMusic(audio,musicBus)}
   prepareScore(audio,realmTrack(map,meadow))
   const surface=meadow?3:map===3?0:map
   sample('step'+surface);sample('room'+surface);sample('groan')
   if(map!==3){
-    prepareScore(audio,motherTrack,true)
+    if(map!==4)prepareScore(audio,motherTrack,true)
     sample('hoof'+surface)
     for(const cue of Object.keys(encounterSamples))sample(cue)
   }
@@ -70,7 +72,7 @@ export function prepareAudio(map,meadow=false){
 }
 export function mute(){
   muted=!muted
-  if(muted){courtAudio?.stop();tideWash(Infinity)}
+  if(muted){courtAudio?.stop();tideWash(Infinity);tideScore?.stop()}
   if(master)master.gain.setTargetAtTime(muted||document.hidden?0:.55,audio.currentTime,.025)
   return muted
 }
@@ -408,6 +410,7 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(wash&&!waters)tideWash(Infinity)
   if(waters&&data&&!data[9]&&!muted&&audio.state==='running')orrery().frame(data,yaw,online)
   else courtAudio?.stop()
+  if(!waters||muted||data?.[9]||!data)tideScore?.stop()
   const ambience=waters||meadow&&playing
   if(fieldAudible!==ambience){
     fieldAudible=ambience
@@ -468,13 +471,20 @@ export function soundscape(screen,map,data,yaw,session,flight,online=false){
   if(change||time>=nextMix){
     const inArena=playing||screen==='pause'||screen==='over'||screen==='story'||screen==='victory'||screen==='lost'||screen==='pursuit'||((screen==='help'||screen==='book'||screen==='shards'||screen==='guides'||screen==='settings')&&document.getElementById('art').hidden)
     const tension=playing&&data&&data[6]<=0?Math.min(1,(data[0]-1)*.055+nearestThreat*.65+((data[1850]>=2&&data[1850]<=6)?.45:0)+Math.min(32,data[1])*.008):0
-    const bossBattle=inArena&&map!==3&&data?.[1990]>=4&&(data[1855]>0||data[1850]===11)&&!data[9]&&!data[1871]&&screen!=='over'&&screen!=='victory'
+    const bossBattle=inArena&&map!==3&&map!==4&&data?.[1990]>=4&&(data[1855]>0||data[1850]===11)&&!data[9]&&!data[1871]&&screen!=='over'&&screen!=='victory'
     const track=!inArena?menuTrack:flight?(flight.gap>0?flightTrack:tempestTrack):bossBattle?(data[1990]===5||data[1850]===11?tempestTrack:motherTrack):realmTrack(map,meadow)
-    scoreFrame(audio,musicBus,track,playing,inArena&&!playing,(bossBattle||flight)?1:tension)
+    // Keep the Orrery on its own clock for the last two guardians.
+    // Their moving parts pass through every dialogue, spell and tell dip.
+    let arrange
+    if(waters&&data&&!muted&&!data[9]){
+      tideScore??=tideMusic(audio,musicBus)
+      arrange=(start,levels)=>tideScore.frame(start,levels,data,tension)
+    }
+    scoreFrame(audio,musicBus,track,playing,inArena&&!playing,(bossBattle||flight)?1:tension,arrange)
     nextMix=time+.10
   }
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){pauseVoice(true);tideWash(Infinity);courtAudio?.stop()}
+  if(document.hidden){pauseVoice(true);tideWash(Infinity);courtAudio?.stop();tideScore?.stop()}
   if(master)master.gain.setTargetAtTime(document.hidden||muted?0:.55,audio.currentTime,.025)
 })

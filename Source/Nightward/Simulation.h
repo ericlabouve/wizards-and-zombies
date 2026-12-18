@@ -201,6 +201,7 @@ struct Simulation : PlayerState {
             mountOwner=id;lead.p=centaur.parked;
             centaur.riding=centaur.discovered=true;
         }
+        if(map==4)orrery.surf[id]=0;
         player(id).buyDelay=.45f;
         emit(CentaurRide,id,lead.p,centaurPosition(),1,centaur.riding?1:0);
     }
@@ -211,6 +212,7 @@ struct Simulation : PlayerState {
         if(dt<=0||distance<4.f*dt||hordeFrozen())return;
         const V right={-forward.z,forward.x};
         const float strength=low(1.f,distance/(dt*9.f));
+        const bool wake=ridingCrest(who);
         for(auto& e:dead){
             if(e.hp<=0||e.pact||e.entrySlot||e.type>2)continue;
             auto& m=e.mind;
@@ -223,10 +225,10 @@ struct Simulation : PlayerState {
             if(along<0)continue;
             const V nearest=origin+forward*low(along,distance);
             const V gap=e.p-nearest;
-            const float reach=MountedRadius+(e.type==2?.88f:.52f);
+            const float reach=(wake?1.48f:MountedRadius)+(e.type==2?.88f:.52f);
             if(gap.dot(gap)>reach*reach||!clear(nearest,e.p))continue;
-            const bool starfire=surfing(who)&&dragonsSlain()>=3;
-            damage(e,(starfire?96.f:48.f)*strength,true,who);
+            const bool starfire=(surfing(who)||wake)&&dragonsSlain()>=3;
+            damage(e,(starfire?96.f:48.f)*strength*(wake?2.f:1.f),true,who);
             if(e.hp<=0)continue;
             const float side=offset.dot(right);
             // Split the crowd to either side. Brutes absorb more momentum.
@@ -318,7 +320,9 @@ struct Simulation : PlayerState {
         // was down. Regroup on wave clear without moving the survivor.
         if(roundClear && sharedCamera && localPlayers==2 && (ally.p-party[1-who].p).length()>6.f){
             auto anchor=party[1-who].p;
-            if(soaring(1-who))anchor=mantaLanding(anchor);
+            // A mount is wider than a survivor on foot. Its starting disc
+            // must clear the gate before travel resolves the separation.
+            if(soaring(1-who)||(map==4&&mounted(who)))anchor=mantaLanding(anchor);
             const float radius=mounted(who)?MountedRadius:.41f;
             ally.p=travel(anchor,{1.35f,0},radius);
             if((ally.p-anchor).length()<.9f)ally.p=travel(anchor,{-1.35f,0},radius);
@@ -1045,9 +1049,9 @@ struct Simulation : PlayerState {
         hero.moving=low(1,move.length());
         if(move.length()>1)move=move.unit();
         if(map==4&&flyPassage(who,dt,move,facing,jump))return;
-        if(map==4)orrery.surf[who]=mounted(who)?0:decay(orrery.surf[who],dt);
+        if(map==4)orrery.surf[who]=decay(orrery.surf[who],dt);
         const float speed=surfing(who)?(focus?4.5f:10.5f):
-                          mounted(who)?(focus?5.4f:9.f):(focus?3.3f:sprint?7.f:5.1f);
+                          mounted(who)?(focus?5.4f:ridingCrest(who)?12.2f:9.f):(focus?3.3f:sprint?7.f:5.1f);
         const float radius=mounted(who)?MountedRadius:.41f;
         V previous=hero.p;
         const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);

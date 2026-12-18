@@ -59,7 +59,7 @@ function digest(words,d,seat,count,tick,storyTicks){
     const p=i<8?1880+9*i:2560+9*(i-8)
     row(p,7);add(swap(d[p+7]));add(words[p+8])
   }
-  row(1952,5);row(1970,7);row(1980,5);row(1990,8);row(2000,36)
+  row(1952,5);row(1970,d[2140]?8:7);row(1980,5);row(1990,8);row(2000,36)
   if(d[1971])add(swap(d[2451]))
   row(2056,8*d[2048])
   row(3100,9)

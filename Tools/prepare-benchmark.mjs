@@ -32,6 +32,13 @@ extern "C" void visitGuide(){
     game.party[0].dir=game.centaur.dir*-1;
     snapshot();
 }
+extern "C" void rideCrest(){
+    if(game.map!=4||!game.mounted(0))return;
+    game.party[0].p={0,11};game.centaur.dir={0,-1};
+    game.orrery={};game.orrery.serial=1;game.orrery.speed=8;
+    game.orrery.time=37.f/8-.31f;
+    snapshot();
+}
 extern "C" void practiceRide(){
     if(game.adventure||!game.centaur.riding)return;
     game.party[0].p={0,2};game.centaur.dir={0,-1};game.buyDelay=0;
@@ -319,7 +326,7 @@ extern "C" void horde(){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=onlineParty','--export=onlineInput','--export=onlineTick','--export=canLean','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=rideCrest','--export=courtLoot','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitDescent','--export=visitTerrace','--export=visitSurf','--export=visitCoffer','--export=visitNewt','--export=visitRegent','--export=visitNacre','--export=visitPassage','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -332,8 +339,9 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.approachBreach=(index=0)=>core.approachBreach(index);
     window.breachState=(index=0)=>({site:data[2049],progress:data[2050],hp:data[2062+8*index],phase:data[2200],lift:data[2202],time:data[10],screen});
     window.visitGuide=()=>{core.visitGuide();yaw=Math.atan2(-data[1974],data[1975]);pitch=-.18};
+    window.rideCrest=()=>{core.rideCrest();yaw=0;pitch=-.12};
     window.practiceRide=()=>{core.practiceRide();yaw=0;pitch=-.12};
-    window.rideState=()=>({state:Array.from(data?.slice(1970,1977)||[]),visible:centaur?.root.visible,
+    window.rideState=()=>({state:Array.from(data?.slice(1970,1978)||[]),visible:centaur?.root.visible,
       height:actors[0]?.root.position.y,eye:camera?.position.y,
       knee:actors[0]?.root.children[0].skeleton.getBoneByName('shin1').rotation.x,
       foreleg:centaur?.root.children[0].skeleton.getBoneByName('lowerFL').rotation.x});

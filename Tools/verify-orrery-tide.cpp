@@ -183,7 +183,43 @@ static void inheritance(){
     prepare();g.dragon.round=4;g.orrery.surf[0]=3;
     g.wound(0,{},1e6f);assert(!g.surfing(0)&&!g.orrery.surf[0]);
 }
+static void mountedRescue(){
+    for(int rider=0;rider<2;rider++){
+        prepare(2,false,true);
+        g.opened=1;g.rebuildMap();g.switchRide(rider);
+        g.wound(rider,g.party[rider].p,1e5f);
+        V survivor={-11,-9};g.party[1-rider].p=survivor;
+        g.revivePartnerOnClear();
+        V q=g.party[rider].p;
+        assert(g.mounted(rider)&&g.party[rider].hp>0&&g.accessible(q));
+        assert(g.clear(q,q,g.MountedRadius-.001f)&&(q-survivor).length()<3);
+    }
+}
+static void riptide(){
+    prepare(2);
+    g.opened=1;g.rebuildMap();g.centaur.parked={0,8};
+    g.switchRide(1);g.second.jumpHeight=.65f;
+    waitForFront(8);
+    assert(g.ridingCrest(1)&&!g.ridingCrest(0)&&!g.surfing(1));
+    g.second.jumpHeight=0;
+    // The edge of the wave can catch a second enemy alongside the rider.
+    auto* e=g.addDead({1.68f,7.91f},0);e->hp=e->maxHp=300;
+    g.movePlayer(1,dt,{0,-1},{0,-1},0,-1,false,false,false,false,{},false);
+    assert(e->hp==204&&g.party[1].p.z<7.8f);
+    g.movePlayer(1,dt,{0,-1},{0,-1},0,-1,false,false,false,false,{},false);
+    assert(e->hp==204);
+    g.switchRide(1);
+    assert(!g.ridingCrest(1)&&!g.surfing(1)&&!g.orrery.surf[1]);
+    prepare();g.opened=1;g.rebuildMap();g.centaur.parked={0,8};
+    g.orrery.surf[0]=7;g.switchRide();
+    assert(!g.ridingCrest(0));
+    g.jumpHeight=.31f;waitForFront(8);
+    assert(g.ridingCrest(0));
+    for(int n=0;n<481;n++)step();
+    assert(!g.ridingCrest(0)&&g.mounted(0));
+}
 int main(){
+    mountedRescue();riptide();
     jumpWindow();protections();reflect();survey();coop();inheritance();
     std::puts("Orrery tide timing, protection, reflections, survey and multiplayer passed");
 }
