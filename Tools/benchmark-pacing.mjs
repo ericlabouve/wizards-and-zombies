@@ -66,7 +66,7 @@ for(const [map,name] of names.entries()){
           return {draws,tri,renderWidth,renderHeight,actors:crowd(),device:gpuName()}
         })
         assert.equal(status.actors,44)
-        await page.screenshot({path:'.web-build/shore-horde-'+zone+'.jpg',quality:93})
+        if(!args.includes('--no-screenshots'))await page.screenshot({path:'.web-build/shore-horde-'+zone+'.jpg',quality:93})
         console.log(JSON.stringify({zone,launch,stress,...status}))
       }
       assert.deepEqual(faults,[])

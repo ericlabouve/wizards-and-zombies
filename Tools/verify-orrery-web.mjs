@@ -235,6 +235,21 @@ async function run(mode,first,duo,lite){
     await p.evaluate(()=>visitSurf())
     await p.waitForFunction(()=>orreryProbe().rides[0]>0)
     await p.waitForFunction(()=>!orreryProbe().rides.some(Boolean))
+    if(mode==='shoulder'){
+      for(const zone of [1,2,3]){
+        await p.evaluate(z=>z===3?visitStrand(-4,9,0,-.18):visitDescent(z,.999),zone)
+        await p.waitForFunction(z=>!orreryProbe().fall&&orreryProbe().depth===z&&tideProbe().arrival<1,zone)
+        const dir=await p.evaluate(()=>tideProbe())
+        assert(Math.abs(dir.x*dir.z)>.49&&dir.outcome===0)
+        await snap('crossing-'+zone)
+        await p.waitForFunction(()=>tideProbe().arrival<.38)
+        await p.keyboard.press('Space',{delay:100})
+        await p.waitForFunction(()=>tideProbe().outcome!==0)
+        const after=await p.evaluate(()=>tideProbe())
+        assert.equal(after.outcome,-2)
+        assert(Math.abs(after.arrival)<.15)
+      }
+    }
     assert.deepEqual(errors,[])
     console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, daybreak, chest, Glass Newt, crash landing, Salt Break and timed skiff')
   }catch(e){

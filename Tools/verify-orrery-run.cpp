@@ -1,8 +1,9 @@
 // Input-only solo endurance run. The game owns progression, spawns, loot,
-// combat, transitions and all three CPU companions. This is a skilled bot
+// combat, transitions and optional CPU companions. This is a skilled bot
 // with full map awareness. These runs test whether a clear is possible.
 // clang++ -std=c++17 -O2 Tools/verify-orrery-run.cpp -o .web-build/verify-orrery-run
 // Defaults to fresh Sable, seed 113, Crown rush vs early relic or shield.
+// --alone   play without any CPU allies
 // --sweep   four heroes x four seeds per route (48 runs by default)
 // --late    add a Crown rush that collects both offerings in Dead Engine
 // --steady  choose inputs every 200 ms instead of 100 ms
@@ -216,11 +217,11 @@ struct Result {
 
 // Timing includes the introductions, descents, intermissions and daybreak.
 // A guardian's fight clock begins when it first becomes targetable.
-Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,float gate){
+Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,float gate,bool fill){
     const bool after=more>0;
     static Simulation g;
     g.start(hero,4,seed);
-    g.configureParty(1,true,0,false);
+    g.configureParty(1,fill,0,false);
     Pilot pilot{route,gate};
     Controls c;
     Result r;
@@ -316,11 +317,12 @@ struct Sample {
 }
 
 int main(int argc,char** argv){
-    bool sweep=false,trace=false,late=false,after=false;
+    bool fill=true,sweep=false,trace=false,late=false,after=false;
     int think=Hz/10,waves=1;
     float gate=0;
     for(int i=1;i<argc;i++){
         if(!std::strcmp(argv[i],"--late"))late=true;
+        else if(!std::strcmp(argv[i],"--alone"))fill=false;
         else if(!std::strcmp(argv[i],"--after"))after=true;
         else if(!std::strcmp(argv[i],"--six")){after=true;waves=6;}
         else if(!std::strcmp(argv[i],"--rapid")){after=true;gate=.45f;}
@@ -329,11 +331,11 @@ int main(int argc,char** argv){
         else if(!std::strcmp(argv[i],"--sweep"))sweep=true;
         else if(!std::strcmp(argv[i],"--steady"))think=Hz/5;
         else{
-            std::fprintf(stderr,"usage: %s [--sweep] [--steady] [--trace] [--late] [--after] [--six] [--rapid|--apex]\n",argv[0]);
+            std::fprintf(stderr,"usage: %s [--sweep] [--alone] [--steady] [--trace] [--late] [--after] [--six] [--rapid|--apex]\n",argv[0]);
             return 2;
         }
     }
-    std::printf("Solo + CPU fill | %d Hz | decisions every %d ms\n",Hz,1000*think/Hz);
+    std::printf("%s | %d Hz | decisions every %d ms\n",fill?"Solo + CPU fill":"Solo",Hz,1000*think/Hz);
     Sample samples[4];
     int won=0;
     for(auto route:{Rush,Relic,Shield,Late}){
@@ -341,7 +343,7 @@ int main(int argc,char** argv){
         auto& sample=samples[route];
         for(unsigned seed:{7u,113u,441u,908u})for(int hero=0;hero<4;hero++){
             if(!sweep&&(seed!=113||hero!=3))continue;
-            const Result r=run(seed,route,hero,think,trace,after?waves:0,gate);
+            const Result r=run(seed,route,hero,think,trace,after?waves:0,gate,fill);
             ++sample.count;
             if(r.clear){
                 sample.wins.push_back(r);

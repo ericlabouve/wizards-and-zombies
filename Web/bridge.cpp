@@ -259,6 +259,8 @@ static float* snapshot(){
     output[3421]=g.court.slope;
     output[3426]=g.firstLight();
     g.snapshotNewt(output+3427);
+    const auto current=g.tideHeading();
+    output[3449]=current.x;output[3450]=current.z;output[3451]=g.tideExtent();
     if(g.belowGlass()){++output[1];++output[2401];}
     for(int i=0;i<2;i++){
         const int seat=swapSeat(i);

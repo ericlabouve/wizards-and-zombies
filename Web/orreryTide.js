@@ -1,16 +1,14 @@
 import * as T from 'three'
+import {tideFront as front,drawBearing,offeringMark} from './tideBearing.js'
 import {sound,tideWash} from './audio.js'
 
 // The renderer consumes the same crest plane, pad coordinates, radius and
 // outcomes as the simulation. Moving the camera never advances the tide.
 const base=2140, pads=base+11
-const directions=[[0,1],[-1,0],[0,-1],[1,0]]
-const heading=d=>directions[(d[base+2]-1)&3]
-const front=d=>d[base]*d[base+1]-26
 const open=(d,j)=>j===0||(d[24]&(1<<(j-1)))
 const clamp=v=>Math.max(0,Math.min(1,v))
 function arrival(d,i){
-  const [x,z]=heading(d),a=32+16*i
+  const x=d[3449],z=d[3450],a=32+16*i
   return (d[a]*x+d[a+1]*z-front(d))/d[base]
 }
 function shelter(d,i){
@@ -38,6 +36,7 @@ const sea=`
 `
 const waveVertex=sea+`
   varying vec2 coord;
+  varying float reach;
   void main(){
     float x=position.x;
     float h=uv.y*1.5-.5;
@@ -45,11 +44,14 @@ const waveVertex=sea+`
     float z=h<0.?h*7.5:-h*1.1+lip*1.26;
     float y=.057+max(0.,h)*crest(x);
     coord=vec2(x,h);
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(x,y,z,1.);
+    vec4 point=modelMatrix*vec4(x,y,z,1.);
+    reach=max(abs(point.x),abs(point.z));
+    gl_Position=projectionMatrix*viewMatrix*point;
   }
 `
 const waveFragment=`
-  uniform float clockTime;
+  uniform float clockTime,shore;
+  varying float reach;
   varying vec2 coord;
   void main(){
     float x=coord.x,h=coord.y,t=clockTime;
@@ -61,11 +63,20 @@ const waveFragment=`
     float band=1.-smoothstep(.0,.05,abs(wave-.658));
     float edge=1.-smoothstep(.0,.063,abs(h));
     vec3 water=mix(vec3(.048,.018,.28),vec3(.0,.73,.82),smoothstep(.02,.82,h));
+    if(shore==1.)water=mix(vec3(.008,.064,.073),vec3(.016,.562,.404),smoothstep(.02,.82,h));
+    if(shore==2.)water=mix(vec3(.203,.019,.052),vec3(1.347,.422,.059),smoothstep(.02,.82,h));
+    if(shore==3.)water=mix(vec3(.047,.031,.15),vec3(.34,.218,.643),smoothstep(.02,.82,h));
     vec3 glow=water+vec3(.02,.55,.68)*caustic+vec3(.7,.16,.38)*band;
+    if(shore==3.)glow=water+vec3(.24,.27,.59)*caustic+vec3(.39,.31,.63)*band;
+    if(shore==2.){
+      float scale=abs(fract(x*2.41+.5)-.5);
+      float tooth=1.-smoothstep(.013,.061,abs(h-.24-scale*.5));
+      glow=water+vec3(.76,.42,.128)*tooth;
+    }
     glow+=vec3(1.24,2.8,2.)*cap+vec3(1.85,.2,.36)*edge;
     float opacity=.78+.14*caustic+.27*cap+.33*edge;
     if(h<0.)opacity*=smoothstep(-.5,0.,h)*.51;
-    gl_FragColor=vec4(glow,min(1.,opacity));
+    gl_FragColor=vec4(glow,min(1.,opacity)*(1.-smoothstep(23.52,24.6,reach)));
     ${finish}
   }
 `
@@ -79,7 +90,8 @@ const sprayVertex=sea+`
     vec4 view=modelViewMatrix*vec4(p,1.);
     gl_Position=projectionMatrix*view;
     gl_PointSize=clamp((36.+position.z*57.)/max(.5,-view.z),2.,16.);
-    light=(1.-life)*(.5+position.z);
+    vec3 world=(modelMatrix*vec4(p,1.)).xyz;
+    light=(1.-life)*(.5+position.z)*(1.-smoothstep(23.6,24.5,max(abs(world.x),abs(world.z))));
   }
 `
 const sprayFragment=`
@@ -176,9 +188,9 @@ const padFragment=`
 `
 
 export function orreryTide(scene,lite){
-  const clockTime={value:0}
+  const clockTime={value:0},shore={value:0}
   function shader(vertexShader,fragmentShader,extra={}){
-    return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{clockTime},
+    return new T.ShaderMaterial({vertexShader,fragmentShader,uniforms:{clockTime,shore},
       transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,...extra})
   }
   const sites=Array.from({length:7},()=>new T.Vector4()),radius={value:2}
@@ -198,12 +210,15 @@ export function orreryTide(scene,lite){
   let serial=0,fired=0,chart=0,warned=false,jumpCues=0,lastJump=-1
   return function update(d,dt){
     if(!d?.[base]){rings.visible=wall.visible=false;tideWash(Infinity);return}
-    const [x,z]=heading(d),edge=front(d)
-    clockTime.value=d[10]
+    const x=d[3449],z=d[3450],edge=front(d)
+    clockTime.value=d[10];shore.value=d[3412]
     radius.value=d[base+6]
     rings.visible=true
-    wall.visible=edge>=-26&&edge<=29
+    wall.visible=edge>=-d[3451]&&edge<=d[3451]+3
     if(wall.visible){
+      // A diagonal reaches both corners. Clip the ends in world space
+      // so individual crests stay attached to the water as it passes.
+      wall.scale.x=x&&z?1.42:1
       wall.position.set(edge*x,0,edge*z)
       wall.rotation.y=Math.atan2(x,z)
     }
@@ -243,7 +258,7 @@ export function orreryTide(scene,lite){
   }
 }
 
-export function orreryRadar(g,d,unit){
+export function orreryRadar(g,d,unit,map){
   if(!d[base])return
   g.save()
   for(let j=0;j<7;j++)if(open(d,j)){
@@ -255,9 +270,10 @@ export function orreryRadar(g,d,unit){
     g.beginPath();g.arc(0,21.6*unit,3.7,0,Math.PI*2)
     g.strokeStyle='#ffcc83';g.lineWidth=2;g.stroke()
   }
-  const [x,z]=heading(d),q=front(d)*unit
-  g.beginPath();g.moveTo(x*q-z*68,z*q+x*68);g.lineTo(x*q+z*68,z*q-x*68)
-  g.strokeStyle='#4ffaff';g.lineWidth=2.6;g.stroke()
+  drawBearing(g,d,unit)
+  g.translate(d[32]*unit,d[33]*unit)
+  offeringMark(g,d,unit,map.relic,true)
+  offeringMark(g,d,unit,map.altar,false)
   g.restore()
 }
 

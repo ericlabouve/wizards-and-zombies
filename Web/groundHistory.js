@@ -34,7 +34,7 @@ function digest(words,d,seat,count,tick,storyTicks){
     add(words[3572+actor]);add(words[3576+actor])
   }
   // Tidal state excludes the four per-view outcomes, which swap with the camera.
-  if(d[2140]||d[2141]){row(2140,7);row(2151,21)}
+  if(d[2140]||d[2141]){row(2140,7);row(2151,21);row(3449,3)}
   if(d[3200]){
     row(3200,32);row(3262,12);row(3278,22);row(3412,10);row(3426,21)
     for(let i=0;i<count;i++){row(3250+3*swap(i),3);add(words[3274+swap(i)]);row(3380+8*swap(i),8)}

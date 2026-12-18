@@ -218,7 +218,74 @@ static void riptide(){
     for(int n=0;n<481;n++)step();
     assert(!g.ridingCrest(0)&&g.mounted(0));
 }
+static void compass(){
+    for(int zone=0;zone<4;zone++)for(int hz:{30,60,120})for(int pass=1;pass<=8;pass++){
+        prepare();
+        const int picks[]={0,1,2,3};
+        g.configureOnline(4,picks);g.crossing.depth=zone;
+        g.opened=63;g.rebuildMap();
+        auto& t=g.orrery;
+        t.serial=pass;t.speed=zone?13:8;t.time=0;
+        V dir=g.tideHeading();
+        assert(absVal(dir.dot(dir)-1)<.0001f);
+        for(int i=0;i<4;i++){
+            auto& p=g.party[i].p;
+            p={float((i&1)?23:-23),float((i&2)?23:-23)};
+            assert(p.dot(dir)>g.tideFront());
+            g.player(i).jumpHeight=.65f;
+        }
+        for(int k=0;k<hz*9&&t.serial==pass;k++){
+            const float previous=g.tideFront();
+            g.tickOrrery(1.f/hz);
+            if(t.serial!=pass){
+                for(auto& a:g.party)assert(previous>a.p.dot(dir));
+                assert(t.crossed==0&&t.time<0);
+                break;
+            }
+            for(int i=0;i<4;i++){
+                const V at=g.party[i].p;
+                const bool hit=at.dot(dir)<=g.tideFront();
+                assert(bool(t.crossed&(1<<i))==hit);
+                assert(t.outcome[i]==(hit?-2:0));
+                if(!hit){
+                    const V tangent={dir.z,-dir.x};
+                    assert(absVal(at.dot(tangent))<g.tideExtent()-absVal(at.dot(dir))+.01f||
+                           g.tideExtent()==26);
+                }
+            }
+        }
+        assert(t.serial==pass+1);
+    }
+}
+static void wellProtection(){
+    int count=0;
+    for(int hero=0;hero<4;++hero)for(int slot=0;slot<10;++slot){
+        const Spell& s=roster[hero].spells[slot];
+        if(s.kind!=ward)continue;
+        ++count;
+        prepare(2);
+        g.opened=63;g.rebuildMap();
+        g.party[0].p=g.arena().altar;
+        g.interact(0,6);
+        Actor& a=g.party[1];
+        assert(a.shield==100&&a.shieldTime==180);
+        a.type=hero;
+        g.player(1).gestureSlot=slot;
+        g.releaseCast(0,1);
+        assert(a.shield==100&&a.shieldTime==180);
+        g.wound(1,a.p,80,true);
+        g.releaseCast(0,1);
+        assert(a.shield==s.power&&a.shieldTime==180);
+        g.wound(1,a.p,s.power,true);
+        assert(a.shield==0&&a.shieldTime==0);
+        g.releaseCast(0,1);
+        assert(a.shield==s.power&&a.shieldTime==s.duration);
+        assert(g.party[0].shield==100);
+    }
+    assert(count==3);
+}
 int main(){
+    wellProtection();compass();
     mountedRescue();riptide();
     jumpWindow();protections();reflect();survey();coop();inheritance();
     std::puts("Orrery tide timing, protection, reflections, survey and multiplayer passed");

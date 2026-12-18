@@ -20,10 +20,18 @@
         return map==4&&!training&&mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
     }
     V tideHeading()const{
-        constexpr V currents[]={{0,1},{-1,0},{0,-1},{1,0}};
-        return currents[(orrery.serial-1)&3];
+        // The first shore teaches four bearings. Beneath the sea, turn
+        // through the eight points of the compass. The Engine skips two
+        // points per turn. The Strand reverses the original procession.
+        constexpr float d=.70710678f;
+        constexpr V currents[]={{0,1},{-d,d},{-1,0},{-d,-d},{0,-1},{d,-d},{1,0},{d,d}};
+        const int step=crossing.depth==0?2:crossing.depth==1?1:crossing.depth==2?3:7;
+        return currents[((orrery.serial-1)&7)*step&7];
     }
-    float tideFront()const{return orrery.time*orrery.speed-26.f;}
+    // Cover both far corners before clearing the hit mask. Changing
+    // bearing on a descent also starts a fresh warning (arriveBelow).
+    float tideExtent()const{return crossing.depth&&!(orrery.serial&1)?35.f:26.f;}
+    float tideFront()const{return orrery.time*orrery.speed-tideExtent();}
     int resonatorAt(V p)const{
         for(int j=0;j<7;j++)if(!j||(opened&(1<<(j-1)))){
             const V v=p-Resonators[j];
@@ -90,7 +98,7 @@
         // visible crest keeps moving, so a jump timed for it still works.
         if(pause>0&&t.time<-5.f)return;
         t.time+=dt;
-        if(tideFront()>=32){
+        if(tideFront()>=tideExtent()+6.f){
             ++t.serial;
             t.time-=high(18,25-.5f*(wave-1));
             t.speed=low(13,8+.45f*(wave-1));

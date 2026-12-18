@@ -184,7 +184,7 @@
             if(dist>.01f)dragon.dir=to.unit();
             const bool visible=clear(dragon.p,prey,.04f);
             const float range=courtRange();
-            const bool nearCrest=orrery.time>-.45f&&tideFront()<24.f;
+            const bool nearCrest=orrery.time>-.45f&&tideFront()<tideExtent()-2.f;
             if(dragon.phase>=1&&visible&&dist<range&&(!nearCrest||stage>=4)){
                 windCourtAttack();return;
             }

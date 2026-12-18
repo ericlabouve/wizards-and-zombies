@@ -82,7 +82,9 @@ export function courtTitle(d){
     g.translate(w*.5,h*.83);g.scale(s,s)
     g.shadowColor='#020421';g.shadowBlur=9
     text(strand?'The White Strand':abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
-    text(strand?'Jump again in midair to shatter the salt.':abyss?'The bell has broken the tide.':'The last seals yield to the eclipse.',0,33,21,gold,'center')
+    const hint=!(d[26]&2)?'Northwest · Star Archive relic · +50% spell damage':
+      !(d[26]&1)?'Northeast · Well of Hours · Heal and shield the party':'The last seals yield to the eclipse.'
+    text(strand?'Jump again in midair to shatter the salt.':abyss?'The bell has broken the tide.':hint,0,33,21,gold,'center')
     g.restore();return
   }
   if(d[3281]>0){
@@ -231,7 +233,7 @@ function radar(d,yaw,map,x,y){
   g.save();g.translate(-d[32]*unit,-d[33]*unit)
   g.fillStyle='#a7bbce40';g.fill(paths.walls)
   g.fillStyle='#72e6ff';g.fill(paths.gates[d[24]])
-  if(map===maps[4])orreryRadar(g,d,unit)
+  if(map===maps[4])orreryRadar(g,d,unit,map)
   if(map===maps[0])for(const [mx,mz,,room] of mirrorSites){
     const pair=room===2||room===3?12:18
     if((d[24]&pair)===pair)circle(mx*unit,mz*unit,4,pair===12?'#adfaff':'#dfadff')
@@ -403,6 +405,11 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
     fangWarning(d,0,c,H*.64)
   }
   radar(d,yaw,map,w-98,96)
+  if(m===4){
+    const nx=w-98-71*Math.sin(yaw),ny=96-71*Math.cos(yaw)
+    circle(nx,ny,7,dark,true)
+    text('N',nx,ny+4,12,gold,'center')
+  }
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
   const route=m===4&&nextSeal(d)
   if(route)text(route.hint,w-98,205,14,gold,'center')

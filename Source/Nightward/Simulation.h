@@ -970,7 +970,14 @@ struct Simulation : PlayerState {
             emit(Beam,who,p,travel(p,dir*range),coneCast?3:1.6f,slot);
             break;
         }
-        case ward:a.shield=s.power;a.shieldTime=s.duration;emit(Pulse,who,p,{},1.65f,slot);break;
+        case ward:
+            // The Well and the tide chart grant a longer ward in the Orrery.
+            // A defensive cast can replenish it, but cannot shorten it or stack HP.
+            if(map==4&&a.shield>0&&a.shieldTime>0){
+                a.shield=high(a.shield,s.power);
+                a.shieldTime=high(a.shieldTime,s.duration);
+            }else{a.shield=s.power;a.shieldTime=s.duration;}
+            emit(Pulse,who,p,{},1.65f,slot);break;
         case heal:case haste:aid(p,s);emit(Pulse,who,p,{},s.radius,slot);break;
         case sentry:case sanctuary:case vortex:case storm:case meteor:{
             if(s.kind==sanctuary)point=p;
@@ -1009,6 +1016,7 @@ struct Simulation : PlayerState {
             if(amount<=0)return;
         }
         const float blocked=low(a.shield,amount);a.shield-=blocked;
+        if(map==4&&a.shield<=0)a.shieldTime=0;
         const float damage=victim<localPlayers?interceptDamage(victim,amount-blocked):amount-blocked;
         a.hp=high(0,a.hp-damage);
         a.returnTime=15;

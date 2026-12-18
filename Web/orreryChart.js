@@ -1,3 +1,4 @@
+import {drawBearing} from './tideBearing.js'
 import {shoreMap} from './orreryRoutes.js'
 import {pathX,pathWidth,beach,outer,east,current,salt,width,stream,pools} from './shoreChannels.js'
 import heroes from './magic.json'
@@ -208,13 +209,17 @@ function stagePlate(g,d){
   g.restore()
 }
 function pointers(g,d){
-  if(d[1850]<8||d[1850]===11||d[1850]===12){
-    const x=d[1851]*unit,z=d[1852]*unit
+  drawBearing(g,d,unit,true)
+  function foe(px,pz){
+    const x=px*unit,z=pz*unit
     g.save();g.translate(x,z)
     arc(g,0,0,12,'#ffd290',1.7,'#992c2a')
     stroke(g,-4,-8,4,7,paper,2);stroke(g,4,-8,-4,7,paper,2)
     g.restore()
   }
+  if(d[1850]<8||d[1850]===11||d[1850]===12)foe(d[1851],d[1852])
+  if(d[3233]===9&&(d[1850]===4||d[1850]===5))foe(d[3415],d[3416])
+  if(d[3427]>=2&&d[3427]<=5)foe(d[3429],d[3430])
   if(d[1970]&&d[1976]&&!d[1971]){
     const x=d[1972]*unit,z=d[1973]*unit
     arc(g,x,z,12,silver,1.3,ink)

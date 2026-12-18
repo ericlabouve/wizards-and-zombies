@@ -126,7 +126,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(2540,16)
   check(3100,90)
   if(map===4){
-    check(2140,7);check(2151,21)
+    check(2140,7);check(2151,21);check(3449,3)
     check(3200,50);check(3262,12);check(3278,22);check(3412,10);check(3426,21)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
