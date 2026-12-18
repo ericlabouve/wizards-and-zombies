@@ -69,6 +69,24 @@ async function run(mode,first,duo,lite){
       console.log(mode,await p.evaluate(()=>tells))
       return
     }
+    if(mode.startsWith('valve')){
+      const state=()=>p.evaluate(()=>wardProbe())
+      assert.deepEqual((await state()).eyes,[1,1,0,0,0,0])
+      await p.evaluate(()=>terrace(-4.53,-3,-Math.PI/2,-.37))
+      await p.waitForFunction(()=>wardProbe().site===0&&wardProbe().eyes.every(n=>n===1))
+      await snap('open')
+      await p.keyboard.down('KeyF')
+      try{
+        await p.waitForFunction(()=>wardProbe().progress>.23)
+        assert.equal((await state()).eyes[0],1)
+        await p.waitForFunction(()=>wardProbe().health===1&&wardProbe().eyes[0]===0)
+      }finally{await p.keyboard.up('KeyF')}
+      assert.deepEqual((await state()).eyes,[0,1,1,1,1,1])
+      await snap('closed')
+      assert.deepEqual(errors,[])
+      console.log(mode,'First-person ward closes only the targeted eye')
+      return
+    }
     if(mode.startsWith('voices')){
       const pause=async()=>{
         await p.keyboard.press('Escape')
@@ -432,6 +450,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

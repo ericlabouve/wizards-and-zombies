@@ -52,6 +52,26 @@ After Nacre passes, find one pearl in each of the seven areas. The discoveries b
 
 ![A rider above the court in the Star Passage](fly2.jpg)
 
+## Four shores from above
+
+These are the game’s surfaces viewed through the same survey camera, north at the top. I opened every gate, hid the players and reduced the fog to make the routes visible. The outer movement limit is still square. The brass dials stay put so you can find your bearings after a fall.
+
+| Salt Wake | Inverted Sea |
+| --- | --- |
+| ![A pale path winds between two jetties and the central beach](coast0.jpg) | ![The jetties have sunk, leaving the wells and the two tall underwater shelves](coast1.jpg) |
+| Take the long way through the Loom or cut north through the court. | Cross from the Loom to the Quay where the dividing wall used to be. |
+| **Dead Engine** | **White Strand** |
+| ![The copper deck has two hooked baffles and a clear path around the north dial](coast2.jpg) | ![Long crooked salt ridges split two shallow creeks](coast3.jpg) |
+| Circle the spiral and break line of sight behind the brass ribs. | Cross the meltwater. The pale ledges block the way and the cracks mark the edge of the salt. |
+
+## The watching shells
+
+Six shells give the dead a way in. The side with the gold eye is the side you can seal. Hold the interaction control for 3.5 seconds. The lid closes when the ward takes hold. Watch it open again as the dead claw through.
+
+| Open | Sealed |
+| --- | --- |
+| ![A gold slit pupil watches Elara from a blue shell](eye.jpg) | ![The eye closes behind a blue ward at full strength](ward.jpg) |
+
 ## The same horde in four places
 
 Each test puts 44 enemies on the same approach. Look for the copper diving bells, the runners’ swept fins and the broken brass arcs over the pilgrims. A red clock face warns of a coming strike on every shore.

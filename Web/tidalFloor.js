@@ -360,7 +360,13 @@ const saltMoon=`
   float channel=terrain.x+.98*curl+.312*grain+.073*fine;
   float wetline=abs(channel)-terrain.y;
   float trickle=abs(terrain.z-.73*curl-.44*grain-.122*fine)-.91;
-  float lip=min(wetline,trickle);
+  // A pressure crack joins the melt channels just beyond the 23 m
+  // movement limit. Scallop the lip, so it reads as a broken shelf.
+  float seamPhase=.56*p.x+.414*p.y+.9*curl;
+  float cleft=23.52-max(abs(p.x),abs(p.y))+.86*curl+.3*grain+.124*fine;
+  cleft+=.24*sin(seamPhase)+.108*sin(3.21*seamPhase);
+  float gash=smoothstep(-.42,.62,cos(1.4*seamPhase)+.56*grain+.81*curl);
+  float lip=min(min(wetline,trickle),abs(cleft)-.216+.314*gash-.215*curl);
   float pool=1.-smoothstep(-.118,.039,lip);
   float rim=1.-smoothstep(.009,.145,abs(lip));
   float rim2=1.-smoothstep(.03,.79,abs(lip-.18));
@@ -376,6 +382,9 @@ const saltMoon=`
   vec3 ice=vec3(.031,.059,.098)*(.91+.33*grain);
   body=mix(crust,ice,pool)+vec3(.62,.56,.47)*rim*.65;
   body+=vec3(.312,.192,.113)*rim2*(.34+salt.b);
+  float cliff=smoothstep(.094,.154,cleft)*(1.-smoothstep(.172,.547,cleft));
+  body*=1.-cliff*.47*(1.-gash)*(1.-pool);
+  body+=vec3(.044,.154,.23)*pool*(1.-smoothstep(.15,.38,abs(cleft)))*(1.-gash);
   bounce+=vec3(.22,.23,.261)*shelf*(.34+.56*drift);
   shine=vec3(.162,.241,.356);
   sunColor=vec3(.817,.48,.32);
@@ -498,13 +507,23 @@ export function makeFloor(scene,layout,lite,texture,clock,rand,water=shoreWater(
       varying vec3 coast,terrain;
       uniform sampler2D coastMap;
       uniform float depthIndex;
+      float shelfDistance(vec2 point){
+        vec4 banks=texture2D(coastMap,point/48.+.5);
+        return depthIndex<.5?banks.r:depthIndex<1.5?banks.g:depthIndex<2.5?banks.b:banks.a;
+      }
     `+s.vertexShader
       .replace('#include <uv_vertex>',`
         #include <uv_vertex>
-        vec4 banks=texture2D(coastMap,position.xz/48.+.5);
-        float bank=depthIndex<.5?banks.r:depthIndex<1.5?banks.g:depthIndex<2.5?banks.b:banks.a;
+        // Trace towards the key light across the same distance field as
+        // the ridge geometry. The far penumbra is softer than the foot.
+        vec2 sunward=depthIndex>2.5?vec2(-.65,-.76):vec2(.74,-.67);
+        float bank=shelfDistance(position.xz);
+        float nearRidge=1.-smoothstep(.43,.613,shelfDistance(position.xz+sunward*.6));
+        float farRidge=1.-smoothstep(.36,.67,shelfDistance(position.xz+sunward*1.33));
+        float shade=max(nearRidge,.68*farRidge);
         float frame=depthIndex>2.5?1.:.54+.46*smoothstep(.06,2.46,24.-max(abs(position.x),abs(position.z)));
-        coast=vec3(shore.x*frame*(.55+.45*smoothstep(.5,.786,bank)),shore.yz);
+        float shadow=depthIndex>2.5?.58:depthIndex>1.5?.34:.42;
+        coast=vec3(shore.x*frame*(.49+.51*smoothstep(.5,.79,bank))*(1.-shadow*shade),shore.yz);
         // Interpolate metre-scale curves. Only the short ripples need
         // to be evaluated at pixel density, particularly in split view.
         vec2 p=position.xz;

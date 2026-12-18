@@ -12,14 +12,14 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **Project decisions** Stay on the existing branch, isolate development in this level and keep escalating survival waves. Experiment freely with new mechanics.
 - [ ] **Launch and autonomy** Work independently while the player is away. Try ambitious visual experiments and polish them against actual gameplay. For this run, stop with 40% of the weekly allowance remaining, allowing for reporting delay. A future run needs its own budget.
 - [x] **Boss variety** Give the level its own mini-bosses and bosses. Dragons remain possible, but the earlier levels already feature them heavily. The current cast includes a crab, manta, stag and clockwork guardians.
-- [x] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages. The shell spiral returns as a fossil in the wreck. The hidden pearls light the ray under the sea and the lanterns on the salt flats.
+- [x] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages. [Six watching shells](Play/README.md#the-watching-shells) keep the same language for the wards. The shell spiral returns as a fossil in the wreck. The hidden pearls light the ray under the sea and the lanterns on the salt flats.
 - [x] **Floor and movement** Vary textures and topography. The court has sloping shell terraces, covered galleries, open water, skiff riding and airborne manta dives.
 - [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana. Each one unlocks [an engraved memory](Play/README.md#inside-a-pearl).
 - [x] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
 - [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
 - [x] **Plot studies** Create several frames for each proposed sequence. Six sheets below show eighteen key frames, including the aftermath. Repeat this process for any new sequence.
 - [x] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
-- [x] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine. Two loops meet at the beach, two shortcuts open under the sea, then the walls fall.
+- [x] **Layout** Break up the predictable square grid. Check [actual routes from above](Play/README.md#four-shores-from-above), collision and enemy paths. The outer footprint remains square. Some square rooms are fine. Two loops meet at the beach, two shortcuts open under the sea, then the walls fall.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
 
 ## Creative direction

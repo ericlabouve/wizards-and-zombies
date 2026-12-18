@@ -2,7 +2,7 @@ import * as T from 'three'
 import {corruption,courtHeight} from './orreryHeight.js'
 
 const {sin,cos,abs,PI,pow,max,min}=Math,turn=2*PI
-const shell=0,brass=1,lip=2,water=3,pearl=4,ribbing=5,drift=6
+const shell=0,brass=1,lip=2,water=3,pearl=4,ribbing=5,drift=6,mantle=7,eye=8
 
 // Author both batches in metres above the local floor, including the
 // corners of the wardable sills on the slopes up to the Crown.
@@ -104,14 +104,20 @@ function groundShade(scene,sites,layout){
 function breach(b,lite,site,index){
   const {x,z,yaw,width}=site,r=width*.5
   b.at(x,z,yaw)
-  const {patch}=b,n=lite?20:36,rows=lite?4:6
+  const {patch}=b,n=lite?32:64,rows=lite?4:6
   // Recess a little less against the two inner wing walls at x = ±10.
   const length=abs(x)<10?2.83:3.2
+  const ribs=7+2*(index%3),hand=index%2?-1:1
+  // Each pair of valves opens away from the climbing lip. Keep its top
+  // at hand height and its central landing clear of the pointed flutes.
+  const widthAt=u=>r*(1-.32*u**3+.047*sin(PI*u))
   const sill=(u,v)=>{
     const t=u*2-1,s=sin(PI*v)
     const line=5.5*t/(1+.13*v)+.15*s
-    const depth=.045+.141*s+.044*cos(line*turn)*s+.091*t*t
-    return [r*t*(.995+.04*s),1.12*v-.06*(1-v),depth,line,v,.72+.31*v]
+    const fluting=.5+.5*cos(turn*line)
+    const depth=.052+.115*s+.062*fluting*s+.074*t*t
+    const crest=.175*t*t+.076*(fluting-.5)
+    return [r*t*(.995+.04*s),(1.1+crest)*v-.06*(1-v),depth,line,v,.72+.31*v]
   }
   patch(ribbing,n,lite?4:7,sill)
   patch(brass,n,2,(u,v)=>{
@@ -120,9 +126,9 @@ function breach(b,lite,site,index){
     p[2]-=.226*v
     return p
   })
-  patch(lip,lite?6:12,1,(u,v)=>{
+  patch(lip,n,1,(u,v)=>{
     const p=sill(u,1)
-    p[1]-=.851*v;p[2]-=.226+.075*v
+    p[1]+=(.26-p[1])*v;p[2]-=.226+.075*v
     return p
   })
 
@@ -131,9 +137,10 @@ function breach(b,lite,site,index){
   for(const side of [-1,1]){
     const sideLip=(u,v,face)=>{
       const s=sin(PI*u),ridge=sin(PI*v),a=turn*(u*3.5+v*.33)
-      const h=1.12-.459*s+.31*u*u+.236*pow(1-u,8)+.057*sin(u*8.4)
-      const w=r-.071*s+.118*ridge+.048*cos(a)*ridge
-      const depth=.137-u*(length+.137)
+      const tip=pow(.5+.5*cos(turn*(3.5*u+.067*index)),3)
+      const h=1.12-.58*s-.08*u*u+.19*pow(1-u,8)+s*(.46+.16*side*hand)*tip
+      const w=widthAt(u)+.073*ridge+.041*cos(a)*ridge
+      const depth=.137-u*(length+.137-.34)
       return [side*(w+(1-v)*face*.139),-.096+v*(h+.096),depth,3.5*u+v*.33,v,.76+.25*v]
     }
     corners.push(v=>sideLip(1,v,0))
@@ -145,48 +152,66 @@ function breach(b,lite,site,index){
     })
     for(const end of [0,1])patch(lip,1,rows,(u,v)=>sideLip(end,v,u*2-1))
     const flute=(u,v)=>{
-      const a=u*turn,radius=.126+.039*sin(PI*v)+.019*cos(5*a)
-      return [side*r+radius*cos(a),v*1.41-.079,.13+radius*sin(a),u*5,v,.82]
+      const a=u*turn,point=v**6,radius=(.149+.062*sin(PI*v)+.019*cos(5*a))*(1-.948*point)
+      return [side*(r-.128*point)+radius*cos(a),v*1.64-.079,.11-.37*point+radius*sin(a),u*5,v,.82]
     }
-    patch(shell,lite?8:12,5,flute)
+    patch(mantle,lite?8:12,10,flute)
     patch(brass,lite?8:12,1,(u,v)=>{
-      const p=flute(u,.927+.073*v)
-      p[0]+=.014*cos(u*turn);p[2]+=.014*sin(u*turn)
+      const p=flute(u,.76+.041*v)
+      p[0]+=.021*cos(u*turn);p[2]+=.021*sin(u*turn)
       return p
     })
-    patch(brass,lite?8:12,1,(u,v)=>{
-      const p=flute(u,1)
-      p[0]+=(side*r-p[0])*v;p[2]+=(.13-p[2])*v
-      return p
-    })
-    drop(b,lite,side*r,1.389,.13,.126,1.12)
   }
+  // A single inset eye identifies the side that accepts a ward.
+  patch(brass,lite?16:28,4,(u,v)=>{
+    const a=turn*u,d=.023*cos(v*turn)
+    return [(.312+d)*cos(a),.732+(.154+d)*sin(a)*(.416+.584*abs(sin(a))),.23+.023*sin(v*turn)]
+  })
+  patch(eye,lite?10:16,lite?5:8,(u,v)=>{
+    const t=2*u-1,h=2*v-1
+    const a=Math.sqrt(max(0,1-t*t))
+    return [.313*t,.732+.154*h*a*(.416+.584*a),.234+.087*(1-t*t)*(1-h*h),t,h*a,index]
+  })
 
-  // Nine rounded lobes fan out from one hinge. The scallop is low enough
-  // to see the galleries and the sea over the rear edge.
-  function fan(u,v){
-    const a=(u-.5)*2.23,f=(u-.5)*9
-    const rib=.5+.5*cos(f*turn),w=.046+.954*v
-    const h=1.41+.38*cos(a)+.104*rib
-    return [r*sin(a)*w/ sin(1.115),.19+(h-.19)*v,
-      -length+.14*sin(v*PI)+.045*pow(rib,2)*v,f,v,.59+.46*v]
+  // A forked, scalloped crown. Alternating long and short flutes are
+  // lifted from one hinge, then turned in towards the pool at their tips.
+  const cols=(lite?4:8)*ribs
+  const fan=(u,v)=>{
+    const f=(u-.5)*ribs,t=u*2-1
+    const rib=.5+.5*cos(f*turn),ridge=pow(rib,1.7)
+    const cusp=pow(.5+.5*cos(PI*f+index),.83)
+    const edge=1-t*t
+    const h=.94+.19*edge+.12*t*hand+ridge*(.26+.33*cusp+.23*edge)
+    const radius=r*(.26+.764*v)*(.83+.169*ridge+.1*edge)
+    return [radius*t,.186+(h-.186)*v,
+      -length+.34*t*t+.14*v+.51*v**3-.18*edge*sin(v*PI)+(.081-.31*v)*rib,
+      f+.5,v,.71+.27*v]
   }
-  patch(shell,lite?27:45,rows,fan)
-  patch(brass,lite?27:45,1,(u,v)=>{
+  patch(mantle,cols,rows+3,fan)
+  patch(brass,cols,1,(u,v)=>{
     const p=fan(u,1)
-    p[1]+=.043*v;p[2]+=.012
+    p[1]+=.038*v;p[2]+=.024*v
     return p
   })
-  // Stitch each back corner to the curved return at matching heights.
-  for(const [side,edge] of corners.entries())patch(lip,2,rows,(u,v)=>{
+  for(const [side,edge] of corners.entries())patch(lip,3,rows,(u,v)=>{
     const p=fan(side,v),q=edge(v)
-    p[0]+=(q[0]-p[0])*u;p[1]+=(q[1]-p[1])*u;p[2]+=(q[2]+.013-p[2])*u
+    p[0]+=(q[0]-p[0])*u;p[1]+=(q[1]-p[1])*u;p[2]+=(q[2]-p[2])*u
     return p
   })
-  patch(lip,4,1,(u,v)=>[r*(u*2-1),-.1+.46*v,-length+.042])
-  patch(water,lite?5:8,lite?5:8,(u,v)=>{
+  // The outer fold runs all the way to the ground. This side is visible
+  // when the walls sink or a flyer circles behind a breach.
+  patch(mantle,cols,rows,(u,v)=>{
+    const p=fan(u,1)
+    const t=u*2-1,top=p[1],rib=.5+.5*cos((u-.5)*ribs*turn)
+    p[0]=widthAt(1)*t*(1-v)+p[0]*v
+    p[1]=top*v-.09*(1-v)
+    p[2]=(-length+.34*t*t)*(1-v)+p[2]*v-(.126+.114*rib)*sin(v*PI)
+    p[4]=v
+    return p
+  })
+  patch(water,lite?6:10,lite?6:10,(u,v)=>{
     const t=u*2-1
-    return [t*(r-.059*sin(v*PI)),.347+.05*t*t,-.195-v*(length-.195),t,v*2-1,index]
+    return [t*widthAt(v),.347+.05*t*t,-.195-v*(length-.195-.34*t*t),t,v*2-1,index]
   })
 }
 
@@ -277,7 +302,7 @@ function saltMap(){
 
 const solidVertex=`
   uniform float clock;
-  uniform vec2 pools[POOL_COUNT];
+  uniform vec3 pools[POOL_COUNT];
   attribute float rise;
   varying float height;
   attribute vec4 mark;
@@ -290,10 +315,13 @@ const solidVertex=`
       n=vec3(sin(a.x)*sin(a.y),-cos(a.y),cos(a.x)*sin(a.y));
     }
     if(mark.x==3.){
-      vec2 state=pools[int(mark.w)];
+      vec3 state=pools[int(mark.w)];
       float wave=sin(11.*length(mark.yz)-clock*1.82);
       p.y+=.026*wave;
       finish.w=state.x+.7*state.y;
+    }else if(mark.x==8.){
+      vec3 state=pools[int(mark.w)];
+      finish.w=state.x*(1.-state.z);
     }
     gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
   }
@@ -345,6 +373,35 @@ const solidFragment=`
       color=mix(vec3(.011,.034,.058),tide,.04+.16*d);
       color+=tide*(wave+.08*rim)*(.43+.47*finish.w);
       color+=vec3(.08,.185,.243)*pow(max(0.,sin(31.*uv.x+6.*flow+clock)),8.)*.27;
+    }else if(kind==8.){
+      // A successful ward seals the lids. Each strike cracks them apart
+      // in proportion to lost health. A sealed chamber always sleeps.
+      float opening=finish.w;
+      float gap=abs(uv.y)-opening*(1.-uv.x*uv.x);
+      float iris=length(uv*vec2(1.92,1.));
+      float pupil=length(uv*vec2(10.,1.42));
+      float aa=clamp(fwidth(gap),.015,.15);
+      vec3 gold=mix(vec3(.065,.019,.017),vec3(1.5,.62,.093),1.-smoothstep(.64,.81,iris));
+      gold*=.89+.18*sin(26.*atan(uv.x+.0001,uv.y+.00013));
+      gold*=.051+.949*smoothstep(.78,1.09,pupil);
+      gold+=vec3(1.,.91,.83)*(1.-smoothstep(.06,.164,length(uv-vec2(-.118,.23))));
+      float lash=abs(gap-.119-.029*cos(26.*uv.x));
+      vec3 lid=mix(foil*.27,opal*.81,smoothstep(.53,.97,gap));
+      lid=mix(lid,foil,1.-smoothstep(.007,.035+aa,lash));
+      color=mix(gold,lid,smoothstep(-aa,.0,gap));
+      color*=.24+.76*smoothstep(.0,aa+.044,abs(gap));
+    }else if(kind==7.){
+      // A layer of blue aragonite under the exposed cream edge.
+      float ridge=pow(.5+.5*cos(6.283*(uv.x-.5)),1.8);
+      float ring=fract(uv.y*(13.+.76*salt)+.41*ridge+.39*grit.r);
+      float patina=.6+.18*cos(2.1*film)+.11*grit.b;
+      vec3 deep=mix(vec3(.012,.033,.049),tide*.19,patina);
+      float shine=smoothstep(.36,.86,uv.y+.23*ridge);
+      color=mix(deep,opal*vec3(.73,.91,1.),.11*patina+.51*shine);
+      color*=.58+.42*light+.23*rim+.47*ridge;
+      color+=warm*(.53*sheen+.57*sun);
+      color+=tide*(.15*shine+.083*smoothstep(.89,.96,ring));
+      color=mix(color,foil,.57*groove);
     }else if(kind==1.){
       color=foil*(1.-.52*blight);
     }else if(kind==4.){
@@ -362,7 +419,20 @@ const solidFragment=`
         float t=(uv.x-.15*sin(3.141593*uv.y))*(1.+.13*uv.y)/5.5;
         float inlay=abs(uv.y-.759-.143*t*t);
         float band=1.-smoothstep(.008,.021+.63*fwidth(inlay),inlay);
-        color=mix(color,foil*(1.-.52*blight),band);
+        float vein=pow(.5+.5*cos(uv.x*6.283),2.);
+        // Successive growth rings broaden where the valve flares.
+        float rings=uv.y*18.-1.74*t*t+.34*vein+.23*grit.r+.12*salt;
+        float comb=(1.-smoothstep(.13,.56,fwidth(rings)))*cos(6.283*rings);
+        float flare=smoothstep(.23,.96,uv.y+.094*vein-.13*t*t);
+        vec3 layers=mix(vec3(.005,.019,.041),tide*.21+.061*opal,flare);
+        color=mix(color,layers*(.59+.32*window+.38*vein),.77);
+        color*=.78+.087*comb+.31*grit.b+.23*vein;
+        color+=.082*opal*sheen+tide*.09*rim;
+        float ray=abs(fract(uv.x+.5)-.5);
+        float line=1.-smoothstep(.004,.019+blur,ray);
+        float rayEnd=smoothstep(.025,.088,inlay)*(1.-smoothstep(.18,.35,inlay));
+        float detail=line*rayEnd*min(1.,.074/blur);
+        color=mix(color,foil*(1.-.52*blight),max(band,detail));
       }
     }
     if(lunar>.5){
@@ -372,7 +442,7 @@ const solidFragment=`
       if(kind==6.)color=crust*finish.w;
       else if(kind!=3.){
         float frost=1.-smoothstep(.06,.527,height+.127*salt+.418*grit.r);
-        if(kind!=4.)color=mix(color,vec3(.32,.164,.109)*(.38+face+.206*salt),.315);
+        if(kind<4.)color=mix(color,vec3(.32,.164,.109)*(.38+face+.206*salt),.315);
         color=mix(color,crust,.82*frost);
       }
     }
@@ -451,7 +521,7 @@ export function seaSeals(scene,lite,breaches,layout){
   const drifts=body.indexCount()
   const pools=breaches.map((site,i)=>{
     breach(body,lite,site,i)
-    return new T.Vector2(1,0)
+    return new T.Vector3(1,0,0)
   })
   const sills=body.indexCount()-drifts
   const passages=[],locks=[]
@@ -472,7 +542,7 @@ export function seaSeals(scene,lite,breaches,layout){
   const atlas=medals(gates),salt=saltMap()
   const stone=body.build(scene,'Nacre • drowned galleries',{
     defines:{POOL_COUNT:max(1,pools.length),...(lite?{LITE:1}:{})},
-    uniforms:{clock,blight,lunar,saltMap:{value:salt},pools:{value:pools.length?pools:[new T.Vector2()]}},
+    uniforms:{clock,blight,lunar,saltMap:{value:salt},pools:{value:pools.length?pools:[new T.Vector3()]}},
     vertexShader:solidVertex,fragmentShader:solidFragment
   })
   const veil=glass.build(scene,'Nacre • sea glass seals',{
@@ -496,7 +566,7 @@ export function seaSeals(scene,lite,breaches,layout){
     stone.geometry.setDrawRange(lunar.value?0:drifts,d[3412]>=2?sills+drifts*lunar.value:Infinity)
     for(let i=0;i<pools.length;i++){
       const p=2056+8*i
-      pools[i].set(d[p+4],d[p+7])
+      pools[i].set(d[p+4],d[p+7],d[p+6])
     }
     const added=mask&~previous
     const purchase=previous>=0&&(mask|previous)===mask&&added!==0&&!(added&(added-1))
