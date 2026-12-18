@@ -61,6 +61,14 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
     if(Ray){
         Foot.Z+=Size*(2.60f+.17f*FMath::Cos(WingClock)+.27f*Pull);
     }
+    // The rig bake only samples one attack per boss. The simulation
+    // chooses the sweep and its direction at runtime. Rotate the three
+    // needles around their own axle without turning the keeper or Rime.
+    const bool ClockSweep = Id==6 && Clip==2 && G.dragon.state==5 &&
+        (G.court.move==Sim::Midnight || G.court.move==Sim::Meridian);
+    const float SweepAngle = ClockSweep ?
+        FMath::FindDeltaAngleDegrees(Yaw(G.dragon.aim),Yaw(G.court.hand)) : 0.f;
+    const FQuat Rewind(FVector::ForwardVector,FMath::DegreesToRadians(2.f*SweepAngle));
     FVector Grip=Foot,Collar=Foot;
     const bool hostile=Id<10&&!Cinema();
     if(hostile)Crown[Id]=Foot;
@@ -68,10 +76,16 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
         const FCourtPart& Piece=Parts[Rig.FirstPose+J];
         const FCourtKey& KeyA=Motion[Start+A*Rig.Count+J];
         const FCourtKey& KeyB=Motion[Start+B*Rig.Count+J];
-        const FQuat Turn=Swing*FQuat::Slerp(KeyA.Attitude(),KeyB.Attitude(),Blend);
+        FQuat Turn=Swing*FQuat::Slerp(KeyA.Attitude(),KeyB.Attitude(),Blend);
         const FVector Offset=FMath::Lerp(KeyA.At(),KeyB.At(),Blend);
         const FVector Scaled=FMath::Lerp(KeyA.Size(),KeyB.Size(),Blend)*Size;
-        const FVector Origin=Foot+Swing.RotateVector(Offset*Size);
+        FVector Origin=Foot+Swing.RotateVector(Offset*Size);
+        if(ClockSweep && Piece.Joint>=113 && Piece.Joint<=115){
+            const FVector Axle(-.174+.113*(Piece.Joint-113),0.,3.366);
+            const FVector Pin=Axle*Scaled;
+            Origin+=Turn.RotateVector(Pin-Rewind.RotateVector(Pin));
+            Turn=Turn*Rewind;
+        }
         Put(Piece.Mesh,Origin,Turn.Rotator(),Scaled);
         if(hostile){
             if(const auto* batch=Batches.Find(FName(Piece.Mesh))){
@@ -155,6 +169,42 @@ void NacrePassage() {
     }
 }
 
+// At 0.75 s the bite tests a fixed sector, not the circular breach.
+// Draw the jaws closing over precisely that sector. Keep cover clear.
+void SnapWarning(){
+    const auto& N=G.newt;
+    constexpr float Contact=.75f;
+    if(N.phase!=Sim::Snap || !N.slot || N.elapsed>=Contact+.09f)return;
+    const float Stun=G.dead[N.slot-1].stun;
+    if(Stun>0 && Stun+N.elapsed>=Contact)return;
+    const float Heading=Yaw(N.facing);
+    const float Half=FMath::RadiansToDegrees(FMath::Acos(Sim::NewtCos));
+    const float Progress=FMath::Min(N.elapsed/Contact,1.f);
+    const int Tint=N.elapsed<Contact?4:6;
+    constexpr int Steps=20;
+    V Previous{};
+    for(int I=0;I<=Steps;++I){
+        const V Dir=Forward(Heading+Half*(2.f*I/Steps-1.f));
+        float Far=Sim::NewtReach;
+        if(!G.clear(N.point,N.point+Dir*Far,.02f)){
+            float Safe=0;
+            for(int J=0;J<7;++J){
+                const float Mid=(Safe+Far)*.5f;
+                if(G.clear(N.point,N.point+Dir*Mid,.02f))Safe=Mid;
+                else Far=Mid;
+            }
+            Far=Safe;
+        }
+        const V Edge=N.point+Dir*Far;
+        if(I==0||I==Steps)Path(N.point,Edge,Tint,1.5f);
+        if(I && G.clear(Previous,Edge,.02f))Ray(Pos(Previous,.14f),Pos(Edge,.14f),Tint,1.6f);
+        if(I%2==0 && Far>.1f){
+            const V Inside=Edge-Dir*FMath::Min(Far,.09f+Progress*.46f);
+            Ray(Pos(Inside,.14f),Pos(Edge,.14f+.24f*Progress),Tint,1.8f);
+        }
+        Previous=Edge;
+    }
+}
 void Court() {
     NacrePassage();
     using NS=Night::Simulation;
@@ -174,6 +224,7 @@ void Court() {
                        Hunter.phase==NS::Plunge?3:Hunter.phase==NS::Shatter?4:0;
         const float T=Clip?Hunter.elapsed/G.newtSeconds():FMath::Frac(Time*.52f);
         CourtBody(9,Pos(Hunter.point),Yaw(Hunter.facing),Returned,1,Clip,T,0);
+        if(!Cinema())SnapWarning();
     }
     const auto& D=G.dragon;
     if(D.round<1 || D.round>6 || D.state==8 || D.state==10 || D.state==11)return;

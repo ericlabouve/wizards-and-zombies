@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.."
 app="$PWD/.web-build/Astra/Astral.app"
 # A local playtest update can be staged beside a running game. Prefer the
 # newer binary until a subsequent build has refreshed the standard bundle.
-for variant in Update FrontEnd Survival; do
+for variant in Update FrontEnd Survival Candidate; do
     update="$PWD/.web-build/Astra/$variant/Astral.app"
     if [[ -x "$update/Contents/MacOS/Astral" && "$update/Contents/MacOS/Astral" -nt "$app/Contents/MacOS/Astral" ]]; then
         app="$update"

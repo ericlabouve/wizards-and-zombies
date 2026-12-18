@@ -1,4 +1,4 @@
-// Included in FSceneState. Timed compositions borrow the same three meshes
+// Shared by FSceneState and the Astra instanced renderer. Timed compositions borrow the same three meshes
 // as hit sparks, but pose each part directly instead of spawning every frame.
 struct FSchoolCast
 {
@@ -8,19 +8,11 @@ struct FSchoolCast
     FVector Start, Hand, Aim, Forward, Nodes[9];
     int Victims[9]={};
 };
-struct FSchoolPart
-{
-    FMesh* Mesh;
-    uint32 Hue;
-};
 TArray<FSchoolCast> SchoolCasts;
 // Long-lived plants must survive the cap on transient casts. Their zone
 // owns the ground position and remains live through the final impact.
-FSchoolCast GroundSentries[2]{};
-float SentryFade[2]={};
-TArray<FSchoolPart> SchoolParts[3];
-int SchoolUsed[3]={};
-
+FSchoolCast GroundSentries[4]{};
+float SentryFade[4]={};
 // Lower the rendered body as the simulation draws it towards the eye.
 // Never change the enemy position used for aiming, damage or navigation.
 float WhirlpoolDepth(const Night::Simulation& Game,const Night::Actor& Actor) const
@@ -37,45 +29,6 @@ float WhirlpoolDepth(const Night::Simulation& Game,const Night::Actor& Actor) co
         Depth=FMath::Max(Depth,Immersion*(.78f+.09f*FMath::Sin(4*PI*Age)));
     }
     return Depth;
-}
-
-void TrimSchools()
-{
-    for(int I=0;I<3;++I)
-    {
-        auto& Parts=SchoolParts[I];
-        while(Parts.Num()>SchoolUsed[I])
-        {
-            FMesh* Part=Parts.Pop(EAllowShrinking::No).Mesh;
-            Part->SetVisibility(false);
-            Spare[I].Add(Part);
-        }
-        SchoolUsed[I]=0;
-    }
-}
-
-void SchoolPart(EShape Shape,uint32 Hue,FVector P,FVector Axis,float Width,float Height)
-{
-    const int Index=int(Shape);
-    if(Width<.001f || Height<.001f || SchoolUsed[0]+SchoolUsed[1]+SchoolUsed[2]>=176)return;
-    const int At=SchoolUsed[Index]++;
-    auto& Parts=SchoolParts[Index];
-    if(At==Parts.Num())
-    {
-        auto& Pool=Spare[Index];
-        const auto& Geo=Shape==EShape::Ring?RingShape:Shape==EShape::Beam?BeamShape:ShardShape;
-        auto* Part=Pool.IsEmpty()?MeshAt(Geo,P):Pool.Pop(EAllowShrinking::No);
-        Part->SetVisibility(true);
-        Parts.Add(FSchoolPart{Part,0});
-    }
-    auto& Part=Parts[At];
-    if(Part.Hue!=Hue)
-    {
-        Part.Mesh->SetMaterial(0,Paint(Hue));
-        Part.Hue=Hue;
-    }
-    const auto Turn=Axis.IsNearlyZero()?FQuat::Identity:FQuat::FindBetweenNormals(Up,Axis.GetSafeNormal());
-    Part.Mesh->SetWorldTransform(FTransform(Turn,P,FVector(Width,Width,Height)));
 }
 
 void BeginSchool(const Night::Simulation& Game,int EventIndex)
@@ -99,11 +52,19 @@ void BeginSchool(const Night::Simulation& Game,int EventIndex)
     C.Start=Position(Event.a,.08f);
     C.Hand=C.bSeed?C.Start:WandPoint(Game,C.Seat);
     C.Aim=Position(Event.b,.08f);
-    C.Forward=(C.Aim-C.Start).GetSafeNormal();
+    C.Forward=(C.Aim-C.Start).GetSafeNormal2D();
     if(C.Forward.IsNearlyZero())C.Forward=Position(Game.party[C.Seat].dir).GetSafeNormal();
     if(C.Forward.IsNearlyZero())C.Forward=FVector(1,0,0);
     const auto& Spell=Game.spell(C.Slot,C.Seat);
     C.Radius=Spell.radius*100;
+    // Keep sustained visuals on the gameplay clock. A falling meteor
+    // has a separate impact and decay pose after its travel time.
+    if(!C.bSeed)switch(Spell.kind){
+        case Night::ward:case Night::freeze:case Night::haste:case Night::curse:
+        case Night::vortex:case Night::storm:case Night::sanctuary:
+            C.Life=Spell.duration;break;
+        default:break;
+    }
     if(C.bSeed)
     {
         C.Hand=C.Start+Up*161+C.Forward*93;
@@ -123,7 +84,7 @@ void BeginSchool(const Night::Simulation& Game,int EventIndex)
             if(Link.type==Night::Release)break;
             if(Link.type!=Night::Beam || Link.slot!=C.Slot)continue;
             if(Spell.kind==Night::pierce && Link.who==C.Seat)C.Aim=Position(Link.b,.08f);
-            else if(Spell.kind==Night::chain && Link.who<0)C.Nodes[C.Count++]=Position(Link.b,1.21f);
+            else if(Spell.kind==Night::chain && Link.who<0 && Link.size==1.f)C.Nodes[C.Count++]=Position(Link.b,1.21f);
         }
     }
     else if(Spell.kind==Night::curse || Spell.kind==Night::freeze)
@@ -191,7 +152,10 @@ void PoseSchool(const Night::Simulation& Game,const FSchoolCast& C,float Visibil
     case 2: case 22: case 35: // Cold Orbit, Briar Snare, Hush
         for(int I=0;I<FMath::Max(1,C.Count);++I)
         {
-            if(C.Count && Game.dead[C.Victims[I]].hp<=0)continue;
+            if(C.Count){
+                const auto& Victim=Game.dead[C.Victims[I]];
+                if(Victim.hp<=0||(Kind==Night::freeze?Victim.stun:Victim.hex)<=0)continue;
+            }
             const FVector Foot=C.Count?Position(Game.dead[C.Victims[I]].p,.08f):Aim;
             for(int J=0;J<4;++J){
                 const FVector D=Ray(J*PI*.5f+I);
@@ -347,7 +311,10 @@ void PoseSchool(const Night::Simulation& Game,const FSchoolCast& C,float Visibil
         break;
     case 17: case 26: case 33: // Brand, Rotbloom and Last Fare
         for(int I=0;I<FMath::Max(1,C.Count);++I){
-            if(C.Count && Game.dead[C.Victims[I]].hp<=0)continue;
+            if(C.Count){
+                const auto& Victim=Game.dead[C.Victims[I]];
+                if(Victim.hp<=0||(Kind==Night::freeze?Victim.stun:Victim.hex)<=0)continue;
+            }
             const FVector Foot=C.Count?Position(Game.dead[C.Victims[I]].p,.08f):Aim;
             const FVector A=Foot+Up*(199+13*FMath::Sin(I+T*4));
             if(C.Hero==2)Flower(A,19,Petal);
@@ -497,12 +464,13 @@ void PoseSchool(const Night::Simulation& Game,const FSchoolCast& C,float Visibil
         for(int J:{-1,1}){
             const FVector D=Ray(T*.86f)*J,Across=Up^D;
             const FVector A=Aim+D*(R*.52f)+Up*(163+22*FMath::Sin(T*4+J));
-            Gem(A,Up,71,147,Ink);
+            Gem(A,Up,71,147,0x24133e);
             Gem(A+Up*99,Up,52,64,0x542b77);
             for(int K:{-1,1}){
                 const FVector S=Across*K;
                 Gem(A+Up*154+S*47,Up+S*.41f,18,59,Violet);
-                Gem(A+Up*106+S*19-D*34,S,6,12,Ghost);
+                Gem(A+Up*106+S*19-D*55,S+Up*.28f,6,12,Ghost);
+                Gem(A+Up*79+S*14-D*51,-Up-S*.24f,5,11,Ghost);
                 const FVector Elbow=A+S*116+Up*48;
                 const FVector Claw=Elbow-D*(88+87*Ease(Phase(J+K+2,2)))-Up*79;
                 Rod(A,Elbow,28,Ink);
@@ -516,7 +484,7 @@ void PoseSchool(const Night::Simulation& Game,const FSchoolCast& C,float Visibil
 
 void AdvanceGroundSentries(const Night::Simulation& Game,float Dt)
 {
-    for(int Seat=0;Seat<2;++Seat)
+    for(int Seat=0;Seat<4;++Seat)
     {
         auto& Plant=GroundSentries[Seat];
         if(const auto* Zone=Seat<Game.localPlayers?Game.activeSentry(Seat):nullptr)
@@ -551,9 +519,9 @@ void AdvanceGroundSentries(const Night::Simulation& Game,float Dt)
     }
 }
 
-void AdvanceSchools(const Night::Simulation& Game,float Dt)
+void AdvanceSchools(const Night::Simulation& Game,float Dt,float PlantDt=-1.f)
 {
-    AdvanceGroundSentries(Game,Dt);
+    AdvanceGroundSentries(Game,PlantDt<0?Dt:PlantDt);
     for(int I=SchoolCasts.Num()-1;I>=0;--I)
     {
         auto& C=SchoolCasts[I];

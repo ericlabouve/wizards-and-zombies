@@ -43,9 +43,9 @@ class Expedition extends Room {
       return this.checkState(peer,msg.tick,msg.digest)
     if(msg?.t==='finished'&&peer.player&&msg.run===this.run&&this.phase==='play'){
       // Every seat must consume the last frame before we drop the connection.
-      peer.finished=true
+      peer.player.finished=true
       if(!this.endTimer)this.endTimer=setTimeout(()=>this.endParty(),10000).unref()
-      if(this.players.every(p=>p.peer?.finished))this.endParty()
+      if(this.players.every(p=>p.finished))this.endParty()
       return
     }
     if(!['loaded','leave'].includes(msg?.t))return peer.reject('Unsupported native command.')
@@ -58,12 +58,17 @@ class Expedition extends Room {
     for(const p of this.players)p.peer?.socket.close(1000,'Run complete')
   }
   input(peer,data){
+    if(peer.player?.finished)return
     if(!peer.player||data.length!==10||data.readInt8(7)<-1||data.readInt8(7)>9||(data.readUInt16LE(8)&~0x3f8f))return peer.reject('Invalid Astra controls.')
     super.input(peer,data)
   }
-  // Abandon the current run together. Never accumulate a ghost input or
-  // silently replace one wizard in the middle of a fight.
   disconnect(peer){
+    // Returning to the title after reporting the terminal frame is safe.
+    // Room's grace path keeps this seat's input neutral and preserves frame
+    // width while the other clients catch up. The 10s finish deadline wins
+    // over the 30s grace window and lobby() clears all outstanding timers.
+    if(this.phase==='play'&&peer.player?.finished)return super.disconnect(peer,false)
+    // An unfinished player's departure still abandons the run for everyone.
     const active=!!peer.player&&this.phase!=='lobby'
     if(active){
       clearTimeout(this.endTimer)

@@ -1,6 +1,7 @@
 // The artist-facing Blender masters use one pivot per articulated section.
 // Coordinates in ActorBind are converted to Unreal axes at export time.
 float LastCastTime = -1.f;
+float LastRayHeading[4]{}, RayLean[4]{};
 float CastStride[Night::MaxDead+4] = {};
 float CastPace[Night::MaxDead+4] = {};
 float CastHeading[Night::MaxDead+4] = {};
@@ -124,17 +125,25 @@ void Actors()
         const FQuat facing=Rotary(fallen?-89:0,strideYaw);
         const FVector* b=Bind[model];
 
+        if(human&&(!soaring||fresh)){LastRayHeading[index]=aim;RayLean[index]=0.f;}
         if(soaring||surf){
             const float flare=soaring?G.manta[index].burst:0.f;
             const float flap=FMath::Sin(Time*(soaring?3.87f:5.f)+seed);
             const float span=soaring?1.36f:.88f;
             const FVector rayBase=Pos(a.p,lift-jump-.115f*span);
-            const FQuat body=facing*Rotary(1.7f*flap,0,2.6f*flap);
+            const float steer=soaring?FMath::Clamp(FMath::FindDeltaAngleDegrees(LastRayHeading[index],aim),-5.f,5.f):0.f;
+            LastRayHeading[index]=aim;
+            RayLean[index]=FMath::FInterpTo(RayLean[index],FMath::Clamp(steer*.07f/FMath::Max(dt,.008f),-14.f,14.f),dt,5.f);
+            const FQuat body=facing*Rotary(1.7f*flap,0,2.6f*flap+RayLean[index]);
             Emit("ARay",rayBase,body,span);
-            const float bank=soaring?flap*21.f+flare*12.f:flap*6.f;
-            Emit("ARayR",rayBase,body*Rotary(0,0,bank),span);
-            Emit("ARayL",rayBase,body*Rotary(0,0,-bank),span);
-            Emit("ARayTail",rayBase,body*Rotary(flap*4.,FMath::Sin(anim*2.8f)*6.),span);
+            // Wing roots stay seated. Banking on a turn lifts the outside wing
+            // and the whiplike tail follows a fraction of a beat later.
+            const float bank=soaring?flap*19.f+flare*12.f:flap*6.f;
+            const float lag=FMath::Sin(Time*(soaring?3.87f:5.f)+seed-1.13f);
+            const float dip=soaring?lag*4.7f:lag*2.f;
+            Emit("ARayR",rayBase,body*Rotary(dip,0,bank),span);
+            Emit("ARayL",rayBase,body*Rotary(dip,0,-bank),span);
+            Emit("ARayTail",rayBase,body*Rotary(lag*6.,FMath::Sin(anim*2.8f)*8.),span);
         }
         if(index==Eyes&&!fallen){
             WandPoint[index]=Pos(a.p,lift+1.41f)+facing.RotateVector(FVector(.48,.23,0));
@@ -176,7 +185,7 @@ void Actors()
         }
         const double rise=fallen?.21:riding?1.515+saddleBob-b[0].Z+jump:
             lift+(jump>.005f||climb>.05f?0.:FMath::Clamp(-sole,-.27,.14))+.004*breath;
-        const FVector base=Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+        const FVector base=Pos(a.p,float(rise)-(walker?Weave.WhirlpoolDepth(G,a):0.f)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
         const float lean=walker?-(runner?17.f:6.f)*pace+windup*9.f-release*11.f-7.f*toll-24.f*climb:
             -3.9f*pace+5.8f*charge-4.2f*release-(riding?6.f:0.f);
@@ -212,8 +221,13 @@ void Actors()
                 release*47.f+windup*27.f+14.f*climb+37.f*toll:16.f+side*swing*10.f+flick*32.f-pull+breath*1.8f;
             const float elbow=walker?29.f+side*variation*8.f+12.f*snap+windup*38.f-24.f*release:
                 44.f+pull*1.86f-flick*11.f+6.f*snap+breath*3.f;
-            const float spread=walker?11.f+5.f*variation+windup*18.f:4.2f+charge*(k?28.f:16.f)+(soaring?22.f:0.f);
-            const FQuat arm=chest*Rotary(shoulder,-side*release*10.f,-side*spread);
+            const float gesture=human?(release+.7f*charge)*spell:0.f;
+            // Open the off hand for Elara, drive Orren forward, lift both
+            // of Ivara's palms and sweep Sable's leading wrist across.
+            const float arc=gesture*(model==0?(k?19.f:6.f):model==1?-3.f:model==2?14.f:9.f);
+            const float liftArm=gesture*(model==2?16.f:model==1?(k?-9.f:8.f):0.f);
+            const float spread=walker?11.f+5.f*variation+windup*18.f:4.2f+arc+charge*(k?28.f:16.f)+(soaring?22.f:0.f);
+            const FQuat arm=chest*Rotary(shoulder+liftArm,-side*release*10.f+(model==3?gesture*23.f:0.f),-side*spread);
             const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);

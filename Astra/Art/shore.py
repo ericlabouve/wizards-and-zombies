@@ -8,6 +8,7 @@ from math import sin,cos,tau,pi,exp,sqrt,atan2,hypot
 from mathutils import noise,Vector
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
+import last_shores
 import wake_sky
 import inverted_sky
 import inverted_landmarks
@@ -116,7 +117,7 @@ def firmament(j):
         else:c=mix(c,fire,.26*scatter)
         c=mix(c,fire,(.83 if j!=3 else .19)*exp(-141*spread))
         return (260*x,260*y,260*z),c
-    a.grid(338,117,sweep,closed=True)
+    a.grid(216,79,sweep,closed=True)
     if j!=4:
         for _ in range(480):
             t=R()*tau;f=.08+R()*1.39;v=R()**4
@@ -127,14 +128,8 @@ def firmament(j):
     x=(-57 if j==3 else 0)
     r=42 if j==3 else (11 if j==4 else 12)
     z=58 if j==3 else 45
-    def body(u,v):
-        sh=.14+.74*(.5+.5*cos(u*tau+1.04))**3
-        sh*=.74+.41*pat(v*cos(u*tau),v*sin(u*tau),8)
-        return (x+r*v*cos(u*tau),192,z+r*v*sin(u*tau)),mix(disc,fire,sh*(v**14)*.49)
-    a.grid(84,8,body)
-    a.grid(84,3,lambda u,v:((x+r*(1+.065*v)*cos(u*tau),192.005,z+r*(1+.065*v)*sin(u*tau)),mix('fffadb',fire,v)))
+    last_shores.sky(a,stars,j,x,z,r,fire,mix,pat)
     a.shell('Vault'+str(j),'sky')
-    stars.ring(x,191.89,z,r*1.002,.10 if j==3 else .21,fire,96,True)
     stars.shell('Corona'+str(j),'glow')
 
 # Both the sand stain and the raised foam follow this edge. The eastern
@@ -258,19 +253,36 @@ def floor(j):
             light=.63+.31*light
         elif j==2:
             r=hypot(x,y)
+            # Hammered bronze plates. Cool oxidation settles in curved joins.
             k=sin(r*7+3*t)*.084
-            c=mix('30202a','925445',.47+k+.22*n+.13*t)
+            phase=atan2(y,x)*12-r*.74
+            wear=ease(.43+.42*t+.4*n+k+.14*cos(phase))
+            c=mix('241e29','98513a',wear)
+            c=mix(c,'4a6262',ease(.16+.84*n+.16*grain))
+            c=mix(c,'e9b480',.55*ease(4.2*(cos(phase)-.78))*ease(.55+grain))
+            c=mix(c,'ffbd7b',.48*exp(-.104*x*x)*ease(.49+grain))
+            light=.55+.43*light
         elif j==3:
-            d=min(abs(w*1.4+1.45*t+sin(y*.16)*3),abs(y+.46*x+4+2*sin(x*.29)+1.6*t))
-            c=mix('23334e','999ab8',ease((d-.34)*.58))
-            c=mix(c,'ecdccd',ease(.43+1.21*n+.48*t)*.74)
-            c=mix(c,'fff0dc',ease(1-abs(d-1.65)*1.45)*.52)
-            c=mix(c,'5e5c79',ease((.17-abs(sin(.74*x-.25*y+1.55*t+n))) * 5)*.61)
+            d=abs(w)+.18*sin(4*y)+.21*grain
+            fleck=pat(x,y*2,.84)+.32*pat(x,y,2.6)
+            lake=mix('233352','6590a6',ease(.37+.21*t+.19*fleck+.24*grain))
+            salt=mix('898ba6','f9eae0',ease(.55+.63*n+.32*t))
+            c=mix(lake,salt,ease((d-1.02)*1.68))
+            c=mix(c,'f6cda2',.61*exp(-.82*w*w)*ease(.17+.67*fleck))
+            light=.67+.33*light
         else:
-            c=mix('17473b','8bb64c',ease(.54+t+.26*n))
-            c=mix('267b8c',c,ease(abs(w)-1.35))
-        relief=(.027,.042,.007,.039,.065)[j]
-        return (x,y,z-.018+relief*texture),color(c,light)
+            d=abs(w)+.26*n+.17*grain
+            bankcolor=mix('205132','99c653',ease(.46+t+.48*n))
+            bankcolor=mix(bankcolor,'dfd4ac',ease((2.82-d)*.86))
+            fleck=pat(x,y*2,.84)+.32*pat(x,y,2.6)
+            current=mix('0f3f4c','80acac',ease(.41+.23*fleck+.15*grain+.21*n))
+            c=mix(current,bankcolor,ease((d-1.24)*2.5))
+            c=mix(c,'fff1bb',.67*exp(-1.41*(w+.21)**2)*ease(.14+.79*fleck+.31*grain))
+        # Keep the tread within a boot sole of the movement surface. Leave
+        # more clearance under the old relief and on the two earlier coasts.
+        relief=(.027,.042,.007,.024,.034)[j]
+        offset=.018 if j<2 else .006
+        return (x,y,z-offset+relief*texture),color(c,light)
     a.grid(144,144,patch)
     if j==0:wash(a)
     a.shell('Floor'+str(j),('ice','ice','metal','matte','matte')[j])
@@ -296,6 +308,8 @@ def floor(j):
                 seams.pt((x+dx,y+dy,z),color(c,.72+R()*.33))
             seams.f.extend([(start+i,start+(i+1)%4,start+4) for i in range(4)])
     dress(j,seams)
+    if j==2:last_shores.fault_lines(seams,mix)
+    if j in (3,4):last_shores.margins(seams,j==4,mix,pat)
     seams.bed()
     seams.shell('Line'+str(j),'metal' if j in (0,2) else 'matte',True)
 
@@ -346,7 +360,11 @@ def dress(j,m):
                         palette=('16333e','55cfca' if reach>1.2 else '537b81','1a3740')
                     for h,c in enumerate(palette):
                         w=g*(h-1)
-                        m.pt((x-dy*w,y+dx*w,.007+(.014+.021*R() if h==1 else 0)),color(c,.72+.36*R()))
+                        ridge=.007+(.014+.021*R() if h==1 else 0)
+                        if j==3:
+                            ridge-=.079*ease(2.3-abs(x-1.99*sin(.4*y)))
+                            c=('9698b2','ede4d7','abb0bd')[h]
+                        m.pt((x-dy*w,y+dx*w,ridge),color(c,.72+.36*R()))
                     if step:
                         a=start+(step-1)*3
                         m.f.extend([(a,a+3,a+4,a+1),(a+1,a+4,a+5,a+2)])
@@ -432,7 +450,9 @@ def outliers(j):
         k=pat(x,y,.092)+.37*pat(x,y,.48)
         edge=ground(d*dx,d*dy)-.09
         if j==2:
-            z=edge-v*36;w=.67*(.49+.37*sin(31*p)**4)
+            z=edge-v*36
+            furnace=.26+.46*v+.19*sin(31*p)**4+.22*k
+            return (x,y,z),mix('160f1a','ff7031',ease(furnace))
         else:
             n=.53+sin(1.22*y+.39*x+2*k)*.145+k
             high=(1,2,1,4,1)[j]
@@ -507,10 +527,16 @@ def outliers(j):
                     c=mix('17232d','635e62',ease(.24+flute*.62))
                     c=mix(c,'d0a48d',cap*.17*max(0,flute+.31))
                     return (r*x,r*y,z),mix(c,'968489',mist*1.8)
-                return (r*x,r*y,z),mix(dark,light,tint)
-            a.grid(768,15,ridge,True,True)
+                if j==3:
+                    c=mix('89768a','f6e4d8',ease(.35+.39*flute+.49*cap))
+                    return (r*x,r*y,z),mix(c,'d3bfd1',.24+mist)
+                c=mix('255450','85b568',ease(.36+.51*flute+.32*cap))
+                return (r*x,r*y,z),mix(c,'cdd6c5',.13+mist+.23*v)
+            a.grid(768 if j<3 else 582,15,ridge,True,True)
             # Preserve the deterministic distribution of the later groups.
             for _ in range(381*7):R()
+    if j==2:last_shores.engine(m,mix)
+    if j in (3,4):last_shores.horizon(a,j==4,mix)
     a.shell('Surf'+str(j),'ice' if j<2 else 'matte')
     if j==1:inverted_landmarks.bastion(m, mix)
     if len(m.f):m.shell('Bastion'+str(j),'metal')
@@ -528,6 +554,15 @@ def banks(j):
                 m.box(x,y+s*(h/2-.13),.929,w-.24,.055,.02,'d8a255')
                 for d in (-1,1):
                     m.bulb(x+s*(w/2-.23),y+d*(h/2-.23),.943,.058,.039,'e7ae6c',5)
+            # Ribbed brass carriage shoulders, contained inside collision.
+            for side in (-1,1):
+                for k in range(max(1,int(w/.57))):
+                    dx=w*((k+.5)/max(1,int(w/.57))-.5)
+                    m.box(x+dx,y+side*(h*.5-.045),.393,.092,.115,.73,'9f7047')
+                for k in range(max(1,int(h/.57))):
+                    dy=h*((k+.5)/max(1,int(h/.57))-.5)
+                    m.box(x+side*(w*.5-.045),y+dy,.393,.115,.092,.73,'9f7047')
+            m.ring(x,y,.933,.285*min(w,h),.018,'cea575',20,sides=4)
             continue
         nx,ny=max(1,round(w/.85)),max(1,round(h/.85))
         for i in range(nx):
@@ -564,14 +599,23 @@ def banks(j):
                         c=mix(c,'437579',.43*exp(-18*(top-.045)**2))
                         c=mix(c,'c3bba5',.32*ease(6*(v-.75))*ease(.36+layer))
                         return (X,Y,top),color(c,.56+.47*v)
-                    return (px+cos(t)*w/nx*scale+.13*(dz-.5),py+sin(t)*h/ny*scale-.13*(dz-.5),
-                            -.55+dz*(.55+crest)+.17*R()-.215*cos(t)*dz*(1-v**14)),mix(dark,light,ease(.08+layer+.74*v**2))
+                    # Crystalline salt shelves. Wind has scoured the same
+                    # rose strata into all of the banks at this elevation.
+                    top=-.55+dz*(.55+crest)+.17*R()-.215*cos(t)*dz*(1-v**14)
+                    stripe=sin(10*top+.91*px+.19*py+.39*cos(t))
+                    scale*=.91+.06*stripe
+                    c=mix('515975','cac6da',ease(.14+.69*dz+.38*layer))
+                    c=mix(c,'c89289',.61*ease(4*(stripe-.56)))
+                    c=mix(c,'fff5e2',ease(4*(v-.54+.32*layer)))
+                    # Wind shears the summit toward the old wreck.
+                    lee=.21*dz*dz*min(1,w/nx)
+                    return (px+cos(t)*w/nx*scale+lee,py+sin(t)*h/ny*scale-.13*(dz-.5),top),c
                 start=len(a.v)
                 a.grid(8,6,rock,closed=True)
                 a.f.append(tuple(start+48+k for k in range(8)))
     obj=m if j==2 else a
     obj.bed()
-    obj.shell('Bank'+str(j),'metal' if j==2 else 'matte',j!=2)
+    obj.shell('Bank'+str(j),'metal' if j==2 else 'matte',j<2)
 
 def monuments():
     # One immense ribbed shell, split by the black tide.
@@ -633,6 +677,7 @@ def monuments():
             if i%8==0:
                 hoop.branch((cos(t)*.899,0,sin(t)*.899),(cos(t)*.622,0,sin(t)*.622),.021,.012,'674448',7)
                 hoop.bulb(cos(t)*.903,0,sin(t)*.903,.038,.038,'ffce93',7)
+        last_shores.wheel(hoop,fractured,mix)
         hoop.shell('Hull' if fractured else 'Wheel','metal')
     inverted_landmarks.ray(Mesh, mix)
     wake_sky.belfry(Mesh, turn, mix)
@@ -965,44 +1010,10 @@ def walls():
     treasure()
     breach()
 
-def forest():
-    tree=Mesh();leaves=Mesh()
-    tree.band(0,0,-.34,.49,.195,6.72,'714633',13,.064)
-    def foliage(x,y,z,r,c):
-        def branch(u,v):
-            k=sin(pi*v+.014-.028*v)**.71
-            return (x+r*cos(tau*u)*k*(.72+.59*R()),y+r*sin(tau*u)*k*(.77+.45*R()),z+r*(v-.5)*1.32+R()*.14),color(c,.23+.79*R()+.53*v)
-        leaves.grid(13,6,branch,closed=True)
-        for i in range(21):
-            a=tau*i/21;d=r*(.72+.24*R());q=z+r*(R()-.49)*.84
-            u,v=x+d*cos(a),y+d*sin(a)
-            leaves.f.append(tuple(leaves.pt(p,color(c,.61+R())) for p in [(u,v,q-.24),(u+.23*cos(a-1),v+.23*sin(a-1),q+.21),(u+.29*cos(a),v+.29*sin(a),q+.29),(u+.21*cos(a+1),v+.21*sin(a+1),q+.17)]))
-    for i in range(8):
-        t=2.38*i;q=2.64+.345*i
-        p=(1.69*cos(t),1.69*sin(t),q+1.07)
-        tree.branch((0,0,q-.98),p,.228,.081,'654132',7)
-        foliage(*p,1.53-.061*i,('439751','67ac4a','2d7d58','549e4d')[i%4])
-    foliage(0,0,6.8,1.96,'88c54d')
-    tree.shell('Trunk');leaves.shell('Leaf')
-    a=Mesh()
-    for i in range(2220):
-        x=R()*52-26;y=R()*52-26
-        if abs(x-1.99*sin(.4*y))<1.54:continue
-        h=.19+.29*R()
-        c=mix('62954b','bbdb62',R())
-        for j in range(3):
-            t=R()*tau
-            dx,dy=.035*cos(t),.035*sin(t)
-            a.f.append(tuple(a.pt(v,col) for v,col in [((x-dx,y-dy,0),'254830'),((x+dx,y+dy,0),'4c9347'),((x+dy*5,y+dx*6,h*R()+.112),c)]))
-        if i%8==0:
-            a.bulb(x,y,h,.087,.082,('ff8892','ffb763','f9efc9')[i%3],5)
-    a.bed()
-    a.shell('Sprouts')
-
 for j in range(5):
     firmament(j); floor(j); outliers(j)
     if j<4:banks(j)
 monuments()
 walls()
-forest()
+last_shores.grove(Mesh,mix,pat)
 bank.save()

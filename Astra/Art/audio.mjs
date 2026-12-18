@@ -3,6 +3,7 @@
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
+import {minuteVoices,colour,pressureEvents,specialCue} from './minute.mjs'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const web=root+'Web/'
 const mod=file=>import('data:text/javascript;base64,'+readFileSync(web+file).toString('base64'))
@@ -53,24 +54,28 @@ const voices=tideVoices({
     return {data,hz,getChannelData:()=>data}
   }
 })
-function render(name,d){
-  const score=movement(d),tick=rate*60/score.bpm
-  const n=round(score.meter*score.changes.length*tick)
+Object.assign(voices,minuteVoices(rate))
+function render(name,d,drumsOnly=false){
+  const score=d?movement(d):specialCue(name),tick=rate*60/score.bpm
+  const bars=drumsOnly?4:score.changes.length
+  const n=round(score.meter*bars*tick)
   const track=new Float32Array(n),send=new Float32Array(n)
-  if(score.recorded){
+  if(score.recorded&&!drumsOnly){
     const master=readFileSync(web+'Audio/orrery.adpcm')
     const drums=new Float32Array(n)
     assert.equal(n,master.length)
     unpackStems(master,track,drums)
     for(let i=0;i<n;i++)track[i]=.6*track[i]+.26*drums[i]
   }
-  for(let bar=0;bar<score.changes.length;bar++){
-    for(const e of writeBar(score,bar)){
+  for(let bar=0;bar<bars;bar++){
+    const base=d&&!drumsOnly?writeBar(score,bar):[]
+    const phrase=drumsOnly?pressureEvents(score,bar):base.concat(colour(score,bar,base))
+    for(const e of phrase){
       const voice=voices[e.part],{data,hz}=voice.buffer
       const speed=2**((e.key-voice.key)/12)*hz/rate
       const start=round(e.beat*tick),span=min(round(e.span*tick),Math.floor((data.length-1)/speed))
-      const gain=e.volume*(e.accent&&!score.round?.38:1)
-      const dry=['press','wire','hide','rim'].includes(e.part)
+      const gain=e.volume*(e.accent&&!score.round?.11:1)
+      const dry=['press','wire','hide','rim','frame','bronze'].includes(e.part)
       const rise=min(.46*span,voice.attack*rate),fall=min(.43*span,.271*rate)
       for(let j=0;j<span;j++){
         const cursor=j*speed,lo=Math.floor(cursor)
@@ -95,7 +100,15 @@ function render(name,d){
   if(score.scene){
     for(let i=0;i<n;i++)track[i]*=min(1,(n-i)/5600)
   }
-  add(name,track,score.round&&!score.scene?.151:.124)
+  if(drumsOnly){
+    // Align every four bars. The fractional sample rounding error is
+    // absorbed by the short fade at each end of the percussion stem.
+    for(let i=0;i<72;i++){track[i]*=i/72;track[n-1-i]*=i/72}
+    add(name,track,.105)
+  }else{
+    add(name,track,score.round&&!score.scene?.146:.122)
+    if(d&&!score.scene)render('pulse'+name,d,true)
+  }
 }
 for(let echo of [0,1]){
   for(let j=0;j<4;j++)render('shore'+echo+j,{3412:j,3456:echo})
@@ -105,7 +118,9 @@ for(let echo of [0,1]){
   }
 }
 for(let end of [4,5])render('film'+end,{3413:end,3414:0})
-const songCount=files.size-speechCount
+for(const name of ['film1','film2','film3','flight','noon'])render(name)
+const stems=[...files.keys()].filter(id=>id.startsWith('pulse')).length
+const songCount=files.size-speechCount-stems
 
 // Short diegetic cues. Sources decay before the next event, even during rapid fire.
 let seed=5127
@@ -157,4 +172,4 @@ header.write('AUD1');header.writeUInt32LE(rate,4);header.writeUInt32LE(files.siz
 const folder=root+'Astra/Content/AstraData/'
 mkdirSync(folder,{recursive:true})
 writeFileSync(folder+'Tide.pcm',Buffer.concat([header,...files.values()]))
-console.log({speechCount,songCount,cues:files.size-speechCount-songCount})
+console.log({speechCount,songCount,stems,cues:files.size-speechCount-songCount-stems})

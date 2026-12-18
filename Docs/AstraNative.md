@@ -90,3 +90,17 @@ The following are short 480-frame samples after a 100-frame warmup on the M1 Pro
 | The Last Hour and Rime | 78.04 fps | 104.60 fps | 14.38 ms |
 | The Last Hour stress test | 74.64 fps | 97.04 fps | 14.93 ms |
 | Inverted Sea stress test with Sirocco | 85.54 fps | 119.68 fps | 12.82 ms |
+
+## Mac playtest candidate · second court pass
+
+The [V1 review](Orrery/NativeV1.md) defines release goals. All 66 art groups have a first detail pass. This is an iteration on the existing Blender masters, joint animations and contour meshes. The court adds 34,194 triangles across 19 forms without new court draw sections. The living Rime retains its existing skeletal mesh. Across all banks there are 542 sections, including 47 in light, plus 25 distance variants and the separate skeletal pet.
+
+**Motion and spells.** The native renderer consumes the original Unreal client’s 36 school compositions through instanced Blender parts. The four basic attacks retain their simple effects. Wizard gestures vary by school. Curses now follow their gameplay timers and expire on the affected target. The Newt marks its bite arc and the keeper’s clock follows the sweep. The practice camera leaves room for summons and attenuates opaque effects near the eyes. The packaged weave trial exercised the 40 releases in both perspectives. It checks release events and missing meshes, and cannot judge the beauty or full lifespan of each effect. Representative first- and third-person captures were inspected separately.
+
+**Music.** A three-note theme reverses on the second crossing, with a major resolution at dawn. Combat percussion changes with proximity and boss health. The bank contains 39 music cues and 20 extra layers alongside 51 spoken lines and 21 effects. Check the balance on speakers and headphones during an unassisted run.
+
+**Survival.** Six paths, two directions, twelve seeds and the native 16 or 12 active enemy cap. All 144 packed laps survived and 110 ended above starting health. The short Inverted Sea route recovered in 2/24 and the Pearl Arcade path in 24/24, with identical gate access. The 87.6 m salt loop recovered in both directions. Scripted movement and timed jumps do not prove a first-time player can find those routes.
+
+**Party.** The native relay preserves a completed seat while slower clients finish. Its existing 10-second deadline still applies. A player who exits during the fight still ends the session. The client now asks for a second press. Four loopback groups covering eleven simulated seats exercised normal completion, early return, a timeout and abandonment. A production reconnect path is still open.
+
+**Candidate measurements.** M1 Pro at 1560 × 900, Metal. The 3,600-frame full-resolution synthetic fight started with 44 enemies. It averaged 72.46 FPS with 15.39 ms p95, 15.89 ms p99 and 99.8% of frames within 16.67 ms. The 480-frame Performance stress sample averaged 95.73 FPS. The 480-frame Last Hour duel at full resolution averaged 79.33 FPS. These are scripted samples. The packaged two-crossing tour reported 12 defeated guardians. Two local packaged clients agreed at frame 150.

@@ -20,9 +20,9 @@ void Start(){
     for(auto& name:PartyNames)name.Reset();
     G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;Time=Acc=0;
-    Menu=false;Paused=Focus=false;ResetFX();
+    Menu=false;Paused=Focus=false;LeaveUntil=-1.f;ResetFX();
 }
-void OnPartyStart(){Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
+void OnPartyStart(){LeaveUntil=-1.f;Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
@@ -103,6 +103,7 @@ void Change(int dir){
     }
 }
 #include "Tour.inl"
+float LeaveUntil=-1.f;
 void Input(float dt){
     if(Test==90){Tour();return;}
     if(Menu){MenuInput(dt);return;}
@@ -117,8 +118,21 @@ void Input(float dt){
         MouseGain=FMath::Clamp(MouseGain+(Tap(EKeys::RightBracket)?.065f:-.065f),.065f,1.56f);
         Notify(FString::Printf(TEXT("Look sensitivity   %.1fx"),MouseGain/.13f));
     }
-    if(back&&PartyActive()){ReturnHome();return;}
-    if(back&&!G.over&&!G.won)Paused=!Paused;
+    if(back&&PartyActive()){
+        if(LeaveUntil>Time){ReturnHome();return;}
+        LeaveUntil=Time+3.f;
+    }
+    if(back&&!G.over&&!G.won&&!PartyActive()){
+        Paused=!Paused;LeaveUntil=-1.f;return;
+    }
+    if(Paused){
+        if(accept){Paused=false;LeaveUntil=-1.f;}
+        else if(Tap(EKeys::R)||Tap(EKeys::Gamepad_FaceButton_Right)){
+            if(LeaveUntil>0){Test=0;ReturnHome();}
+            else LeaveUntil=1.f;
+        }
+        return;
+    }
     if(Paused||G.over||G.won){
         if(accept||Tap(EKeys::R)){Test=0;ReturnHome();}
         return;

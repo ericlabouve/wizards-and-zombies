@@ -12,7 +12,7 @@ const frames=150
 const build='astral-3'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
-async function exercise(size,binary){
+async function exercise(size,binary,ending){
   const room=relay(), clients=[], probes=[]
   try{
     room.server.listen(0,'127.0.0.1')
@@ -47,11 +47,10 @@ async function exercise(size,binary){
         const heroes=msg.players.map(p=>p.hero)
         if(heroes[0]!==3||new Set(heroes).size!==size||msg.map!==4)return reject(Error('Wrong roster'))
         const seat=msg.players.findIndex(p=>p.name===name)
-        probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String))
+        probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String),{stdio:['pipe','pipe','inherit']})
         probes.push(probe)
         probe.on('error',reject)
         probe.stdin.on('error',reject)
-        probe.stderr.pipe(process.stderr)
         probe.stdout.on('data',bytes=>{
           outgoing=Buffer.concat([outgoing,bytes])
           while(outgoing.length>=10&&sent<frames){
@@ -76,20 +75,48 @@ async function exercise(size,binary){
     const check=room.room.checks.get(frames)
     assert.equal(check?.values.size,size)
     assert.equal(check.repaired,false)
-    console.log(size+' seats, '+frames+' identical frames, state '+output[0].digest.toString(16))
+    console.log(ending+': '+size+' seats, '+frames+' identical frames, state '+output[0].digest.toString(16))
     const rejected=new WebSocket(url,options)
     rejected.on('open',()=>send(rejected,{t:'join',size,name:'Extra',build}))
     await once(rejected,'close')
     assert.equal(room.room.phase,'play')
     const closed=Promise.all(clients.map(ws=>once(ws,'close')))
-    if(size===2){
-      send(clients[0],{t:'finished',run:room.room.run})
-      await new Promise(r=>setTimeout(r,150))
+    const finish=ws=>send(ws,{t:'finished',run:room.room.run})
+    if(ending==='abandon')clients[0].close()
+    else{
+      finish(clients[0])
+      if(ending!=='together'){
+        // A faster client presses Return before its friends see the credits.
+        // Its seat must remain in every frame until the final acknowledgement.
+        const left=once(clients[0],'close')
+        clients[0].close()
+        await left
+        for(let i=0;i<100&&room.room.players[0]?.peer;i++)await new Promise(r=>setTimeout(r,10))
+        assert.equal(room.room.phase,'play')
+        assert.equal(room.room.players.length,size)
+        assert.equal(room.room.players[0].peer,null)
+        assert.equal(room.room.players[0].finished,true)
+        const detached=room.room.tick
+        for(;;){
+          const [frame,isBinary]=await once(clients[1],'message')
+          if(!isBinary||frame.readUInt32LE(0)<=detached)continue
+          assert.equal(frame.length,4+size*10)
+          assert.equal(frame.readUInt16LE(6),0)
+          assert.equal(frame.readInt8(11),-1)
+          assert.equal(frame.readUInt16LE(12),0)
+          break
+        }
+      }
       assert.equal(room.room.phase,'play')
-      send(clients[1],{t:'finished',run:room.room.run})
-    }else clients[0].close()
+      if(ending!=='timeout')clients.slice(1).forEach(finish)
+    }
+    const deadline=performance.now()
     await closed
+    const elapsed=performance.now()-deadline
+    if(ending==='timeout')assert.ok(elapsed>8000&&elapsed<12000,'finish grace must expire')
+    else assert.ok(elapsed<2000,'no waiting for timeout after acknowledgement or abandonment')
     assert.equal(room.room.phase,'lobby')
+    assert.equal(room.room.endTimer,null)
   }finally{
     for(const socket of clients)socket.terminate()
     for(const child of probes)child.kill()
@@ -101,6 +128,9 @@ test('2, 3 and 4 native seats agree through a complete relay check',{timeout:250
   try{
     const binary=temp+'/probe'
     execFileSync(process.env.CXX||'c++',['-std=c++17','-O2',fileURLToPath(new URL('./probe.cpp',import.meta.url)),'-o',binary])
-    await Promise.all([2,3,4].map(size=>exercise(size,binary)))
+    await Promise.all([
+      exercise(2,binary,'together'),exercise(3,binary,'abandon'),
+      exercise(4,binary,'return'),exercise(2,binary,'timeout')
+    ])
   }finally{rmSync(temp,{recursive:true,force:true})}
 })

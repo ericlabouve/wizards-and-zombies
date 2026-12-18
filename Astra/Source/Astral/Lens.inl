@@ -57,10 +57,13 @@ void Camera(float dt){
         eye=target-FRotator(-32,Bearing,0).Vector()*7;
         rot=FRotator(-34,Bearing,0);
     }else if(G.whaleScene()){NacreCamera(eye,target,fov);rot=(target-eye).Rotation();}else if(life){
-        float u=G.won?1.f:Transit();
-        target=Pos({0,-3},2.25f);
-        eye=FVector(-14+5*u,2.4*FMath::Sin(Time*.29f),16.8-5.4*u);
-        rot=(target-eye).Rotation();rot.Yaw-=G.won?13:0;fov=76;
+        // Begin over the newly thawed river, then tilt up to the living
+        // armillary. Carry the framing through to the victory panel.
+        const float t=G.won?1.f:Night::clamp(Transit(),0.f,1.f);
+        const float u=t*t*(3.f-2.f*t);
+        target=Pos({0,-3.f-6.f*u},2.25f+1.15f*u);
+        eye=FVector(-14+5*u,(2.4-1.55*u)*FMath::Sin(Time*.29f),16.8-9.8*u);
+        rot=(target-eye).Rotation();rot.Yaw-=8.f*u;fov=76;
     }else if(Cinema()){
         const bool crossing=G.descending();
         const float t=crossing?Transit():G.dragon.phase;
@@ -89,6 +92,16 @@ void Camera(float dt){
         eye=target-rot.Vector()*distance+FVector(0,0,.62);
         eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
     }
-    if(Reading()){rot.Yaw-=21;fov=76;}
+    if(Reading()){
+        // Compose around the centre of the uncovered half. Pull back
+        // for wide spells so the book can't hide one of the two summons.
+        if(!LiveFirst()){
+            const bool wide=G.spell(Spell).radius>4.f||Spell==9;
+            eye=Pos({-2.35f,wide?11.6f:10.2f},wide?4.55f:3.75f);
+            rot=(Pos({0,1.4f},1.19f)-eye).Rotation();
+        }
+        fov=LiveFirst()?92:79;
+        rot.Yaw-=FMath::RadiansToDegrees(FMath::Atan(.52f*FMath::Tan(FMath::DegreesToRadians(fov*.5f))));
+    }
     Lens->SetActorLocationAndRotation(eye*100,rot);Lens->GetCameraComponent()->SetFieldOfView(fov);
 }

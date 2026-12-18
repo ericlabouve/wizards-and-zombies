@@ -23,9 +23,17 @@ void Circle(V a,float r,int dye,float thickness=1){
     const int n=FMath::Clamp(int(r*6),20,72);
     for(int i=0;i<n;i++)Ray(Pos(a+Forward(360.f*i/n)*r,.13f),Pos(a+Forward(360.f*(i+1)/n)*r,.13f),dye,thickness);
 }
-void ResetFX(){Flares.Reset();HideAt=0;OldMask=0;}
+using FWeave=TWeave<FExpedition>;
+FWeave Weave{this};
+float PlantStep=0.f;
+void ResetFX(){PlantStep=0.f;Weave=FWeave{this};Flares.Reset();HideAt=0;OldMask=0;}
 void Notify(FString text){Message=text;HideAt=Time+3.2f;}
 void AfterStep(){
+    // A frame can receive zero, one or several canonical simulation ticks.
+    // Advance only pre-existing casts, before accepting the new releases.
+    const float interval=PartyPlaying?1.f/30:1.f/60;
+    for(auto& effect:Weave.SchoolCasts)effect.Time+=interval;
+    PlantStep+=interval;
     SoundEvents();
     if(OldMask!=G.nacre.mask){OldMask=G.nacre.mask;
         Notify(OldMask==127?TEXT("Passage open  /  Cross the southern arch"):TEXT("Pearl found  /  A memory returns"));}
@@ -33,6 +41,16 @@ void AfterStep(){
         const auto& e=G.events[i];
         if(e.type==Night::Learned&&e.who==Seat){Slot=e.slot;Notify(UTF8_TO_TCHAR(G.spell(Slot,Seat).name));}
         if(e.type==Night::LevelUp&&e.who==Seat)Notify(FString::Printf(TEXT("Level %d    →    %d"),e.slot-1,e.slot));
+        if(e.type==Night::Release||e.type==Night::SeedShot){
+            if(e.type==Night::Release&&Reading()&&e.who==0&&e.slot==Spell)TrialReleased=true;
+            Weave.BeginSchool(G,i);
+            continue;
+        }
+        // Slot 7 also carries the bell and tide ripostes. Leave those
+        // intact, as well as the burst at the end of each flying pod.
+        const bool counter=e.type==Night::Beam&&e.who<0&&e.size>1.f;
+        const bool pod=e.type==Night::Pulse&&e.who>=0&&e.who<G.partySize()&&e.slot==8&&G.spell(8,e.who).kind==Night::sentry;
+        if(e.slot>0&&!counter&&!pod&&(e.type==Night::Beam||e.type==Night::Mark||e.type==Night::Pulse||e.type==Night::Strike))continue;
         if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.24f:.57f});
     }
 }
@@ -100,7 +118,7 @@ void Magic(float dt){
         if(pile.shards(Seat))Put("LShard",Pos(p,.31f+.065f*bob),FRotator(0,t*64+phase*57.f,0));
         if(pile.orbs(Seat))Put("LMana",Pos(p+V{.18,.18},.25f-.055f*bob),FRotator(12,-t*48+phase*57.f,18));
     }
-    for(int i=0;i<G.partySize();i++)if(G.party[i].shieldTime>0&&G.party[i].shield>0){
+    for(int i=G.localPlayers;i<G.partySize();i++)if(G.party[i].shieldTime>0&&G.party[i].shield>0){
         Band(Pos(G.party[i].p,.25f),.73f,0);
         Band(Pos(G.party[i].p,1.06f),1.08f,0,FRotator(78,t*76,0),.4f);
     }
@@ -155,18 +173,10 @@ void Magic(float dt){
             for(int k=0;k<5;k++)Put(Gems(e.type==Night::Fall?3:5),p+FRotator(0,k*72,0).Vector()*u+FVector(0,0,1+u-u*u*2),spin,FVector(.066*(1-u)));
         }
     }
-    for(const auto& z:G.zones)if(z.life>0&&z.owner>=0&&z.owner<G.partySize()&&z.slot>=0&&z.slot<10){
-        int dye=G.party[z.owner].type;auto& m=G.spell(z.slot,z.owner);
-        Band(Pos(z.p,.21),m.radius,dye);
-        if(m.kind==Night::sentry)Put("LFont",Pos(z.p));
-        if(m.kind==Night::meteor)Put(Gems(dye),Pos(z.p,z.life*15),spin,FVector(.54,.54,1.58));
-        for(int j=0;j<18;j++){
-            const float angle=20*j+t*104;
-            const float u=FMath::Frac(j*.273f+t*.86f);
-            V q=z.p+Forward(angle)*m.radius*(m.kind==Night::vortex?1-u:.86f);
-            Put(Gems(dye),Pos(q,.1+u*(m.kind==Night::storm?5:1.8)),spin,FVector(.095,.095,.26));
-        }
-    }
+    Weave.bFirstPerson=Eyes>=0;
+    if(Eyes>=0)Weave.ViewOrigin=Pos(G.party[Seat].p,1.67f+G.player(Seat).jumpHeight+G.riderLift(Seat))*100;
+    Weave.AdvanceSchools(G,0.f,PlantStep);
+    PlantStep=0;
 }
 void Warnings(){
     const auto& c=G.court;const auto& d=G.dragon;

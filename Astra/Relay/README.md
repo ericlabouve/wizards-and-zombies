@@ -41,7 +41,10 @@ Names can contain 1–20 letters, numbers, spaces, periods, hyphens and
 underscores. The first to request a wizard gets that wizard. Hero numbers
 are 0 Elara, 1 Orren, 2 Ivara, 3 Sable. Omit `-PartyHero` for automatic
 assignment. The game starts once all named players join and acknowledge
-loading. Esc leaves the group and ends the run for everyone. Launch again
+loading. Esc during active play leaves the group and ends the run for everyone.
+Once your client reports victory or defeat, you can return home while the
+remaining clients finish. The relay keeps your seat neutral until everyone
+finishes or ten seconds have passed since the first completion. Launch again
 for a fresh party. Without `-PartyURL` the normal local menu opens.
 
 ## Optional private Mac mini listener
@@ -70,13 +73,14 @@ Each client sends 10-byte controls to the relay. The relay timestamps them
 and returns ordered frames of 24, 34 or 44 bytes. Every client advances the
 same seed and canonical seat order, including its own seat. A checksum of
 selected gameplay state is compared every 150 ticks. A mismatch, lost frame,
-or disconnect stops the run. This prototype does not perform reconnects,
+or disconnect during active play stops the run. This prototype does not perform reconnects,
 state repair or server-authoritative combat. Performance over a WAN and
 mixed hardware needs separate measurement.
 
-The integration test opens three ephemeral loopback relays and starts nine
+The integration test opens four ephemeral loopback relays and starts eleven
 independent headless C++ simulation processes. For each group it compares
 every received frame and the final state digest, checks extra connections
-cannot evict players and exercises completion and mid-match disconnects.
+cannot evict players and exercises simultaneous completion, early exit after
+completion, the ten-second deadline and mid-match disconnects.
 This tests the shared wire code and simulation. It does not exercise
 Unreal's rendered client, TLS or a live Mac mini.

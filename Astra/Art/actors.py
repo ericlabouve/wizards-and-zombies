@@ -171,6 +171,21 @@ def hoop(m,p,r,thick,c,vertical=False,arc=1,offset=0,n=32):
         return (p[0]+R*cos(t),p[1]+(-z if vertical else y),p[2]+(y if vertical else z))
     patch(m,n,6,xyz,lambda u,v:shade(c,.75+.25*cos(v*tau)))
 def add(name,m,finish='matte'):
+    if name.startswith('ARay'):
+        # Merge the shared latitude poles on small riding-ray ornaments.
+        # Preserve coincident vertices if their paint differs at a seam.
+        verts,faces,paint=m
+        lookup={}; points=[]; pigment=[]; remap=[]; polygons=[]
+        for pos,c in zip(verts,paint):
+            key=tuple(round(v,7) for v in (*pos,*c))
+            if key not in lookup:
+                lookup[key]=len(points)
+                points.append(pos);pigment.append(c)
+            remap.append(lookup[key])
+        for face in faces:
+            corners=tuple(dict.fromkeys(remap[i] for i in face))
+            if len(corners)>=3:polygons.append(corners)
+        m=points,polygons,pigment
     return bank.add(name,*m,finish=finish)
 def position(i):
     return V(((3-i%4*2.15),-4*(i//4),0))
@@ -269,6 +284,15 @@ for s in (-1,1):
     hoop(m,(0,0,.053),.22,.009,gold,False,.37,s*.466)
 for i in range(12):
     ball(m,(0,.36-.098*i,.082-.00065*i*i),(.031,.043,.017),gold,8,4)
+# Paired curled cephalic fins cup the mouth, with pale undersides.
+for s in (-1,1):
+    def horn(u,t):
+        radius=.008+.104*(1-t)**.58
+        return (s*(.19+.14*sin(t*pi)+.068*t)+radius*cos(tau*u),
+                .51+.69*t,.046+.146*t**3+.61*radius*sin(tau*u))
+    patch(m,12,16,horn,lambda u,t:gold if t>.92 else (glass if u<.09 else shade(blue,.56+.44*sin(tau*u))),True)
+    for j in range(5):
+        ball(m,(s*(.31-.023*j),.26+.089*j,.054),(.021,.046,.014),glass,8,4)
 add('ARay',m).location=(0,-7,1)
 for s in (-1,1):
     m=begin()
@@ -279,7 +303,22 @@ for s in (-1,1):
         if v<.06 or v>.945:return gold
         if abs(.5+sin(u*24)*.12-v)<.033:return glass
         return shade((.038,.26,.356),.7+.22*sin(32*u)+.19*cos(12*v))
-    patch(m,35,19,wing,pattern,s>0)
+    patch(m,42,25,wing,pattern,s>0)
+    # Scalloped trailing silks with copper ribs and a paired ocellus.
+    for i in range(8):
+        start=.06+i*.093
+        def pennant(u,v):
+            x,y,z=wing(start+u*.088,.94)
+            return x+s*.11*v,y-v*(.062+.19*sin(pi*u)**.7)*(1-start),z-.075*v*v
+        patch(m,8,5,pennant,lambda u,v:gold if v>.94 else shade((.046,.22,.32),.6+.3*cos(v*6+u*4)),s>0)
+        def rib(u,v):
+            x,y,z=wing(start+.004*u+.019*sin(v*pi),v)
+            return x,y,z+.006
+        patch(m,1,22,rib,lambda u,v:shade(gold,.4+.55*v),s>0)
+    for i in range(3):
+        x,y,z=wing(.4+i*.149,.33)
+        ball(m,(x,y,z+.009),(.064-i*.011,.053-i*.009,.021),ink,12,5)
+        ball(m,(x,y,z+.022),(.041-i*.01,.038-i*.009,.013),glass,10,5)
     for i in range(12):
         x,y,z=wing(.09+.064*i,.25+.096*sin(i))
         ball(m,(x,y,z+.003),(.014,.013,.008),glass,6,4)
@@ -287,5 +326,9 @@ for s in (-1,1):
 m=begin()
 patch(m,9,28,lambda u,v:((.043-.037*v)*cos(u*tau),-.73-v*1.36,.134*v+(.048-.041*v)*sin(u*tau)),lambda u,v:gold if int(v*19)%3==0 else blue)
 ball(m,(0,-2.09,.136),(.023,.13,.032),glass)
+for sign in (-1,1):
+    def streamer(u,t):
+        return (sign*(.006+.152*u*sin(pi*t)**1.6+.104*t*t),-1.48-.96*t,.08+.153*t+.064*sin(5*t+u))
+    patch(m,6,21,streamer,lambda u,t:gold if u>.96 else shade(glass,.49+.26*sin(8*t+u)),sign>0)
 add('ARayTail',m).location=(0,-7,1)
 bank.save()

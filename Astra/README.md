@@ -1,6 +1,6 @@
 # Astra’s World
 
-A standalone Nightward client for Apple Silicon. [Design and performance record](../Docs/AstraNative.md) · [Story](../Docs/Orrery/Story.md) · [Private party](Relay/README.md)
+A standalone Nightward client for Apple Silicon. [V1 playtest priorities](../Docs/Orrery/NativeV1.md) · [Design and performance record](../Docs/AstraNative.md) · [Story](../Docs/Orrery/Story.md) · [Private party](Relay/README.md)
 
 ## Play
 
@@ -24,13 +24,18 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Gate, revive, chest, mount, hold to seal a breach | F | X |
 | Change view during combat | V | Press right stick |
 | Hold for map | Tab | D-pad down |
-| Pause locally or leave a network run | Esc | Menu |
+| Pause or resume locally | Esc | Menu |
+| Resume from pause | Enter | A |
+| Quit from pause | R twice | B twice |
+| Leave an active party and end the run for everyone | Esc twice in three seconds | Menu twice in three seconds |
 
 Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
 ### Escaping a pack
 
 Most zombies patrol until they can see you within 6 m, or 5 m on the salt moon. Break sight or gain another 1.5 m to shake pursuit. When one raises its arms you have 0.36 seconds to step out of reach or move behind it. Brutes and guardians have their own attacks. After all reinforcements arrive the last four enemies seek you out.
+
+In the Inverted Sea, take the eastern shoal past the Crown of Noon to the Pearl Arcade dial. Circle the outside and return along the Manta Quay seawall. You can run this longer route with the gate still shut.
 
 Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. Jump the tide as it approaches. The Last Hour begins after the landing wave and the following two waves have been cleared.
 
@@ -89,6 +94,8 @@ c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
 .web-build/pressure-test
 c++ -std=c++17 -O2 Tools/verify-orrery-escape.cpp -o .web-build/escape
 .web-build/escape --native
+.web-build/escape --native-all
+python3 Astra/verify.py weave book9 book28 book38 hands12
 python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
 python3 Astra/verify.py 23 24 25 26
 node Astra/Relay/menu-probe.mjs
@@ -102,4 +109,4 @@ c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
 .web-build/cycles
 ```
 
-For a comparison with full-detail meshes at every distance, append `-near` to a test key, for example `python3 Astra/verify.py salt salt-near`. The sea profiles capture Sirocco with the stress crowd in the Inverted Sea. The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The hour profiles show the boss after the wave clears. The salt profiles stage a late salt wave with 12 active enemies. The native and fast profiles deliberately surround the wizard with 44 enemies during the boss fight for a stress test that exceeds the gameplay cap. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.
+Use `weave` for 40 spell releases in each perspective. Numbered book and hands trials use ten slots per wizard, starting at zero. The `-long` suffix on a benchmark requests 3,600 frames. For a comparison with full-detail meshes at every distance, append `-near` to a test key, for example `python3 Astra/verify.py salt salt-near`. The sea profiles capture Sirocco with the stress crowd in the Inverted Sea. The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The hour profiles show the boss after the wave clears. The salt profiles stage a late salt wave with 12 active enemies. The native and fast profiles deliberately surround the wizard with 44 enemies during the boss fight for a stress test that exceeds the gameplay cap. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.

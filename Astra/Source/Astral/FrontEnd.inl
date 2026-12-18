@@ -72,7 +72,7 @@ void Demonstrate(){
     ResetFX();
 }
 void Practice(float DT){
-    if(DemoTime>5.5f)Demonstrate();
+    if(DemoTime>FMath::Max(5.5f,G.spell(Spell).duration+1.5f))Demonstrate();
     Acc+=DT;
     while(Acc>=1.f/60){
         G.step(1.f/60,{},V{0,-1},0,DemoTime<.015f?Spell:-1,false,false,false,false,{},false,false);
@@ -190,7 +190,10 @@ void OpenFront(){
     if(Preview==TEXT("settings"))Activate(Settings);
     if(Preview==TEXT("request"))Activate(Request);
     if(Preview==TEXT("book")||Preview==TEXT("hands")){
-        Activate(Guides);Activate(Book);Activate(Selected=ChooseSpell+2);
+        int Sample=2;
+        FParse::Value(FCommandLine::Get(),TEXT("Sample="),Sample);
+        Sample=FMath::Clamp(Sample,0,39);
+        Activate(Guides);Activate(Book);Activate(ChooseHero+Sample/10);Activate(Selected=ChooseSpell+Sample%10);
         if(Preview==TEXT("hands"))Activate(View);
     }
 }
@@ -206,7 +209,29 @@ void Navigate(FIntPoint Dir){
         if(Score<Cost){Cost=Score;Selected=B.Id;}
     }
 }
+int CastFrame=0,CastPage=0;
+bool TrialReleased=false;
 void MenuInput(float DT){
+    if(Preview==TEXT("weave")){
+        if(CastFrame==0){
+            if(CastPage==80){
+                UE_LOG(LogTemp,Display,TEXT("ASTRA WEAVE 80 casts passed"));
+                FPlatformMisc::RequestExit(false);return;
+            }
+            if(!CastPage){Activate(Guides);Activate(Book);}
+            TrialReleased=false;BookFirst=CastPage>=40;
+            Activate(ChooseHero+(CastPage/10)%4);Activate(Selected=ChooseSpell+CastPage%10);
+        }
+        Practice(.075f);
+        if(++CastFrame==22){
+            if(!TrialReleased||G.player(0).windup>0||!Absent.IsEmpty()||!Reading()){
+                UE_LOG(LogTemp,Error,TEXT("ASTRA WEAVE failed %d"),CastPage);
+                FPlatformMisc::RequestExit(false);return;
+            }
+            CastFrame=0;++CastPage;
+        }
+        return;
+    }
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
     if(Tap(EKeys::Escape)||Tap(EKeys::Gamepad_FaceButton_Right)){Activate(Back);return;}

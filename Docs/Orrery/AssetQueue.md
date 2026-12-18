@@ -1,10 +1,15 @@
 # Astra’s World · Native art queue
 
-Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **530 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
+Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **542 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
 
 Ordering estimates screen time in a run starting on Salt Wake with a full party. The four wizards tie, with menu order breaking the tie. Move the selected pair of grips to the top in first person. Shared items rank before scenery specific to one crossing. Early encounters usually reach more players than the return trip. These are estimates from [spawn rules](../../Source/Nightward/Simulation.h), [scene placement](../../Astra/Source/Astral/Shore.inl) and the [story](Story.md), without player telemetry.
 
-**Current pass.** Rows 1–34 have received their first Blender detail pass. **34 of 66 through their first pass, 32 remaining.** Salt Wake now has a shell path, a broken wet tide edge, a lower basalt horizon, seven lanterns and an eclipse with a detailed inner rim. The 25 lighter versions for distance share their source rows. The sky study also informed the animated cloud layer on all crossings and the new ridge profiles. The Inverted Sea has a suspended ocean with a foam lip, churning currents, rib arches, hanging chains and six rays with independently hinged fins. Next, inspect the Dead Engine ground and the brass seams of row 35. Further passes on terrain, landmarks and the court remain open. The [native report](../AstraNative.md) distinguishes modeled detail from actual play tests.
+**Current pass.** All 66 groups have now received a Blender detail pass. Further art direction, motion, sound and playtesting remain separate [V1 goals](NativeV1.md). The count includes a group once even when it has several forms or shares geometry. The 25 distance variants do not add groups.
+
+- Rows 35–42 add incised brass, worn plates and rotating wheels, wind-scoured salt, a fractured sky, half-buried wrecks and seven witnesses with chained collars and caged staff lamps.
+- Rows 43–63 add relief to all 19 court forms, a fluted chain and a rideable ray with mouth fins, scalloped wings and forked tail streamers. The living Rime keeps its existing skeletal mesh and animation. The returned pet gains frost spines. The whale keeps its spray. Court animation keys are reused, with new runtime cues for the Newt bite and sweeping clock.
+- Rows 64–66 use a thawing river, an overgrown armillary and a wave of tree growth. Review the camera at victory as well as during the transition.
+- Twelve light sections support the spell choreography. They share the existing effects groups and include dark glass, leaves, buds, cinders, frost and the two demon cloaks. The original retired coffer still has no live instance.
 
 **Review each row in Unreal.** Compare the linked painting to a close shot and the normal gameplay camera. Check silhouette, contact with the ground or hands, materials in shadow, then movement through a whole action. Capture a matching before and after and check frame time in a crowded fight before advancing. Use the [wizard lineup](../../Web/Art/Source/wizards.jpg), [undead profiles](../../Web/Art/Source/undead-profiles.jpg), [hand study](../Illustrated%20Hands.jpg) and [boss comparisons](Bosses/README.md) as additional angles.
 
@@ -16,7 +21,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | --- | --- | ---: |
 | A | [actors](../../Astra/Art/actors.blend) | 102 |
 | Grip | [grips](../../Astra/Art/grips.blend) | 16 |
-| L | [light](../../Astra/Art/light.blend) | 35 |
+| L | [light](../../Astra/Art/light.blend) | 47 |
 | S | [shore](../../Astra/Art/shore.blend) | 54 |
 | C | [court](../../Astra/Art/court.blend) | 323 |
 | Separate skeletal mesh | [Rime](../../Astra/Art/Rime.blend) → [mesh](../../Astra/Content/Rime/Rime.uasset) and [Prowl animation](../../Astra/Content/Rime/Prowl.uasset) | — |
@@ -37,8 +42,8 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | 8 | [Brute](../../Web/Art/Source/undead.jpg) | `A6_* ACrest2 AEyes2` | 12 | Broad silhouette and planted stride. Bell Divers also use this body. |
 | 9 | [Bell Diver gear](Studies/diver.png) | `ADiver AToll` | 2 | Fit the helmet to the brute rig. Read the toll windup. |
 | 10 | [Magic rings](Studies/passage.png) | `LR*` | 8 | Flight cues, telegraphs and caster circles share eight tints. |
-| 11 | [Magic beams](../../Web/Art/Selection/quartet.webp) | `LB*` | 8 | Check path guides and casting trails against surf. |
-| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7]` | 8 | Keep sparks behind the silhouette and below hit flashes. |
+| 11 | [Magic beams](../../Web/Art/Selection/quartet.webp) | `LB[0-7] LBark LOnyx LStem LAlloy` | 12 | Check path guides and casting trails against surf. |
+| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7] LSpirit LFrostHelm LCoal LBud LFrond LPetal LCinder LObsidian` | 16 | Keep sparks behind the silhouette and below hit flashes. |
 
 ## First-person view
 

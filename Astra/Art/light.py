@@ -3,6 +3,7 @@ import sys, math
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).parent))
 from meshbank import Bank
+import spell_relief
 from math import sin,cos,pi,tau
 bank=Bank("light")
 colors=[(.07,.72,1.),(1.,.29,.032),(.02,.91,.27),(.43,.095,1.),(1.,.056,.015),(1.,.64,.13),(.76,1.,1.),(.02,.26,.43)]
@@ -229,8 +230,77 @@ def hood(a,t):
     return (r*cos(a),r*sin(a)+.08-.17*t,t*.6+1.47,.63+.26*cos(a*7))
 mesh('LHood',hood,48,21,(.05,.066,.115),'matte')
 mesh('LHollow',lambda a,t:(.224*cos(a)*sin(pi*t),.466+.055*sin(a)*sin(pi*t),1.67-.294*cos(pi*t),.92),32,18,(.002,.003,.007),'matte')
-lathe('LStaff',[(.025,-1,.6),(.021,.86,.7),(.082,.91,1),(.031,.97,1)],gold,n=9)
-lathe('LCollar',[(.41,1.26,.59),(.55,1.42,1),(.54,1.46,.77),(.33,1.58,.32)],gold,n=16)
+# The lanterns sit in open cages so the pearl light remains visible
+# against the eclipsed moon. A matching chain of teeth hangs on each collar.
+crook=Relief()
+crook.profile([(.022,-1,bronze),(.026,-.87,gold),(.019,.14,ocean),(.033,.18,gold),
+    (.019,.21,bronze),(.023,.74,bronze),(.062,.78,gold),(.085,.82,bronze),(.042,.88,gold)],12)
+for k in range(4):
+    a=tau*k/4
+    def prong(v,j):
+        t=j/14
+        angle=a+.8*t
+        x,y,_=radial(angle,.026+.132*sin(t*pi),0)
+        return (x+.015*cos(v),y+.015*sin(v),.82+.38*t),mix(bronze,silver,.5+.5*sin(3*t+v))
+    crook.surface(6,14,prong)
+crook.kite((0,0,1.23),(.049,0,0),(0,.049,0),(0,0,.12),gold)
+crook.add('LStaff','metal')
+mantleRing=Relief()
+mantleRing.profile([(.41,1.26,bronze),(.55,1.42,gold),(.56,1.44,silver),
+                    (.54,1.46,ocean),(.375,1.55,bronze),(.33,1.58,gold)],48)
+for j in range(24):
+    a=tau*j/24
+    drop=.066+.13*(j%3==0)+.08*cos(a*4)**4
+    mantleRing.kite(radial(a,.49,1.39-drop*.57),radial(a,.055,drop),
+                     radial(a+pi/2,.057,0),radial(a,.021,-.024),gold if j%3==0 else bronze)
+    mantleRing.kite(radial(a,.56,1.43),radial(a,0,.034),radial(a+pi/2,.026,0),radial(a,.018,0),jade)
+# Clavicle-to-waist chains with a recessed hourglass pendant.
+for sign in (-1,1):
+    for j in range(17):
+        t=j/16
+        mantleRing.kite((sign*.33*(1-t),.414+.063*sin(pi*t),1.41-.44*t),
+            (.021,0,0),(0,.018,0),(0,0,.033),silver if j%4==0 else gold)
+for sign in (-1,1):
+    mantleRing.kite((0,.442,.904+.068*sign),(.078,0,0),(0,.036,0),(0,0,.093),gold)
+mantleRing.add('LCollar','metal',False)
+
+# Spell-specific components retain the axial joint space of the spell poses.
+# Rods align with local Z. Tiny inlays are painted into the same instance.
+for name,col,crest in [('LBark',(.18,.07,.024),(.49,.31,.09)),('LOnyx',(.011,.004,.026),(.20,.041,.29)),
+                       ('LStem',(.025,.17,.072),(.42,.68,.11)),('LAlloy',(.109,.21,.34),(.66,.91,1.))]:
+    b=Relief()
+    def fluteSpell(a,j):
+        t=j/8
+        u=a+.85*t
+        r=(1-.44*t)*(.89+.11*sin(5*a))
+        return radial(u,r,t-.5),mix(col,crest,(.52+.46*sin(5*a))**3)
+    b.surface(15,8,fluteSpell)
+    b.profile([(.001,-.5,col),(.86,-.5,col),(.87,-.47,crest)],15)
+    b.profile([(.46,.46,crest),(.49,.5,col),(.001,.5,col)],15)
+    b.add(name,'metal' if name=='LAlloy' else 'matte')
+for name,col,crest in [('LSpirit',(.009,.003,.028),(.38,.11,.68)),('LFrostHelm',(.031,.15,.41),(.5,.91,1.)),
+                        ('LCoal',(.031,.012,.04),(1.,.16,.018)),('LBud',(.006,.113,.069),(.47,.79,.13))]:
+    gem=Relief()
+    def scalePoint(a,j):
+        t=j/10
+        plate=(.5+.5*cos(6*a))**2
+        r=.004+sin(pi*t)**.61*(.85+.15*plate)
+        return radial(a+.53*t,r,2*t-1),mix(col,crest,.06+.86*plate*(.27+.7*t))
+    gem.surface(24,10,scalePoint)
+    # Sable's blade and smaller masks use the plain underlayer.
+    if name=='LSpirit':gem.add('LObsidian','matte')
+    spell_relief.add(name,gem)
+    gem.add(name,'ice' if name=='LFrostHelm' else 'matte')
+for name,col,tip in [('LFrond',(.016,.23,.057),(.45,1.,.22)),('LPetal',(.42,.027,.14),(1.,.63,.48)),
+                     ('LCinder',(.94,.058,.002),(1.,.82,.079))]:
+    blade=Relief()
+    def petal(a,j):
+        t=j/9
+        fire=name=='LCinder'
+        r=.005+sin(pi*t)**.73*((1.36-t) if fire else (.71+.67*t))
+        return (cos(a)*r+.29*sin(t*tau)*fire,.29*sin(a)*r+.47*t*t,2*t-1),mix(col,tip,.55*t+.44*abs(sin(a))**4)
+    blade.surface(10,9,petal)
+    blade.add(name,'glow')
 
 # The drops share a colour language with the drowned court, but stay separate
 # from the spell motes and the seven story pearls. Dimensions are in metres.

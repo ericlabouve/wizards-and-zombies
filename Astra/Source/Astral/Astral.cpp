@@ -46,6 +46,8 @@ THIRD_PARTY_INCLUDES_START
 THIRD_PARTY_INCLUDES_END
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Astral, "Astral");
 
+#include "Weave.inl"
+
 struct FExpedition {
     Night::Simulation G{};
     AExpeditionMode* Root;
@@ -109,8 +111,12 @@ struct FExpedition {
         Eyes=LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
         PetDraw=false;
         Shore();
-        if(!Reversal()){Actors();Court();Magic(dt);}
-        else Echoes();
+        // When the river thaws the arena's props and enemies are gone.
+        // No chest, sleeping guardian or dial can linger in the closing shot.
+        if(Reversal())Echoes();
+        else if(!G.won&&!(G.descending()&&G.crossing.destination==Sim::Heal)){
+            Actors();Court();Magic(dt);
+        }
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;
         Camera(dt);

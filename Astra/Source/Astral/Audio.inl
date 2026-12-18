@@ -14,13 +14,28 @@ struct FSoundTake {
     }
     bool Live()const{return Index<Count;}
 };
+// The alternating drum figure always advances, including when inaudible.
+// Re-align on every downbeat of the main loop so rounding a beat to PCM
+// samples can never accumulate. Voice and effects ducking stay downstream.
+struct FScorePair {
+    FSoundTake Theme,Drums;
+    float Drive=0;
+    float Read(){
+        const float Bed=Theme.Read();
+        if(!Drums.Count)return Bed;
+        const float Hit=Drums.Read();
+        if(!Theme.Index)Drums.Index=0;
+        return Bed*(1.f-.115f*Drive)+Hit*Drive;
+    }
+};
 struct FSoundStage {
     static constexpr int32 Rate=24000;
     UAudioComponent* Player=nullptr;
     USoundWaveProcedural* Stream=nullptr;
     TArray<uint8> Samples;
     TMap<FString,FSoundTake> Clips;
-    FSoundTake Song,Out,Line,Effects[14]{};
+    FScorePair Song,Out;
+    FSoundTake Line,Effects[14]{};
     FString ScoreKey,Spoken;
     int32 Fade=0;
     float ScoreGain=0,EffectsGain=0;
@@ -71,8 +86,13 @@ struct FSoundStage {
         Out=Song;
         Fade=6000;
         ScoreKey=Key;
-        Song=Clips.FindRef(Key);
-        Song.Loop=Loop;
+        Song={};
+        Song.Theme=Clips.FindRef(Key);
+        Song.Theme.Loop=Loop;
+        if(Loop){
+            Song.Drums=Clips.FindRef(FString(TEXT("pulse"))+Key);
+            Song.Drums.Loop=true;
+        }
     }
     void Speak(const FString& Key,int Echo){
         if(Key==Spoken)return;
@@ -83,16 +103,20 @@ struct FSoundStage {
             if(!Line.Count)Line=Clips.FindRef(TEXT("v0")+Key);
         }
     }
-    void Mix(float Level){
+    void Mix(float Level,float Pressure){
         constexpr int SamplesQueued=3072;
         const int Count=SamplesQueued-Stream->GetAvailableAudioByteCount()/2;
         if(Count<=0)return;
         int16 PCM[SamplesQueued];
         for(int i=0;i<Count;i++){
+            // Ramp up over a stroke, decay across a longer phrase.
+            Song.Drive+=(Pressure-Song.Drive)*(Pressure>Song.Drive?.00016f:.000034f);
             float Music=Song.Read();
             if(Fade){
                 const float Weight=float(Fade--)/6000.f;
-                Music+=(Out.Read()-Music)*Weight;
+                // Approximate constant-power fade between unrelated movements.
+                const float In=1.f-Weight;
+                Music=Music*In*(1.f+.76f*Weight)+Out.Read()*Weight*(1.f+.76f*In);
             }
             const bool Speaking=Line.Live();
             ScoreGain+=.00094f*(Level*(Speaking?.39f:1.f)-ScoreGain);
@@ -209,13 +233,32 @@ void Sound(float dt,const FString& DialogueKey){
     const bool InCourt=Stage>=1&&Stage<=6&&Phase>=2&&Phase<=6;
     const bool Release=Stage>=1&&Stage<=6&&(Phase==7||Phase==9);
     if(Menu)S.StartMusic(TEXT("shore00"),true);
-    else if(G.won)S.StartMusic(TEXT("shore03"),true);
-    else if(Crossing&&G.crossing.destination>=4)
+    else if(G.won)S.StartMusic(TEXT("noon"),true);
+    else if(Crossing)
         S.StartMusic(FString::Printf(TEXT("film%d"),G.crossing.destination),false);
     else if(InCourt)S.StartMusic(FString::Printf(TEXT("court%d%d"),Echo,Stage),true);
     else if(Release)S.StartMusic(FString::Printf(TEXT("clear%d%d"),Echo,Stage),false);
+    else if(G.soaring(Seat))S.StartMusic(TEXT("flight"),false);
     else S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,G.crossing.depth),true);
     S.Speak(Menu?FString():DialogueKey,Echo);
-    S.Mix(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.26f:.57f);
+    float Pressure=0.f;
+    if(!Menu&&!G.over&&!G.won&&!Crossing&&!Release){
+        if(InCourt){
+            const float Life=G.dragon.hp/FMath::Max(1.f,G.dragon.maxHp);
+            Pressure=Phase==2?.12f:FMath::Clamp(.31f+1.f-Life,0.f,1.f);
+        }else if(!G.whaleScene()&&!G.soaring(Seat)){
+            // A local danger signal rather than a change to simulation state.
+            // The ink and glass encounters sustain the percussion across dives.
+            if(G.newt.slot||G.ink.slot)Pressure=.78f;
+            for(const auto& Enemy:G.dead){
+                if(Enemy.hp<=0||Enemy.entrySlot||Enemy.pact)continue;
+                const V Delta=Enemy.p-G.party[Seat].p;
+                const float Range2=Delta.dot(Delta);
+                if(Range2<64.f)Pressure+=.29f*(1.f-Range2/64.f);
+                if(Pressure>=1.f){Pressure=1.f;break;}
+            }
+        }
+    }
+    S.Mix(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f,Pressure);
     if(!S.Player->IsPlaying())S.Player->Play();
 }

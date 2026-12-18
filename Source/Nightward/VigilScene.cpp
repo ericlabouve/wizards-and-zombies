@@ -2016,6 +2016,7 @@ struct FSceneState
         Display.LastStage = Cast.Stage;
     }
 
+#include "VigilSchoolParts.inl"
 #include "VigilSchools.inl"
 
     void ShowEvent(const Night::Simulation& Game, int EventIndex)

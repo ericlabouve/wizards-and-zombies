@@ -13,6 +13,7 @@ import numpy as np
 root=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(root/'Astra/Art'))
 from meshbank import Bank
+from court_relief import embellish
 
 bank=Bank('court')
 data=root/'.web-build/courtBank'
@@ -65,7 +66,9 @@ def enamel(raw,exposed,id,risen,lit):
     if id==8:
         china=(kind==2)
         ink=(np.cos(z*29+np.sin(x*13)*2)+np.sin(y*18-z*5)+.18*grit>1.02)&china
-        tint[ink]=np.array([.011,.053,.21])
+        # Dark cobalt field, ivory islands and gilt ceramic repairs.
+        tint[china]=np.array([.012,.031,.16])
+        tint[ink]=np.array([.78,.79,.66])
         tint[(grit>.89)&china]=np.array([1,.57,.067])
     if id==3:
         speckle=np.maximum(0,grit)**7
@@ -81,6 +84,11 @@ def enamel(raw,exposed,id,risen,lit):
         tint[lines_of_light]+=np.array([.33,.19,.041])
         tint[(grit>.93)&skin]+=np.array([.49,.60,.67])
     if id==9:
+        # Deepen the root of the coral fan and light its nacreous lip.
+        tip=np.clip((abs(x)-.51)*1.17-z*.17,0.,1.)
+        fan=(kind==13)|(kind==10)
+        tint[fan]=(np.array([.23,.012,.032])+
+                   tip[:,None]**3*np.array([.72,.107,.082]))[fan]
         rim=np.maximum(0,np.cos(22*x+13*z+swirl))**5
         tint+=np.array([.046,.12,.218])*rim[:,None]*(kind<=2)[:,None]
         tint+=np.array([.42,.10,.081])*(kind==13)[:,None]*np.maximum(0,lines[:,None])
@@ -114,7 +122,8 @@ for id in range(1,11):
             faces=np.fromfile(data/(key+'.idx'),dtype='<u4').reshape(-1,3)[:,::-1]
             # Preserve outward normals after swapping the Y and Z axes.
             finish='glow' if lit else 'ice' if id in (2,3,4,7,9,10) else 'metal' if (id in (1,5,6) and bone in (1,3,4,6,41,43,113,114,115)) else 'matte'
-            obj=bank.add(key,verts.tolist(),faces.tolist(),colors,finish)
+            v,f,c=embellish(id,risen,bone,lit,points,verts.tolist(),faces.tolist(),colors)
+            obj=bank.add(key,v,f,c,finish)
             group.objects.link(obj)
             bpy.context.scene.collection.objects.unlink(obj)
             obj.location=((id-1)%3*14.,(id-1)//3*13.+risen*42.,2.5 if id in (2,4,7) else 0.)
@@ -138,8 +147,11 @@ def ring(name,R,S,r,color,n=24):
         t=i*2*np.pi/n
         for j in range(8):
             a=j*2*np.pi/8
-            verts.append(((S+r*np.cos(a))*np.sin(t),(R+r*np.cos(a))*np.cos(t),r*np.sin(a)))
-            colors.append(np.array(color)*(.85+.15*np.cos(5*t+.1)))
+            # Fluted, blackened bronze with two forged reinforcing cuffs.
+            cuff=abs(np.sin(t))>.93
+            w=r*(1+.12*np.sin(a*3+6*t)+.21*cuff)
+            verts.append(((S+w*np.cos(a))*np.sin(t),(R+w*np.cos(a))*np.cos(t),w*np.sin(a)))
+            colors.append(np.array([.86,.92,1.] if cuff else color)*(.73+.27*np.cos(4*t+a)))
             a0=i*8+j;b0=((i+1)%n)*8+j
             faces.append((a0,i*8+(j+1)%8,((i+1)%n)*8+(j+1)%8,b0))
     bank.add(name,verts,faces,colors,'metal')

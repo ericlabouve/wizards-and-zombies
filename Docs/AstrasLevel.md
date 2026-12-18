@@ -210,3 +210,7 @@ Play the opening with a human party on separate machines, including Xbox Edge. S
 ## 18 December 2026 · Native client checkpoint
 
 About 40 minutes of integration and validation. Launch `Astra/Play.command` or see the [native build guide](../Astra/README.md). [Decisions and results](AstraNative.md) cover the Blender assets, UE 5.7 game, local party validation and battle measurements. The packaged tour and 18 simulated routes completed both crossings. Local output is under `.web-build/Astra`. Next, check sustained frame pacing and combat readability on an unassisted run, then test the relay across two physical machines. No production deployment.
+
+## Native art and playability candidate
+
+The first art pass covers [all 66 groups](Orrery/AssetQueue.md). The new native build uses shared spell choreography, Blender effects, adaptive music and updated clues. The [release checklist](Orrery/NativeV1.md) is separate from asset coverage. High priority next steps are first-time navigation, the Inverted Sea retreat, a full unassisted expedition and native networking between physical Macs. Keep the browser service and public relay unchanged.

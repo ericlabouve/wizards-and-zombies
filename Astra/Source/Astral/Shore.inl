@@ -32,20 +32,28 @@ void Shore()
     if(Season==4)
     {
         const float Growth=Night::clamp((Bloom-.21f)*1.73f,.012f,1.f);
-        Put("SSprouts",FVector(0,0,-.34*(1-Growth)));
+        Put("SSprouts",FVector(0,0,-.58*(1-Growth)));
         for(int k=0;k<86;k++)
         {
             const float a=2.399963f*k;
             const float Radius=7.f+FMath::Sqrt(float(k)/86.f)*30.f;
             const V2 Point{FMath::Cos(a)*Radius,FMath::Sin(a)*Radius};
             // Leave the healed riverbed open all the way to the horizon.
-            if (FMath::Abs(Point.x+1.99f*FMath::Sin(.40f*Point.z))<2.17f) continue;
+            if (FMath::Abs(Point.x+1.99f*FMath::Sin(.40f*Point.z))<3.55f) continue;
             const FVector TreeRoot=Pos(Point,-.24f);
-            const float Size=Night::clamp(Growth*1.37f-.33f*(k%9)/8.f,.012f,1.f)
-                            *(.45f+.68f*(k%13)/12.f);
+            // A wave of spring follows the river toward the old machine.
+            // The leaves unfold a beat behind the first branches.
+            const float Delay=.34f*(Point.z+37.f)/74.f+.08f*(k%9)/8.f;
+            const float Rise=Night::clamp((Growth-Delay)*1.76f,0.f,1.f);
+            if(Rise<=0.f)continue;
+            // Short orchard at the foot of the instrument. Preserve its
+            // silhouette from the ending camera without thinning the grove.
+            const float Clearing=Night::clamp(FMath::Abs(Point.x-(9.f-Point.z)*.32f)/5.8f,.32f,1.f);
+            const float Size=(.012f+.988f*Rise*Rise*(3.f-2.f*Rise))*(.45f+.68f*(k%13)/12.f)*Clearing;
             const FRotator Lean(0,a*57.29578f,0);
             Put("STrunk",TreeRoot,Lean,FVector(Size));
-            Put("SLeaf",TreeRoot,FRotator(0,Lean.Yaw,1.3f*FMath::Sin(T*1.85f+a)),FVector(Size));
+            const float Canopy=.83f+.17f*Night::clamp((Rise-.24f)*1.8f,0.f,1.f);
+            Put("SLeaf",TreeRoot,FRotator(0,Lean.Yaw,1.3f*FMath::Sin(T*1.85f+a)),FVector(Size*Canopy,Size*Canopy,Size));
         }
         return;
     }
