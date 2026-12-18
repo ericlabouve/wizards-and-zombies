@@ -142,3 +142,8 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - On defeat the chart redraws up to eight seconds of a party’s approach at double speed, then leaves the final positions visible. A change of zone or gate resets the trail. Reduced motion shows the final frame directly. Online players still return to the party at the usual time. The summary stays in local memory.
 - The `recap` Chrome fixture checks two fallen players, the end frame, restart and reduced motion. The online regression passed four browser clients on loopback. Four WebAssembly simulations matched through each entire first diagonal crossing, including the independently timed contact of all four seats.
 - `Tools/verify-horde-sync.cpp` runs all four shores as well as the original arenas. Four native clients agreed through 1,800 ticks per shore at the production cap and in an isolated 256-enemy fixture, including a Glass Newt breach. The enlarged test never reaches the browser renderer or production build.
+
+## Return to shore
+
+- Matched all nine optional journey beats against playable scenes in the creative brief. The 93-second local gameplay reel includes all four environments, the flight, hammer and Shears dodges, the crash and the new crowds. The test rig jumps between encounters. Verified the soundtrack and sampled 24 frames.
+- A win in the Orrery now supersedes a tied boss record from a different arena. Merely reaching that guardian keeps the previous record. The wardrobe test in Chrome also loads old wave records and verifies credit on returning to the main menu.

@@ -21,6 +21,10 @@ async function run(mode,first,duo,lite){
     Object.defineProperty(navigator,'getGamepads',{value:()=>pads})
   },first)
   try{
+    if(mode==='wardrobe')await p.addInitScript(()=>{
+      localStorage.nightwardBossRecord=JSON.stringify({map:1,reached:5,defeated:4})
+      localStorage.nightwardV1='[18,24,3,0]'
+    })
     await p.goto(url+(lite?'#xbox':''))
     await click('choose')
     if(duo){await click('players');await click('cpu-fill')}
@@ -63,6 +67,15 @@ async function run(mode,first,duo,lite){
       return
     }
     if(mode==='wardrobe'){
+      // Reaching the same number keeps the old arena until the win.
+      const best=()=>p.evaluate(()=>JSON.parse(localStorage.nightwardBossRecord))
+      await p.evaluate(()=>visitCourt(5,3))
+      await p.waitForFunction(()=>orreryProbe().stage===5)
+      assert.deepEqual(await best(),{map:1,reached:5,defeated:4})
+      await p.evaluate(()=>visitCourt(5,8))
+      await p.waitForFunction(()=>JSON.parse(localStorage.nightwardBossRecord).defeated===5)
+      assert.deepEqual(await best(),{map:4,reached:5,defeated:5})
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.nightwardV1).slice(0,3)),[18,24,3])
       // Check the material bound by the live renderer, including reused
       // enemy templates after leaving and returning to the Orrery.
       const swarm=async zone=>{
@@ -76,6 +89,7 @@ async function run(mode,first,duo,lite){
       for(const map of [0,1,2,4]){
         await p.keyboard.press('Escape')
         await click('home')
+        assert.match(await p.locator('.records').textContent(),/Last Astronomer/i)
         await click('choose')
         await click('map'+map)
         await click('hero0')

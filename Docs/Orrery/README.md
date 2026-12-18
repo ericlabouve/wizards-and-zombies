@@ -44,19 +44,19 @@ Keep this list current after playtests and player feedback. A checked item recor
 
 ## Possible journey suggested by the player
 
-Each step below is an optional direction to explore. A shorter sequence can keep the strongest connections.
+The player offered these nine beats as examples. The middle column describes the route in the current build. The right column keeps alternatives open for a future run.
 
-| Beat | Possible experiment |
-| --- | --- |
-| Start on the beach | Read a crescent of black sand from a distant landmark. |
-| Move into the ocean | Let the surf reveal paths between waves. |
-| Ocean splits open | A boss’s final blow tears the water apart. |
-| Fall toward the planet’s core | Steer in free fall between chains and fossils. |
-| Land on an alien mothership observatory | Discover who built the machine controlling the tides. |
-| Fly into the sky | Turn the hidden flight reward into a new route. |
-| Teleport through a wormhole | Carry the shell spiral into the transition. |
-| Fight a space lizard | Test a climbing predator that can attack from below the deck. |
-| Crash on a planet | A wreck becomes the cover for the next endless waves. |
+| Suggested beat | What happens now | Experiment to try |
+| --- | --- | --- |
+| Start on the beach | The Salt Wake opens on a beach below a fossil shell. | Try an exposed crescent with a low cave entrance. |
+| Move into the ocean | Fight through the surf and descend into the Inverted Sea. | Expose a shortcut as the water recedes between waves. |
+| Ocean splits open | Defeating the Bell Prior parts the sea. | Make the last hammer strike draw the fracture line. |
+| Fall toward the planet’s core | The party falls through water and later down a spiral shaft. | Let players steer between chains and fossils on the way down. |
+| Land on an alien mothership observatory | The Dead Engine is a moving observatory built around a captive sun. | Reveal who built it through evidence in the wreck. |
+| Fly into the sky | An optional airborne route opens for all players after seven discoveries. | Test a second destination high above the Quay. |
+| Teleport through a wormhole | Asterion’s fall draws the party into a spiral. The secret gate also crosses the entire arena. | Try an unstable shortcut with an exit players can aim. |
+| Fight a space lizard | The Glass Newt hunts beneath the deck after dawn. | Let a climbing variant spring from the ring above. |
+| Crash on a planet | The first Newt’s death crashes the observatory on a salt moon. Endless waves continue in the wreck. | Let later impacts rearrange cover without closing a route. |
 
 ## First studies
 

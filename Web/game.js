@@ -163,7 +163,12 @@ function updateEndlessRecord(){
   // A sleeping guardian behind a locked seal hasn't been encountered.
   const reached=data[1850]?data[1990]:0,defeated=data[1997]
   if(reached<=bossRecord.reached&&defeated<=bossRecord.defeated)return
-  if(reached>bossRecord.reached){bossRecord.reached=reached;bossRecord.map=map}
+  // On a tie, credit the arena where the party actually beat that boss.
+  // A sleeping successor still leaves the previous guardian defeated.
+  if(Math.max(reached,defeated)>=bossRecord.reached){
+    bossRecord.reached=Math.max(reached,defeated)
+    bossRecord.map=map
+  }
   bossRecord.defeated=Math.max(bossRecord.defeated,defeated)
   try{localStorage.setItem('nightwardBossRecord',JSON.stringify(bossRecord))}catch{}
 }
