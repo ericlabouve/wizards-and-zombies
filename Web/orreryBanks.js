@@ -67,6 +67,10 @@ export function ridges(scene,lite,grain,field,clock,depth){
         float rim=1.-smoothstep(.25,.58,d+inset);
         float shoulder=.52+.36*sin(.65*p.x+.21*p.y)+.24*g;
         float h=depth>1.5?.61+shoulder*.29:.52+shoulder*.88+g*.47+stepper*.24;
+        if(depth<1.5){
+          float crag=sin(2.7*p.x-.59*p.y+g*1.84);
+          h+=crag*(.088+stepper*.108)+.14*sin(p.x+1.58*p.y+.87*shoulder);
+        }
         if(depth>2.5){
           // Windward edge and soft lee of a newly upturned salt shelf.
           rim=1.-smoothstep(.166,.613,d+.11*(stepper-.5));
@@ -88,13 +92,22 @@ export function ridges(scene,lite,grain,field,clock,depth){
         vec2 uv=local.xz+vec2(.21,.7)*local.y;
         float rust=texture2D(grain,uv*.24).b;
         float fleck=texture2D(grain,uv*2.).b;
-        float layer=local.y*4.6+rust+.134*fleck;
+        if(depth<1.5){
+          // Project across the face of steep ledges. On the flanks the
+          // ground projection alone stretches one texel into a curtain.
+          vec3 w=n*n;w*=w;w/=max(.001,w.x+w.y+w.z);
+          vec2 a=local.zy+vec2(.27,-.41)*local.x;
+          vec2 b=local.xy+vec2(-.47,.24)*local.z;
+          rust=w.y*rust+w.x*texture2D(grain,a*.41).b+w.z*texture2D(grain,b*.41).b;
+          fleck=w.y*fleck+w.x*texture2D(grain,a*1.97).b+w.z*texture2D(grain,b*1.97).b;
+        }
+        float layer=local.y*1.64+.782*uv.x-.398*uv.y+.81*rust+.122*fleck+.23*sin(.56*uv.y-.81*uv.x);
         float light=.2+.62*max(0.,dot(n,normalize(vec3(.51,.71,-.64))));
-        vec3 rock=mix(vec3(.014,.019,.024),vec3(.123,.131,.133),rust);
-        vec3 edge=vec3(.34,.232,.13);
+        vec3 rock=mix(vec3(.006,.011,.019),vec3(.055,.077,.094),rust);
+        vec3 edge=vec3(.186,.128,.093);
         if(depth>.5){
           rock*=vec3(.65,1.,.91);
-          edge=vec3(.121,.62,.56);
+          edge=vec3(.053,.184,.177);
         }
         if(depth>1.5){
           layer=local.y*3.;
@@ -103,8 +116,18 @@ export function ridges(scene,lite,grain,field,clock,depth){
         }
         float seam=1.-smoothstep(.02,.072+fwidth(layer),abs(fract(layer)-.5));
         vec3 c=rock*light*(.6+fleck*.65);
-        c+=edge*seam*(.11+smoothstep(.44,.78,rust)*.67);
-        c+=edge*pow(1.-clamp(local.y*3.,0.,1.),2.)*.38;
+        if(depth<1.5){
+          float exposure=smoothstep(.03,.69,n.y);
+          float worn=smoothstep(.35,.71,rust+.24*(fleck-.5));
+          float fracture=(1.-smoothstep(.037,.132,abs(fract(layer+.08)-.5)));
+          c*=.86+.26*fleck-.42*fracture;
+          c+=edge*seam*worn*(.125+.46*exposure)*(1.-smoothstep(.19,.56,fwidth(layer)));
+          c+=vec3(.024,.037,.048)*exposure*(.273+rust*fleck);
+          c+=vec3(.045,.085,.097)*pow(1.-clamp(local.y*3.,0.,1.),2.)*worn;
+        }else{
+          c+=edge*seam*(.11+smoothstep(.44,.78,rust)*.67);
+          c+=edge*pow(1.-clamp(local.y*3.,0.,1.),2.)*.38;
+        }
         c=mix(c,vec3(.083,.135,.14),smoothstep(10.,68.,surface.z)*.67);
         if(depth>2.5){
           float plates=(local.y+.048*uv.y-.074*uv.x)*7.+1.17*rust+.34*fleck;

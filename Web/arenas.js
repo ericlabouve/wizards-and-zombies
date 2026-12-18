@@ -6,6 +6,7 @@ import {shoreMap} from './orreryRoutes.js'
 import {orrerySky} from './orrerySky.js'
 import {strandSky} from './strandSky.js'
 import {strandWreck} from './strandWreck.js'
+import {shoreWater} from './shoreWater.js'
 import {orreryPalace} from './orreryPalace.js'
 import {orreryTide} from './orreryTide.js'
 import {consoleView} from './graphics.js'
@@ -767,7 +768,8 @@ export function buildArena(scene, index, interior, snapshot) {
   const depths=celestial&&depthsSky(scene,consoleView)
   const strand=celestial&&strandSky(scene,consoleView)
   const wreck=celestial&&strandWreck(scene,consoleView)
-  const palace=celestial&&orreryPalace(scene,map,consoleView)
+  const water=celestial?shoreWater(consoleView):null
+  const palace=celestial&&orreryPalace(scene,map,consoleView,water)
   const tide=celestial&&orreryTide(scene,consoleView)
   const abyss=new THREE.Color(0x183732)
   const morningMist=new THREE.Color(0xc0a0ac),daylight=new THREE.Color(0xffe1bb)
@@ -1305,8 +1307,11 @@ export function buildArena(scene, index, interior, snapshot) {
   return {
     environmentTexture: panorama,
     erupt:pyre?.erupt,
+    disturbWater:water?.step,
+    plunge:water?.disturb,
     printStrength(x,z){
-      if(pyre||celestial)return .09;
+      if(celestial)return [.19,.095,.075,.276][snapshot[3412]|0];
+      if(pyre)return .09;
       const column=Math.max(0,Math.min(112,Math.round((x+27)*112/54)));
       const row=Math.max(0,Math.min(112,Math.round((z+27)*112/54)));
       const wet=floorFields.get(map.blocks).weather[(row*113+column)*4];

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shoreWater} from './shoreWater.js'
 import {coastTexture,ridges} from './orreryBanks.js'
 import {corruption,courtHeight} from './orreryHeight.js'
 
@@ -424,6 +425,15 @@ const surface=`
   }else{
     ${saltMoon}
   }
+  if(depthIndex<1.5||depthIndex>2.5){
+    vec4 wave=texture2D(waveMap,p/48.+.5)-vec4(128./255.);
+    float freeWater=smoothstep(.64,.95,wet)*(1.-dial);
+    if(depthIndex<.5)freeWater*=1.-smoothstep(.0,.28,terrain.y-abs(terrain.x));
+    slope+=wave.xy*.77*freeWater;
+    float wake=abs(wave.z)*.72+dot(wave.xy,wave.xy)*1.28;
+    bounce+=vec3(.29,.52,.57)*(wake+.19*wave.w)*freeWater;
+    scuff*=1.-.46*wake*freeWater;
+  }
   float brass=smoothstep(.129,.761,marks.r)*(.864+.266*grain);
   vec3 base=mix(vec3(.023,.023,.026),vec3(.285,.139,.048),brass);
   body=mix(body,base,dial);
@@ -464,7 +474,7 @@ const light=`
   #include <opaque_fragment>
 `
 
-export function makeFloor(scene,layout,lite,texture,clock,rand){
+export function makeFloor(scene,layout,lite,texture,clock,rand,water=shoreWater(lite)){
   const steps=lite?64:112
   const geo=new T.PlaneGeometry(48,48,steps,steps).rotateX(-PI/2)
   const {position,normal}=geo.attributes
@@ -485,9 +495,10 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
   const eclipseShade={value:0},depthIndex={value:0},morning={value:0},coastMap={value:coastTexture()}
   const setBanks=ridges(scene,lite,texture,coastMap.value,clock,depthIndex)
   mat.saltMap=texture
+  mat.addEventListener('dispose',()=>water.normals.dispose())
   mat.customProgramCacheKey=()=>'daughter of the tide'
   mat.onBeforeCompile=s=>{
-    Object.assign(s.uniforms,{coastMap,depthIndex,tideClock:clock,eclipseShade,morning,saltMap:{value:texture}})
+    Object.assign(s.uniforms,{waveMap:{value:water.normals},coastMap,depthIndex,tideClock:clock,eclipseShade,morning,saltMap:{value:texture}})
     s.vertexShader=`
       attribute vec3 shore;
       varying vec3 coast,terrain;
@@ -521,7 +532,7 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
       .replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = -mvPosition.xyz-viewMatrix[1].xyz*shore.y;')
     s.fragmentShader=`
       varying vec3 coast,terrain;
-      uniform sampler2D saltMap;
+      uniform sampler2D saltMap,waveMap;
       uniform float depthIndex,eclipseShade,tideClock,morning;
     `+s.fragmentShader
       .replace('#include <map_fragment>',surface)
@@ -537,6 +548,7 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
     eclipseShade.value=corruption(d)
     depthIndex.value=d?.[3412]|0
     morning.value=depthIndex.value===2?T.MathUtils.smoothstep(d?.[3426]||0,.28,1):0
+    water.update(d)
     setBanks(depthIndex.value,morning.value)
   }
 }

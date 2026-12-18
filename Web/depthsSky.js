@@ -105,61 +105,84 @@ const halo=`
 `
 
 const vault=`
-  // Refraction on the underside of the ocean. The projected wave field
-  // foreshortens rapidly toward the horizon. Two surface currents move
-  // against the long swell and roll its thin lips into lace.
+  // The ceiling is a foreshortened ocean. A broad trough moves one way,
+  // a shorter chop cuts across it and a torn fringe spills from each lip.
   vec3 flood(vec3 d,float range,float a){
     float y=d.y;
-    vec2 p=.976*d.xz/max(.067,y+.039)+cameraPosition.xz*.018;
-    vec2 slow=vec2(.003,-.011)*time;
-    vec3 swell=texture2D(flow,p*.426+slow).rgb;
-    vec2 warp=swell.rg-.5;
-    vec2 u=mat2(.979,-.202,.202,.979)*p;
-    u+=vec2(-.013,.031)*time+.413*warp;
-    vec3 crest=texture2D(flow,u*vec2(.736,1.269)).rgb;
-    vec2 chop=texture2D(flow,2.24*u+vec2(.023,-.052)*time+.189*crest.g).rg;
-    #ifdef LIGHT_SKY
-      vec2 foam=chop.gr;
-    #else
-      vec2 foam=texture2D(flow,6.73*u+vec2(-.039,-.093)*time+.16*chop).rg;
-    #endif
-    float mass=.283*swell.b+.224*swell.r+.382*crest.r+.166*chop.r;
-    float ripple=.58*crest.g+.316*chop.g+.16*foam.g;
-    float glass=smoothstep(.44,.677,mass+.113*(ripple-.48));
-    float longWave=sin(3.644*p.x+13.61*p.y+4.7*swell.b-.427*time);
-    float slope=ripple-.552+.112*(mass-.5)+.041*longWave;
-    float caustic=peak(slope,51.);
-    float froth=smoothstep(.403,.709,.19*foam.r+.49*crest.g+.37*chop.r);
-    float whitecap=peak(mass-.606+.031*longWave,72.);
-    float scallop=(caustic+.49*whitecap)*smoothstep(.179,.637,froth);
+    float h=max(.0,y);
     float pool=exp(-6.9*range);
-    vec3 water=mix(vec3(.004,.009,.013),vec3(.019,.069,.067),glass);
-    water*=.409+.617*swell.b+.391*foam.r;
-    water+=vec3(.019,.066,.062)*(ripple*ripple*.54+.74*froth*glass);
-    float window=smoothstep(.3,.71,.586*swell.b+.414*crest.b);
-    water=mix(water,water*vec3(.788,.639,.613),1.-window);
-    water+=vec3(.069,.198,.181)*window*window*glass*ripple;
-    water+=vec3(.267,.391,.391)*scallop*(.041+.349*glass+1.974*pool);
-    float scatter=pool*(.56+.637*glass+.18*crest.g);
-    water+=vec3(.294,.434,.419)*scatter*(.32+.47*scallop);
-    water+=vec3(.629,.707,.639)*exp(-13.*range)*(.189+1.47*scallop+.49*glass);
-    float distort=.0087*(swell.b-.5)+.0057*(crest.r-.5)+.0021*(chop.r-.5);
-    if(range<.235)water=eclipse(water,d,distort);
-    // Hanging shafts broaden and lose definition toward the floor.
-    float tilt=.618*sin(a*2.)-.116*cos(a*4.);
-    float span=.023+(y-.22)*tilt;
-    vec2 column=vec2(a*.95492966+span,.201-.0031*time+.183*y);
+    float summit=smoothstep(.246,.924,h);
+    vec2 p=d.xz/max(.083,h+.042)+cameraPosition.xz*.017;
+    vec2 longTide=vec2(-.0076,.0041)*time;
+    vec3 swell=texture2D(flow,.263*p+longTide).rgb;
+    vec2 u=mat2(.974,-.226,.226,.974)*p;
+    u+=.163*(swell.rg-.5)+vec2(.006,-.018)*time;
+    vec2 bend=vec2(.046*sin(3.44*u.y+.41*u.x),.037*sin(4.93*u.x+.237*time));
+    vec3 crest=texture2D(flow,u*vec2(.61,1.297)+bend).rgb;
+    vec3 chop=texture2D(flow,u*vec2(.836,2.773)+.126*crest.rg+.138*bend+vec2(-.021,.023)*time).rgb;
+    #ifdef LIGHT_SKY
+      vec3 foam=chop.grb;
+    #else
+      vec3 foam=texture2D(flow,u*vec2(3.161,7.71)+.049*chop.rg+vec2(-.037,-.073)*time).rgb;
+    #endif
+    // The reflected horizon folds over each tilted facet twice. Sharp
+    // crests blink into view where a second wave interrupts the reflection.
+    float roll=sin(3.641*p.x+11.61*p.y+6.19*swell.r+4.14*crest.b-.456*time);
+    vec2 slopes=vec2(.061,-.051)+vec2(.794,1.493)*(crest.gb-.5);
+    slopes+=vec2(.879,1.01)*(chop.gr-.5)+vec2(.341,.542)*(foam.gr-.5);
+    slopes+=vec2(.051,.112)*roll;
+    vec3 N=normalize(vec3(slopes.x,1.,slopes.y));
+    vec3 reflection=reflect(d,N);
+    float fold=reflection.y+.176+.295*summit;
+    float glass=1.-smoothstep(-.263,.097,fold);
+    float window=smoothstep(.293,.696,.381*swell.b+.619*crest.r);
+    float grain=.62*foam.g+.38*foam.r;
+    float calm=1.-smoothstep(.16,.94,fwidth(fold));
+    float edge=peak(fold,16.);
+    float fleck=peak(reflection.y+.866,57.);
+    float frost=smoothstep(.353,.711,.44*grain+.23*chop.r+.33*crest.g);
+    float thread=peak(fold+.124+.033*roll,44.);
+    float lace=(.592*edge+.373*thread+.413*fleck)*(.124+1.17*frost)*(.419+.581*calm);
+    float scatter=.08+.51*window+.541*glass;
+    vec3 water=mix(vec3(.004,.011,.014),vec3(.014,.044,.047),glass);
+    water+=vec3(.014,.031,.037)*(.211+.739*grain)*swell.g;
+    water+=vec3(.006,.059,.058)*window*window*scatter;
+    water*=.557+.614*crest.r+.149*roll;
+    water+=vec3(.197,.296,.277)*lace*(.52+.583*glass+2.832*pool);
+    water+=vec3(.063,.141,.123)*peak(fold+.116,5.75)*window*frost;
+    // Bluer daylight seeps through moving openings over the player's
+    // head. It enters the lower chamber in slender fans of pale gold.
+    float highLight=exp(-3.421*distance(d,vec3(-.387,.884,-.241)));
+    float sideLight=exp(-3.03*distance(d,vec3(.764,.522,.391)));
+    float opening=highLight+.872*sideLight;
+    water+=vec3(.076,.178,.163)*opening*(.113+.571*glass+2.17*lace);
+    water+=vec3(.301,.414,.391)*opening*opening*scatter*(.43*frost+1.446*edge);
+    water+=vec3(.146,.216,.208)*pool*(.243+.478*glass+.313*lace);
+    water+=vec3(.581,.636,.527)*exp(-11.8*range)*(.121+1.751*lace+.411*glass);
+    float distort=.0132*(swell.g-.5)+.0091*(crest.r-.5)+.0038*(chop.r-.5);
+    if(y>.664)return water;
+    // Each fan is anchored to the same azimuth on both sides of the
+    // longitude seam. Light frays as the current moves across a slit.
+    float lean=.438*sin(2.*a)-.093*cos(4.*a);
+    float longitude=a*.95492966+(y-.296)*lean;
+    vec2 column=vec2(longitude,.466+.057*h-.004*time);
     vec3 shafts=texture2D(flow,column).rgb;
-    float fan=drift(column*vec2(4.,.361)+vec2(.003*time,.017));
-    vec2 veilMist=texture2D(flow,vec2(a*.63661977+.031-.00073*time,y*2.17)).rg;
-    float beam=smoothstep(.389,.711,.449*shafts.r+.551*fan)*(.28+.36*veilMist.r+.381*veilMist.g);
-    float veil=1.-smoothstep(.057,.183,y+.046*(swell.r-.5)+.059*(veilMist.r-.51));
-    float center=exp(-2.1*abs(a));
-    vec3 deep=brine*(.29+.184*shafts.b+.216*pool+.343*veilMist.r);
-    deep+=vec3(.086,.147,.143)*(.456*center+.276*shafts.r)*beam;
-    water=mix(water,deep,veil);
-    float rays=beam*beam*exp(-10.7*abs(y-.118))*(.238+.866*center);
-    water+=vec3(.087,.142,.139)*rays;
+    vec2 spray=texture2D(flow,column*vec2(4.,.427)+vec2(.0023*time,.081)).rg;
+    vec2 mist=texture2D(flow,vec2(a*.63661977-.00093*time,h*2.17+.219)).rg;
+    float fan=smoothstep(.261,.796,.652*shafts.r+.348*spray.r);
+    float beam=fan*(.438+.368*mist.r+.373*mist.g);
+    float light=.736*exp(-1.641*abs(a))+.312+.432*sideLight;
+    float gap=.123+.144*(mist.r-.512)+.104*(swell.r-.48);
+    float roof=smoothstep(gap-.057,gap+.046,h);
+    vec3 deep=brine*(.194+.174*shafts.b+.183*pool+.319*mist.r);
+    water=mix(deep,water,roof);
+    float source=1.-smoothstep(.092,.206+.131*fan,h-.124*(crest.r-.5));
+    float broad=beam*source*(.343+.516*beam);
+    float glimmer=peak(spray.g-.578,12.)*fan*(.25+.813*shafts.r);
+    water+=vec3(.161,.222,.209)*light*broad;
+    water+=vec3(.117,.171,.149)*glimmer*light*source;
+    water+=vec3(.083,.109,.096)*light*beam*peak(h-gap,17.);
+    if(range<.235)water=eclipse(water,d,distort);
     return water;
   }
 
@@ -333,10 +356,10 @@ function moorings(paint,sea,lite){
   const anchor=[],layout=[]
   const random=sequence(24289)
   const positions=[
-    [-.713,48,1.39,-.154,.09],[.61,59,1.18,.101,.18],
+    [-.713,48,1.39,-.154,.09],[.765,59,1.18,.101,.18],
     [-1.876,53,1.39,.161,.06],[1.51,66,1.32,.091,-.14],
     [2.943,62,1.57,-.239,-.086],[-2.533,77,1.27,.19,.142],
-    [.826,92,1.56,-.056,-.071],[-.461,98,1.44,.044,-.021]
+    [1.062,92,1.56,-.056,-.071],[-.461,98,1.44,.044,-.021]
   ]
   positions.slice(0,lite?5:8).forEach(([a,r,scale,dx,dz],line)=>{
     const phase=random()*TAU
@@ -404,39 +427,55 @@ function moorings(paint,sea,lite){
   `+finish,{transparent:true})
 }
 
-// A family drifts against the surface current. Their leading edge is
-// stiff, with the travelling flex concentrated in the wing tips and tail.
+// A family drifts against the surface current. The great ray swims in a
+// broad eddy at the meridian while the other rays circle the entire reef.
+// Use a single instanced mesh for the bodies, rolled head fins and tails.
 function school(paint,sea,lite){
   const body=sculpt()
-  body.grid(lite?24:38,lite?6:9,(u,v)=>{
-    const x=u*2-1,w=Math.abs(x)
-    const brow=.387-.192*w-.38*w**4
-    const trailing=-.413+.831*w-.603*w*w
-    const z=brow*(1-v)+v*trailing
-    const keel=Math.exp(-16*x*x)*(.37+.63*sin(PI*v))
-    const y=.18*w**3-.121*keel-.038*sin(PI*v)*(1-w)
-    return [x,y,z,x,v,0]
+  const cols=lite?26:42,rows=lite?7:11
+  body.grid(cols,rows*2,(u,t)=>{
+    const q=u*2-1,x=.714*q+.286*q**3,w=Math.abs(x)
+    const v=1-Math.abs(2*t-1)
+    const brow=.358+.029*Math.exp(-247*(w-.153)**2)-.063*w-.428*w**1.79-.169*w**7
+    const width=(.513+.283*Math.exp(-23*x*x))*(1-w)**.801
+    const z=brow-v*width
+    const chest=Math.exp(-18*x*x)
+    const keel=.041*w*w-.053*chest*(1-.29*v)
+    const y=keel-(.019*(1-w)+.098*chest)*sin(TAU*t)*(t<.5?1:.749)
+    return [x,y,z,x,v,0,t>.5?1:0]
   })
-  for(let side of [-1,1]){
-    body.grid(4,6,(u,v)=>{
-      const x=side*(.085+.014*sin(v*PI)+.093*(1-u)*(1-.841*v)+.049*v)
-      return [x,-.081+.041*v+.041*sin(u*PI)*(1-v),.296+.208*v,x,0,1]
+  for(const side of [-1,1]){
+    // The cephalic lobes curl inward into partial tubes. Keep their
+    // roots wide and tucked under the breast, tapering to an open hook.
+    body.grid(lite?4:6,lite?5:8,(u,v)=>{
+      const a=u*(2.66+1.213*v)-.591
+      const width=.079*(1-.921*v**1.61)
+      const x=side*(.123+.061*v+.041*v*v+width*cos(a))
+      const y=-.024-.013*v+.047*v**3+.542*width*sin(a)
+      const z=.291+.173*v+.019*cos(a)
+      return [x,y,z,x,v,1,u]
+    })
+    body.grid(6,4,(u,v)=>{
+      const a=u*TAU,b=PI*v
+      const x=side*(.191+.026*cos(a)*sin(b))
+      return [x,-.043+.014*cos(b),.322+.023*sin(a)*sin(b),x,v,3,u]
     })
   }
-  body.grid(5,lite?13:24,(u,v)=>{
-    const a=TAU*u,w=.0194*(1-v*.762)
-    return [w*cos(a),-.057+.061*v+w*sin(a),-.349-1.146*v,w*cos(a),v,2]
+  body.grid(5,lite?14:24,(u,v)=>{
+    const a=TAU*u,w=.0116*(1-v*.862)
+    return [w*cos(a),-.052+.063*v+w*sin(a),-.381-1.443*v,w*cos(a),v,2,u]
   })
+  body.grid(3,5,(u,v)=>[.018*(2*u-1)*(1-v),-.046+.177*v,-.263-.199*v-.167*sin(PI*u)*(1-v),0,v,4,u])
   const family=[
     // azimuth, radius, height, half-span, rate, initial roll
-    [.316,91,26,22.8,.012,.05],
+    [.487,73,28.7,24.81,.012,.05],
     [-.336,113,24,8.7,-.016,2.2],
     [1.81,87,28,13.7,-.022,.93],
+    [-.812,31,58,10.1,.029,3.47],
     [-2.421,91,23,16.2,.017,3.68],
     [2.831,98,34,7.4,.023,.33],
     [-.492,108,26,5.1,-.016,4.72],
-    [1.989,93,32,6.3,-.024,2.71],
-    [-2.718,101,28,8.9,.019,1.84]
+    [-.467,36,64,5.8,.029,1.127]
   ].slice(0,lite?4:8)
   const g=new T.InstancedBufferGeometry()
   const manta=body.done(false)
@@ -451,36 +490,47 @@ function school(paint,sea,lite){
     attribute vec4 detail,orbit;
     attribute vec2 pace;
     varying vec3 world;
-    varying vec3 ink;
-    varying float carriesChart;
+    varying vec4 ink;
+    varying float greatRay;
     void main(){
-      float a=orbit.x+time*pace.x;
-      float phase=time*(.807+2.43*abs(pace.x))+pace.y;
+      greatRay=step(20.,orbit.w);
+      float course=time*.067+.294;
+      float a=mix(orbit.x+time*pace.x,orbit.x+.086*sin(course),greatRay);
+      float high=step(43.,orbit.z);
+      float northward=smoothstep(.162,.917,cos(a))*(1.-greatRay)*(1.-high);
+      float phase=time*(.824+2.43*abs(pace.x)-.204*greatRay)+pace.y;
       vec3 p=position;
       float wing=abs(p.x);
-      p.y+=.216*pow(wing,1.65)*sin(phase-2.63*wing-.97*detail.y*(1.-wing));
-      if(detail.z>1.5){
+      if(detail.z<.5){
+        // The lifting stroke travels outboard and the trailing edge
+        // arrives last. Hold the brow stiff while the tips fold upward.
+        float stroke=phase-1.83*wing-.86*detail.y*(1.-wing);
+        p.y+=.217*pow(wing,1.72)*sin(stroke)-.097*pow(wing,5.)*cos(stroke);
+        p.z-=.048*wing*wing*cos(stroke);
+      }else if(abs(detail.z-2.)<.5){
         float q=detail.y;
-        p.x+=.149*q*q*cos(phase-4.17*q);
+        p.x+=.159*q*q*cos(phase-4.17*q);
         p.y+=.104*q*sin(phase-3.94*q);
       }
-      float heel=-.132+.314*sin(.367*phase+pace.y);
+      float heel=mix(-.083+.318*sin(.367*phase+pace.y),-.067+.137*sin(course-.83)+.065*cos(.723*phase),greatRay);
       p.xy=mat2(cos(heel),sin(heel),-sin(heel),cos(heel))*p.xy;
-      float pitch=-.152+.134*sin(.763*phase);
+      float pitch=-.126+.079*sin(.763*phase)-.077*greatRay;
       p.yz=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*p.yz;
-      float bank=sign(pace.x)*(1.148+.379*sin(.139*phase-.58));
+      float bank=sign(pace.x)*(1.143+.371*sin(.139*phase-.58));
+      bank=mix(bank,.742*cos(course)+.093*sin(.29*phase),greatRay);
       p.xz=mat2(cos(bank),-sin(bank),sin(bank),cos(bank))*p.xz;
-      p*=orbit.w;
-      p.z-=orbit.y+5.11*sin(.39*phase+pace.y);
-      p.y+=orbit.z+1.379*sin(.781*phase);
+      p*=orbit.w*(1.-.342*northward);
+      float eddy=mix(5.11*sin(.39*phase+pace.y),5.83*cos(course*2.)+1.19*sin(.331*phase),greatRay);
+      p.z-=orbit.y+eddy;
+      p.y+=orbit.z+1.139*sin(.781*phase)+1.187*greatRay*sin(course*1.38)+northward*30.8;
       world=p;
       world.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
-      ink=detail.xyz;
-      carriesChart=step(20.,orbit.w);
+      ink=detail;
       gl_Position=projectScene(world);
     }`,`
-    varying vec3 world,ink;
-    varying float carriesChart;
+    varying vec3 world;
+    varying vec4 ink;
+    varying float greatRay;
     uniform float chart;
     float thread(vec2 p,vec2 a,vec2 b){
       vec2 v=b-a;
@@ -495,7 +545,7 @@ function school(paint,sea,lite){
       float pin=1.-smoothstep(.008,.029,radius);
       return (2.17*pin+.369*peak(radius,24.)+.981*flare)*life*(.83+.17*cos(time*1.63-beat*12.));
     }
-    // The Salt Wake's seven knots become markings on the great ray.
+    // All seven hidden pearls become markings on the great ray.
     // Work on the folded surface itself, so even a rolling wing occludes
     // its own lights and no additional stars draw over a guardian.
     vec3 sevenLights(vec2 p){
@@ -508,28 +558,54 @@ function school(paint,sea,lite){
       return vec3(.146,.567,.624)*trace+vec3(1.,.722,.327)*glow;
     }
     void main(){
-      vec3 view=normalize(cameraPosition-world);
-      vec3 n=normalize(cross(dFdx(world),dFdy(world)));
-      float x=abs(ink.x),v=ink.y,edge=pow(max(0.,1.-abs(dot(view,n))),3.);
-      vec3 body=vec3(.004,.013,.018);
+      float x=abs(ink.x),v=ink.y;
+      vec3 body=vec3(.003,.012,.016);
       if(ink.z<.5){
-        float rib=peak(sin(42.*sqrt(x+.019)-v*3.31),6.);
-        float keel=exp(-x*5.)*smoothstep(.045,.817,v);
-        float lip=peak(v-.023,67.);
-        float tip=smoothstep(.581,.994,x);
-        float folds=(.21+.663*rib)*keel+.077*tip;
-        float gills=peak(sin(v*27.+x*3.),7.)*smoothstep(.09,.198,x)*(1.-smoothstep(.193,.28,x))*step(.183,v)*step(v,.59);
-        body+=vec3(.081,.419,.407)*(folds+.163*gills);
-        body+=vec3(.291,.488,.494)*(.839*lip+.338*edge)*(.393+.607*abs(n.y));
-      }else if(ink.z>1.5){
-        float glint=smoothstep(-.26,.654,n.y+n.x*.381);
-        body+=vec3(.158,.269,.256)*(.126+.421*glint+.297*edge);
-      }else{
-        body+=vec3(.196,.354,.347)*(.19*edge+.061);
-      }
-      float depth=smoothstep(65.,138.,length(cameraPosition-world));
-      body=mix(body,brine*.517,.121+.416*depth);
-      if(ink.z<.5&&carriesChart>.5&&chart>0.)body+=sevenLights(vec2(x,v));
+        vec3 stain=texture2D(flow,vec2(ink.x*1.36,v*.519)).rgb;
+        float back=smoothstep(.012,.823,ink.w);
+        float shoulder=exp(-x*3.1)*(.37+.63*stain.g);
+        float tip=smoothstep(.385,.984,x);
+        float lip=peak(v-.012,39.);
+        float rim=peak(v-.988,46.);
+        // Long pleats converge on the keel. Widen the final few near
+        // the tips so they stay legible in split-screen and overhead.
+        float spread=x/(1.021-.621*v);
+        float arc=56.*sqrt(spread+.114)-1.69*sin(3.14159*v);
+        float aa=clamp(fwidth(arc),.03,3.14);
+        float fold=(1.-smoothstep(.01,.243+.258*aa,abs(sin(arc))))*(1.-smoothstep(.619,3.13,aa));
+        float ribs=smoothstep(.121,.726,v)*(1.-smoothstep(.761,1.414,spread));
+        float keel=.131+shoulder*.39+.49*ribs+.097*tip;
+        float gills=smoothstep(.068,.117,x)*(1.-smoothstep(.172,.227,x))*smoothstep(.109,.22,v)*(1.-smoothstep(.424,.531,v));
+        float gill=peak(sin(v*41.+x*7.1),3.4)*gills;
+        ribs*=1.-gills;
+        float light=.707+.393*stain.r+.181*stain.g;
+        float pearly=texture2D(flow,vec2(ink.x,v)*vec2(8.71,2.63)+.219*stain.g).r;
+        vec3 belly=vec3(.039,.058,.061)*light*(.314+.673*shoulder);
+        belly+=vec3(.178,.193,.198)*smoothstep(.683,.872,pearly)*smoothstep(.281,.693,stain.g);
+        belly+=vec3(.036,.107,.097)*keel*keel*(.397+.937*v+.297*pearly);
+        belly+=vec3(.192,.538,.448)*(fold*ribs*(.253+.628*shoulder)+.084*gill);
+        belly+=vec3(.128,.459,.396)*peak(x,13.)*smoothstep(.559,.989,v);
+        belly*=.613+.447*pearly+.216*stain.r-.336*gill+.099*cos(2.*arc)*ribs;
+        body+=mix(belly,vec3(.023,.047,.056)*light,back);
+        float glint=1.-smoothstep(-.892,.544,ink.x);
+        body+=vec3(.753,.793,.693)*light*(lip*(.111+1.219*glint)+.134*rim);
+        body+=vec3(.026,.109,.106)*tip*(.476+.439*stain.g);
+      }else if(ink.z<1.5){
+        float rim=peak(ink.w-.981,19.)+peak(ink.w-.024,21.);
+        body+=vec3(.026,.046,.051)*(.25+.737*v)+vec3(.131,.271,.232)*rim;
+      }else if(ink.z<2.5){
+        float edge=pow(abs(cos(ink.w*6.28318)),4.);
+        body+=vec3(.051,.149,.155)*(.236+.514*edge)*(1.-.65*v);
+      }else if(ink.z<3.5){
+        float glint=peak(length(vec2(ink.w-.281,v-.726)),11.);
+        body+=vec3(.762,.846,.731)*glint+vec3(.031,.054,.056)*peak(v-.441,7.);
+      }else body+=vec3(.023,.051,.056)*v;
+      float depth=smoothstep(48.,136.,length(cameraPosition-world));
+      vec3 distant=mix(body*vec3(.341,.409,.39),brine*.354,.21+.456*depth);
+      float high=smoothstep(47.,54.,world.y);
+      distant=mix(distant,distant*.491+vec3(.007,.014,.017),high);
+      body=mix(distant,mix(body,brine*.463,.153+.242*depth),greatRay);
+      if(ink.z<.5&&ink.w<.5&&greatRay>.5&&chart>0.)body+=sevenLights(vec2(x,v));
       gl_FragColor=vec4(body,1.);
   `+finish,{side:T.DoubleSide})
   const chart={value:0}
@@ -543,14 +619,30 @@ function shoals(paint,sea,lite){
   const body=sculpt(),random=sequence(58496)
   const groups=[
     // bearing, distance, first height, count, direction of receding spine
-    [-.936,59,17,10,1],[.619,87,11,6,-1],[1.383,67,15,8,1],
+    [-.936,59,17,10,1],[.659,73,13,7,-1],[1.416,67,15,8,1],
     [2.476,81,19,9,1],[-2.284,73,13,6,-1],[-1.963,61,9,9,1],
-    [-.281,109,10,9,-1],[.966,109,13,8,-1],[3.431,107,12,7,-1]
+    [-.253,109,11,9,-1],[.966,109,13,8,-1],[3.431,107,12,7,-1]
   ]
   for(const [start,r,h,count,side] of groups.slice(0,lite?6:9)){
+    // A single weathered spine ties the roots into the floor. Its low
+    // chalk banks sit on the same -3.49 m plane as the distant ripples.
+    const span=.136+h*.016
+    body.grid(lite?6:9,count*(lite?2:3),(u,v)=>{
+      const distanceAlong=v*1.33-.189
+      const cross=2*u-1
+      const taper=Math.pow(Math.max(.0,sin(PI*v)),.648)
+      const angle=start+side*distanceAlong*span
+      const wave=sin(37*v+start)+.59*cos(15*v)
+      const height=h*(1-.612*distanceAlong)
+      const width=taper*(3.981+.191*height+.677*wave)
+      const x=side*height*.036+cross*width*.57*side
+      const z=-r-distanceAlong*25-.631+height*.069+cross*width
+      const y=-3.49+taper*(1-cross*cross)*(.31+height*.029)*(1.574+.466*wave)
+      return [cos(angle)*x-sin(angle)*z,y,sin(angle)*x+cos(angle)*z,cross,v,start,-1]
+    })
     for(let i=0;i<count;i++){
       const along=i/count
-      const angle=start+side*(along*(.136+h*.016)+random()*.013)
+      const angle=start+side*(along*span+random()*.013)
       const height=(h+3)*(1-.612*along)*(.876+.19*random())
       const distance=r+25*along+random()*1.38
       const warp=random()*.276,breakAt=random()<.239&&i>1?.51+random()*.287:1
@@ -584,22 +676,37 @@ function shoals(paint,sea,lite){
       vec3 eye=cameraPosition-world;
       float range=length(eye);
       vec3 view=eye/range;
-      vec3 chalk=texture2D(flow,along.xy*vec2(.914,1.637)+along.z*.171).rgb;
-      vec3 light=normalize(vec3(.17,.811,-.587));
-      float sheen=pow(max(0.,dot(n,normalize(view+light))),9.);
-      float wet=pow(1.-clamp(dot(n,view),0.,1.),3.);
-      float scrape=peak(chalk.r-.602,57.)*smoothstep(.31,.73,chalk.g);
-      float lip=peak(abs(fract(along.x*2.+.048*chalk.r)-.5)-.153,31.);
-      vec3 fossil=vec3(.004,.013,.016)*(.36+1.11*chalk.r+.812*max(.0,n.y));
-      fossil+=vec3(.219,.287,.263)*(.183*lip+.387*scrape)*(.3+wet+.491*sheen);
-      fossil+=vec3(.113,.141,.129)*(.269*wet+.619*sheen)*(.439+chalk.g);
-      float high=1.-smoothstep(.671,1.,along.y);
-      float haze=smoothstep(29.,119.,range)*.821+.366*(1.-high);
-      float low=1.-smoothstep(-4.,4.,world.y);
-      vec3 mist=mix(brine*.54,vec3(.041,.077,.078),low);
-      fossil=mix(fossil,mist,clamp(.187+haze+low*.384,.0,.939));
-      float opacity=smoothstep(-2.71,3.4,world.y)*(.91+.09*high);
-      gl_FragColor=vec4(fossil,opacity);
+      if(along.w<0.){
+        vec2 p=world.xz;
+        vec3 slate=texture2D(flow,p*vec2(.067,.129)).rgb;
+        vec2 wash=texture2D(flow,p*vec2(.276,.384)+vec2(.037,-.028)*time).rg;
+        float edge=abs(along.x)+.234*(slate.g-.49)+.113*(wash.g-.5);
+        float shelf=smoothstep(.317,.653,.481*slate.r+.519*wash.g);
+        float salt=peak(edge-.668,13.)+peak(edge-.759-.079*wash.r,32.);
+        float shore=peak(.57*wash.g+.43*slate.b-.538,41.);
+        vec3 chalk=vec3(.018,.029,.034)+vec3(.041,.057,.052)*shelf;
+        chalk+=vec3(.153,.192,.171)*(.473*salt+.192*shore)*(.33+wash.r);
+        chalk=mix(chalk,brine*.541,smoothstep(42.,147.,range));
+        float alpha=(1.-smoothstep(.683,1.,edge))*smoothstep(.012,.246,min(along.y,1.-along.y));
+        gl_FragColor=vec4(chalk,alpha);
+      }else{
+        vec3 chalk=texture2D(flow,along.xy*vec2(.914,1.637)+along.z*.171).rgb;
+        vec3 light=normalize(vec3(.17,.811,-.587));
+        float sheen=pow(max(0.,dot(n,normalize(view+light))),9.);
+        float wet=pow(1.-clamp(dot(n,view),0.,1.),3.);
+        float scrape=peak(chalk.r-.602,57.)*smoothstep(.31,.73,chalk.g);
+        float lip=peak(abs(fract(along.x*2.+.048*chalk.r)-.5)-.153,31.);
+        vec3 fossil=vec3(.004,.013,.016)*(.36+1.11*chalk.r+.812*max(.0,n.y));
+        fossil+=vec3(.219,.287,.263)*(.183*lip+.387*scrape)*(.3+wet+.491*sheen);
+        fossil+=vec3(.113,.141,.129)*(.269*wet+.619*sheen)*(.439+chalk.g);
+        float high=1.-smoothstep(.671,1.,along.y);
+        float haze=smoothstep(29.,119.,range)*.821+.366*(1.-high);
+        float low=1.-smoothstep(-4.,4.,world.y);
+        vec3 mist=mix(brine*.54,vec3(.041,.077,.078),low);
+        fossil=mix(fossil,mist,clamp(.187+haze+low*.384,.0,.939));
+        float opacity=smoothstep(-3.27,-.861,world.y)*(.91+.09*high);
+        gl_FragColor=vec4(fossil,opacity);
+      }
   `+finish,{transparent:true,side:T.DoubleSide,forceSinglePass:true}).renderOrder=-91
 }
 
@@ -1086,7 +1193,7 @@ export function depthsSky(scene,lite){
       turn(t,morning.value)
       release(morning.value)
     }
-    if(d?.[2145]===127){
+    if(d?.[3283]===127){
       foundAt??=seen?t:t-3.5
       chart.value=T.MathUtils.clamp((t-foundAt)/3.5,0,1)
     }else{

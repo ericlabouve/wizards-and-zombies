@@ -130,7 +130,10 @@ extern "C" void visitCourt(int round,int state,float phase){
 }
 extern "C" void visitDescent(int which,float t){
     if(which==3){
-        visitCourt(5,8,0);game.wave=13;game.openDepth(3);
+        const auto discoveries=game.nacre;
+        visitCourt(5,8,0);game.wave=13;
+        game.nacre=discoveries;
+        game.openDepth(3);
         game.crossing.left=game.FallDuration*(1.f-t);
         if(t>=1.f)game.arriveBelow();
         snapshot();return;

@@ -214,6 +214,7 @@ function makeBatch(scene,lite,fast,material){
   mesh.name=fast?'Comet Couriers':'Star Pilgrims'
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
   mesh.frustumCulled=false;mesh.visible=false
+  mesh.userData.horde=true
   scene.add(mesh)
   return mesh
 }

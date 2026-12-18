@@ -416,6 +416,7 @@ function diverGear(scene,lite){
   const helm=new T.InstancedMesh(divingBell(lite),metal,rows)
   const harness=new T.InstancedMesh(cuirass(lite),metal,rows)
   for(const m of [helm,harness]){
+    m.userData.horde=true
     m.instanceMatrix.setUsage(T.DynamicDrawUsage)
     m.frustumCulled=false;m.visible=false
     scene.add(m)

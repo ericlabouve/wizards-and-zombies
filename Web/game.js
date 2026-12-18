@@ -17,6 +17,7 @@ import {emberChapter} from './emberChapter.js'
 import {skyChapter} from './skyChapter.js'
 import {createControllerSeats} from './localControllers.js'
 import {embeddedBytes} from './embeddedBytes.js'
+import {orrerySight} from './orrerySight.js'
 import {cameraClearance} from './cameraCollision.js'
 import {createContactShadows} from './contactShadows.js'
 import dungeon from './adventureLayout.json'
@@ -85,7 +86,7 @@ let aster,mirrorBolts,mirrorWarning=false,storyTime=0
 const spareMonsters=new Map()
 let meadowScene=false,tutorialDevice=''
 const selectedArena=()=>map===3?(meadowScene?meadow:dungeon):maps[map]
-let riptide,newt,descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
+let tideSight,riptide,newt,descent,regent,pilgrims,court,divers,dragonRig,dragonLair,centaur,mirrors,guardians,restoreRelief,realmMovie
 const sceneLens=new T.PerspectiveCamera(53,1,.07,190)
 const ground=(x,z)=>map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0
 function keeperPoint(out,id){
@@ -1532,7 +1533,7 @@ function release(){
   aster?.dispose();aster=null
   mirrorBolts?.dispose();mirrorBolts=null;mirrorWarning=false
   centaur?.dispose();centaur=null
-  restoreRelief?.();restoreRelief=null
+  restoreRelief?.();restoreRelief=tideSight=null
   mirrors?.dispose();mirrors=null
   guardians?.dispose();guardians=null;realmMovie=null
   descent?.dispose();descent=null
@@ -1753,7 +1754,8 @@ function loadArena(continueAdventure,carry){
       stage='characters'
       syncActors(.016)
       if(!consoleView)releasePreviews=prepareUndead(scene,meadowScene?[0]:map===3?[0,1,2]:[1,2])
-      if(map===1||map===4)restoreRelief=pyreRelief(scene,map===4?courtRise:null)
+      if(map===4&&localPlayers===1)tideSight=orrerySight()
+      if(map===1||map===4)restoreRelief=pyreRelief(scene,map===4?courtRise:null,tideSight)
       stage='audio'
       prepareAudio(map,meadowScene)
       stage='assets'
@@ -1970,6 +1972,7 @@ function events(){
       break
     }
     case 1:case 10:
+      if(map===4)arena.plunge(x,z,Math.min(2.3,size))
       if(map===4&&type===10&&id===0&&who>=0&&who<4&&(data[3383+8*who]||data[3384+8*who])){
         // Sky light travels down from the ray. Avoid camera shake on each
         // pulse, especially when four instruments are playing at once.
@@ -1995,6 +1998,7 @@ function events(){
       if(size>2&&!['storm','vortex','sanctuary'].includes(heroes[school].spells[id].kind))sound('boom')
       break
     case 2:
+      if(map===4)arena.plunge(x,z,1.3)
       if(map===4&&size===2){
         effects.sparks(x,1,z,0xffcb6e,33);sound('learn')
         notify('Ivory key','One free chest draw for each wizard',3.5)
@@ -2108,6 +2112,7 @@ function events(){
       notify(data[1990]===5?'Big Daddy swoops in':'Big Mamma descends','Watch the sky',size);sound('motherArrival',map);break
     case 42:
       court?.strike(who,x,z,size,data)
+      arena.plunge?.(x,z,size)
       effects.sparks(x,.34,z,0xffdead,21)
       if(!who||!online){shake=Math.max(shake,.13);sound('orrerySaltStrike')}
       break
@@ -2538,6 +2543,7 @@ function render(dt,focus){
       }
       if(dragonRig)cullMountainActor(dragonRig.root,13*(data[1992]||1),dual)
     }
+    tideSight?.aim(camera,movie||eyes||shared?null:actors[0].root,rise)
     court?.eye(eyes&&!movie?0:-1)
     if(map===4&&!shared&&!split&&!movie)clearSight(camera,!eyes)
     if(movie){

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {strandPilgrims} from './strandPilgrims.js'
 import {courtHeight} from './orreryHeight.js'
 
 const {PI,min,max,abs,cos,sin,floor,pow,atan2}=Math
@@ -403,6 +404,7 @@ export function strandSky(scene,lite){
   }
   layer('The pale limb',new T.SphereGeometry(1,24,16),skyVertex,skyFragment,true)
   const {ground,drift}=landscape(lite,noise)
+  const procession=strandPilgrims(root,ground,time)
   layer('The terraced strand',ground,saltVertex,saltFragment,false)
   if(drift){
     const spray=layer('Spindrift',drift,windVertex,windFragment,false)
@@ -416,6 +418,7 @@ export function strandSky(scene,lite){
     root.visible=zone===3
     if(!root.visible)return
     time.value=t
+    procession(d)
     if(!linked){
       const floor=scene.getObjectByName('Mother of pearl')
       if(floor?.geometry?.attributes?.shore&&floor.geometry.parameters?.widthSegments){

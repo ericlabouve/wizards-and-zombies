@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {stands} from './orreryRoutes.js'
 import {courtHeight,corruption} from './orreryHeight.js'
+import {breakwater,umbilicus} from './nacreBreakwater.js'
 import {nacreCliffs} from './nacreCliffs.js'
 
 const {abs,sin,cos,pow,sqrt,min,max,PI}=Math,tau=2*PI
@@ -30,21 +31,21 @@ const vertex=`
       float angle=(uv.x-.5)*.6283185+1.428*uv.y;
       float lift=smoothstep(.231,.764,blight);
       float curve=lift*(1.-uv.y);
-      vec3 origin=vec3(-26.21,9.53,-34.38);
+      vec3 origin=vec3(${umbilicus.slice(0,3)});
       P=mix(origin,P,.472+.528*lift);
       P+=vec3(1.821*cos(angle),1.596*sin(angle),-1.018*cos(angle))*curve;
     }
     if(surface.x<-.5){
       if(surface.x> -1.5){
         float lift=smoothstep(.243,.728,blight);
-        P.y=mix(9.53,P.y,lift);
+        P.y=mix(${umbilicus[1]},P.y,lift);
         P.xz-=vec2(.464,.886)*5.7*(1.-lift);
       }else{
         float grow=smoothstep(.271+.163*s.z,.898,blight);
         float sway=sin(1.29*tide+P.z*.58+s.z*2.);
         P.y+=(.27*sway-2.71*(1.-grow))*uv.x;
         P.x+=.124*sway*uv.x;
-        vec3 anchor=vec3(-22.4,11.49+6.64*s.z,-35.71);
+        vec3 anchor=vec3(${umbilicus.slice(0,3)})+vec3(3.81,1.96+6.64*s.z,-1.33);
         P=mix(anchor,P,grow);
       }
     }
@@ -193,6 +194,11 @@ const porcelain=common+`
       vec3 lantern=mix(vec3(.458,.173,.024),vec3(.278,.491,.093),blight);
       col=col*.617+lantern*(.044+1.19*hot)*s.y;
       col+=lantern*.243*filament*plate.y;
+      if(upper>1.5){
+        vec3 wet=vec3(.006,.012,.024)+reflected*(.044+.143*rim)+film*.041;
+        wet+=vec3(.21,.114,.072)*(flute*.23+.247*filament+.07*rim);
+        col=mix(wet,col,.151)*(.58+.41*field.b);
+      }
     }
     if(kind==7.){
       col+=vec3(.428,.516,.064)*smoothstep(.31,.84,blight)
@@ -273,7 +279,8 @@ function workshop(scene,lite,grain,tide){
     m.grain=grain
     return m
   }
-  const deck=material(0,false),upper=material(1,false),roof=material(2,false),spray=material(0,true)
+  const deck=material(0,false),upper=material(1,false),roof=material(2,false)
+  const spray=material(0,true),cascade=material(2,true)
   function batch(){return {xyz:[],uv:[],attr:[],index:[]}}
   const solid=batch(),clear=batch()
   // Each profile returns x, height, z, light, wetness, growth and latitude.
@@ -292,7 +299,7 @@ function workshop(scene,lite,grain,tide){
       }
     }
   }
-  function flush(name,high=false){
+  function flush(name,high=false,finish,spindrift=high===2?cascade:spray){
     for(const b of [solid,clear]){
       if(!b.index.length)continue
       const g=new T.BufferGeometry()
@@ -302,13 +309,13 @@ function workshop(scene,lite,grain,tide){
       }
       g.setIndex(b.index);b.index.length=0
       g.computeVertexNormals()
-      const m=new T.Mesh(g,b===clear?spray:high===2?roof:high?upper:deck)
+      const m=new T.Mesh(g,b===clear?spindrift:finish||(high===2?roof:high?upper:deck))
       m.name=name+(b===clear?' • spindrift':'')
       m.renderOrder=b===clear?2:0
       scene.add(m)
     }
   }
-  const shop={grid,flush,lite,night,blight,paint:{shell,stone,water,shore},
+  const shop={grid,flush,lite,night,blight,paint:{shell,stone,water,shore,brass,foam},
     spray:(...args)=>sprayAt(shop,...args),
     fan:(...args)=>fan(shop,...args)}
   return shop
@@ -316,11 +323,11 @@ function workshop(scene,lite,grain,tide){
 
 // The spiral grows by a constant ratio per revolution. Each chamber is
 // rolled around its own tangent, leaving a flared opening at the last turn.
-function nautilus(b,X,Y,Z,yaw,radius,turns=2.83,large=true){
+function nautilus(b,X,Y,Z,yaw,radius,turns){
   const {grid,lite}=b
   const C=cos(yaw),S=sin(yaw),sweep=tau*turns
-  const cols=Math.round(turns*(large?(lite?48:78):(lite?25:39)))
-  const rows=large?(lite?17:27):(lite?9:13)
+  const cols=Math.round(turns*(lite?25:39))
+  const rows=lite?9:13
   const count=turns*14
   function coil(u,v,depth=1){
     const a=.234+sweep*(1-u),t=tau*v
@@ -334,7 +341,7 @@ function nautilus(b,X,Y,Z,yaw,radius,turns=2.83,large=true){
     const x=reach*cos(a)
     const y=reach*sin(a)+flare*r*(.317*sin(t)+.092*cos(t))
     const z=breadth*sin(t)*.894-.191*r*flare*pow(max(0.,sin(t)),.71)
-    const light=(.223+.793*max(0,sin(t))+.193*cos(chamber*tau))*(large?1:.418)
+    const light=(.223+.793*max(0,sin(t))+.193*cos(chamber*tau))*.72
     return [X+x*C+z*S,Y+y,Z-x*S+z*C,light,.21,chamber,v]
   }
   grid(shell,cols,rows,(u,v)=>coil(u,v))
@@ -392,64 +399,8 @@ function fan(b,x,y,z,r,a,close=false){
   }
 }
 
-// Three cantilevered shells open onto the water. As the decks recede the
-// underside of the previous one becomes the next chamber's ceiling.
-function terraces(b){
-  const {grid,lite}=b
-  for(let i=0;i<3;i++){
-    const width=14.32-2.08*i
-    const h=3.41+4.373*i
-    function stage(u,v){
-      const front=.84*sin(PI*u)-.91*sin(9.49*u)+.716*i
-      const x=-18.04+width*u-v*1.2
-      const y=h+.37*sin(PI*u+.63*i)-.69*u*u
-      const z=-26.161-6.32*pow(u,1.71)-front-v*6.37
-      return [x,y,z,.63+.11*sin(8*u),.73,u*6,v]
-    }
-    grid(lip,lite?21:35,2,stage)
-    for(const [type,down,up,depth] of [
-      [stone,-.846,-.471,-.162],[shell,-.471,-.055,.041],
-      [brass,-.103,.015,.071],[lip,.015,.072,.044]
-    ])grid(type,lite?21:43,1,(u,v)=>{
-      const p=stage(u,0)
-      p[1]+=lerp(down,up,v)
-      p[2]+=depth
-      p[3]=.49+.31*v
-      return p
-    })
-    const bays=4-i
-    for(let k=0;k<bays;k++){
-      const f=(k+.5)/bays
-      const [x,y,z]=stage(f,.323)
-      // Tilted calyx rising into a broad, rippled fan below each deck.
-      grid(lining,lite?12:21,lite?5:7,(u,v)=>{
-        const a=tau*u+.43*v
-        const r=.392+.711*pow(1-v,4)+2.03*pow(v,3)
-        const l=r*(1+.077*cos(7*a))
-        return [x+.847*v+l*cos(a),y-5.21+4.79*v,z+l*sin(a)*.93,
-          .25+.196*sin(PI*v)+.126*cos(a),.61,u*7,v]
-      })
-      if((k+i)%3!==1){
-        const [cx,cy,cz]=stage(f,.106)
-        fan(b,cx,cy,cz,.54+.32*sin(k*2.63),.21)
-      }
-    }
-    // A deep lining makes the honey-coloured mouth read as a hollow.
-    grid(lining,24,2,(u,v)=>{
-      const p=stage(u,.869)
-      p[1]-=v*4.76
-      p[3]=.64+.321*v;p[2]-=1.17*sin(PI*u);p[6]=1-v
-      return p
-    })
-    for(const f of [i===0?.791:i===1?.714:.736,.267]){
-      const [x,y,z]=stage(f,0)
-      waterfall(b,x,y,z,f<.3?.777:1.597,.221+f*.37)
-    }
-  }
-}
-
-// Long fluted lips twist out of the sea on the opposite bank. The space
-// between the upper and lower valves remains open to the horizon.
+// Broken outer valves surface in the distance. Their ends and the
+// underside of the roll both disappear below the lowest trough.
 function sail(b,angle,sweep,radius,height,seed){
   const {grid,lite}=b
   const cols=lite?58:108
@@ -457,11 +408,11 @@ function sail(b,angle,sweep,radius,height,seed){
     const crown=pow(max(0.,sin(PI*u)),2.21)*(.937+.122*cos(13.6*u+seed)+.063*cos(19*u))
     const fold=u*11.74+.949*v+.311*sin(u*12.7+seed)-.164*v*v
     const rib=.49+.51*cos(fold*tau)
-    const a=angle+u*sweep-(.127+.098*cos(4.3*u+seed))*v*crown
-    const r=radius+1.63*cos(PI*v)+(1.283+1.79*v)*rib+
+    const a=angle+u*sweep-(.093+.081*cos(4.3*u+seed))*v*crown
+    const r=radius+1.63*cos(PI*v)+(.81+.94*v)*rib+
       4.11*sin(PI*v)*crown+1.312*sin(8.2*u+seed)*crown
-    const y=-1.682+3.86*sin(u*PI)+v*(height*crown+.31+.171*rib)+1.267*sin(PI*v)*rib*crown
-    const brightness=(.227+.415*v+.212*pow(max(0,rib),2))*(.81+.19*cos(9*u+seed))
+    const y=-3.49+.47*sin(u*PI)+v*(height*crown+.38+.39*rib)+1.267*sin(PI*v)*rib*crown
+    const brightness=(.43+.431*v+.32*pow(max(0,rib),2))*(.81+.19*cos(9*u+seed))
     return [r*sin(a),y,-r*cos(a),brightness,.52,fold,v]
   }
   grid(shell,cols,lite?8:16,line)
@@ -474,45 +425,23 @@ function sail(b,angle,sweep,radius,height,seed){
     p[3]*=.48
     return p
   })
-  for(const v of [0,1]){
-    grid(brass,cols,1,(u,w)=>{
-      const p=line(u,v)
-      p[1]-=w*.087;p[3]=1
-      return p
-    })
-  }
-  grid(lip,cols,2,(u,v)=>{
-    const p=line(u,0)
-    const d=1-.076*v
-    p[0]*=d;p[2]*=d;p[1]-=.23*v
+  grid(brass,cols,1,(u,w)=>{
+    const p=line(u,1)
+    p[1]-=w*.057
     return p
   })
-  for(let j=0;j<12;j++){
-    const f=(j+.5)/12,[x,y,z]=line(f,0)
-    const a=Math.atan2(x,-z)
-    grid(lining,lite?8:12,lite?4:6,(u,v)=>{
-      const t=tau*u+.43*v
-      const r=(.283+.214*cos(v*PI)+2.041*v*v*v)*(.93+.157*cos(j))
-      return [x+cos(t)*r+sin(a)*v,y-5.429+v*5.472,z+sin(t)*r-cos(a)*v,
-        .312+.089*sin(t*5.+v),.817,u*5,v]
-    })
-    if(j%4===2&&y>.041)waterfall(b,x*.926,y-.199,z*.926,1.79,-a)
-    if(j%3===1)sprayAt(b,x*.932,-1.356,z*.932,2.91)
-  }
 }
 
-function banks(b){
-  nautilus(b,-26.21,9.53,-34.38,.509,14.489)
-  terraces(b)
-  b.flush('The first shell')
-  sleeper(b,-26.21,9.53,-34.38,.509)
-  sail(b,.358,1.486,38.2,26.72,0)
-  b.flush('Windward lip')
-  sail(b,-2.318,1.16,38.1,11.914,.692)
-  b.flush('Western reef')
-  nautilus(b,29.3,6.781,36.734,3.807,10.639,2.47,false)
+function banks(b,texture,clock){
+  const fossil=breakwater(b,texture,clock)
+  sleeper(b,...umbilicus)
+  sail(b,.567,1.27,43.1,16.82,0)
+  b.flush('Windward lip',false,fossil)
+  sail(b,-2.318,1.16,39.4,14.74,.692)
+  b.flush('Western reef',false,fossil)
+  nautilus(b,31.61,3.09,38.73,3.807,10.639,2.47)
   sail(b,2.963,1.28,39.9,14.158,.767)
-  b.flush('The lee shore')
+  b.flush('The lee shore',false,fossil)
 }
 
 // Long shell valves carry a thin metal lining. The lower band is continuous
@@ -693,12 +622,15 @@ function vault(b,side){
     const span=sin(u*PI)
     const root=lerp(17.72,12.96,u)
     const curl=pow(abs(2*u-1),9)
-    const edge=root-.736+.317*sin(u*15.12)+9.874*curl
+    // The western gallery draws back at its northern end. Keep the
+    // broken whorl visible between the deck and the approaching surf.
+    const cove=side<0?1-smoothstep(u,.273,.69):0
+    const edge=root-.736+.317*sin(u*15.12)+(9.874-6.4*cove)*curl+7.69*cove
     const ray=10*u-.63*v+.217*sin(5.8*u+side*.791)+v*v*.413
     const rib=.5+.5*cos(tau*ray)
     const x=lerp(edge,27.73+1.321*span,v)
     const y=level+.673*span-.39*curl+.56*sin(PI*v)+.23*rib-.82*v*v*v+.091*sin(14*u)
-    const z=-6.73+19.877*u+v*(.96-2.18*u)+span*(1.3*sin(v*PI)+side*.431)
+    const z=-6.73+19.877*u+cove*1.59+v*(.96-2.18*u)+span*(1.3*sin(v*PI)+side*.431)
     const flame=.337+.739*pow(rib,3)
     return [side*x,y,z,flame,.38,ray,v]
   }
@@ -795,7 +727,7 @@ function sleeper(b,X,Y,Z,yaw){
 export function nacreShores(scene,layout,lite,texture,clock){
   const b=workshop(scene,lite,texture,clock)
   const layers=[],start=scene.children.length
-  banks(b)
+  banks(b,texture,clock)
   vault(b,-1)
   vault(b,1)
   const coast=scene.children.slice(start)
@@ -827,7 +759,8 @@ export function nacreShores(scene,layout,lite,texture,clock){
   }
   return d=>{
     const zone=d?.[3412]|0,mask=d?.[24]|0
-    for(const m of coast)m.visible=!zone
+    b.blight.value=corruption(d)
+    for(const m of coast)m.visible=!zone&&(m.name!=='The sleeper'||b.blight.value>.23)
     wake?.(zone)
     for(const {block,items} of layers){
       const visible=stands(block,zone,mask)
@@ -836,6 +769,5 @@ export function nacreShores(scene,layout,lite,texture,clock){
     const fraction=d?.[1850]===7||d?.[1850]===9?smoothstep(d[1857],0,1):1
     const rank=max(0,(d?.[1997]||0)-1+fraction)
     b.night.value=.25*min(4,rank)*(1-smoothstep(rank,4,5))
-    b.blight.value=corruption(d)
   }
 }

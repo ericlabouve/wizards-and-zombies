@@ -34,12 +34,12 @@ function grain(rand) {
   return map
 }
 
-export function orreryPalace(scene,layout,lite){
+export function orreryPalace(scene,layout,lite,water){
   let seed=13759
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const clock={value:0}
   const texture=grain(rand)
-  const floor=makeFloor(scene,layout,lite,texture,clock,rand)
+  const floor=makeFloor(scene,layout,lite,texture,clock,rand,water)
   const shores=nacreShores(scene,layout,lite,texture,clock)
   return function update(timeSeconds,mask,snapshot){
     clock.value=timeSeconds
