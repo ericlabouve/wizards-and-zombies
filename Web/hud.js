@@ -23,12 +23,13 @@ const courtState=['','','Awakening','Pursuing','','Striking','Staggered']
 function courtWarning(d,duo=false){
   if(d[1850]!==4)return courtState[d[1850]]
   const move=d[3233]
+  if(d[1990]===6&&(move===4||move===6))return courtSafe(d,duo)?'Reversal · On the dial':'Reversal · Find a dial or slam the clock'
   if(courtSafe(d,duo))return moveNames[move]+(move===4||move===6?' · On the dial':' · Clear')
   if(duo&&d[36]>0&&d[52]>0&&(d[3452]===1||d[3453]===1))
     return (d[3452]===1?'P2':'P1')+' · '+courtCue[move].split(' · ')[1]
   return courtCue[move]
 }
-const court=['','The Bell Prior','Sirocco','Asterion','The Syzygy','The Last Astronomer']
+const court=['','The Bell Prior','Sirocco','Asterion','The Syzygy','The Last Astronomer','The Last Hour']
 export const guardianName=(map,round)=>map===4?court[round]:round===5?'Big Daddy':round===4?'Big Mamma':dragonNames[map]
 const canvas=document.getElementById('hud'),g=canvas.getContext('2d')
 const clamp01=v=>Math.min(1,Math.max(0,v))
@@ -67,6 +68,17 @@ export function clearHUD(){
 }
 // A single title card covers both halves of local split-screen.
 export function courtTitle(d){
+  if(d[1990]===6&&d[1850]===7){
+    const t=d[1857],w=innerWidth,h=innerHeight,s=Math.min(w/1140,h/740)
+    g.save()
+    rect(0,0,w,h*.05,dark);rect(0,h*.95,w,h*.05,dark)
+    g.globalAlpha=clamp01(t*9)*clamp01((1-t)*7)
+    g.translate(w*.5,h*.83);g.scale(s,s)
+    g.shadowColor='#100a26';g.shadowBlur=9
+    text('The Last Hour',0,0,37,ivory,'center','Cinzel')
+    text('“I was holding back the beginning.”',0,35,24,gold,'center')
+    g.restore();return
+  }
   if(d[1990]===5&&d[1850]===7){
     const t=d[3426],w=innerWidth,h=innerHeight
     g.save()
@@ -98,10 +110,10 @@ export function courtTitle(d){
     g.shadowColor='#020421';g.shadowBlur=9
     if(rewind){
       text(reveal?'You cast the first shadow':'The sky runs backward',0,0,41,ivory,'center','Cinzel')
-      text(reveal?'Your return began the eclipse. The dead remember.':'Above the broken dial hangs the world you left.',0,34,23,gold,'center')
+      text(reveal?'Your return began the eclipse. The dead remember.':'The clock breaks. Your first sunrise draws you back.',0,34,23,gold,'center')
       g.restore();return
     }
-    text(strand?'The White Strand':abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
+    text(strand?"Astra's World":abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
     const hint=!(d[26]&2)?'Northwest · Star Archive relic · +50% spell damage':
       !(d[26]&1)?'Northeast · Well of Hours · Heal and shield the party':'The last seals yield to the eclipse.'
     text(strand?'Jump again in midair to shatter the salt.':abyss?'The bell has broken the tide.':hint,0,33,21,gold,'center')
@@ -395,7 +407,7 @@ function teammateLabels(d,map,w,h,online){
     if(!down)rect(px-width/2,py+3,width*clamp01(d[actor+4]/d[actor+5]),2,hero.color)
   }
 }
-const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine','The White Strand']
+const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine',"Astra's World"]
 function shoreTitle(d){
   const name=shoreNames[d[3412]|0]
   return d[3456]?name+' · Cycle '+(d[3456]+1):name
@@ -403,7 +415,8 @@ function shoreTitle(d){
 function waveHint(d){
   const wait=Math.ceil(d[6])+'s'
   const last=d[3412]===3&&d[3457]&&d[0]-d[3457]>=2
-  return d[6]>0?(last?'Time reverses in ':'Next wave in ')+wait:d[1]+' undead left'
+  if(d[1990]===6)return 'Shatter the clock'
+  return d[6]>0?(last?'The Last Hour in ':'Next wave in ')+wait:d[1]+' undead left'
 }
 export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online,witness){
   clearHUD()

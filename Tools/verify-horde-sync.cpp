@@ -105,7 +105,7 @@ static void compare(const Simulation& a, const Simulation& b) {
 }
 
 int main() {
-    constexpr const char* shores[] = {"Salt Wake","Inverted Sea","Dead Engine","White Strand"};
+    constexpr const char* shores[] = {"Salt Wake","Inverted Sea","Dead Engine","Astra's World"};
     for (int scenario = 0; scenario < 7; ++scenario) {
         const int map = scenario < 3 ? scenario : 4, coast = scenario - 3;
         for (auto& g : clients) setup(g, map, coast);

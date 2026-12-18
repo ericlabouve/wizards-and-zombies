@@ -1,3 +1,4 @@
+import {sunScars} from './sunScars.js'
 import * as T from 'three'
 
 const {sin,cos,atan2,acos,sqrt,abs,max,min,floor,PI}=Math,tau=PI*2
@@ -501,6 +502,8 @@ const paint=`
     if(diff<0.)discard;
     gleam+=exp(-27.*diff)*vec3(1.53,1.932,3.27);
   }
+  vec3 weld=sunScars(p*.79,clouds,now,wind);
+  if(piece==1.||piece==2.||piece==3.||piece==6.)gleam+=weld;
   diffuseColor.rgb=base*(.671+.329*wake);
   totalEmissiveRadiance+=gleam*(.41+.59*wake)+vec3(1.73,.351,.183)*sting;
   totalEmissiveRadiance+=mix(vec3(.36,.178,.047),vec3(.007,.087,.073),spirit.w)*fire;
@@ -510,6 +513,7 @@ function pelt(pulse,spirit){
   const mat=new T.MeshPhongMaterial({vertexColors:true,shininess:63,specular:0x727186})
   mat.dust=stardust()
   mat.onBeforeCompile=shader=>{
+    shader.uniforms.revolutions=pulse.turns
     shader.uniforms.ink={value:mat.dust};shader.uniforms.pulse=pulse;shader.uniforms.spirit=spirit
     const io='varying vec2 marks;varying vec3 rest;flat varying float piece;uniform vec4 pulse;uniform vec4 spirit;\n'
     shader.vertexShader=io+'attribute float coat;\n'+shader.vertexShader
@@ -518,7 +522,7 @@ function pelt(pulse,spirit){
         marks=uv;piece=coat;rest=position;
         if(coat==5.)transformed.y=mix(position.y,3.739,.991*spirit.y);
       `)
-    shader.fragmentShader=io+'uniform sampler2D ink;\n'+shader.fragmentShader
+    shader.fragmentShader=sunScars+io+'uniform sampler2D ink;\n'+shader.fragmentShader
       .replace('#include <emissivemap_fragment>',paint)
   }
   return mat
@@ -638,7 +642,7 @@ export function eclipseHart(scene,lite){
   const legs=limbs(shop,base,lite),ears=portrait(shop,head,lite)
   const {pendants,sunJoint}=diadem(shop,head,lite)
   regalia(shop,trunk)
-  const pulse={value:new T.Vector4()},spirit={value:new T.Vector4()}
+  const pulse={value:new T.Vector4(),turns:{value:0}},spirit={value:new T.Vector4()}
   const root=shop.finish(pelt(pulse,spirit)),shadow=footing(scene)
   root.visible=false;scene.add(root)
   corona(sunJoint,pulse,spirit,root.material.dust)
@@ -674,6 +678,7 @@ export function eclipseHart(scene,lite){
     const phase=distance*tau/3.18,breath=sin(now*2.13)
     const blinkTime=(now+.83)%5.01
     const blink=max(1-wake,smoothstep(blinkTime,0,.067)*(1-smoothstep(blinkTime,.107,.226)))
+    pulse.turns.value=d[3456]
     pulse.value.set(now,charge,clamp(d[1863]*3.77,0,1),fade*1.233)
     const lunar=d[3233]===8?(state===4?smoothstep(u,0,.38):state===5?1-smoothstep(u,.46,1):0):0
     spirit.value.set(wake,blink,flare+sin(PI*dead),lunar)

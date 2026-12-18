@@ -307,7 +307,7 @@ export function addChart(menu,d,watch=null,witness){
     if(key!==state){
       key=state
       stagePlate(base,d)
-      const stage=d[3412]===3?'The White Strand':d[3426]===1?'First Dawn':stages[d[3412]]
+      const stage=d[3412]===3?"Astra's World":d[3426]===1?'First Dawn':stages[d[3412]]
       const pearls=d[3283].toString(2).split('1').length-1
       const clue=d[3283]===127&&!d[3284]?'Reopen Manta Quay and the Crown of Noon to take flight.':d[3284]?'Cross Manta Quay’s south gate to take flight.':d[3280]?
         'Pearls   '+pearls+' / 7   ·   Search areas with hollow dials.':'Jump the tide or stand on a brass dial to turn it.'
@@ -334,7 +334,7 @@ function finalChart(sheet,watch,g,plate,d){
   const caption=sheet.querySelector('p')
   const pearls=d[3283].toString(2).split('1').length-1
   const stars=d[2145].toString(2).split('1').length-1
-  const recap=d[1997]+'/5 guardians   ·   '+pearls+'/7 pearls   ·   '+stars+'/7 dials'
+  const recap=d[1997]+'/6 guardians   ·   '+pearls+'/7 pearls   ·   '+stars+'/7 dials'
   const key=sheet.querySelector('.chart-key')
   key.classList.add('last-watch')
   key.innerHTML='<span>Path</span><span>Undead</span><span>Brute</span><span>Fallen</span><span>Boss</span>'

@@ -7,7 +7,7 @@ import ironMap from './Art/rusty-iron.jpg'
 const TAU=Math.PI*2
 const Y=new T.Vector3(0,1,0)
 const clamp=T.MathUtils.clamp
-const mapNames=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest',null,'The Drowned Orrery']
+const mapNames=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest',null,"Astra's World"]
 const fireColors=[
   [0xffc662,0xff681b,0x92310c], [0xffda81,0xff5418,0x96230c], [0xe0f596,0xcba52e,0x846c19],
   null, [0xffe69e,0x74f5ff,0x7041c6]

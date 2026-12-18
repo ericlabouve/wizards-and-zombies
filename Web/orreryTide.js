@@ -315,6 +315,22 @@ export function orreryTide(scene,lite){
 export function orreryRadar(g,d,unit,map){
   if(!d[base])return
   g.save()
+  if(d[3380]){
+    // Dials and the tide cannot affect a rider. Keep the enemies visible
+    // inside the projected landing shock, even over a forced sidestep.
+    g.beginPath();g.arc(d[3385]*unit,d[3386]*unit,unit*(8+3*(d[3459]===7?1.5:d[3387])),0,Math.PI*2)
+    g.strokeStyle='#fff1ba91';g.lineWidth=1;g.stroke()
+    for(let i=0;i<2;i++){
+      const j=3463+i*3
+      if(!d[j+2])continue
+      g.strokeStyle=i?'#ffd16a':'#5ffffc'
+      g.beginPath();g.moveTo(d[32]*unit,d[33]*unit);g.lineTo(d[j]*unit,d[j+1]*unit);g.stroke()
+      g.beginPath();g.arc(d[j]*unit,d[j+1]*unit,d[j+2]*unit,0,Math.PI*2)
+      g.lineWidth=2;g.stroke()
+    }
+    g.restore()
+    return
+  }
   for(let j=0;j<7;j++)if(open(d,j)){
     const p=pads+3*j
     g.beginPath();g.arc(d[p]*unit,d[p+1]*unit,d[base+6]*unit,0,Math.PI*2)
@@ -339,7 +355,25 @@ export function orreryHUD(g,d,x,y,half=0,witness,shared=false){
   for(let i=0;i<(half?2:1);i++){
     if(d[36+i*16]<=0)continue
     if(d[3282]>0||d[3284]>0)pearlNotice(g,d,x,y+99,i,half,witness,shared)
-    if(d[3380+8*i])continue
+    if(d[3380+8*i]){
+      const r=3459+10*i,done=d[r]===7,linked=d[r+1]
+      const width=half?Math.min(half-96,260):270
+      const left=i?2*half-x-width+12:x
+      const title=!d[r]?'Steer into rings  ·  Gold gives double':
+        done?'7/7  ·  Overcharged dive':
+        d[r]+'/7 rings  ·  '+(linked?'Chain ×'+linked:'Chain broken')
+      g.save()
+      g.translate(left-6,y-18)
+      g.fillStyle='#08132be6';g.fillRect(0,0,width,28)
+      g.fillStyle=d[r+3]||done?'#ffdd8a':'#aaffff'
+      g.fillText((half?'P'+(i+1)+'  ·  ':'')+title,8,18,width-16)
+      if(!done&&linked){
+        g.fillStyle=d[r+2]<.25?'#ff978f':'#ffdf96'
+        g.fillRect(0,25,width*d[r+2],3)
+      }
+      g.restore()
+      continue
+    }
     const eta=arrival(d,i),pad=shelter(d,i),outcome=d[base+7+i]
     if(outcome===-4)continue // already passed while down or aloft
     const prefix=half?'P'+(i+1)+'  ·  ':''
@@ -409,7 +443,8 @@ function pearlNotice(g,d,x,y,i,half,witness,shared){
     if(shared&&i&&d[36]>0)return
   }
   const label=active?(near?'A pearl glimmers nearby':'Hidden pearls')+'   '+collected+'/7':
-    flying?'Fly over foes  ·  Jump to dive  '+Math.ceil(d[f])+'s':
+    flying?(d[f]<=.55?'Diving':('Jump to dive   ·   '+d[f].toFixed(1)+'s'))+'   ·   '+
+      (d[3459+i*10]===7?150:Math.round(d[f+7]*100))+'%':
     d[f+2]?'Sky gate  ·  '+Math.ceil(d[f+2])+'s':
     pier?(d[1971]&&d[2451]===i?'Dismount to take flight':'Run south through the ring'):'Sky gate open  ·  Manta Quay'
   g.save()
@@ -423,7 +458,8 @@ function pearlNotice(g,d,x,y,i,half,witness,shared){
     g.fillText(memoryStamp(g,witness.index)+'   ·   '+collected+'/7',36,18,width-42)
   }else g.fillText((half&&(personal||!shared)?'P'+(1+i)+'   ':'')+label,10,18,width-18)
   if(flying){
-    g.fillStyle='#63dedc';g.fillRect(8,25,(width-16)*d[f+7],2)
+    g.fillStyle='#42647d';g.fillRect(8,25,width-16,3)
+    g.fillStyle=d[f+7]>=1?'#ffca6c':'#63dedc';g.fillRect(8,25,(width-16)*d[f+7],3)
   }else if(active)for(let j=0;j<7;j++){
     g.fillStyle=mask&(1<<j)?'#ffc575':'#51617a'
     const inset=remembered?36:8,step=(width-inset-8)/7

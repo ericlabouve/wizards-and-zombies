@@ -1,6 +1,6 @@
-# The Drowned Orrery in play
+# Astra's World in play
 
-Ten frames from Nightward’s WebGL build, captured in Chrome at 1600 × 900. The test harness places Elara at each encounter with the HUD and CPU party turned off. The scenes below reveal the full route. See the [player checklist and concept studies](../README.md) for the original direction.
+Chrome captures of the WebGL game. The first ten studies show Elara alone with the HUD off at 1600 × 900. Later playtests show the flight controls and boss encounters at 1440 × 900. The scenes below reveal the full route. See the [player checklist and concept studies](../README.md) for the original direction.
 
 ## I · Follow the shell
 
@@ -36,7 +36,7 @@ Asterion’s crown changes with the attack. Run out of the golden ring during Su
 
 ![The Glass Newt trapped on a dial after breaching](hunt4.jpg)
 
-## IV · The White Strand
+## IV · Astra's World
 
 [Crash study](../strand.jpg) · The astrolabe breaks free and hits the surface of a salt moon.
 
@@ -50,7 +50,13 @@ The next wave comes through the wreck. Jump again near the top of a low-gravity 
 
 After Nacre passes, find one pearl in each of the seven areas. The discoveries belong to the whole party. Walk through the gate at the south end of Manta Quay to ride a ray. Jump in flight to dive.
 
-![A rider above the court in the Star Passage](fly2.jpg)
+Choose between a stationary blue ring and a smaller drifting gold one. Gold charges your dive twice as fast. The first choice changes which way you circle the arena.
+
+![The first fork of the flight course](slalom-fork.jpg)
+
+| Reach the next ring within two seconds | Take all seven for a 150% dive |
+|---|---|
+| ![The manta banks into the next fork](slalom-chain.jpg) | ![Charged manta ready to plunge](slalom-charged.jpg) |
 
 ## Four shores from above
 
@@ -60,7 +66,7 @@ These are the game’s surfaces viewed through the same survey camera, north at 
 | --- | --- |
 | ![A pale path winds between two jetties and the central beach](coast0.jpg) | ![The jetties have sunk, leaving the wells and the two tall underwater shelves](coast1.jpg) |
 | Take the long way through the Loom or cut north through the court. | Cross from the Loom to the Quay where the dividing wall used to be. |
-| **Dead Engine** | **White Strand** |
+| **Dead Engine** | **Astra's World** |
 | ![The copper deck has two hooked baffles and a clear path around the north dial](coast2.jpg) | ![Long crooked salt ridges split two shallow creeks](coast3.jpg) |
 | Circle the spiral and break line of sight behind the brass ribs. | Cross the meltwater. The pale ledges block the way and the cracks mark the edge of the salt. |
 
@@ -83,7 +89,7 @@ Each test puts 44 enemies on the same approach. Look for the copper diving bells
 | Salt Wake · lantern eyes | Inverted Sea · moving light |
 | --- | --- |
 | ![The bell lights a patch of the beach red](crowd0.jpg) | ![Blue-green light travels over a crowd of drowned sailors](crowd1.jpg) |
-| **Dead Engine · brass rings** | **White Strand · salt deposits** |
+| **Dead Engine · brass rings** | **Astra's World · salt deposits** |
 | ![The clockwork dead cross a copper deck](crowd2.jpg) | ![Salt encrusts the horde as it crosses a dry channel](crowd3.jpg) |
 
 ## Inside a pearl
@@ -92,11 +98,21 @@ After the whale passes, open **Pause → Pearl voices**. Each empty setting carr
 
 ![The pearl diver’s story and the engraved spiral on the back of the tide chart](voices.jpg)
 
+## The Last Hour
+
+After the crash, survive the landing wave and two more. The hooded pilgrims turn toward the prisoner inside the broken clock. A high Salt Break can interrupt its sweep. Kill the prisoner and you break the seal.
+
+![The Last Hour surrounded by its witnesses](hour-broken.jpg)
+
+| The twelve arms come apart | The eclipse escapes |
+|---|---|
+| ![The guardian releases the shadow](hour-release.jpg) | ![An eclipse opens inside the shattered dial](hour-eclipse.jpg) |
+
 ## The first shadow
 
 The ocean overhead is the one you left. In the final seconds its silhouette fits into the broken wheel. On the beach the eclipse now wears the repaired dial. Look down to see where your party walked the first time.
 
-| The White Strand | Pieces of the dial fly back into place |
+| Astra's World | Pieces of the dial fly back into place |
 |---|---|
 | ![A blue ocean planet hangs just above the wreck](eclipse-home.jpg) | ![The planet crosses the sun](eclipse-return-30.jpg) |
 | **The first shadow** | **The same beach, one turn later** |
@@ -104,4 +120,4 @@ The ocean overhead is the one you left. In the final seconds its silhouette fits
 
 ![Gold footprints in the wet ground trace the opening walk](eclipse-footsteps.jpg)
 
-These are staged Chrome captures. The test skips directly to wave 13 with a fresh wizard and forces the transition to wave 16. In play the wave count depends on your route and you keep your earned levels.
+These are staged Chrome captures. The flight starts at an open gate. The boss test stages the fight and delivers a finishing hit. The separate rewind test stages the return on wave 16. In play the wave count depends on your route and you keep your earned levels.

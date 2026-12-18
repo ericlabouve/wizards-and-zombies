@@ -1,3 +1,4 @@
+import {sunScars} from './sunScars.js'
 import * as T from 'three'
 import {courtHeight,courtRise} from './orreryHeight.js'
 import {enamel} from './guardianFoundry.js'
@@ -317,6 +318,7 @@ const vertex=`
   }
 `
 const fragment=`
+  ${sunScars}
   uniform sampler2D enamel;
   uniform vec4 motion,bend;
   uniform vec3 glow,metal,shell,hide;
@@ -467,6 +469,8 @@ const fragment=`
     shade*=1.-.217*alloy*scratch;
     vec3 col=shade*(.177+.573*sunward+.153*max(0.,n.z))+.748*bright;
     col+=glow*.094*edge*(.423+beat)*life;
+    vec3 weld=sunScars(p*vec2(.58,.84)+species*2.,salt.r,now,wind+strike);
+    if(type<4.5||type==14.)col+=weld*life;
     col+=emission;
     col+=glow*(.047*wind+.09*strike)*(.07+.631*edge+.329*fleck);
     col=mix(col,vec3(1.38,.248,.098),clamp(bend.x*.617,.0,.837));
@@ -491,7 +495,7 @@ export function shoreRays(scene,lite){
     const material=new T.ShaderMaterial({
       defines:lite?{LITE:1}:{},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
       uniforms:{
-        fade:{value:0},
+        fade:{value:0},revolutions:{value:0},
         enamel:{value:texture},motion:{value:new T.Vector4()},bend:{value:new T.Vector4()},
         species:{value:kind},glow:{value:new T.Color(glow)},metal:{value:new T.Color(metal)},
         shell:{value:new T.Color(shell)},hide:{value:new T.Color(hide)}
@@ -549,6 +553,7 @@ export function shoreRays(scene,lite){
       const life=awake*(1-dead)
       u.motion.value.set(cycle,wind,strike,life)
       u.fade.value=dead
+      u.revolutions.value=d[3456]
       u.bend.value.set(clamp(d[1863]*3.74,0,1),lid,1-awake+dead+.433*stun,inner*split*(k?-1:1))
       const drift=(.174*sin(cycle*2.081)+.119*wind-.244*strike-.387*stun)*(1-arrive)
       let lift=lerp(1.09,2.45+drift,awake)-.721*dead

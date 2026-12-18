@@ -26,6 +26,12 @@
         const float power=clamp((drop-.45f)/1.f,0,1);
         const float radius=1.35f+2.1f*power;
         emit(SaltBreak,id,p,{},radius);
+        if(dragon.round==6&&dragonTarget()&&power>=.75f&&dragon.staggerGrace<=0&&
+           (dragon.p-p).length()<=radius&&clear(p,dragon.p)){
+            dragon.staggerGrace=5;
+            dragonPhase(6,1.55f);
+            damageDragon(420,true,id);
+        }
         for(auto& e:dead){
             if(e.hp<=0||e.entrySlot||e.pact)continue;
             const V delta=e.p-p;

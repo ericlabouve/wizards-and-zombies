@@ -25,7 +25,7 @@
          {{16,-15},{20,-19}},{{0,19},{-5,21}},{{0,-16},{6,-20}}}
     };
     void placeDragon(int round,int room){
-        constexpr float powers[]={1,1.5f,2.25f,4.5f,6.75f};
+        constexpr float powers[]={1,1.5f,2.25f,4.5f,6.75f,8.f};
         constexpr float health[]={1460,1650,1380,0,1600},ranges[]={14,10.5f,12,0,15};
         dragon={};dragon.round=round;dragon.room=room;
         dragon.power=powers[round-1];dragon.scale=round==5?3.f:round==4?2.f:1.f;
@@ -151,9 +151,9 @@
     // typical 15-wave dragon run despite geometric XP costs. Apply the
     // normal reward first, then only the shortfall to each wizard's floor.
     void grantDragonVictoryXP(){
-        constexpr int levels[]={6,10,13,17,19};
+        constexpr int levels[]={6,10,13,17,19,20};
         const int stage=dragon.round-1;
-        if(stage<0||stage>=5)return;
+        if(stage<0||stage>=6)return;
         const int reward=250<<stage;
         const int minimum=totalXPForLevel(levels[stage]);
         for(int who=0;who<localPlayers;who++){
@@ -172,6 +172,11 @@
         if(adventure)grantXP(240);else grantDragonVictoryXP();
         for(int i=0;i<localPlayers;i++)if(player(i).target==MaxDead)player(i).target=-1;
         if(adventure){for(int i=0;i<localPlayers;i++)player(i).mana+=650;beginEscape();return;}
+        if(map==4&&dragon.round==6){
+            dragonPhase(7,3.f);
+            emit(DragonSlain,0,dragon.p,{},0,map);
+            return;
+        }
         dragon.lootCount=dragon.round==5?75+int(lootRoll(16)):
                          dragon.round==4?50+int(lootRoll(11)):10+int(lootRoll(3));
         if(dragon.round<3){
@@ -497,7 +502,10 @@
             constexpr float flame[]={2.1f,1.15f,1.5f,0,1.8f};
             dragon.biteTimer=0;dragonPhase(5,flame[map]);emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==7){
-            if(dragon.round==3||dragon.round==4){
+            if(hourBreaks()){
+                dragonPhase(8,1);
+                openDepth(Eclipse);
+            }else if(dragon.round==3||dragon.round==4){
                 dragonPhase(11,2.15f);
                 if(map==4&&dragon.round==3)openDepth(2);
                 for(auto& enemy:dead){enemy.moving=0;enemy.casting=0;}

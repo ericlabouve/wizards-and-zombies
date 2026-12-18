@@ -43,7 +43,41 @@ static void check(int hz,int humans,bool online,bool fill,bool shared){
             clearWave();tick();
             assert(g.pause>0&&g.party[humans-1].hp>0);
             for(int i=0;i<10*hz&&g.pause>0;i++)tick();
-            assert(g.descending()==(w==2));
+            assert(!g.descending());
+            if(w==2){
+                assert(g.dragon.round==6&&g.dragon.state==2);
+                for(int n=0;n<hz*3&&g.dragon.state==2;n++)tick();
+                assert(g.dragonTarget()&&g.pause==0);
+                assert(g.dragon.maxHp==32000*(1+.5f*(humans-1))*(1+.5f*(lap-1)));
+                g.dragon.dir={0,1};
+                g.windCourtAttack();
+                assert(g.court.move==Simulation::Midnight);
+                g.dragon.phase=1;
+                g.tickCourt(1.f/hz);
+                assert(g.dragon.state==5&&g.dragon.duration==3.5f);
+                // Isolate the hand movement from damage and the CPU party.
+                g.court.hits=15;
+                const auto handAt=[&](float phase){
+                    g.dragon.phase=phase;
+                    g.tickCourt(1.f/hz);
+                    return g.court.hand;
+                };
+                const V out=handAt(.25f);
+                assert(absVal(handAt(.5f).dot(g.dragon.aim))<.001f);
+                assert((handAt(.75f)-out).length()<.001f);
+                g.party[0].p=g.dragon.p+V{0,2.5f};
+                g.breakSalt(0,.65f);
+                assert(g.dragon.hp==g.dragon.maxHp);
+                g.breakSalt(0,1.5f);
+                assert(g.dragon.state==6&&g.dragon.hp<g.dragon.maxHp);
+                const auto afterSlam=g.dragon.hp;
+                g.breakSalt(0,1.5f);
+                assert(g.dragon.hp==afterSlam);
+                g.damageDragon(1e7f,true);
+                assert(g.hourBreaks()&&g.dragonsSlain()==6);
+                for(int n=0;n<hz*4&&!g.descending();n++)tick();
+                assert(g.descending());
+            }
         }
         assert(g.crossing.destination==4&&g.onStrand());
         assert(!g.canInvoke(0));

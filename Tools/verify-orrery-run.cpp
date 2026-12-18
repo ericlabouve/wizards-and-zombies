@@ -7,7 +7,7 @@
 // --sweep   four heroes x four seeds per route (48 runs by default)
 // --late    add a Crown rush that collects both offerings in Dead Engine
 // --steady  choose inputs every 200 ms instead of 100 ms
-// --after   keep playing through the landing and one full new wave on the White Strand
+// --after   keep playing through the landing and one full new wave on Astra's World
 // --six     play through the rewind and beyond (six waves after the crash)
 // --rapid   test repeated quick taps when surrounded on the Strand
 // --apex    wait near the top of each jump before striking instead
@@ -211,7 +211,7 @@ struct Result {
     bool clear=false,continued=false;
     int landed=0;
     int wave=0,kills=0,slain=0,crownWave=0,paid=0,tideJumps=0,catches=0,hits=0;
-    float time=0,crown=0,relic=0,shield=0,started[5]={},fallen[5]={};
+    float time=0,crown=0,relic=0,shield=0,started[6]={},fallen[6]={};
     float fight(int i)const{return fallen[i]-started[i];}
 };
 
@@ -245,9 +245,9 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
         }
         const auto& d=g.dragon;
         const bool engage=g.dragonTarget()&&r.started[d.round-1]==0;
-        if(engage)r.started[d.round-1]=r.time;
+        if(engage)r.started[d.round-1]=elapsed;
         const bool defeat=g.dragonsSlain()>r.slain;
-        if(defeat){r.slain=g.dragonsSlain();r.fallen[r.slain-1]=r.time;}
+        if(defeat){r.slain=g.dragonsSlain();r.fallen[r.slain-1]=elapsed;}
         const char* note=nullptr;
         for(int i=0;i<g.eventCount;i++){
             const auto& e=g.events[i];
@@ -262,7 +262,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
                 if(e.slot==7){note="relic";r.relic=r.time;}
             }
         }
-        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":g.onStrand()?"White Strand":g.crossing.depth==0?"Salt Wake again":"Dead Engine";
+        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":g.onStrand()?"Astra's World":g.crossing.depth==0?"Salt Wake again":"Dead Engine";
         if(!note&&lastWave!=g.wave)note="new wave";
         if(engage)note="engaged";
         if(defeat)note="defeated";
@@ -284,7 +284,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
     }
     std::printf("%s %-6s seed=%u hero=%s %.1fs wave=%d crown=%.1fs/w%d spent=%d "
         "relic=%.1fs shield=%.1fs kills=%d tides(catch/jump/hit)=%d/%d/%d guardians=%d fallen/fight(s)",
-        r.clear?"CLEAR":g.over?"DEATH":"LIMIT",routes[route],seed,roster[hero].name,r.time,
+        r.clear?"DAWN ":g.over?"DEATH":"LIMIT",routes[route],seed,roster[hero].name,r.time,
         r.wave,r.crown,r.crownWave,r.paid,r.relic,r.shield,r.kills,r.catches,r.tideJumps,r.hits,r.slain);
     for(int i=0;i<r.slain;i++)std::printf(" %.1f/%.1f",r.fallen[i],r.fight(i));
     if(after&&r.clear)std::printf(" | post-daybreak %s at %.1fs wave=%d kills=%d impacts=%d",

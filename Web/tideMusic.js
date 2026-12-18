@@ -39,7 +39,7 @@ function write(i,zone,finale){
   const [root,fifth,third,top]=chords[sequence[k]]
   const turn=(section+pass)%3,accent=height[section],events=[]
   // Twice per circuit, leave the cadence to the recording alone.
-  if(phrase===7&&turn===2)return events
+  if(phrase===7&&turn===2&&!(zone===3&&finale))return events
   const bass=root>40?root-12:root
   const lead=(floor(k/4)+pass)%4!==2
   const pan=(pass%2===0?1:-1)*(phrase<4?1:-1)
@@ -112,6 +112,20 @@ function write(i,zone,finale){
       if(turn!==1)add(4.58,'air',51,.97,.179,-.16*pan,true)
     }
   }else{
+    // The Last Hour counts twelve strokes per bar. The shore motif
+    // plays backwards in glass against the machine's low strings.
+    if(finale){
+      for(let beat=0;beat<12;beat++){
+        const strong=beat%3===0
+        add(beat*.5,strong?'iron':'air',strong?fifth+12:57,strong?.88:.364,
+          strong?.133:.086,(beat%2?.51:-.51)*pan,!strong)
+      }
+      add(.002,'wire',bass,3.16,.236)
+      add(3,'wire',fifth,2.83,.206)
+      add(3.02,'press',36,2.71,.206,0,true)
+      sing('glass',[...shore[k]].reverse(),.134,.29*pan)
+      return events.sort((a,b)=>a.at-b.at)
+    }
     // First Dawn. The clock has stopped. Both earlier lines can now
     // meet in the open air, switching places with every four bars.
     const answering=(phrase>=4)!==(turn===0)
@@ -202,7 +216,7 @@ export function tideMusic(ctx,bus){
     const level=levels[0],now=ctx.currentTime
     // Give the unmetered falls and the final F sharp major chord the
     // whole room. The loop keeps running in silence below the cut.
-    if(!level||d[3413]||d[1850]===7&&d[1990]===5||d[3281]>0){
+    if(!level||d[3413]||d[1850]===7&&d[1990]>=5||d[3281]>0){
       levels[0]*=d[3281]>0?.23:0
       levels[1]=0
       stop()
@@ -217,7 +231,7 @@ export function tideMusic(ctx,bus){
     }
     const state=d[1850],battle=state>=2&&state<=6
     const pressure=battle?1:tension
-    const finale=zone===2&&battle&&d[1990]===5
+    const finale=battle&&(zone===2&&d[1990]===5||zone===3&&d[1990]===6)
     const tell=state===4
     const lowCall=tell&&(d[3233]===2||d[3233]===6)
     const quiet=state===7||state===12||state===9

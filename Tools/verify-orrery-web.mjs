@@ -28,6 +28,7 @@ async function run(mode,first,duo,lite){
     await p.goto(url+(lite?'#xbox':''))
     await click('choose')
     if(duo){await click('players');await click('cpu-fill')}
+    assert.equal((await p.locator('[data-action="map4"]').innerText()).trim().toLowerCase(),"astra's world")
     await click('map4')
     if(duo)await click('edit-seat-1')
     await click('hero0')
@@ -39,6 +40,84 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    if(mode.startsWith('slalom')){
+      await p.evaluate(()=>visitPassage())
+      await p.keyboard.down('w')
+      await p.waitForFunction(()=>orreryProbe().air>0)
+      await p.keyboard.up('w')
+      await p.waitForFunction(()=>orreryProbe().lift>7.99)
+      await snap('fork')
+      // The portal faces south. Simulate normal directional key presses
+      // through the crossing and take both colours before a jump dive.
+      await p.evaluate(()=>{
+        const keys=['a','d','w','s'],held=new Set()
+        function fly(){
+          const {rings:r,air,at:[x,z]}=orreryProbe()
+          const i=r[0]%2?7:4,dx=r[i]-x,dz=r[i+1]-z
+          const keep=air>.6&&r[0]<7
+          const down=[dx>.4,dx<-.4,dz>.4,dz<-.4]
+          keys.forEach((key,n)=>{
+            if(!!(keep&&down[n])===held.has(key))return
+            if(keep&&down[n])held.add(key)
+            else held.delete(key)
+            window.dispatchEvent(new KeyboardEvent(held.has(key)?'keydown':'keyup',{
+              key,code:'Key'+key.toUpperCase(),bubbles:true
+            }))
+          })
+          if(keep)requestAnimationFrame(fly)
+        }
+        fly()
+      })
+      await p.waitForFunction(()=>orreryProbe().rings[0]>=2||!orreryProbe().air)
+      await snap('chain')
+      await p.waitForFunction(()=>orreryProbe().rings[0]===7||!orreryProbe().air)
+      const a=await p.evaluate(()=>orreryProbe())
+      await snap('charged')
+      assert.equal(a.rings[0],7,JSON.stringify(a.rings)+' '+a.at)
+      await p.keyboard.press('Space',{delay:90})
+      await p.waitForFunction(()=>orreryProbe().rest>0)
+      assert.deepEqual(errors,[])
+      console.log(mode,'seven rings, chain',a.rings[1],'time to spare',a.air.toFixed(2))
+      return
+    }
+    if(mode.startsWith('hour')){
+      await p.evaluate(()=>visitDescent(5))
+      await p.waitForFunction(()=>orreryProbe().stage===6)
+      await p.waitForFunction(()=>orreryProbe().state===3)
+      await snap('arrival')
+      await p.waitForFunction(()=>orreryProbe().state===4)
+      const b=await p.evaluate(()=>orreryProbe())
+      assert.deepEqual([b.stage,b.depth,b.bossHP,b.move],[6,3,duo?48000:32000,6])
+      await p.waitForFunction(()=>orreryProbe().state===5&&orreryProbe().phase>.28)
+      await snap('sweep')
+      await p.evaluate(()=>visitDescent(6))
+      await p.waitForFunction(()=>orreryProbe().state===7&&orreryProbe().phase>.12)
+      await snap('broken')
+      await p.waitForFunction(()=>orreryProbe().phase>.54)
+      await snap('release')
+      await p.waitForFunction(()=>orreryProbe().phase>.78)
+      await snap('eclipse')
+      await p.waitForFunction(()=>orreryProbe().fall===4)
+      await p.waitForFunction(()=>orreryProbe().cycle===1)
+      assert.deepEqual(await p.evaluate(()=>JSON.parse(localStorage.nightwardBossRecord)),{map:4,reached:6,defeated:6})
+      assert.deepEqual(errors,[])
+      console.log(mode,'sixth boss, reversal, defeat and cycle 2')
+      return
+    }
+    if(mode.startsWith('scars')){
+      for(let stage=1;stage<=5;stage++){
+        for(const turn of [0,1]){
+          await p.evaluate(([stage,turn])=>visitCourt(stage,4+200*turn,.18),[stage,turn])
+          await p.waitForTimeout(217)
+          const a=await p.evaluate(()=>orreryProbe())
+          assert.deepEqual([a.cycle,a.stage],[turn,stage])
+          await snap('guardian-'+stage+'-'+turn)
+        }
+      }
+      assert.deepEqual(errors,[])
+      console.log(mode,'five guardians before and after the first return')
+      return
+    }
     if(mode.startsWith('breaker')){
       for(let z=0;z<4;z++){
         await p.evaluate(z=>visitBreaker(z),z)
@@ -499,6 +578,6 @@ async function run(mode,first,duo,lite){
   }finally{await p.close()}
 }
 try{
-  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false],['breaker',false,false,false],['breaker-lite',true,false,true],['eclipse',false,false,false],['eclipse-eyes',true,false,false],['eclipse-shared',false,true,false],['eclipse-split',true,true,true]])
+  for(const profile of [['shoulder',false,false,false],['eyes',true,false,false],['shared',false,true,false],['split',true,true,true],['wardrobe',false,false,false],['valve',true,false,false],['valve-lite',true,false,true],['voices',false,true,false],['voices-split',true,true,true],['voices-solo',true,false,false],['banner',true,false,false],['banner-duo',false,true,false],['recap',false,true,false],['slalom',false,false,false],['slalom-eyes',true,false,true],['hour',false,false,false],['hour-lite',true,true,true],['scars',false,false,false],['scars-lite',true,false,true],['breaker',false,false,false],['breaker-lite',true,false,true],['eclipse',false,false,false],['eclipse-eyes',true,false,false],['eclipse-shared',false,true,false],['eclipse-split',true,true,true]])
     if(process.argv.length<3||process.argv.includes(profile[0]))await run(...profile)
 }finally{await browser.close()}

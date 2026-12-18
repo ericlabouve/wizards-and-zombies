@@ -115,7 +115,11 @@ export function starDoor(scene,lite){
       const left=d[p],burst=d[p+3],pulse=d[p+4],charge=d[p+7]
       m.visible=!!(burst||left)
       if(!m.visible)continue
-      const locked=left<=.55,radius=locked?8+3*charge:4.4
+      // The course snapshot clears at touchdown. Keep the seventh ring's
+      // extra reach through the fading shock, then reset on the next ride.
+      if(left)m.userData.overcharged=d[3459+10*i]===7
+      const power=m.userData.overcharged?1.5:charge
+      const locked=left<=.55,radius=locked?8+3*power:4.4
       const x=locked?d[p+5]:d[32+16*i],z=locked?d[p+6]:d[33+16*i]
       m.scale.setScalar(radius)
       m.position.set(x,.126,z)

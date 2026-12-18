@@ -1,4 +1,4 @@
-# The Drowned Orrery
+# Astra's World
 
 [Player suggestions, optional story paths and concept art](Orrery/README.md)
 
@@ -17,10 +17,10 @@ At low tide, two loops meet in the court. The Loom offers a longer route to the 
 
 ## First expedition
 
-Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival → The Drowned Orrery**. Browser ID 4 preserves Adventure at 3. The native Unreal menu still offers its original three grounds.
+Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival → Astra's World**. Browser ID 4 preserves Adventure at 3. The native Unreal menu still offers its original three grounds.
 
 - The Loom and Arcade cost 15 each, Quay 25, Archive and Well 30 each and Crown 75. The beach teaches four directions. Below it the tide turns through eight bearings. Link different dials for mana, shards and up to six counterattacks. A complete chart shields the party. Bell Divers can be interrupted or tricked into tolling against themselves.
-- The Bell Prior, Sirocco, Asterion, the Syzygy and the Last Astronomer share the guardian targeting and progression slot. The first two fights move to another room on the following wave. After Asterion, the last two descend at the north court. Defeating the fifth leaves survival running.
+- The Bell Prior, Sirocco, Asterion, the Syzygy, the Last Astronomer and The Last Hour share the guardian targeting and progression slot. The first two fights move to another room on the following wave. After Asterion, the next two descend at the north court. The sixth waits on the salt moon.
 - The original score is reproducible with `node Tools/compose-score.mjs orrery --web-only`. Art is generated locally except the level-select WebP, captured directly from the WebGL scene.
 
 ## Verification
@@ -33,7 +33,7 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 - Six galleries now have their own animated landmarks and floor inlays. The heavens change after every guardian. The seven lit dials reveal a constellation above Manta Quay. Two instanced costumes distinguish the pilgrim horde and faster couriers.
 - The Prior gives dials a crowd stun. After Sirocco, jumping a tide outside a dial grants an eight-second manta ride. Charge through enemies and collect loot within three metres. Asterion doubles its impact. The Syzygy grants cooldown recovery on dials. The Astronomer makes the wider pickup radius permanent.
-- Portal tableaux introduce the last two fights. The shared camera gives a nearby guardian extra room while keeping living players in frame. Four Chrome profiles in `Tools/verify-orrery-web.mjs` passed the five fight setups, final entrance and ride expiry, including simulated controllers and reduced split-screen graphics. Captures under `.web-build/orrery-{eyes,shoulder,shared,split}-*.jpg`.
+- Portal tableaux introduce the fourth and fifth fights. The shared camera gives a nearby guardian extra room while keeping living players in frame. Four Chrome profiles in `Tools/verify-orrery-web.mjs` passed the five fight setups, final entrance and ride expiry, including simulated controllers and reduced split-screen graphics. Captures under `.web-build/orrery-{eyes,shoulder,shared,split}-*.jpg`.
 - Fixed two blocked gallery lanes. The full `verify-orrery-navigation.cpp` sweep with argument `all` passed 137,050 paths across legal Crown-open room combinations. Four-seat ground sync, ride, stampede, level, online and local co-op tests passed.
 
 ## The Ink Regent
@@ -101,7 +101,7 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - Checked gait, seated spells, perspective switching and dismounting in Chrome on four maps. C++ timing, Riptide and Star Passage tests passed. Four-seat replay matched on both descents, dawn, the Shears and the Glass Newt.
 - The original score now has live instrumental parts aligned to each chapter, including the final hunt and dawn. Offline mix tests covered 184 seconds, all nine windups and muting. The first three arenas and Adventure matched the previous render byte for byte.
 
-## The White Strand
+## Astra's World
 
 - The first Glass Newt cracks the deck. After a 5.2-second crash, the party fights on a salt moon. Copper fragments, the pale fossil and a crescent planet carry the spiral and north marker into the fourth zone. Wreckage stays beyond the combat boundary. Six sills stay wardable. The seven hidden pearls remain accessible. The chart tracks the new shoreline.
 - Low gravity allows a second jump press to slam into the salt. At the top of the arc, Salt Break hits for 72 base damage within 3.45 m and throws ordinary zombies back. Early taps give a weaker, smaller shock with no stun. This removed a rapid-tap stun loop. Caster ownership, bank occlusion and pickup relocation survive the crossing. Raise targets now move with the terrain too.
@@ -112,7 +112,7 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 ## The seven lanterns
 
-- Reworked the Salt Wake around a weathered ammonite and breaking surf. The Inverted Sea has sweeping shafts of light and a sculpted ray. Seven shared pearls illuminate its markings and seven distant pilgrims carry the same lights across the White Strand. The pearl gate still opens at the Quay. The tide chart remains a separate shield challenge.
+- Reworked the Salt Wake around a weathered ammonite and breaking surf. The Inverted Sea has sweeping shafts of light and a sculpted ray. Seven shared pearls illuminate its markings and seven distant pilgrims carry the same lights across Astra's World. The pearl gate still opens at the Quay. The tide chart remains a separate shield challenge.
 - Footfalls, impacts and landings disturb a shared shallow-water field. Run `node --experimental-default-type=module Tools/verify-shore-water.mjs` to check propagation, decay, pausing, split views, four-seat landings and depth changes in both quality modes. During a crush, the shoulder view fades the pixels of nearby undead blocking the wizard and reticle. Six trial camera angles kept the boss and controls steady.
 - Four camera profiles passed the staged shore, descent, daybreak, crash and lantern checks. Four seats matched the depth changes, Shears, dawn, Newt and Salt Break. In a 44-enemy Chrome stress test on an M1 Pro, one frame in the Inverted Sea took 100 ms. The repeat with the shoulder cutaway averaged 60 FPS in all four zones, worst 16.8 ms. Four isolated Chrome clients passed the online regression on a loopback server. The [field notes](Orrery/Play/README.md) include ten staged gameplay captures.
 
@@ -124,7 +124,7 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 ## Across the current
 
-- The Inverted Sea turns one compass point, the Dead Engine three, and the White Strand reverses course. The longer crossings reach both corners. Tested 96 combinations at 30, 60 and 120 Hz. Three staged jumps in Chrome cleared the diagonal at every depth. All four replay seats agreed through the zone changes, guardians, crash and Salt Break.
+- The Inverted Sea turns one compass point, the Dead Engine three, and Astra's World reverses course. The longer crossings reach both corners. Tested 96 combinations at 30, 60 and 120 Hz. Three staged jumps in Chrome cleared the diagonal at every depth. All four replay seats agreed through the zone changes, guardians, crash and Salt Break.
 - The radar and pause chart mark the moving front with direction arrows. The chart tracks both halves of the Shears and the Newt's breach. A north tick and the offering symbols help players locate the unclaimed prize mentioned when the Engine opens. Checked all three overlays in Chrome.
 - Glass Halo, Black Iron and False Moon now preserve a stronger or longer active Well shield. Damage that breaks the ward clears its time. Tested all three spells on a second player under address and undefined-behavior sanitizers.
 - Run the expedition pilot with `--sweep --after --late --alone` to turn off CPU companions. Across four routes, four seeds and four heroes, 42/64 solo trials reached dawn and 36 survived the next full Strand wave. With companions those figures were 63 and 62. The early relic route helped most in solo. The pilot has full map awareness, so use these results for relative difficulty.
@@ -153,7 +153,7 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 ## A whole expedition with friends
 
 - Run `node Tools/verify-ground-sync.mjs --voyage` after building. Two, three and four simulated players each use their own release WebAssembly game, with focus lock enabled. They choose inputs from their snapshots every 200 ms. All 18 runs across six seeds defeated five guardians, survived the crash and completed the next full wave. The tests compare each tick, check hashes on event frames and replay from prior checkpoints at each landing. These are local codec and simulation tests. Actual internet latency and human difficulty are unmeasured.
-- Four coordinated wizards originally ended the Bell Prior fight in 4.4–5.1 seconds, sometimes before a single strike. Health now increases by 75% of base per additional human in that fight and 50% in later fights. The first three guardians check the tide approaching their target. The Prior attacked with the bell and hammer in all 18 runs. Four-player fights with the Prior took 11.4–11.7 seconds. Solo and CPU health settings are unchanged. In the separate 64-run pilot, 45 solo and 62 CPU-assisted runs reached dawn. Of these, 39 and 61 cleared a full wave on the White Strand.
+- Four coordinated wizards originally ended the Bell Prior fight in 4.4–5.1 seconds, sometimes before a single strike. Health now increases by 75% of base per additional human in that fight and 50% in later fights. The first three guardians check the tide approaching their target. The Prior attacked with the bell and hammer in all 18 runs. Four-player fights with the Prior took 11.4–11.7 seconds. Solo and CPU health settings are unchanged. In the separate 64-run pilot, 45 solo and 62 CPU-assisted runs reached dawn. Of these, 39 and 61 cleared a full wave on Astra's World.
 - The boss banner confirms a successful sidestep during windup and identifies the local player still in danger. The two banner tests read the text drawn by Chrome. The four-seat Undertow fixture verifies one warning, three clear signals and one shared digest.
 - A digest taken on the exact Salt Break frame used the client’s local caster number. Added canonical seat mapping for event 42. Reproduced the mismatch at tick 218, then verified the four clients agree and can replay through the impact with `--descents`.
 
@@ -173,13 +173,20 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 ## The first shadow
 
-- The second full wave after landing on the Strand triggers an eight-second reversal. The [storyboard](Orrery/eclipse.jpg) informed the sun, the wheel and the spiral return. The same eclipse now binds the opening and ending together. See [cycle rules](Arenas.md#the-drowned-orrery). Slot 4 is a cinematic destination only. Hardware, party, account and wave state stay in one simulation. Snapshots 3456–3458 carry the return count and the two wave markers.
+- The landing wave and two full waves on Astra's World lead to The Last Hour. Defeating it triggers a three-second release and an eight-second reversal. The [storyboard](Orrery/eclipse.jpg) informed the sun, the wheel and the spiral return. The same eclipse now binds the opening and ending together. See [cycle rules](Arenas.md#astras-world). Slot 4 is a cinematic destination only. Hardware, party, account and wave state stay in one simulation. Snapshots 3456–3458 carry the return count and the two wave markers.
 - With the benchmark prepared, run `node Tools/verify-orrery-web.mjs eclipse eclipse-eyes eclipse-shared eclipse-split` for four Chrome views. The staged wave 16 return restored the original positions and six locks. The solo Prior came back with 4,800 HP, up from 3,200. The reduced split profile uses emulated pads.
-- `node Tools/verify-ground-sync.mjs --cycles --descents` tests the actual release gameplay with simulated input and a separate staged replay. Seed 113 returned two, three and four wizards on waves 15, 14 and 12. Four wizards completed the entire route a second time, returning on wave 20. On an extended test the three-wizard party died to the second Astronomer. All four clients replayed the scripted return at tick 241.
-- `Tools/verify-orrery-return.cpp` passed 90 returns with address and undefined behavior sanitizers. Ten existing co-op, progression and encounter fixtures and 18 pre-return party routes passed. With the pilot's `--sweep --late --apex --six`, 13/64 solo and 34/64 CPU-assisted routes survived six full waves beyond the landing wave. These are bots with full knowledge of the map.
+- `node Tools/verify-ground-sync.mjs --cycles --descents` tests the actual release gameplay with simulated input and a separate staged replay. Seed 113 returned two, three and four wizards on waves 15, 14 and 12. On seed 908 four wizards returned on waves 13 and 21. On seed 113 they died to the second Astronomer. All four clients replayed the scripted return at tick 241.
+- `Tools/verify-orrery-return.cpp` passed 90 returns with address and undefined behavior sanitizers. Ten existing co-op, progression and encounter fixtures and 18 pre-return party routes passed. With the pilot's `--sweep --late --apex --six`, 35/64 solo and 59/64 CPU-assisted parties defeated The Last Hour. Of the original parties, 11/64 solo and 29/64 CPU-assisted routes survived six full waves beyond the landing wave. These are bots with full knowledge of the map.
 
 - [Reversal frames](Orrery/Play/README.md#the-first-shadow) show the weather on the ocean planet, seven pins on the dial and fading footprints. The renderer samples each human wizard's first 18 strides locally during the opening 20 seconds of each cycle. The prints appear for 13 seconds after the next return. A new browser session has no previous tracks.
 - Four distinct breaker materials share the same jump timing. Chrome profiles `breaker` and `breaker-lite` passed the four jumps each. Six-second 44-enemy samples on an M1 Pro at 1440 × 900 held 60 FPS on all four shores, with a 16.8 ms p99 frame interval. These are local samples.
+
+## The Last Hour and the manta course
+
+- [The seven pilgrims](Orrery/Play/README.md#the-last-hour) rise in groups of three and four. Each follows a pearl, then the guardian. The clock’s arms reverse their sweep. Interrupt them with Salt Break or shelter on a dial. In the release scene the prisoner opens to reveal the eclipse. Twelve strokes and a reversed shore motif accompany the return. Gold seams mark guardians you meet again.
+- [Manta Quay](Orrery/Play/README.md#a-route-above-the-waves) now offers a steerable 12-second course. Wide rings and drifting gold ones charge different amounts. Every catch strikes the ground. Seven unlock the strongest dive. Riders choose independently. The deterministic client computes snapshots 3459–3498 from existing inputs.
+- Run `node Tools/verify-orrery-web.mjs hour hour-lite slalom slalom-eyes` after preparing the benchmark. Staged Chrome battles recorded 6/6 and a return. Both flight views reached seven linked rings with more than three seconds left. The native flight fixture covers 128 paths at 30, 60 and 120 Hz. Four simulated riders took different paths, linked their dives to the same simulation and stayed synchronized. A separate four-browser local WebSocket test passed.
+- The four-shore Chrome test held 60 FPS at 1440 × 900 with 44 enemies for six seconds per shore. These are short local samples. No physical Xbox or long-distance test.
 
 ## Next expedition
 

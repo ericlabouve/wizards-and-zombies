@@ -1,3 +1,4 @@
+import {sunScars} from './sunScars.js'
 import * as T from 'three'
 
 const {sin,cos,sqrt,PI}=Math,tau=2*PI
@@ -69,9 +70,10 @@ function surface(texture,pulse){
   mat.onBeforeCompile=s=>{
     s.uniforms.enamel={value:texture}
     s.uniforms.pulse=pulse
+    s.uniforms.revolutions=pulse.turns
     s.vertexShader='attribute vec2 finish; varying vec2 glaze; varying vec3 localPos;\n'+s.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\nglaze=finish; localPos=position;')
-    s.fragmentShader='uniform vec3 pulse; uniform sampler2D enamel; varying vec2 glaze; varying vec3 localPos;\n'+s.fragmentShader
+    s.fragmentShader=sunScars+'uniform vec3 pulse; uniform sampler2D enamel; varying vec2 glaze; varying vec3 localPos;\n'+s.fragmentShader
       .replace('#include <emissivemap_fragment>',`
         #include <emissivemap_fragment>
         vec2 p=localPos.xy+localPos.z*vec2(-.517,.742);
@@ -144,6 +146,9 @@ function surface(texture,pulse){
           gloss=.271;
           diffuseColor.rgb*=.149;
         }
+        vec3 weld=sunScars(p*.87,salt.r,pulse.z,pulse.x);
+        if(type==1.)light+=weld;
+        else if(type==2.)light+=weld*.43;
         totalEmissiveRadiance+=light+tint*activeLight+vec3(.23,.064,.019)*pulse.y;
       `)
       .replace('#include <lights_phong_fragment>',`
@@ -183,7 +188,7 @@ function rivet(lite){
 export function workshop(scene,name,lite,map){
   const positions=[],normals=[],indices=[],colors=[],skin=[],weights=[],finish=[]
   const joints=[],swatches=new Map()
-  const pulse={value:V(1,0,0)}
+  const pulse={value:V(1,0,0),turns:{value:0}}
   const root=new T.Group()
   root.name=name;root.visible=false;scene.add(root)
   function joint(label,parent){

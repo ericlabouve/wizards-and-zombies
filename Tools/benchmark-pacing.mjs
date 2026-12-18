@@ -9,7 +9,7 @@ const seconds=Number(args.find(a=>a.startsWith('--seconds='))?.slice(10) || 12)
 assert(Number.isFinite(seconds)&&seconds>=5)
 const mounted=args.includes('--mounted')
 const shores=args.includes('--shores')
-const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary','The Drowned Orrery']
+const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary',"Astra's World"]
 const faults=[]
 for(const [map,name] of names.entries()){
   if(shores&&map!==4)continue

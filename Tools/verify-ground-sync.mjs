@@ -135,6 +135,7 @@ function compare(ref, {d,seat}, map, tick) {
       check(3250+3*i,3,3250+3*swap(i))
       check(3274+i,1,3274+swap(i))
       check(3380+8*i,8,3380+8*swap(i))
+      check(3459+10*i,10,3459+10*swap(i))
     }
   }
   if (d[1971]) assert.equal(swap(d[2451]),ref[2451])
@@ -215,9 +216,9 @@ const cycles=process.argv.includes('--cycles')
 if(process.argv.includes('--voyage')||cycles){
   const party=await build({entryPoints:['Tools/orrery-party.mjs'],format:'esm',platform:'node',bundle:true,write:false})
   const {expedition}=await import('data:text/javascript;base64,'+Buffer.from(party.outputFiles[0].contents).toString('base64'))
-  for(const count of [4,3,2])for(const seed of cycles?[113]:[113,441,908,7,9911,317]){
+  for(const count of [4,3,2])for(const seed of cycles?(count===4?[113,908]:[113]):[113,441,908,7,9911,317]){
     const clients=Array.from({length:count},(_,i)=>player(4,i,seed,wasm,count))
-    expedition(clients,advance,compare,cycles?(count===4?2:1):0)
+    expedition(clients,advance,compare,cycles?(count===4&&seed===908?2:1):0)
   }
 }
 if(process.argv.includes('--descents')){
@@ -233,6 +234,42 @@ if(process.argv.includes('--descents')){
     assert.equal(c.history.digest(),views[0].history.digest())
   }
   console.log('Four personal Undertow warnings, one shared digest')
+  // Split four riders across different combinations of fixed and
+  // moving gates. Each client sees its own fork in the first HUD row.
+  const riders=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
+  for(const c of riders){c.core.visitPassage();c.history.reset()}
+  const caught=[0,0,0,0]
+  for(let tick=1;tick<=455;tick++){
+    const frame=new DataView(new ArrayBuffer(44))
+    frame.setUint32(0,tick,true)
+    for(const {seat,d} of riders){
+      const o=4+10*seat
+      const active=d[3380]>0,r=d[3459]
+      caught[seat]=Math.max(caught[seat],r)
+      const lane=seat===0?0:seat===1?1:(r+seat)%2
+      const k=3463+3*lane
+      const dx=(active?d[k]:0)-d[32],dz=(active?d[k+1]:22.6)-d[33]
+      const span=127/Math.max(.25,Math.hypot(dx,dz))
+      if(!d[3382]&&r!==7){
+        frame.setInt8(o+2,Math.round(dx*span))
+        frame.setInt8(o+3,Math.round(dz*span))
+      }
+      frame.setInt8(o+7,-1)
+      frame.setUint16(o+8,r===7?1:0,true)
+    }
+    for(const c of riders){
+      advance(c,frame,tick)
+      if(c.seat)compare(riders[0].d,c,4,tick)
+    }
+    if(tick%53===0){
+      const hash=riders[0].history.digest()
+      for(const c of riders.slice(1))assert.equal(c.history.digest(),hash)
+      assert(riders[3].history.repair(tick,hash))
+    }
+  }
+  assert.deepEqual(caught,[7,7,7,7])
+  assert(riders.every(c=>!c.d[3380]&&c.d[3382]>0))
+  console.log('Four distinct manta courses, seven rings each and synced dives')
   for(const chapter of [1,2,0,3,4,5,6]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
@@ -294,7 +331,7 @@ if(process.argv.includes('--descents')){
       assert.ok(landed>=193&&landed<=196)
       assert.equal(divers,15)
       assert(saltReplayed)
-      console.log('White Strand on tick',landed,'including Salt Break for all four seats')
+      console.log("Astra's World on tick",landed,'including Salt Break for all four seats')
     }else if(chapter===6){
       assert.equal(d[3456],1)
       assert.equal(d[3458],16)

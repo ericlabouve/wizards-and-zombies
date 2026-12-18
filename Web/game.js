@@ -151,7 +151,7 @@ try{
   const waves=JSON.parse(localStorage.getItem('nightwardV1'))
   record.forEach((_,i)=>{if(Number.isSafeInteger(waves?.[i])&&waves[i]>0)record[i]=waves[i]})
   const b=JSON.parse(localStorage.getItem('nightwardBossRecord'))
-  if(b&&[b.reached,b.defeated,b.map].every(Number.isInteger)&&b.reached<=5&&b.reached>=b.defeated&&b.defeated>=0&&maps[b.map])
+  if(b&&[b.reached,b.defeated,b.map].every(Number.isInteger)&&b.reached<=(b.map===4?6:5)&&b.reached>=b.defeated&&b.defeated>=0&&maps[b.map])
     Object.assign(bossRecord,{reached:b.reached,defeated:b.defeated,map:b.map})
 }catch{}
 function updateEndlessRecord(){
@@ -178,7 +178,7 @@ function endlessRecords(){
   return '<dl class="records" aria-label="Endless Survival records">'+
     '<div><dt>Best wave</dt><dd>'+Math.max(...record)+'</dd></div>'+
     '<div><dt>Furthest boss</dt><dd>'+boss+'</dd></div>'+
-    '<div><dt>Bosses defeated</dt><dd>'+defeated+' / 5</dd></div></dl>'
+    '<div><dt>Bosses defeated</dt><dd>'+defeated+' / '+(map===4?6:5)+'</dd></div></dl>'
 }
 // Adventure keeps the existing wizard profiles. Endless progress lives only in the run.
 const careers=heroes.map((_,i)=>{
@@ -2094,7 +2094,8 @@ function events(){
     case 33:sound('jump');break
     case 16:
       if(map===4){
-        notify(guardianName(4,data[1990]),'Court of the eclipse  ·  '+data[1990]+' / 5',1.9)
+        if(data[1990]===6)notify('The Last Hour  ·  6 / 6','Jump again at the peak to slam the clock and stun it',3)
+        else notify(guardianName(4,data[1990]),'Court of the eclipse  ·  '+data[1990]+' / 6',1.9)
         sound('courtEntry',data[1990]);shake=.16;break
       }
       notify(guardianName(map,data[1990])+' roars','',size||1.65);sound(data[1990]===5?'fatherWake':data[1990]===4?'motherWake':'dragonWake',map);shake=Math.max(shake,.21);break
@@ -2106,6 +2107,7 @@ function events(){
     case 18:if(map===4&&data[3232])sound('courtStrike',data[3233],size);else sound('dragonFire',map,size);shake=.07;break
     case 19:if(!who){if(hitMark<=.06)sound('contact');hitMark=.16}break
     case 20:{
+      if(map===4&&data[1990]===6){sound('courtClear',6);shake=.26;break}
       if(map===4&&data[1990]===5){
         sound('courtClear',5);shake=.16;break
       }

@@ -68,7 +68,7 @@ static void flight(float tick){
             const auto& e=g.events[k];
             if(e.type!=Strike)continue;
             assert(e.who==0&&e.slot==0);
-            if(e.size>8){assert(out[3]==1&&out[7]==1);landed++;}
+            if(e.size>=8){assert(out[3]==1&&out[7]==0);landed++;}
             else{assert(out[4]==1);light++;}
         }
     }
@@ -137,6 +137,70 @@ static void strikes(){
     assert(!near.hp&&behind.hp==behind.maxHp&&g.dragon.hp<5000);
     assert(g.events[0].type==Strike&&g.events[0].who==1&&g.kills==3);
 }
+// Fly entirely by the advertised rings. No teleport or private route hints.
+static void routes(float tick){
+    float longest=0;
+    for(int path=0;path<128;path++){
+        setup();cross();
+        float course[40];
+        int stage=0;
+        float pause=0;
+        while(stage<7&&g.soaring(0)){
+            g.snapshotFlightCourse(course);
+            assert(course[0]==stage&&course[6]==3&&course[9]==1.85f);
+            for(int i=10;i<40;i++)assert(course[i]==0);
+            const int gold=(path>>stage)&1,p=4+gold*3;
+            const V aim={course[p],course[p+1]};
+            assert(g.inBounds(aim));
+            g.eventCount=0;
+            const V move=pause>0?V{}:(aim-g.party[0].p).unit();
+            pause-=tick;
+            g.movePlayer(0,tick,move,south,0,-1,false,false,false,false,{},false);
+            if(g.manta[0].rings==stage)continue;
+            g.snapshotFlightCourse(course);
+            ++stage;
+            assert(course[0]==stage&&course[3]==gold&&course[2]==1);
+            assert(g.events[0].type==Strike&&g.events[0].size==6.5f);
+            if(stage==1)assert(g.manta[0].charge==(gold?.24f:.12f));
+            pause=.2f; // Leave time for the turn between directions.
+        }
+        assert(stage==7&&!course[6]&&!course[9]&&g.manta[0].charge==1);
+        longest=high(longest,g.SkyTime-g.manta[0].left);
+        while(g.soaring(0)){g.eventCount=0;move(0,{},true);}
+        assert(g.events[0].type==Strike&&g.events[0].size==12.5f);
+    }
+    printf("128 routes at %.0f FPS, slowest %.2fs to seven rings\n",1/tick,longest);
+}
+static void flightChain(){
+    setup();cross();
+    while(!g.manta[0].rings&&g.soaring(0))move(0,(V{-6,-12}-g.party[0].p).unit());
+    auto& ride=g.manta[0];
+    assert(ride.chain==1&&ride.rings==1);
+    for(int i=0;i<125;i++)move(0);
+    assert(ride.chain==0&&ride.rings==1&&ride.charge==.12f);
+    while(ride.rings==1&&g.soaring(0))move(0,(V{-4,-2}-g.party[0].p).unit());
+    assert(ride.chain==1&&ride.rings==2&&ride.charge==.24f);
+    while(ride.rings==2&&g.soaring(0))move(0,(V{-12,5}-g.party[0].p).unit());
+    assert(ride.chain==2&&ride.rings==3&&absVal(ride.charge-.4f)<.001f);
+    // A quick dive spends the charge earned so far, with no passive gain.
+    while(g.soaring(0)){g.eventCount=0;move(0,{},true);}
+    assert(g.eventCount==1&&absVal(g.events[0].size-9.2f)<.001f);
+    for(int i=0;i<60;i++)move(0);
+    assert(!ride.rings&&!ride.charge&&!ride.chain);
+}
+static void ringHits(){
+    setup();cross();
+    // Beyond the automatic pulse and inside a ring strike.
+    auto& enemy=*g.addDead({-6,-9},0);
+    enemy.hp=enemy.maxHp=1000;
+    while(!g.manta[0].rings&&g.soaring(0))move(0,(V{-6,-12}-g.party[0].p).unit());
+    assert(enemy.hp==480);
+    // A moving segment can graze a ring even if both ends are outside.
+    Simulation::MantaRide test{};
+    test.left=11;
+    assert(g.catchFlightRing(test,{-6.2f,-14.999f},{-5.8f,-14.999f},11+1.f/30));
+    assert(test.rings==1&&!test.gold);
+}
 static void network(){
     setup(4);
     for(int i=0;i<4;i++){
@@ -147,16 +211,23 @@ static void network(){
     for(int i=0;i<4;i++)assert(g.soaring(i));
     for(int frame=0;frame<120;frame++){
         g.queueOnline(2,{{},south,0,-1,frame==60?1:0},false);
+        g.queueOnline(3,{(V{-6,-12}-g.party[3].p).unit(),south,0,-1,0},false);
         g.stepOnline(dt);
     }
     assert(!g.soaring(2)&&g.soaring(0)&&g.soaring(1)&&g.soaring(3));
     float a[32],b[32];g.snapshotPassage(a);g.snapshotPassage(b,2);
     assert(b[2]>47&&b[3]>0&&a[0]>9);
     for(int i=0;i<32;i++)assert(b[i]==a[i<8?i+16:i>=16&&i<24?i-16:i]);
+    float c[40],d[40];g.snapshotFlightCourse(c);g.snapshotFlightCourse(d,3);
+    assert(!c[0]&&!c[10]&&!c[20]&&c[30]==1);
+    for(int i=0;i<40;i++)assert(d[i]==c[i<10?i+30:i>=30?i-30:i]);
     g.start(0,4,99);g.snapshotPassage(b);
     for(float v:b)assert(v==0);
+    g.snapshotFlightCourse(d);
+    for(float v:d)assert(v==0);
 }
 int main(){
     gate();flight(1.f/30);flight(1.f/60);flight(1.f/120);landing();tide();strikes();network();
+    ringHits();flightChain();routes(1.f/30);routes(1.f/60);routes(1.f/120);
     std::puts("Star Passage gate, charge, flight, strikes, dives, cooldown and co-op passed");
 }

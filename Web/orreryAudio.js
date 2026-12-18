@@ -267,6 +267,13 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       silence('courtTell');silence('courtStrike')
       // Close the first four victories on the dominant. On the fifth
       // the same cadence rises into F sharp major at sunrise.
+      if(tone===6){
+        dip(event,.8,3)
+        play(null,1130,52,2,.33)
+        for(let i=0;i<7;i++)bell(740*Math.pow(2,-i/3),1.8,.17,.05+i*(.47-.034*i))
+        play(reed,185,46.25,2.84,.25,0,.05)
+        return
+      }
       const dawn=tone===5
       dip(event,.72,dawn?1.85:1.15)
       play(null,1210,83,1.4,.32)
@@ -295,7 +302,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       // Entry is emitted on this same frame. Only land supplies the hit.
       fall(116,.32)
     }else if(event==='courtEntry'){
-      const root=[0,185,164.81,246.94,138.59,92.5][tone]||185
+      const root=[0,185,164.81,246.94,138.59,92.5,69.295][tone]||185
       bell(root,1.88,.198,.068)
       play(reed,root*1.5,root*1.5,1.4,.131,eighth,.056)
     }else if(event==='diverGather'){

@@ -15,10 +15,19 @@
         if(map!=4||dragon.round!=5)return 0;
         return dragon.state==8?1.f:dragon.state==7?dragon.phase:0.f;
     }
-    bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12||daybreakScene());}
+    bool hourBreaks()const{return map==4&&dragon.round==6&&dragon.state==7;}
+    bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12||daybreakScene()||hourBreaks());}
+    void lastHour(){
+        placeDragon(6,5);
+        // Land on solid salt opposite the closest wizard. A player may
+        // have finished the wave right on top of the central dial.
+        const V from=party[closestHuman({0,0})].p;
+        dragon.p=dragon.lair=mantaLanding({0,from.z>=0?-6.f:6.f});
+        wakeDragon();
+    }
     void summonCourt(){
         court={};
-        constexpr float size[]={1,1,1,1.38f,1.85f};
+        constexpr float size[]={1,1,1,1.38f,1.85f,1.14f};
         dragon.scale=size[dragon.round-1];
         fitCourt();
     }
@@ -26,8 +35,8 @@
     // Scale once while asleep and on later summons. A fallen wizard,
     // a revived one or a CPU companion must never move a live health bar.
     void fitCourt(){
-        if(dragon.round<1||dragon.round>5)return;
-        constexpr float life[]={3200,4200,9200,15750,24000};
+        if(dragon.round<1||dragon.round>6)return;
+        constexpr float life[]={3200,4200,9200,15750,24000,32000};
         const float extra=dragon.round==1?.75f:.5f;
         dragon.hp=dragon.maxHp=life[dragon.round-1]*(1.f+extra*(localPlayers-1))*(1+.5f*echoPower());
     }
@@ -123,6 +132,10 @@
         if(stage==1)c.move=n%2?Hammer:Toll;
         else if(stage==2)c.move=n%3==2?Toll:Undertow;
         else if(stage==3)c.move=n%3==2?Starfall:n%3?Moonfall:Sunbreak;
+        else if(stage==6){
+            constexpr int attacks[]={Midnight,Toll,Starfall,Meridian,Toll};
+            c.move=attacks[n%5];
+        }
         else if(stage==4)c.move=n%3==2?Starfall:n%3?Meridian:Shears;
         else{
             constexpr int attacks[]={Midnight,Starfall,Toll,Meridian,Hammer};
@@ -225,7 +238,7 @@
         }else if(dragon.state==4){
             if(dragon.phase<1)return;
             const float duration[]={0,TollDuration,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f,ShearDuration};
-            dragonPhase(5,duration[c.move]);
+            dragonPhase(5,stage==6&&c.move==Midnight?3.5f:duration[c.move]);
             emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==5){
             const float t=dragon.phase;
@@ -234,20 +247,23 @@
                 // Sweep a quarter turn without platform-specific trig.
                 const V dir=dragon.aim;
                 const V normal={dir.z,-dir.x};
-                c.hand=(dir*(1-t)+normal*(t*(c.serial%2?1.f:-1.f))).unit();
+                // The broken clock sweeps a quadrant, stops, then runs
+                // backward. It can still only hit each seat once per cast.
+                const float a=stage==6?1-absVal(1-2*t):t;
+                c.hand=(dir*(1-a)+normal*(a*(c.serial%2?1.f:-1.f))).unit();
             }
             for(int i=0;i<partySize();i++){
                 if(party[i].hp<=0||(c.hits&(1<<i)))continue;
                 if(!courtContact(i,high(0,t-dt/dragon.duration)))continue;
                 c.hits|=1<<i;
                 if((c.move==Toll||c.move==Shears)&&i<localPlayers&&(player(i).jumpHeight>=.2f||soaring(i)))continue;
-                const float amount=stage==1?24.f:stage==2?36.f:stage==3?54.f:stage==4?76.f:112.f;
+                const float amount=stage==1?24.f:stage==2?36.f:stage==3?54.f:stage==4?76.f:stage==6?124.f:112.f;
                 wound(i,dragon.p,amount);
                 // Reflect can start a departure or death even on the last
                 // frame of a sweep. Preserve that transition and its XP.
                 if(dragon.state!=5)return;
             }
-            if(t>=1)dragonPhase(3,stage==5?.75f:stage==4?1.f:1.5f);
+            if(t>=1)dragonPhase(3,stage>=5?.75f:stage==4?1.f:1.5f);
         }else if(dragon.phase>=1)dragonPhase(3,.6f);
     }
     void courtSnapshot(float* out)const{

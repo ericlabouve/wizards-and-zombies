@@ -39,6 +39,15 @@ function decide(c){
     }
     if(best===Infinity&&enemy>=0){tx=d[enemy];tz=d[enemy+1]}
   }
+  // In a rematch a single sweep can decide the fight. Move onto a
+  // nearby brass dial when the clock winds up, then resume attacking.
+  if(d[3456]&&guardian&&(d[3233]===4||d[3233]===6)&&(d[1850]===4||d[1850]===5)){
+    let safe=8
+    for(let j=2151;j<2172;j+=3){
+      const a=d[j],b=d[j+1],r=dist(a,b)
+      if(r<safe&&open(a,b)){safe=r;tx=a;tz=b}
+    }
+  }
   // Find a line around the back of the Crown and the sealed southern bay.
   if(!open(tx,tz)&&Math.abs(x)>11&&Math.abs(tx)<10){
     tx=x<0?-10:11.8;tz=x<0?7.75:.5
@@ -87,7 +96,7 @@ function controls(frame,tick,c){
 
 export function expedition(clients,advance,compare,cycles=0){
   const d=clients[0].d,seen=new Set(),battles=new Set()
-  const seconds=[0,0,0,0,0],moves=seconds.map(()=>new Set())
+  const seconds=[0,0,0,0,0,0],moves=seconds.map(()=>new Set())
   let after=0,depth=0,falling=0,lap=0,inventory
   const inventoryBySeat=()=>clients.map(({d})=>[d[2],d[3],d[4],d[5],d[11],d[38],d[1960],d[3274],d[3283]])
   for(let tick=1;tick<=30*60*24&&!d[9];tick++){
@@ -112,7 +121,7 @@ export function expedition(clients,advance,compare,cycles=0){
       assert.equal(falling,4)
       assert.equal(d[0],after+1)
       assert.deepEqual([...seen],[0,1,2,3])
-      assert.deepEqual([...battles],[1,2,3,4,5])
+      assert.deepEqual([...battles],[1,2,3,4,5,6])
       assert.deepEqual([d[24],d[26],d[1850],d[1990],d[3412]],[0,0,0,1,0])
       assert.equal(d[1856],3200*(1+.75*(clients.length-1))*(1+.5*lap))
       assert.deepEqual(clients.map(c=>c.d[32]),[0,-1.5,1.5,0].slice(0,clients.length))
@@ -137,7 +146,7 @@ export function expedition(clients,advance,compare,cycles=0){
   const rate=Math.round(30*last.bytes/last.history.tick)
   console.log('Party',clients.length,'wave',d[0],d[4],'kills',rate,'B/s',seconds.map(t=>Math.round(t*10)/10).join('/'),moves.map(m=>[...m].join('')).join('/'))
   assert.ok(moves[0].has(1)&&moves[0].has(2),'Bell Prior fell before using both moves')
-  assert(moves.every(m=>m.size>0))
+  assert(moves.slice(0,5).every(m=>m.size>0))
   assert.equal(d[1997],5)
   assert.equal(d[9],0)
   assert.deepEqual([...battles],[1,2,3,4,5])

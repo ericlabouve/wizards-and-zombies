@@ -251,13 +251,16 @@ function hazard(scene,lite,moon=false){
   }
 }
 
+import {lastHour} from './lastHour.js'
+
 export function orreryCourt(scene,lite){
+  const hour=lastHour(scene,lite)
   const door=starDoor(scene,lite),hart=eclipseHart(scene,lite),sun=eclipse(scene,lite)
   const whale=passage(scene,lite),shoal=pearlTrail(scene,lite)
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
   const secondary=hazard(scene,lite,true)
   const salt=saltBreak(scene,lite)
-  const update=(d,dt)=>{salt.tick(dt);icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  const update=(d,dt)=>{salt.tick(dt);hour(d,dt);icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
   update.strike=salt.strike
   update.eye=rays.eye
   return update

@@ -404,7 +404,7 @@ const windFragment=shared+`
 
 export function strandSky(scene,lite){
   const root=new T.Group()
-  root.name='White Strand'
+  root.name="Astra's World"
   root.userData.levelOnSlope=true
   root.visible=false
   const noise=silt()

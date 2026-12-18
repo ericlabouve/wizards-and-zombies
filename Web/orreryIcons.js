@@ -268,6 +268,7 @@ export function orreryIcons(scene,lite){
     shade.visible=visible
     if(!visible){releaseThreads(null,0);return}
     const {root,pulse}=boss
+    pulse.turns.value=d[3456]
     const p=clamp(d[1857]||0,0,1)
     const height=d[1993]||0,scale=d[1992]||1
     const attack=state===4||state===5

@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {shoreRays} from './shoreRays.js'
+import {flightRings} from './flightRings.js'
 
 // A single surface from nose to trailing edge. Draw the ink, gold and
 // constellations in body space so that nothing slides across a beating fin.
@@ -153,20 +154,41 @@ export function starMantas(scene,lite){
   const fire=new T.Color(0xff9633),ice=new T.Color(0x62eaff)
   const sky=manta('Keeper of the Quay',0x49fff3,0x201553)
   const guardians=shoreRays(scene,lite)
+  const course=flightRings(scene)
+  const turns=surfers.map(()=>({air:false,time:0,bank:0}))
   const update=d=>{
     const now=d[10],state=d[1850],stage=d[1990]
+    course(d)
     for(let i=0;i<4;i++){
       const m=surfers[i],p=3250+i*3,remaining=d[p]
       const flight=d[3380+8*i]>0
       m.visible=(remaining>0||flight)&&state!==11&&state!==12
+      const turn=turns[i]
+      if(!flight){turn.air=false;turn.bank=0}
       if(!m.visible)continue
       const u=m.material.uniforms
       u.now.value=now*1.9
       u.lightInk.value.copy(d[1997]>=3?fire:ice)
       u.flare.value=.22+.12*Math.cos(now*4)
+      if(flight){
+        // Bank only the mount, easing into lateral motion without rolling
+        // either rider's horizon. Repeated camera passes share one sample.
+        const dt=now-turn.time
+        if(!turn.air||dt<0||dt>.2)turn.bank=0
+        else if(dt>0){
+          const dx=d[32+16*i]-m.position.x,dz=d[33+16*i]-m.position.z
+          const side=(dx*d[35+16*i]-dz*d[34+16*i])/dt
+          const target=T.MathUtils.clamp(-side*.031,-.34,.34)
+          turn.bank=T.MathUtils.damp(turn.bank,target,8,dt)
+        }
+        turn.time=now;turn.air=true
+        const charge=d[3387+8*i],ring=3459+10*i
+        u.lightInk.value.lerp(fire,charge)
+        u.flare.value+=.35*charge+.42*Math.max(0,d[ring+2]*5-4)
+      }
       const height=flight?d[3381+8*i]:surfLift(remaining)
       m.position.set(d[32+16*i],(flight?height-.22:height*.67)+d[2500+8*i],d[33+16*i])
-      m.rotation.set(-.11,flight?Math.atan2(d[34+16*i],d[35+16*i]):Math.atan2(d[p+1],d[p+2]),.065*Math.sin(now*3),'YXZ')
+      m.rotation.set(-.11,flight?Math.atan2(d[34+16*i],d[35+16*i]):Math.atan2(d[p+1],d[p+2]),turn.bank+.065*Math.sin(now*3),'YXZ')
       const size=flight?.79*Math.min(1,height):height*.75
       m.scale.set(size,size*.32,size*1.36)
     }
@@ -186,6 +208,7 @@ export function starMantas(scene,lite){
   // In first person the camera looks down through the rider’s feet.
   // Keep the mount visible to everyone except the current eye.
   update.eye=who=>{
+    course.eye(who)
     for(let i=0;i<2;i++)surfers[i].layers.set(i===who?31:0)
   }
   return update

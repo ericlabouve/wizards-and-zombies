@@ -11,6 +11,19 @@ export function realmScenes(){
   let phase=0,last=0,warn=0,roots=0
   return (map,d,camera,notify)=>{
     if(map===4&&d[3281]>0)return whaleCamera(camera,d[3281])
+    if(map===4&&d[1990]===6&&d[1850]===7){
+      // Follow the face even when the party finished the fight far from
+      // the centre. The wheel breaks away and the lens follows its spin.
+      const t=d[1857],spread=smoothstep(t,.16,.84),fall=smoothstep(t,.71,1)
+      const a=Math.atan2(d[1853],d[1854])-.32+.53*spread
+      const r=8.4+6.84*spread-10*fall
+      aim.set(d[1851],3.08+spread,d[1852])
+      camera.position.set(aim.x+r*Math.sin(a),3.84+1.85*spread,aim.z+r*Math.cos(a))
+      camera.lookAt(aim);camera.rotateZ(-.27*spread-.34*fall)
+      camera.fov=48+spread*9+fall*16
+      camera.updateProjectionMatrix();camera.updateMatrixWorld()
+      return true
+    }
     if(map===4&&d[1990]===5&&d[1850]===7){
       // Stay with the fallen mask wherever the players caught it. The
       // first burst of sunlight wipes to the machine opening to the north.

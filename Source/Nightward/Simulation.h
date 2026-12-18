@@ -1267,7 +1267,7 @@ struct Simulation : PlayerState {
                 spawn=high(0.24f,0.8f-wave*0.06f);
             }
         }
-        if(!living&&!pending&&!over&&!(map==4&&belowGlass())){
+        if(!living&&!pending&&!over&&!(map==4&&(belowGlass()||dragon.round==6))){
             if(pause<=0){
                 pause=9;
                 if(map==4)callNacre();
@@ -1275,7 +1275,7 @@ struct Simulation : PlayerState {
                 for(auto& a:party){a.hp=a.maxHp;a.returnTime=0;}
             }else if((pause-=dt)<=0){
                 pause=0;
-                if(lastSaltWave())openDepth(Eclipse);
+                if(lastSaltWave())lastHour();
                 else nextWave();
             }
         }
