@@ -1725,7 +1725,7 @@ function loadArena(continueAdventure,carry){
         if(map===0)mirrors=abbeyMirrors(scene,arena.environmentTexture)
         if(map===2)guardians=forestGuardians(scene)
         court=map===4?orreryCourt(scene,consoleView):null
-        if(court)descent=orreryFilm(online?.ids??[hero,secondHero].slice(0,localPlayers),consoleView)
+        if(court)descent=orreryFilm(online?.ids??[hero,secondHero].slice(0,localPlayers),consoleView,scene)
         newt=map===4?glassWake(scene,consoleView):null
         regent=map===4?procession(scene,consoleView):null
         pilgrims=map===4?starPilgrims(scene,consoleView):null
@@ -2019,6 +2019,8 @@ function events(){
       if(map===4){
         if(size===1)hint='Jump the star tide or stand on a brass dial'
         else if(size===2)hint='Beyond the Indigo Loom, a relic strengthens every spell'
+        else if(data[3412]===3&&size%3===2)hint='Jump twice to slam into the salt'
+        else if(size===6)hint='Release focus to sprint out of a swarm'
         else if(size%4===0)hint='Lure the horde across the Ink Regent’s brushstroke'
         else if(size===3)hint='Jump a Bell Diver’s ring on a dial to return it'
       }
@@ -2104,6 +2106,11 @@ function events(){
     case 37:if(map===4){sound('courtRise',data[1990]);break}
       if(map===1){sound('eruption',data[1990]);break}
       notify(data[1990]===5?'Big Daddy swoops in':'Big Mamma descends','Watch the sky',size);sound('motherArrival',map);break
+    case 42:
+      court?.strike(who,x,z,size,data)
+      effects.sparks(x,.34,z,0xffdead,21)
+      if(!who||!online){shake=Math.max(shake,.13);sound('orrerySaltStrike')}
+      break
     case 41:{
       const distance=Math.hypot(x-data[32],z-data[33])
       if(distance<14){sound('boom');shake=Math.max(shake,.19*(1-distance/14))}
@@ -2335,10 +2342,12 @@ const mountainBounds=new T.Sphere(),mountainHidden=[]
 // On a crowded dial a companion's cape can fill one player's sights.
 // Retain remote players and restore each companion before drawing the next eye.
 const sightBlockers=[],eyeAxis=new T.Vector3()
-function clearSight(lens){
+function clearSight(lens,shoulder=false){
   for(const root of sightBlockers)root.visible=true
   sightBlockers.length=0
   if(!lens)return
+  const alert=data[3427]||data[3233]||data[3263]
+  if(shoulder&&!alert)return
   lens.getWorldDirection(eyeAxis)
   const scale=Math.hypot(eyeAxis.x,eyeAxis.z)||1
   for(let i=data[2438];i<data[2439];i++){
@@ -2346,7 +2355,8 @@ function clearSight(lens){
     if(!root?.visible)continue
     const x=root.position.x-lens.position.x,z=root.position.z-lens.position.z
     const along=(x*eyeAxis.x+z*eyeAxis.z)/scale
-    if(along<-.25||along>3||Math.abs(x*eyeAxis.z-z*eyeAxis.x)>.53*scale)continue
+    if(along<-.25||along>(shoulder?5.2:alert?3.85:3))continue
+    if(Math.abs(x*eyeAxis.z-z*eyeAxis.x)>(alert?.74:.53)*scale)continue
     const h=lens.position.y+along*eyeAxis.y/scale-ground(root.position.x,root.position.z)
     if(h<-.12||h>2.4)continue
     root.visible=false;sightBlockers.push(root)
@@ -2529,7 +2539,7 @@ function render(dt,focus){
       if(dragonRig)cullMountainActor(dragonRig.root,13*(data[1992]||1),dual)
     }
     court?.eye(eyes&&!movie?0:-1)
-    if(map===4&&eyes&&!split&&!movie)clearSight(camera)
+    if(map===4&&!shared&&!split&&!movie)clearSight(camera,!eyes)
     if(movie){
       if(film)film.draw(scene,map,sceneLens)
       else renderer.render(scene,sceneLens)

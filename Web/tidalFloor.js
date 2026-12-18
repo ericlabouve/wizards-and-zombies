@@ -354,6 +354,46 @@ const deadEngine=`
   slope=.42*micro+.372*(salt.rg-.5);
 `
 
+// The same nacre which paved the first beach lies ground to powder here.
+// Striations follow real contours. Water takes its reflection from the
+// north-west crescent in strandSky without needing a second camera pass.
+const saltMoon=`
+  vec3 shoal=texture2D(saltMap,p*.046).rgb;
+  vec3 saltpan=texture2D(saltMap,p*vec2(.13,.348)+vec2(0.,.009*tideClock)).rgb;
+  vec3 dust=texture2D(saltMap,p*vec2(.23,1.74)+vec2(tideClock*.17,tideClock*.036)).rgb;
+  float curl=shoal.b-.5;
+  float channel=terrain.x+.98*curl+.312*grain+.073*fine;
+  float wetline=abs(channel)-terrain.y;
+  float trickle=abs(terrain.z-.73*curl-.44*grain-.122*fine)-.91;
+  float lip=min(wetline,trickle);
+  float pool=1.-smoothstep(-.118,.039,lip);
+  float rim=1.-smoothstep(.009,.145,abs(lip));
+  float rim2=1.-smoothstep(.03,.79,abs(lip-.18));
+  float shelf=smoothstep(.14,1.8,lip+.33*grain);
+  float shell=1.-smoothstep(.037,.222,abs(marks.g-.708));
+  float drift=smoothstep(.53,.74,dust.b)*smoothstep(.53,.91,saltpan.b);
+  float fold=.48*p.y+.135*p.x-.46*curl+.042*grain+.18*sin(.486*p.x-.332*p.y);
+  float ridge=sin(31.*fold)*smoothstep(.18,.76,shoal.b)*(1.-smoothstep(.011,.09,fwidth(fold)));
+  float sunward=smoothstep(.14,.8,shoal.r*.7+salt.g*.38-.124*grain);
+  vec3 crust=mix(vec3(.291,.371,.52),vec3(.753,.72,.71),sunward);
+  crust*=.721+.244*shell+.27*grain+.202*fine+.028*ridge;
+  crust*=.59+.41*shelf;
+  vec3 ice=vec3(.031,.059,.098)*(.91+.33*grain);
+  body=mix(crust,ice,pool)+vec3(.62,.56,.47)*rim*.65;
+  body+=vec3(.312,.192,.113)*rim2*(.34+salt.b);
+  bounce+=vec3(.22,.23,.261)*shelf*(.34+.56*drift);
+  shine=vec3(.162,.241,.356);
+  sunColor=vec3(.817,.48,.32);
+  wet=mix(.031+.38*rim2,.98,pool);
+  scuff=mix(.795,.169,pool)+.082*fine;
+  metal=.032+.026*shelf+.232*rim2;
+  relief=mix(.051*grain+.014*shell+.012*fine+.004*ridge,.004*saltpan.g,pool)+.026*rim;
+  slope=mix(.213*micro+.43*(salt.rg-.5),vec2(.122,.197)*(saltpan.rg-.5)+.058*micro,pool);
+  float az=eye.x+.31+.121*saltpan.g-.119*salt.b+.094*fine;
+  float glow=exp(-31.*az*az)*max(0.,-eye.z);
+  bounce+=pool*(.031+glow*glow*vec3(.94,.401,.202))*(.67+.54*saltpan.b);
+`
+
 const surface=`
   vec2 p=vec2(vMapUv.x-.5,.5-vMapUv.y)*48.;
   vec3 eye=normalize(vec3(p.x,coast.y,p.y)-cameraPosition);
@@ -379,8 +419,10 @@ const surface=`
     }else{
       ${invertedSea}
     }
-  }else{
+  }else if(depthIndex<2.5){
     ${deadEngine}
+  }else{
+    ${saltMoon}
   }
   float brass=smoothstep(.129,.761,marks.r)*(.864+.266*grain);
   vec3 base=mix(vec3(.023,.023,.026),vec3(.285,.139,.048),brass);
@@ -429,10 +471,9 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
   const field=new Float32Array(position.count*3)
   for(let i=0;i<position.count;i++){
     const x=position.getX(i),z=position.getZ(i)
-    const near=24-Math.max(Math.abs(x),Math.abs(z))
     let radial=56
     for(const [u,v] of dials)radial=Math.min(radial,(x-u)**2+(z-v)**2)
-    field[3*i]=.54+.46*T.MathUtils.smoothstep(near,.06,2.46)
+    field[3*i]=1
     field[3*i+1]=courtHeight(x,z)
     field[3*i+2]=Math.sqrt(radial)
     const dx=courtHeight(x-.5,z)-courtHeight(x+.5,z),dz=courtHeight(x,z-.5)-courtHeight(x,z+.5)
@@ -455,9 +496,10 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
     `+s.vertexShader
       .replace('#include <uv_vertex>',`
         #include <uv_vertex>
-        vec3 banks=texture2D(coastMap,position.xz/48.+.5).rgb;
-        float bank=depthIndex<.5?banks.r:depthIndex<1.5?banks.g:banks.b;
-        coast=vec3(shore.x*(.55+.45*smoothstep(.5,.786,bank)),shore.yz);
+        vec4 banks=texture2D(coastMap,position.xz/48.+.5);
+        float bank=depthIndex<.5?banks.r:depthIndex<1.5?banks.g:depthIndex<2.5?banks.b:banks.a;
+        float frame=depthIndex>2.5?1.:.54+.46*smoothstep(.06,2.46,24.-max(abs(position.x),abs(position.z)));
+        coast=vec3(shore.x*frame*(.55+.45*smoothstep(.5,.786,bank)),shore.yz);
         // Interpolate metre-scale curves. Only the short ripples need
         // to be evaluated at pixel density, particularly in split view.
         vec2 p=position.xz;
@@ -470,6 +512,10 @@ export function makeFloor(scene,layout,lite,texture,clock,rand){
           terrain=vec3(walk,2.156+.229*cos(z*.641),min(left,right));
         }else if(depthIndex<1.5){
           terrain.x=p.x+3.36*sin(.245*p.y+.871)+.59*sin(.541*p.y);
+        }else if(depthIndex>2.5){
+          terrain.x=p.x-3.56*sin(.304*p.y-1.84)+.81*sin(.548*p.y);
+          terrain.y=2.067+.59*sin(.392*p.y-.54)+.297*cos(.757*p.y);
+          terrain.z=.526*p.x+p.y-2.63*sin(.353*p.x+1.78)-5.51;
         }
       `)
       .replace('vViewPosition = - mvPosition.xyz;', 'vViewPosition = -mvPosition.xyz-viewMatrix[1].xyz*shore.y;')

@@ -8,7 +8,7 @@ export function coastTexture(){
   const n=256,bytes=new Uint8Array(n*n*4)
   for(let i=0;i<n*n;i++){
     const x=48*((i%n+.5)/n-.5),z=48*((Math.floor(i/n)+.5)/n-.5)
-    for(let j=0;j<3;j++){
+    for(let j=0;j<banks.length;j++){
       let r=2
       for(const b of banks[j]){
         const u=Math.abs(x-b.x)-b.w*.5+.29,v=Math.abs(z-b.z)-b.d*.5+.29
@@ -17,7 +17,6 @@ export function coastTexture(){
       }
       bytes[4*i+j]=Math.min(255,Math.max(0,128+63*r))
     }
-    bytes[4*i+3]=255
   }
   const field=new T.DataTexture(bytes,n,n)
   field.minFilter=field.magFilter=T.LinearFilter
@@ -33,7 +32,7 @@ export function ridges(scene,lite,grain,field,clock,depth){
   const indices=[],ranges=[],verts=geometry.attributes.position
   const rim=new Uint8Array(verts.count),texels=field.image.data
   const size=field.image.width
-  for(let z=0;z<3;z++){
+  for(let z=0;z<banks.length;z++){
     const first=indices.length,all=geometry.index.array
     for(let i=0;i<rim.length;i++){
       // The beach has its own surf-sculpted headlands over these blocks.
@@ -60,14 +59,19 @@ export function ridges(scene,lite,grain,field,clock,depth){
       varying vec3 surface;
       void main(){
         vec2 p=position.xz;
-        vec3 dist=texture2D(field,p/48.+.5).rgb;
-        float d=depth<.5?dist.r:depth<1.5?dist.g:dist.b;
+        vec4 dist=texture2D(field,p/48.+.5);
+        float d=depth<.5?dist.r:depth<1.5?dist.g:depth<2.5?dist.b:dist.a;
         float g=texture2D(grain,p*.22).b;
         float stepper=texture2D(grain,p*.47).b;
         float inset=depth>1.5?0.:.061*(g-.5);
         float rim=1.-smoothstep(.25,.58,d+inset);
         float shoulder=.52+.36*sin(.65*p.x+.21*p.y)+.24*g;
         float h=depth>1.5?.61+shoulder*.29:.52+shoulder*.88+g*.47+stepper*.24;
+        if(depth>2.5){
+          // Windward edge and soft lee of a newly upturned salt shelf.
+          rim=1.-smoothstep(.166,.613,d+.11*(stepper-.5));
+          h=.8+.86*shoulder+.39*(stepper-.5)+.072*cos(p.x*11.+p.y*13.);
+        }
         local=vec3(p.x,mix(-.29,h,rim),p.y);
         vec4 eye=modelViewMatrix*vec4(local,1.);
         surface=vec3(d,g,-eye.z);
@@ -102,6 +106,20 @@ export function ridges(scene,lite,grain,field,clock,depth){
         c+=edge*seam*(.11+smoothstep(.44,.78,rust)*.67);
         c+=edge*pow(1.-clamp(local.y*3.,0.,1.),2.)*.38;
         c=mix(c,vec3(.083,.135,.14),smoothstep(10.,68.,surface.z)*.67);
+        if(depth>2.5){
+          float plates=(local.y+.048*uv.y-.074*uv.x)*7.+1.17*rust+.34*fleck;
+          float shadow=smoothstep(.33,.64,fract(plates));
+          float veil=smoothstep(.1,.74,n.y);
+          vec3 cold=vec3(.104,.137,.196)*(.72+.27*rust+.17*shadow);
+          vec3 hot=vec3(.81,.699,.647)*(.83+.19*fleck);
+          float sun=dot(n,normalize(vec3(-.52,.54,-.68)));
+          c=mix(cold,mix(vec3(.318,.429,.585),hot,smoothstep(-.22,.71,sun)),veil);
+          float cut=1.-smoothstep(.009,.084+fwidth(plates),abs(fract(plates)-.052));
+          c=mix(c,vec3(.213,.127,.153),cut*(1.-.85*veil)*.55);
+          c*=.68+.35*smoothstep(.0,.319,local.y);
+          c+=vec3(.135,.106,.094)*max(sun,0.)+.084*smoothstep(.59,.86,rust)*shadow;
+          c=mix(c,vec3(.53,.459,.458),smoothstep(11.,74.,surface.z)*.63);
+        }
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

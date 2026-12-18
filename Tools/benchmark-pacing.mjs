@@ -8,9 +8,11 @@ const file=args.find(a=>!a.startsWith('--')) || '.web-build/benchmark.html'
 const seconds=Number(args.find(a=>a.startsWith('--seconds='))?.slice(10) || 12)
 assert(Number.isFinite(seconds)&&seconds>=5)
 const mounted=args.includes('--mounted')
+const shores=args.includes('--shores')
 const names=['Vesper Abbey','Mount Pyre','Cursed Elvin Forest','Drowned Reliquary','The Drowned Orrery']
 const faults=[]
 for(const [map,name] of names.entries()){
+  if(shores&&map!==4)continue
   const browser=await chromium.launch({channel:'chrome',args:['--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist']})
   try{
     const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:1})
@@ -45,6 +47,30 @@ for(const [map,name] of names.entries()){
         const pp=q=>+intervals[Math.ceil(intervals.length*q)-1].toFixed(1)
         return {fps:+(1000*intervals.length/elapsed).toFixed(1),p99ms:pp(.99),worstMs:pp(1),over33ms:intervals.filter(n=>n>33.4).length}
       })
+    }
+    if(shores){
+      for(const zone of [0,1,2,3]){
+        await page.evaluate(z=>siege(z),zone)
+        await page.waitForFunction(z=>orreryProbe().depth===z,zone)
+        await page.keyboard.down('z')
+        const stress=await measure(async()=>{
+          if(zone===3){
+            await page.keyboard.press('Space',{delay:110})
+            await page.waitForTimeout(362)
+            await page.keyboard.press('Space',{delay:90})
+          }
+        },seconds*1000)
+        await page.keyboard.up('z')
+        const status=await page.evaluate(()=>{
+          const {draws,tri,renderWidth,renderHeight}=inspectGame()
+          return {draws,tri,renderWidth,renderHeight,actors:crowd(),device:gpuName()}
+        })
+        assert.equal(status.actors,44)
+        await page.screenshot({path:'.web-build/shore-horde-'+zone+'.jpg',quality:93})
+        console.log(JSON.stringify({zone,launch,stress,...status}))
+      }
+      assert.deepEqual(faults,[])
+      continue
     }
     const firstCast=await measure(async()=>{
       await page.keyboard.down('z')

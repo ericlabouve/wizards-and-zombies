@@ -17,7 +17,7 @@ static int eventOwner(const Event& event){
     case Beam:case Pulse:case Hit:case Learned:case BlinkTravel:case Rescue:
     case Purchase:case Mark:case Strike:case Opened:case Offering:case Impact:
     case Gather:case Release:case DragonHit:case MirrorReturn:case LevelUp:
-    case CentaurRide:case MeadowOpened:case JumpTakeoff:case SeedShot:
+    case SaltBreak:case CentaurRide:case MeadowOpened:case JumpTakeoff:case SeedShot:
         return swapSeat(event.who);
     default:
         return event.who; // Fall carries the enemy kind. World events use zero.
@@ -263,6 +263,7 @@ static float* snapshot(){
     for(int i=0;i<2;i++){
         const int seat=swapSeat(i);
         const auto& a=g.party[seat];
+        output[3447+i]=g.newt.phase==Simulation::Snap&&g.newt.elapsed<.75f&&a.hp>0&&g.snapThreat(a.p);
         output[3424+i]=g.jumpShears(seat);
         output[3422+i]=g.twinsApart()&&!g.player(seat).autoLocked&&g.moonInSight(a.p,a.dir);
     }

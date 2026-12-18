@@ -62,8 +62,8 @@ export function glassNewt(lite){
     const breath=.036*sin(3.65*time)*(1-fall)
     const pain=clamp(hurt,0,1)
     const flare=air+coil+.3*gather
-    const heft=2.67*air-3.01*(1-step(leap,0,.34))-.26*impact
-    const reach=.96*bite-.28*coil+.35*dive+.139*air
+    const heft=1.81*air-2.88*(1-step(leap,0,.34))-.26*impact
+    const reach=.96*bite-.28*coil+.35*dive-.39*air
     const yaw=(.083*sin(1.82*time)-.066-.278*air+.164*pounce)*(1-bite)*(1-dive)
     const pitch=-.034+.146*air-.437*toss+.122*pounce+.227*impact-.137*coil+.194*bite+.972*dive+.24*fall-.066*pain
     const roll=.045*sin(2.55*time)-.187*air+.168*pounce+.092*coil+.716*fall

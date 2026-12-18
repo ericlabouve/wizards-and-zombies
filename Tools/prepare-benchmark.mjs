@@ -123,11 +123,18 @@ extern "C" void visitCourt(int round,int state,float phase){
     if(state==4||state==104){game.court.serial=state==104?1:0;game.windCourtAttack();}
     else if(round==5&&state==7){game.dragonPhase(3,1);game.damageDragon(1000000,true);}
     else game.dragonPhase(state,state==11?2.15f:state==12?3.f:1.65f);
+    if(state==8)game.dragon.hp=0;
     game.dragon.phase=phase;game.dragon.elapsed=phase*game.dragon.duration;
     game.orrery={};game.orrery.time=-8;game.orrery.speed=8;game.orrery.serial=1;
     snapshot();
 }
 extern "C" void visitDescent(int which,float t){
+    if(which==3){
+        visitCourt(5,8,0);game.wave=13;game.openDepth(3);
+        game.crossing.left=game.FallDuration*(1.f-t);
+        if(t>=1.f)game.arriveBelow();
+        snapshot();return;
+    }
     if(which<1||which>2)return;
     visitCourt(which==1?1:3,3,0);
     game.damageDragon(1000000,true);
@@ -136,7 +143,7 @@ extern "C" void visitDescent(int which,float t){
     snapshot();
 }
 extern "C" void visitTerrace(float x,float z){
-    visitCourt(1,0,0);
+    if(game.crossing.depth!=3)visitCourt(1,0,0);
     for(int i=0;i<game.partySize();i++)game.party[i].p={x+i,z};
     snapshot();
 }
@@ -310,7 +317,12 @@ extern "C" void courtLoot(){
     }
     snapshot();
 }
-extern "C" void horde(){
+extern "C" void horde(int chapter){
+    if(game.map==4&&chapter>=1&&chapter<=4){
+        visitCourt(chapter==1?1:chapter==2?3:5,chapter==4?8:0,0);
+        game.crossing.depth=chapter-1;
+        for(int i=0;i<game.partySize();i++)game.party[i].p={float(i*2),9};
+    }
     game.opened=(1<<game.arena().roomCount)-1;game.rebuildMap();game.wave=15;game.pending=90;
     game.restoreProgress(1890,896);game.learned=1023;game.mana=1500;
     for(auto& e:game.dead)e={};
@@ -358,7 +370,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     };
     window.jumpView=()=>({height:data[7],body:actors[0].root.position.y,eye:camera.position.y});
     window.handPreviewFrame=()=>renderer?.info.render.frame;
-    window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.courtLoot=()=>core.courtLoot();window.siege=()=>{core.horde();noticeTime=0};window.atGate=()=>core.atGate();
+    window.inspectGame=()=>({screen,firstPerson,fov:camera?.fov,illustratedHands,handsReady:data?.[1846],fps,spell,laptopSpell,pad,yaw,pitch,resolution,asterScale:aster?.root.scale.x,adventure:Array.from(data||[]).slice(1868,1880),dragon:Array.from(data||[]).slice(1850,1865),renderWidth:canvas.width,renderHeight:canvas.height,state:Array.from(data||[]).slice(0,48),draws:renderer?.info.render.calls,tri:renderer?.info.render.triangles});window.courtLoot=()=>core.courtLoot();window.siege=(zone=-1)=>{core.horde(zone+1);noticeTime=0};window.atGate=()=>core.atGate();
     window.meadowProbe=()=>({active:!!data[1980],stage:data[1981],opened:data[1982],started:!!data[1983],remaining:data[1984],
       nearby:data[25],partyHP:[data[36],data[52],data[68],data[84]],position:[data[32],data[33]],shards:data[2],level:data[1960],learned:data[5]});
     window.meadowWaypoint=where=>{const key=['fight','gate','entrance','camp'].indexOf(where);if(key<0)throw Error('Unknown meadow waypoint');
@@ -370,6 +382,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.caveProbe=()=>({ready:!meadowScene&&screen==='play',height:camera.position.y,
       clips:(scene?.children||[]).filter(m=>m.isInstancedMesh&&m.material?.clippingPlanes?.length).map(m=>m.material.clippingPlanes.length)});
     window.tribunal=()=>{core.tribunal();yaw=Math.PI;pitch=.025;noticeTime=0};window.adventureCrowd=()=>core.adventureCrowd();
+    window.visitStrand=(x=0,z=9,a=0,tilt=.04)=>{core.visitDescent(3,1);core.visitTerrace(x,z);yaw=a;pitch=tilt;noticeTime=0}
     window.visitDescent=(which,t=0)=>core.visitDescent(which,t)
     window.visitPearl=i=>core.visitPearl(i)
     window.visitPassage=()=>{core.visitPassage();yaw=Math.PI;pitch=-.08;noticeTime=0}
@@ -378,7 +391,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitNewt=(phase=1,t=0,dial=0)=>{core.visitNewt(phase,t,dial);yaw=0;pitch=-.18;noticeTime=0}
     window.visitCoffer=key=>{core.visitCoffer(key);yaw=.33;pitch=-.35;noticeTime=0}
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
-    window.orreryProbe=()=>({newt:Array.from(data.slice(3427,3447)),keys:data[3274],coffer:opening,shards:data[2],dawn:data[3426],jumpDue:data[3424],move:data[3233],twin:Array.from(data.slice(3415,3422)),phase:data[1857],depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
+    window.orreryProbe=()=>({newt:Array.from(data.slice(3427,3447)),bite:Array.from(data.slice(3447,3449)),keys:data[3274],coffer:opening,shards:data[2],dawn:data[3426],jumpDue:data[3424],move:data[3233],twin:Array.from(data.slice(3415,3422)),phase:data[1857],depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
     window.terrace=(x,z,a=0,tilt=.1)=>{core.visitTerrace(x,z);yaw=a;pitch=tilt;noticeTime=0}
     window.visitCourt=(stage,state=2,t=0)=>{core.visitCourt(stage,state,t);yaw=0;pitch=.1;noticeTime=0}
     window.openDragonRoom=all=>core.openDragonRoom(Number(all));

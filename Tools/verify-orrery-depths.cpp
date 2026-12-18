@@ -14,8 +14,8 @@ static void travel(){
         else g.configureParty(seats,false,1,false);
         g.opened=32;g.rebuildMap();
         g.nacre.mask=17;
-        for(int z=1;z<3;z++){
-            const V q=z==1?V{-4.4f,5}:V{10.2f,4};
+        for(int z=1;z<=3;z++){
+            const V q=z==1?V{-4.4f,5}:z==2?V{10.2f,4}:V{12.5f,-7.1f};
             for(int i=0;i<seats;i++)g.party[i].p=q;
             g.orrery.chart=19;
             g.orrery.serial=13;g.orrery.crossed=15;g.orrery.fired=2;
@@ -104,7 +104,7 @@ static void checkBorders(){
 int main(){
     travel();
     g.start(0,4,95);
-    for(int z=0;z<=2;z++){
+    for(int z=0;z<=3;z++){
         g.crossing.depth=z;
         for(int mask=z==0?0:z==1?32:63;mask<=63;mask++){
             g.opened=mask;g.rebuildMap();
@@ -121,7 +121,7 @@ int main(){
                     const V p=g.entryPoint(site,1.05f,lane);
                     assert(g.clear(p,p,.42f));
                 }
-                if(z==2)continue;
+                if(z>=2)continue;
                 const auto& gate=g.arena().seals[i];
                 for(int j=0;j<gate.count;j++){
                     const auto& gap=gate.holes[j];
@@ -145,5 +145,5 @@ int main(){
         printf("Depth %d · farthest correction %.2f m\n",z,longest);
         assert(longest<=8.1f);
     }
-    puts("Both descents, 1-4 players, 97 layouts, all pickups, landings and restart passed");
+    puts("Three crossings, 1-4 players, 98 layouts, all pickups, landings and restart passed");
 }

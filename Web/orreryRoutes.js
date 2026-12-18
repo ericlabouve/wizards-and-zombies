@@ -8,7 +8,7 @@ export function stands(b,zone,mask){
   const seals=b.seals||0
   return b.sink>zone||(mask&seals)!==seals
 }
-const levels=[[],[],[]]
+const levels=banks.map(()=>[])
 export function shoreMap(zone,mask){
   const level=levels[zone]
   if(!level[mask]){

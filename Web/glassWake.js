@@ -60,7 +60,8 @@ function mirror(clock,size){
           float pulse=pow(.5+.5*sin(r*8.+t*17.),4.);
           float inside=1.-smoothstep(size.x-.06,size.x,r);
           float lights=outer+guide+inward;
-          c=vec4(mix(ink,signet,.25+.21*pulse)+lights*signet+day*.6*inward,
+          vec3 water=mix(ink,signet,.25+.21*pulse);
+          c=vec4(mix(water,c.rgb,.79*min(1.,c.a))+lights*signet+day*.6*inward,
                  max(c.a,inside*(.25+t*.35)+lights));
         }else if(phase>4.5&&phase<5.5){
           float arc=p.y/max(.001,r)-size.z;
@@ -74,7 +75,15 @@ function mirror(clock,size){
           float ring=thread(r-2.6*fract(sec*.7),.018)+.45*thread(r-2.6*fract(sec*.7+.5),.017);
           float shock=phase==3.?thread(r-4.2*t,.06)*(1.-t):0.;
           c=vec4(ink+ring*(bound>.5?signet:gold)+shock*day,.56*pool+.85*ring+shock);
-          if(phase>6.5)c.a*=bloom;
+          if(phase>6.5){
+            // Cracks race ahead of the rupturing mask, then go dark.
+            float spoke=abs(fract(1.91*a+.16*sin(5.*a)+.083*sin(9.*r)+.03*sin(37.*r+14.*a))-.5);
+            float vein=thread(spoke,.012)*(1.-smoothstep(.08,.41,spoke));
+            float reach=8.*smoothstep(.12,.72,t);
+            float line=vein*(1.-smoothstep(reach,reach+.22,r))*(1.-smoothstep(5.,7.9,r));
+            c.rgb+=day*line*(.56+2.1*thread(r-reach,.24));
+            c.a=max(c.a*bloom,line*(1.-smoothstep(.76,1.,t)));
+          }
           if(phase>5.5&&phase<6.5)c.a*=1.-smoothstep(.7,1.,bloom);
         }
         gl_FragColor=vec4(c.rgb,min(c.a,1.));

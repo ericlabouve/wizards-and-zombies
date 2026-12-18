@@ -103,7 +103,7 @@ export function nacreCliffs(b,scene,texture,clock){
   const fossil=nacreFossil(scene,lite,texture,clock)
   const update=zone=>{
     fossil.visible=zone===1
-    for(const m of deepRim)m.visible=zone!==0
+    for(const m of deepRim)m.visible=zone===1||zone===2
     wake(zone===0)
   }
   update(0)

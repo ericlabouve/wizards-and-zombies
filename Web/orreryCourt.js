@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {saltBreak} from './saltBreak.js'
 import {starDoor} from './starDoor.js'
 import {eclipseHart} from './eclipseHart.js'
 import {eclipse} from './eclipse.js'
@@ -232,7 +233,9 @@ export function orreryCourt(scene,lite){
   const whale=passage(scene,lite),shoal=pearlTrail(scene,lite)
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
   const secondary=hazard(scene,lite,true)
-  const update=(d,dt)=>{icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  const salt=saltBreak(scene,lite)
+  const update=(d,dt)=>{salt.tick(dt);icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  update.strike=salt.strike
   update.eye=rays.eye
   return update
 }

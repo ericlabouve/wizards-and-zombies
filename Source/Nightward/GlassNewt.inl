@@ -120,8 +120,9 @@
             // Knockbacks can push the head while it is beached. Lock the
             // warning to the jaw when committed to a bite.
             if(n.phase==Breach){
-                const float t=clamp(n.elapsed/.68f,0,1);
-                n.point=e.p=n.impact-n.facing*(n.recoil*t*t*(3-2*t));
+                // Clear the marked wizard’s sight before the mask crests.
+                const float left=1-clamp(n.elapsed/.51f,0,1);
+                n.point=e.p=n.impact-n.facing*(n.recoil*(1-left*left*left));
             }else if(n.phase==Beached)n.point=e.p;
             else e.p=n.point;
             n.life=e.hp;
@@ -167,7 +168,12 @@
                 break;
             case Snap:submergeNewt();break;
             case Plunge:n.from=n.point;glassPhase(Sounding);break;
-            case Shatter:glassPhase(Gone);break;
+            case Shatter:
+                glassPhase(Gone);
+                // Only the first kill breaks the hull. The next hunt is
+                // on the Strand itself, still three waves from the last.
+                if(crossing.depth==2)openDepth(3);
+                break;
             default:break;
         }
     }

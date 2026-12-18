@@ -44,7 +44,7 @@ constexpr float primaryAttackAtLevel(int level){return 1.f+.5f*((level-1)/2);}
 constexpr int spellManaCost(int slot){return slot==0?3:slot<3?10:slot<7?15:22;}
 enum Kind { bolt, burst, chain, cone, drain, pierce, nova, freeze, ward, heal,
             storm, repel, sentry, haste, vortex, meteor, curse, sanctuary };
-enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact };
+enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact, SaltBreak };
 inline float squareRoot(float value){
 #if defined(_MSC_VER)
     return std::sqrt(value);
@@ -1060,13 +1060,23 @@ struct Simulation : PlayerState {
         if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
             ps.jumpVelocity=5.9f;
             emit(JumpTakeoff,who,hero.p,hero.p);
+        }else if(onStrand()&&jump&&!ps.jumpHeld&&ps.jumpHeight>.45f&&ps.jumpVelocity>DiveVelocity){
+            ps.jumpVelocity=DiveVelocity;
         }
         ps.jumpHeld=jump;
         if(ps.jumpVelocity!=0||ps.jumpHeight>0){
-            constexpr float gravity=19.6f;
+            const float gravity=onStrand()?10.2f:19.6f;
             ps.jumpHeight+=dt*(ps.jumpVelocity-.5f*gravity*dt);
             ps.jumpVelocity-=gravity*dt;
-            if(ps.jumpHeight<=0&&ps.jumpVelocity<=0)ps.jumpHeight=ps.jumpVelocity=0;
+            if(ps.jumpHeight<=0&&ps.jumpVelocity<=0){
+                if(onStrand()&&ps.jumpVelocity<=DiveVelocity){
+                    // Recover the height where the dive began from v² = u² + 2gh.
+                    // Keeping overshoot below the floor cancels the final partial tick.
+                    const float drop=ps.jumpHeight+(ps.jumpVelocity*ps.jumpVelocity-DiveVelocity*DiveVelocity)/(2*gravity);
+                    breakSalt(who,drop);
+                }
+                ps.jumpHeight=ps.jumpVelocity=0;
+            }
         }
         const V traveled=hero.p-previous;
         if(mounted(who)&&traveled.dot(traveled)>.000001f){
@@ -1205,7 +1215,7 @@ struct Simulation : PlayerState {
         }
         if(storyMoving()||daybreakScene())return;
         if(map==2&&!training)tickForest(dt);
-        if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);tickNewt(dt);}
+        if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);tickNewt(dt);if(descending())return;}
         for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving()||daybreakScene())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.

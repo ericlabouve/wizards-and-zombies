@@ -4,6 +4,8 @@ import {seaSeals} from './seaSeals.js'
 import {depthsSky} from './depthsSky.js'
 import {shoreMap} from './orreryRoutes.js'
 import {orrerySky} from './orrerySky.js'
+import {strandSky} from './strandSky.js'
+import {strandWreck} from './strandWreck.js'
 import {orreryPalace} from './orreryPalace.js'
 import {orreryTide} from './orreryTide.js'
 import {consoleView} from './graphics.js'
@@ -763,6 +765,8 @@ export function buildArena(scene, index, interior, snapshot) {
   const sky=celestial&&orrerySky(scene,consoleView)
   const horizon=celestial&&scene.children.slice(skyStart)
   const depths=celestial&&depthsSky(scene,consoleView)
+  const strand=celestial&&strandSky(scene,consoleView)
+  const wreck=celestial&&strandWreck(scene,consoleView)
   const palace=celestial&&orreryPalace(scene,map,consoleView)
   const tide=celestial&&orreryTide(scene,consoleView)
   const abyss=new THREE.Color(0x183732)
@@ -1328,6 +1332,15 @@ export function buildArena(scene, index, interior, snapshot) {
           moonlight.color.lerp(daylight,dawn)
         }
         fill.intensity=.36+.34*dawn
+        const ashore=zone===3
+        scene.fog.density=ashore?.012:.018
+        if(ashore){
+          moonlight.color.setHex(0xffdece)
+          moonlight.position.set(-16,21,-32)
+          scene.fog.color.setHex(0xb8aeba)
+        }else moonlight.position.set(19,30,-17)
+        strand(time,snapshot,zone)
+        wreck(time,snapshot,zone)
         for(const obj of horizon)obj.visible=!zone
         if(!zone)sky(time,snapshot)
         depths(time,snapshot,zone)

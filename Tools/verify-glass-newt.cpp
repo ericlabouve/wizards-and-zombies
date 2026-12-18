@@ -115,7 +115,65 @@ static void slotPressure(){
     g.step(1.f/60,{},{0,-1},0,-1,false,false,false,false);
     assert(g.wave==12&&g.pause==9);
 }
+static void crash(int hz){
+    begin(2);
+    const float dt=1.f/hz;
+    until(g.Beached,dt);
+    g.damage(g.dead[g.newt.slot-1],99999,true,1);
+    until(g.Gone,dt);
+    assert(g.descending()&&g.crossing.destination==3);
+    float age=g.age;
+    for(int tick=0;tick<6*hz&&g.descending();tick++)
+        g.step(dt,{1,0},{1,0},0,0,true,true,false,true);
+    assert(!g.descending()&&g.onStrand()&&g.age==age&&g.ivoryKeys[1]==1);
+    g.wave=15;g.wakeNewt();
+    until(g.Beached,dt);
+    g.damage(g.dead[g.newt.slot-1],99999,true,0);
+    until(g.Gone,dt);
+    assert(!g.descending()&&g.ivoryKeys[0]==2);
+
+    // A press above the flats releases one impact. Holding the first
+    // press, jumping on another map or tapping too low must not trigger it.
+    for(int trial=0;trial<5;trial++){
+        g.crossing.depth=trial==3?2:3;g.rebuildMap();
+        g.party[1].p={0,7};
+        auto& ps=g.player(1);
+        ps.jumpVelocity=ps.jumpHeight=0;ps.jumpHeld=false;ps.powerScale=1;
+        auto& e=*g.addDead({0,8},0);e.hp=e.maxHp=500;
+        int breaks=0;
+        float top=0;
+        for(int i=0;i<2*hz;i++){
+            g.eventCount=0;
+            const bool jump=i==0||trial==1||i==(trial==2?2:trial==4?hz/10:hz/2);
+            g.movePlayer(1,dt,{},{0,1},0,-1,jump,false,false,false,{},false);
+            top=high(top,ps.jumpHeight);
+            for(int j=0;j<g.eventCount;j++)if(g.events[j].type==SaltBreak)++breaks;
+        }
+        assert(!ps.jumpHeight&&breaks==(trial==0||trial==4));
+        if(!trial)assert(e.hp==428&&e.stun>0);
+        else if(trial==4)assert(e.hp<500&&e.hp>490&&!e.stun);
+        else assert(e.hp==500);
+        if(trial==1)assert(top>1.6f);
+        if(trial==3)assert(top<1.f);
+        e={};g.living--;
+    }
+}
+static void remains(){
+    begin();
+    const V p={12.5f,-7.1f};
+    g.party[0].p=p;
+    g.damage(*g.addDead(p,0),999999,true);
+    g.openDepth(3);g.arriveBelow();
+    assert(!g.clear(p,p,.41f));
+    auto a=g.party[0].p;
+    assert(g.clear(a,g.fallen[0].p));
+    V aim={};
+    g.recruit(0,true,a,10,1,12,aim);
+    assert(g.dead[0].pact==2);
+}
 int main(){
+    remains();
+    for(int hz:{30,60,120})crash(hz);
     g.start(0,4,76);
     g.nextWave();assert(!g.newt.phase);
     for(int hz:{30,60,120})for(int k=0;k<4;k++)avoid(k,hz);

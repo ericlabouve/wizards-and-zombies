@@ -24,8 +24,8 @@ function stroke(g,x,y,a,b,color,w=1){
 }
 function compass(g,zone){
   const gradient=g.createRadialGradient(0,0,35,0,0,454)
-  gradient.addColorStop(0,['#17414f','#0e4949','#443343'][zone])
-  gradient.addColorStop(.7,['#102c39','#0a3137','#2b2534'][zone])
+  gradient.addColorStop(0,['#17414f','#0e4949','#443343','#324256'][zone])
+  gradient.addColorStop(.7,['#102c39','#0a3137','#2b2534','#15273b'][zone])
   gradient.addColorStop(1,'#070f1a')
   g.fillStyle=gradient;g.fillRect(-350,-350,700,700)
   for(const r of [75,150,225,300,315,322])arc(g,0,0,r,'#a1d7de29')
@@ -175,7 +175,7 @@ export function addChart(menu,d){
     if(key!==state){
       key=state
       stagePlate(base,d)
-      const stage=d[3426]===1?'First Dawn':stages[d[3412]]
+      const stage=d[3412]===3?'The White Strand':d[3426]===1?'First Dawn':stages[d[3412]]
       const pearls=d[3283].toString(2).split('1').length-1
       const clue=d[3284]?'Cross Manta Quay’s south gate to take flight.':d[3280]?
         'Pearls   '+pearls+' / 7   ·   Search areas with hollow dials.':'Jump the tide or stand on a brass dial to turn it.'

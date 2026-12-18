@@ -1,14 +1,16 @@
 import * as T from 'three'
 import {createWizard} from './actors.js'
 import {orreryDescent} from './orreryDescent.js'
+import {strandFall} from './strandFall.js'
 import {sound} from './audio.js'
 
 // One lens, even in split screen. The simulation owns the clock. Keep the
 // players in network order so every viewer sees the same falling formation.
-export function orreryFilm(ids,lite){
+export function orreryFilm(ids,lite,scene){
   const world=new T.Scene(),lens=new T.PerspectiveCamera(56,1,.07,190)
   world.background=new T.Color(0x03090b)
   const track=orreryDescent(world,lite),spread=new T.Vector3()
+  const impact=strandFall(world,lite,scene)
   const party=ids.map(id=>{
     const wizard=createWizard(id)
     world.add(wizard.root)
@@ -25,8 +27,12 @@ export function orreryFilm(ids,lite){
       if(progress<0)sound('orreryDescent',which)
       if(progress<.92&&t>=.92)sound('courtLand',which)
       progress=t;lens.aspect=aspect
-      const model=track(which,t,lens,t*5.2)
-      for(let i=0;i<party.length;i++){
+      const strand=which===3
+      impact.root.visible=strand
+      if(!strand)lens.up.set(0,1,0)
+      const model=track(strand?0:which,t,lens,t*5.2)
+      if(strand)impact.move(t,lens,party,dt)
+      else for(let i=0;i<party.length;i++){
         const wizard=party[i],root=wizard.root
         const plunge=which===2?1:T.MathUtils.smoothstep(t,.18+i*.017,.41+i*.02)
         const reach=.37+Math.sin(t*8+i)*.125

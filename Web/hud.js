@@ -71,7 +71,7 @@ export function courtTitle(d){
     return
   }
   if(d[3413]){
-    const t=d[3414],abyss=d[3413]===1
+    const t=d[3414],abyss=d[3413]===1,strand=d[3413]===3
     const w=innerWidth,h=innerHeight,s=Math.min(w/1200,h/760)
     g.save()
     g.fillStyle='#010608';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
@@ -81,8 +81,8 @@ export function courtTitle(d){
     rect(0,h*.64,w,h*.31,shade)
     g.translate(w*.5,h*.83);g.scale(s,s)
     g.shadowColor='#020421';g.shadowBlur=9
-    text(abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
-    text(abyss?'The bell has broken the tide.':'The last seals yield to the eclipse.',0,33,21,gold,'center')
+    text(strand?'The White Strand':abyss?'The Inverted Sea':'The Dead Engine',0,0,41,ivory,'center','Cinzel')
+    text(strand?'Jump again in midair to shatter the salt.':abyss?'The bell has broken the tide.':'The last seals yield to the eclipse.',0,33,21,gold,'center')
     g.restore();return
   }
   if(d[3281]>0){
@@ -300,13 +300,33 @@ function drawSpellNotice(spell,remaining,c,bottom,maxWidth){
   lines.forEach((line,i)=>text(line,left+16,top+51+i*19,16,'#deedf4'));
   g.restore();
 }
+// The bite's floor fan is below the horizon at eye level. A pair of
+// closing fangs tracks only players currently inside the actual strike.
+function fangWarning(d,seat,x,y){
+  if(!d[3447+seat])return
+  const due=clamp01(d[3428]/.75)
+  const half=17+68*(1-due)
+  g.save()
+  g.translate(x,y)
+  g.shadowBlur=7;g.shadowColor='#260511'
+  for(const side of [-1,1]){
+    g.save();g.scale(side,1);g.translate(half,0)
+    g.beginPath()
+    g.moveTo(0,12);g.quadraticCurveTo(10,4,5,-12)
+    g.lineTo(18,-5);g.quadraticCurveTo(16,8,0,12)
+    g.fillStyle='#ff6141';g.fill()
+    g.lineWidth=1.6;g.strokeStyle='#fff3bf';g.stroke()
+    g.restore()
+  }
+  g.restore()
+}
 function glassStatus(d,c,y,w,duo,seat){
   const phase=d[3427]
   if(!phase||phase===7)return
   const bound=d[3435]&&phase!==6,target=d[3440]
   const hunt=duo?'P'+(target+1)+' · Lure it to a dial':seat===target?'Lure it to a dial':'Hunting a teammate'
   const cue=phase===1?hunt:bound?(phase===2?'Dial primed':'Trapped · Double damage'):phase===2?(d[3428]>.78?'Jump now':'Leave the ring'):
-    phase===3||phase===4?'Strike the mask':phase===5?'Dodge the bite':'Diving'
+    phase===3&&d[3428]<.6?'Breaching':phase===3||phase===4?'Strike the mask':phase===5?(d[3447]||duo&&d[3448]?'Dodge the bite':'Clear of the bite'):'Diving'
   const size=Math.min(334,w*.42),left=c-size/2
   const color=bound?'#9cffe3':phase===2||phase===5?'#ff9968':'#ffdeb0'
   rect(left-4,y,size+8,31,'#0b0c1ad9')
@@ -353,7 +373,7 @@ function teammateLabels(d,map,w,h,online){
     if(!down)rect(px-width/2,py+3,width*clamp01(d[actor+4]/d[actor+5]),2,hero.color)
   }
 }
-const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine']
+const shoreNames=['The Salt Wake','The Inverted Sea','The Dead Engine','The White Strand']
 export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMark,noticeTime,spellNotice,spellNoticeTime,lockPoint,online){
   clearHUD()
   const adventure=m===3,outside=adventure&&!!d[1980],map=outside?meadow:adventure?dungeon:maps[m],hero=heroes[h],color=hero.color,k=Math.max(.65,Math.min(innerWidth/1280,innerHeight/750))
@@ -378,7 +398,10 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   text(outside?(!d[1983]?(d[1981]?'Follow the trail through the gate':'Read the signs, then follow the path'):d[1984]?d[1984]+' undead on the trail':d[1981]===3?'Enter the ruined arch':'Open the next gate'):adventure?(d[1874]?'Enter the next chamber':d[1850]>=2?'Face Aster':d[1872]?d[1872]+' foes remaining':d[1869]===5?'Speak to Aster':'Find the next seal'):d[6]>0?'Next wave in '+Math.ceil(d[6])+'s':d[1]+' undead left',131,82,17,'#d3e9f5')
   groveStatus(d,36,119)
   if(m===4){orreryHUD(g,d,36,119);bellDiverHUD(g,d,36,152,0,online?.seat);regentHUD(g,d,36,185)}
-  if(m===4)glassStatus(d,c,message?117:19,w,false,online?.seat??0)
+  if(m===4){
+    glassStatus(d,c,message?117:19,w,false,online?.seat??0)
+    fangWarning(d,0,c,H*.64)
+  }
   radar(d,yaw,map,w-98,96)
   text(openCount[d[24]]+(outside?' / 3 trails open':' / '+map.gates.length+' areas open'),w-98,186,14,ivory,'center')
   const route=m===4&&nextSeal(d)
@@ -577,6 +600,7 @@ export function drawCoopHUD(d,partner,map,slots,split,camera,project,message,rem
       circle(cx,cy,1.45,col,true)
       text('P'+(i+1)+'   '+character.name,left,30,17,tint)
     }else playerTarget('P'+(i+1),camera,d,i,w,H,project,map)
+    if(map===4)fangWarning(d,i,pane+half*.5,split?H*.64:H-113)
     const bar=Math.min(185,half*.30)
     text('P'+(i+1)+'   '+character.name+'   ·   Lv '+p[1960],left,H-64,17,tint)
     rect(left,H-56,bar,6,dark);rect(left,H-56,bar*clamp01(hp/maxHP),6,'#ea746a')

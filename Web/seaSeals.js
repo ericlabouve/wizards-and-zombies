@@ -2,12 +2,12 @@ import * as T from 'three'
 import {corruption,courtHeight} from './orreryHeight.js'
 
 const {sin,cos,abs,PI,pow,max,min}=Math,turn=2*PI
-const shell=0,brass=1,lip=2,water=3,pearl=4,ribbing=5
+const shell=0,brass=1,lip=2,water=3,pearl=4,ribbing=5,drift=6
 
 // Author both batches in metres above the local floor, including the
 // corners of the wardable sills on the slopes up to the Crown.
 function surface(){
-  const xyz=[],mark=[],tri=[]
+  const xyz=[],mark=[],tri=[],lift=[]
   let X,Z,C,S,heading
   function at(x,z,yaw){
     X=x;Z=z;C=cos(yaw);S=sin(yaw);heading=yaw/turn
@@ -19,7 +19,7 @@ function surface(){
       const [x,y,z,l=u,h=v,shade=1]=point(u,v,heading)
       const a=X+C*x+S*z,b=Z-S*x+C*z
       xyz.push(a,courtHeight(a,b)+y,b)
-      mark.push(kind,l,h,shade)
+      mark.push(kind,l,h,shade);lift.push(y)
       if(i&&j){
         const k=base+i+j*(cols+1)
         tri.push(k-cols-2,k-cols-1,k,k,k-1,k-cols-2)
@@ -30,6 +30,7 @@ function surface(){
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setAttribute('mark',new T.Float32BufferAttribute(mark,4))
+    geo.setAttribute('rise',new T.Float32BufferAttribute(lift,1))
     geo.setIndex(tri)
     if(!options.transparent)geo.computeVertexNormals()
     const mat=new T.ShaderMaterial({...options,side:T.DoubleSide,forceSinglePass:true})
@@ -39,7 +40,7 @@ function surface(){
     scene.add(mesh)
     return mesh
   }
-  return {at,patch,build}
+  return {at,patch,build,indexCount:()=>tri.length}
 }
 
 function drop(b,lite,x,y,z,r,stretch=1){
@@ -47,6 +48,54 @@ function drop(b,lite,x,y,z,r,stretch=1){
     const a=u*turn,w=r*sin(PI*v)
     return [x+w*sin(a),y-r*stretch*cos(v*PI),z+w*cos(a),u+heading,v]
   })
+}
+
+// Ground the gallery in the new crust. Most of each drift lies against
+// the side walls. The flat edge a hand can grab remains exposed.
+function skirt(b,lite,site,index){
+  b.at(site.x,site.z,site.yaw)
+  const n=lite?40:80,d=(abs(site.x)<10?2.83:3.2)*.5
+  const power=v=>Math.sign(v)*pow(abs(v),.364)
+  b.patch(drift,n,lite?4:8,(u,v)=>{
+    const a=turn*u,s=power(sin(a)),c=power(cos(a))
+    const wind=.5+.244*sin(a*5+index)+.21*cos(a*11-index)+.063*sin(a*22)
+    const scatter=.5+.5*cos(6*a+2*index)
+    const width=.425+.79*wind+.14*scatter
+    const pull=v*width-.154,soft=1.-v*v*(3.-2.*v)
+    const top=.17+.67*wind+.068*scatter
+    const h=top*soft-.108*v+.041*sin(23*a+7*v)*soft
+    return [s*(site.width*.5+pull),h,c*(d+.086+pull)-d+.07,u,v,.92+.078*scatter]
+  })
+}
+
+// All the wells, the relic and the chest cast soft permanent shadows
+// baked into the contact term of the court's floor at scene construction.
+function groundShade(scene,sites,layout){
+  const geo=scene.getObjectByName('Mother of pearl')?.geometry
+  if(!geo)return
+  const {position,shore}=geo.attributes
+  const shapes=sites.map(({x,z,yaw,width})=>{
+    const reach=(abs(x)<10?2.83:3.2)*.5
+    const c=cos(yaw),s=sin(yaw)
+    return {x:x-reach*s,z:z-reach*c,w:width*.5,r:reach,c,s}
+  })
+  for(const place of [layout.chest,layout.relic,layout.altar])
+    shapes.push({...place,w:.76,r:.64,c:1,s:0})
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),z=position.getZ(i)
+    let cover=0
+    for(const o of shapes){
+      const dx=x-o.x,dz=z-o.z
+      if(abs(dx)>5||abs(dz)>6)continue
+      const q=abs(dx*o.c-dz*o.s)-o.w
+      const f=abs(dx*o.s+dz*o.c)-o.r
+      const contact=1.-T.MathUtils.smoothstep(max(q,f),-.16,.67)
+      const stretch=max(abs((dx-.26)*o.c-(dz-.5)*o.s)-o.w,abs((dx-.26)*o.s+(dz-.5)*o.c)-o.r)
+      cover=max(cover,.59*contact+.214*(1.-T.MathUtils.smoothstep(stretch,-.18,1.29)))
+    }
+    shore.setX(i,1-cover)
+  }
+  shore.needsUpdate=true
 }
 
 // An open scallop with a submerged well where the dead start their climb.
@@ -228,11 +277,13 @@ function saltMap(){
 const solidVertex=`
   uniform float clock;
   uniform vec2 pools[POOL_COUNT];
+  attribute float rise;
+  varying float height;
   attribute vec4 mark;
   varying vec3 n,p;
   varying vec4 finish;
   void main(){
-    p=position;n=normal;finish=mark;
+    p=position;n=normal;finish=mark;height=rise;
     if(mark.x==4.){
       vec2 a=mark.yz*vec2(6.283185,3.141593);
       n=vec3(sin(a.x)*sin(a.y),-cos(a.y),cos(a.x)*sin(a.y));
@@ -248,6 +299,8 @@ const solidVertex=`
 `
 
 const solidFragment=`
+  varying float height;
+  uniform float lunar;
   uniform float clock,blight;
   uniform sampler2D saltMap;
   varying vec3 n,p;
@@ -309,6 +362,17 @@ const solidFragment=`
         float inlay=abs(uv.y-.759-.143*t*t);
         float band=1.-smoothstep(.008,.021+.63*fwidth(inlay),inlay);
         color=mix(color,foil*(1.-.52*blight),band);
+      }
+    }
+    if(lunar>.5){
+      float face=clamp(.39+.48*N.y-.141*N.x-.21*N.z,0.,1.);
+      vec3 crust=mix(vec3(.148,.176,.213),vec3(.817,.751,.731),face);
+      crust*=.72+.13*salt+.212*grit.b+.16*smoothstep(.0,.42,height);
+      if(kind==6.)color=crust*finish.w;
+      else if(kind!=3.){
+        float frost=1.-smoothstep(.06,.527,height+.127*salt+.418*grit.r);
+        if(kind!=4.)color=mix(color,vec3(.32,.164,.109)*(.38+face+.206*salt),.315);
+        color=mix(color,crust,.82*frost);
       }
     }
     gl_FragColor=vec4(color,1.);
@@ -378,12 +442,17 @@ const glassFragment=`
 
 export function seaSeals(scene,lite,breaches,layout){
   const body=surface(),glass=surface()
+  groundShade(scene,breaches,layout)
+  const lunar={value:0}
   const gates=layout.gates
   const clock={value:0},blight={value:0}
+  breaches.forEach((site,i)=>skirt(body,lite,site,i))
+  const drifts=body.indexCount()
   const pools=breaches.map((site,i)=>{
     breach(body,lite,site,i)
     return new T.Vector2(1,0)
   })
+  const sills=body.indexCount()-drifts
   const passages=[],locks=[]
   for(const [row,gate] of gates.entries()){
     for(const {cx,cz,w,vertical,from} of gate.openings){
@@ -402,7 +471,7 @@ export function seaSeals(scene,lite,breaches,layout){
   const atlas=medals(gates),salt=saltMap()
   const stone=body.build(scene,'Nacre • drowned galleries',{
     defines:{POOL_COUNT:max(1,pools.length),...(lite?{LITE:1}:{})},
-    uniforms:{clock,blight,saltMap:{value:salt},pools:{value:pools.length?pools:[new T.Vector2()]}},
+    uniforms:{clock,blight,lunar,saltMap:{value:salt},pools:{value:pools.length?pools:[new T.Vector2()]}},
     vertexShader:solidVertex,fragmentShader:solidFragment
   })
   const veil=glass.build(scene,'Nacre • sea glass seals',{
@@ -421,6 +490,9 @@ export function seaSeals(scene,lite,breaches,layout){
       for(const a of passages)a.end=0
     }
     clock.value=now;blight.value=corruption(d)
+    // The freed dial has no partitions. The six wardable sills remain.
+    lunar.value=Number(d[3412]===3)
+    stone.geometry.setDrawRange(lunar.value?0:drifts,d[3412]>=2?sills+drifts*lunar.value:Infinity)
     for(let i=0;i<pools.length;i++){
       const p=2056+8*i
       pools[i].set(d[p+4],d[p+7])

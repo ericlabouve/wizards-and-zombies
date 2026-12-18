@@ -45,7 +45,7 @@ const bays=orrery.bays.map(([x0,z0,x1,z1,room])=>{
   if(!(x0<x1&&z0<z1&&Number.isInteger(room)&&room>=-1&&room<orrery.gates.length))throw Error('Invalid bay')
   return '{'+[f(x0),f(z0),f(x1),f(z1),room].join(',')+'}'
 })
-if(shoals.length!==3||shoals.some((s,z)=>s.length>20||s.length+apertures+6+orrery.blocks.filter(b=>b.sink>z||b.barrier).length>64))throw Error('Orrery boundary overflow')
+if(shoals.length!==4||shoals.some((s,z)=>s.length>20||s.length+apertures+6+orrery.blocks.filter(b=>b.sink>z||b.barrier).length>64))throw Error('Orrery boundary overflow')
 const contour=shoals.map(s=>'{'+s.length+',{'+s.map(r=>'{'+r.map(f).join(',')+',1.8f}').join(',')+'}}')
 const bathymetry='inline constexpr struct { float x0,z0,x1,z1; int room; } tideBays[]={'+bays.join(',')+'};\n'+
   'inline constexpr struct { int depth,mask; } tideLines[]={'+segments.join(',')+'};\n'+

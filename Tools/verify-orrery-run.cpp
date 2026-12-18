@@ -6,7 +6,10 @@
 // --sweep   four heroes x four seeds per route (48 runs by default)
 // --late    add a Crown rush that collects both offerings in Dead Engine
 // --steady  choose inputs every 200 ms instead of 100 ms
-// --after   keep playing through one entire fresh wave after daybreak
+// --after   keep playing through the landing and one full new wave on the White Strand
+// --six     play six more waves after the crash (includes --after)
+// --rapid   test repeated quick taps when surrounded on the Strand
+// --apex    wait near the top of each jump before striking instead
 // --trace   print the wave and gate timeline for each run
 #include "../Source/Nightward/Simulation.h"
 #include <cstdio>
@@ -19,7 +22,7 @@
 namespace {
 using namespace Night;
 constexpr int Hz=60;
-constexpr int Timeout=1200; // seconds including mandatory cinematics
+constexpr int Timeout=1650; // seconds including mandatory cinematics
 enum Route { Rush, Relic, Shield, Late };
 const char* routes[]={"rush","relic","shield","late"};
 
@@ -37,6 +40,7 @@ struct Goal {
 // The controller can only read the world and choose the next inputs.
 struct Pilot {
     Route route;
+    float jumpGate=0;
     V momentum={};
     enum Room { Loom, Arcade, Archive, Well, Quay, Crown };
 
@@ -193,6 +197,7 @@ struct Pilot {
             c.move=move;
         }
         momentum=c.move;
+        if(jumpGate>0&&g.onStrand()&&distance<3.8f&&(g.jumpHeight==0||g.jumpHeight>jumpGate))c.jump=true;
         // Manual aiming lets us sprint during a cast. Focus on isolated
         // ranged targets when there is enough room to slow down.
         if(distance<6||g.orreryRisk(plan,0,p)>0||g.dragonTarget()||
@@ -203,6 +208,7 @@ struct Pilot {
 
 struct Result {
     bool clear=false,continued=false;
+    int landed=0;
     int wave=0,kills=0,slain=0,crownWave=0,paid=0,tideJumps=0,catches=0,hits=0;
     float time=0,crown=0,relic=0,shield=0,started[5]={},fallen[5]={};
     float fight(int i)const{return fallen[i]-started[i];}
@@ -210,14 +216,15 @@ struct Result {
 
 // Timing includes the introductions, descents, intermissions and daybreak.
 // A guardian's fight clock begins when it first becomes targetable.
-Result run(unsigned seed,Route route,int hero,int think,bool trace,bool after){
+Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,float gate){
+    const bool after=more>0;
     static Simulation g;
     g.start(hero,4,seed);
     g.configureParty(1,true,0,false);
-    Pilot pilot{route};
+    Pilot pilot{route,gate};
     Controls c;
     Result r;
-    int lastWave=0;
+    int lastWave=0,impacts=0;
     float elapsed=0;
     if(trace)std::printf("\n%s, %s, seed %u\n",roster[hero].name,routes[route],seed);
     for(int frame=0;frame<Hz*Timeout&&!g.over;frame++){
@@ -243,6 +250,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,bool after){
         const char* note=nullptr;
         for(int i=0;i<g.eventCount;i++){
             const auto& e=g.events[i];
+            if(e.type==SaltBreak)++impacts;
             if(e.type==Opened){
                 const auto& gate=g.arena().seals[e.slot-1];
                 note=gate.name;
@@ -253,7 +261,7 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,bool after){
                 if(e.slot==7){note="relic";r.relic=r.time;}
             }
         }
-        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":"Dead Engine";
+        if(!note&&oldDepth!=g.crossing.depth)note=g.crossing.depth==1?"Inverted Sea":g.onStrand()?"White Strand":"Dead Engine";
         if(!note&&lastWave!=g.wave)note="new wave";
         if(engage)note="engaged";
         if(defeat)note="defeated";
@@ -261,11 +269,11 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,bool after){
             r.clear=true;
             note="daybreak";
         }
-        // Finish the current wave, wait for a full new wave and survive
-        // until its intermission. Endless should stay playable past dawn.
-        if(r.clear&&g.wave>r.wave&&g.pause>0&&!g.over){
+        // Count complete waves only, starting after the landing wave.
+        if(g.onStrand()&&!r.landed)r.landed=g.wave;
+        if(r.clear&&r.landed&&g.wave>=r.landed+more&&g.pause>0&&!g.over){
             r.continued=true;
-            note="next wave cleared";
+            note="Strand wave cleared";
         }
         if(g.over)note="party lost";
         if(trace&&note)std::printf(" %6.1fs w%02d L%02d %3.0f hp %3d shards G%d (%5.0f hp) %s\n",
@@ -278,8 +286,8 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,bool after){
         r.clear?"CLEAR":g.over?"DEATH":"LIMIT",routes[route],seed,roster[hero].name,r.time,
         r.wave,r.crown,r.crownWave,r.paid,r.relic,r.shield,r.kills,r.catches,r.tideJumps,r.hits,r.slain);
     for(int i=0;i<r.slain;i++)std::printf(" %.1f/%.1f",r.fallen[i],r.fight(i));
-    if(after&&r.clear)std::printf(" | post-daybreak %s at %.1fs wave=%d kills=%d",
-        r.continued?"next wave cleared":g.over?"died":"timeout",elapsed,g.wave,g.kills);
+    if(after&&r.clear)std::printf(" | post-daybreak %s at %.1fs wave=%d kills=%d impacts=%d",
+        r.continued?"Strand wave cleared":g.over?"died":"timeout",elapsed,g.wave,g.kills,impacts);
     std::puts("");
     return r;
 }
@@ -295,7 +303,7 @@ struct Sample {
     }
     void summary(Route route,bool after)const{
         std::printf("%-6s %zu/%d clear",routes[route],wins.size(),count);
-        if(after)std::printf(", %d survived next wave",continued);
+        if(after)std::printf(", %d survived on the Strand",continued);
         if(!wins.empty()){
             std::printf(" | clear medians %.1fs, wave %.1f, Crown %.1fs, fights(s)",
                 median([](const Result& r){return r.time;}),median([](const Result& r){return r.wave;}),
@@ -309,15 +317,19 @@ struct Sample {
 
 int main(int argc,char** argv){
     bool sweep=false,trace=false,late=false,after=false;
-    int think=Hz/10;
+    int think=Hz/10,waves=1;
+    float gate=0;
     for(int i=1;i<argc;i++){
         if(!std::strcmp(argv[i],"--late"))late=true;
         else if(!std::strcmp(argv[i],"--after"))after=true;
+        else if(!std::strcmp(argv[i],"--six")){after=true;waves=6;}
+        else if(!std::strcmp(argv[i],"--rapid")){after=true;gate=.45f;}
+        else if(!std::strcmp(argv[i],"--apex")){after=true;gate=1.4f;}
         else if(!std::strcmp(argv[i],"--trace"))trace=true;
         else if(!std::strcmp(argv[i],"--sweep"))sweep=true;
         else if(!std::strcmp(argv[i],"--steady"))think=Hz/5;
         else{
-            std::fprintf(stderr,"usage: %s [--sweep] [--steady] [--trace] [--late] [--after]\n",argv[0]);
+            std::fprintf(stderr,"usage: %s [--sweep] [--steady] [--trace] [--late] [--after] [--six] [--rapid|--apex]\n",argv[0]);
             return 2;
         }
     }
@@ -329,7 +341,7 @@ int main(int argc,char** argv){
         auto& sample=samples[route];
         for(unsigned seed:{7u,113u,441u,908u})for(int hero=0;hero<4;hero++){
             if(!sweep&&(seed!=113||hero!=3))continue;
-            const Result r=run(seed,route,hero,think,trace,after);
+            const Result r=run(seed,route,hero,think,trace,after?waves:0,gate);
             ++sample.count;
             if(r.clear){
                 sample.wins.push_back(r);

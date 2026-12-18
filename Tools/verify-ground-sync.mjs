@@ -104,7 +104,7 @@ function advance(client, raw, tick) {
 
 // Compare exact values each tick. Only the local HUD, seat transposition
 // and private loot masks should differ. Empty rows can contain stale data.
-const playerEvents = new Set([0,1,3,4,6,7,8,9,10,11,12,13,14,15,19,27,28,29,30,33,40])
+const playerEvents = new Set([0,1,3,4,6,7,8,9,10,11,12,13,14,15,19,27,28,29,30,33,40,42])
 function compare(ref, {d,seat}, map, tick) {
   const swap = i => i===0 ? seat : i===seat ? 0 : i
   function check(a,n,b=a) {
@@ -211,10 +211,11 @@ for(const map of [0,1,2,3,4]){
 
 if(process.argv.includes('--descents')){
   const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
-  for(const chapter of [1,2,0,3,4]){
+  for(const chapter of [1,2,0,3,4,5]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      if(chapter===4)c.core.visitNewt(1,0,0)
+      if(chapter===5)c.core.visitNewt(7,0,0)
+      else if(chapter===4)c.core.visitNewt(1,0,0)
       else if(chapter===3)c.core.visitCourt(5,7,0)
       else if(chapter)c.core.visitDescent(chapter,0)
       else c.core.visitCourt(4,4,0)
@@ -222,25 +223,40 @@ if(process.argv.includes('--descents')){
     }
     const d=clients[0].d
     assert.equal(d[3413],chapter>=3?0:chapter)
-    let landed=0,twinTicks=0,breachTicks=0
+    let landed=0,twinTicks=0,breachTicks=0,divers=0
     for(let tick=1;tick<=480;tick++){
       const frame=new DataView(new ArrayBuffer(44))
       frame.setUint32(0,tick,true)
-      for(const c of clients)input(frame,tick-1,4,c)
+      for(const c of clients){
+        input(frame,tick-1,4,c)
+        if(chapter===5&&landed){
+          const offset=12+c.seat*10,time=(tick-landed)%62
+          const flags=frame.getUint16(offset,true)&~1
+          frame.setUint16(offset,flags|Number(time===3||time===19),true)
+        }
+      }
       for(const c of clients){
         advance(c,frame,tick)
         if(c.seat)compare(d,c,4,tick)
       }
-      if(!landed&&(chapter===3?d[3426]===1:!d[3413]))landed=tick
+      if(!landed&&(chapter===5?d[3412]===3:chapter===3?d[3426]===1:!d[3413]))landed=tick
       if(d[3233]===9&&d[1850]===5)twinTicks++
       if(d[3427]===3)breachTicks++
+      if(chapter===5)for(let j=800;j<800+8*d[12];j+=8){
+        if(d[j]===42)divers|=1<<d[j+1]
+      }
       if(tick%75===0||tick===landed){
         const digest=clients[0].history.digest()
         for(const {history} of clients)assert.equal(history.digest(),digest)
         assert.ok(clients[3].history.repair(tick,digest))
       }
     }
-    if(chapter===4){
+    if(chapter===5){
+      assert.equal(d[3412],3)
+      assert.ok(landed>=193&&landed<=196)
+      assert.equal(divers,15)
+      console.log('White Strand on tick',landed,'including Salt Break for all four seats')
+    }else if(chapter===4){
       assert.ok(breachTicks>0)
       console.log('Matched Glass Newt across all four seats including',breachTicks,'breach ticks')
     }else if(chapter===3){

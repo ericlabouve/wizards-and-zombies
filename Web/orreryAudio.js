@@ -191,6 +191,26 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       const f=notes[tone%notes.length]
       play(pearl,f*1.5,f,.32,.134,0,.004,pan)
       play(null,600,87,.41,.13,0,.015,pan)
+    }else if(event==='orrerySaltStrike'){
+      play(null,1480,223,.26,.33)
+      play(reed,126,44,.26,.16)
+      play(pearl,1108,369,.38,.057,.05)
+    }else if(event==='orreryDescent'&&tone===3){
+      dip(event,.29,5.2)
+      priority=2
+      play(null,396,1930,2.36,.33,0,.79)
+      play(brass,195,62,2.25,.17,0,.37)
+      for(const side of [-1,1]){
+        play(null,144,1125,2.7,.26,1.83,.42,.76*side)
+        play(reed,119+side,35,2.17,.105,2.12,.18,side*.33)
+      }
+      // Hull shears off. The dial hits the flats under a shower of salt.
+      for(const delay of [2.37,2.57,3.05,3.71]){
+        play(null,2370,127,.5,.24,delay)
+        play(brass,108,39,.6,.137,delay)
+      }
+      play(null,89,2880,1.39,.35,3.69,.18)
+      play(pearl,554,554,2.74,.09,4.09,.19)
     }else if(event==='orreryDescent'){
       dip(event,.34,5.2)
       const sea=tone===1

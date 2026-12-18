@@ -61,7 +61,9 @@ export function glassSplash(clock,lite){
       }
       p*=1.-.54*plunge;
       if(shatter>.5)p.y+=.73*(1.-t);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
+      vec4 eye=modelViewMatrix*vec4(p,1.);
+      surface.w*=smoothstep(.44,1.68,-eye.z);
+      gl_Position=projectionMatrix*eye;
     }`,
     fragmentShader:`
     uniform vec4 clock;

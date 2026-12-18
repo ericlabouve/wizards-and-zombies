@@ -1,7 +1,30 @@
-// A full party travels together. The world stops for the two falls, and
+// A full party travels together. The world stops for the crossings, and
 // the new collision map becomes live on exactly the same tick for all seats.
     struct Crossing {int depth,destination;float left;} crossing;
     static constexpr float FallDuration=5.2f;
+    // One mechanical consequence of reaching the salt moon. Press jump
+    // again in the air to trade height for a close-range shockwave.
+    static constexpr float DiveVelocity=-11.f;
+    bool onStrand()const{return map==4&&crossing.depth==3&&!training;}
+    void breakSalt(int id,float drop){
+        const auto p=party[id].p;
+        // A fast double tap is a quick escape. Wait for the crest to
+        // displace the crowd. Rapid taps cannot keep a pack stunned.
+        const float power=clamp((drop-.45f)/1.f,0,1);
+        const float radius=1.35f+2.1f*power;
+        emit(SaltBreak,id,p,{},radius);
+        for(auto& e:dead){
+            if(e.hp<=0||e.entrySlot||e.pact)continue;
+            const V delta=e.p-p;
+            if(delta.dot(delta)>radius*radius||!clear(p,e.p))continue;
+            if(power>=.75f&&!glassBody(e)&&!regent(e)){
+                e.casting=0;e.stun=high(e.stun,.46f);
+                e.mind.shove=delta.unit()*(e.type==2?1.15f:2.1f);
+                e.mind.shoveLeft=ShoveTime;
+            }
+            damage(e,7.f+65.f*power*power,true,id);
+        }
+    }
     bool descending()const{return map==4&&crossing.left>0;}
     void openDepth(int next){
         if(map!=4||training||crossing.depth>=next||descending())return;
@@ -35,7 +58,7 @@
     void arriveBelow(){
         crossing.depth=crossing.destination;
         // The last shell shatters, removing any seals the party left intact.
-        if(crossing.depth==2)opened=63;
+        if(crossing.depth>=2)opened=63;
         rebuildMap();
         // The spiral fall already supplies the pause before the twins.
         // Cut straight to their arrival while preserving the landing event.
@@ -56,6 +79,10 @@
         if(!centaur.riding&&centaurVisible())centaur.parked=mantaLanding(centaur.parked);
         for(auto& call:calls)if(call.life>0)call.position=mantaLanding(call.position);
         for(auto& a:zones)if(a.life>0)a.p=mantaLanding(a.p);
+        // Raising the dead requires sight of the remains, including a
+        // companion whose resurrection window spans a change of terrain.
+        for(auto& f:fallen)if(f.time>0)f.p=mantaLanding(f.p);
+        for(auto& ally:lostGuardians)if(ally.call.code)ally.call.position=mantaLanding(ally.call.position);
         for(int i=0;i<shardPileCount;i++)shardPiles[i].p=mantaLanding(shardPiles[i].p);
         for(int i=0;i<shardPileCount;i+=ShardPageSize)markShardPage(i);
         // Delay the next crest so nobody lands with a wave underfoot.

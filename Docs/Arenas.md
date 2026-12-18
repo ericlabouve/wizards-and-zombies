@@ -41,6 +41,7 @@ Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and w
 - **The five guardians** — The first two retreat to a new room on the following wave. After defeating Sirocco, jump a tide away from the dials to ride a star skiff through enemies. The Syzygy attacks with two crossing blades. Shoot either ray and jump when the blades sweep toward you. When the great clock hands start turning, stand on a brass dial for shelter.
 - **First Dawn** — After the fifth guardian releases the sun, the party keeps fighting. The wider loot pickup range stays active across the whole arena.
 - **Glass Newt** — Starting on the first fresh wave after dawn, the Newt hunts every third wave. Lure its shadow onto a dial before the circle locks. A green circle traps the Newt and doubles incoming damage. Run or jump clear of a red circle. Sidestep the bite and aim for the mask to win an ivory key for each player.
+- **White Strand** — The first Newt’s death sends the disk crashing onto a salt moon. Gravity here gives you nearly twice as much airtime. Press jump again while airborne to smash down. Time the second press near the top of your jump to hit enemies within 3.45 metres for 72 damage and drive ordinary undead back. A short hop only chips nearby enemies. Banks block the shock.
 
 ## Map events
 
@@ -55,7 +56,7 @@ The Moonwell spring runs from a silver-tipped tree into a shallow pool on the ea
 <details>
 <summary>Where to find the friendly centaur in Endless survival</summary>
 
-The Rowan Guide waits in the **West Crypt** at Vesper Abbey (50 shards), the **Sulfur Steps** on Mount Pyre (50 shards after unlocking Basalt Rise), or **Briar Hollow** in the Cursed Elvin Forest (50 shards). Open the area and search behind cover. Approach the guide and use the displayed interaction key. Once mounted, move normally to canter and hold focus for a slower pace. Dismount in open space and the guide will wait there.
+The Rowan Guide waits in the **West Crypt** at Vesper Abbey (50 shards), the **Sulfur Steps** on Mount Pyre (50 shards after unlocking Basalt Rise), or **Briar Hollow** in the Cursed Elvin Forest (50 shards). In the Drowned Orrery, look for Brine in the **Indigo Loom** (15 shards). Jump a tide on Brine for eight seconds of faster charges and double stampede damage. Open the area and search behind cover. Approach the guide and use the displayed interaction key. Once mounted, move normally to canter and hold focus for a slower pace. Dismount in open space and the guide will wait there.
 
 </details>
 

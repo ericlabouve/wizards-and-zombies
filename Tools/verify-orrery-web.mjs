@@ -182,11 +182,33 @@ async function run(mode,first,duo,lite){
     await snap('shatter')
     await phase(0)
     assert.equal((await p.evaluate(()=>orreryProbe().keys)),1)
+    for(const t of [.24,.57,.79]){
+      await p.waitForFunction(time=>orreryProbe().fall===3&&orreryProbe().fraction>=time,t)
+      await snap('impact-'+Math.round(t*100))
+    }
+    await p.waitForFunction(()=>orreryProbe().depth===3&&!orreryProbe().fall)
+    await p.waitForTimeout(400)
+    await snap('strand')
+    const jump=async()=>{
+      if(!duo)return p.keyboard.press('Space',{delay:88})
+      const tap=pressed=>p.evaluate(down=>{
+        navigator.getGamepads()[0].buttons[0]={value:Number(down),pressed:down}
+      },pressed)
+      await tap(true)
+      await p.waitForTimeout(88)
+      await tap(false)
+    }
+    await jump()
+    await p.waitForFunction(()=>jumpView().height>1.4)
+    await jump()
+    await p.waitForFunction(()=>jumpView().height===0,null,{timeout:450})
+    await p.waitForTimeout(90)
+    await snap('salt-break')
     await p.evaluate(()=>visitSurf())
     await p.waitForFunction(()=>orreryProbe().rides[0]>0)
     await p.waitForFunction(()=>!orreryProbe().rides.some(Boolean))
     assert.deepEqual(errors,[])
-    console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, daybreak, chest, Glass Newt and timed skiff')
+    console.log(mode,'passed Nacre, flight, two descents, Regent, five guardians, daybreak, chest, Glass Newt, crash landing, Salt Break and timed skiff')
   }catch(e){
     console.error(mode,errors)
     await snap('failure')
