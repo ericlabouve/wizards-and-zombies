@@ -1,5 +1,7 @@
 # The Drowned Orrery
 
+[Player suggestions, optional story paths and concept art](Orrery/README.md)
+
 A palace once used to chart the sea of stars now floods with it. Look north for the eclipsed sun. When the tide comes, jump it or risk standing still on a dial to turn it against the horde.
 
 ```
@@ -41,6 +43,13 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 
 ## Nacre’s Passage
 
-- After wave two, a migrating star whale crosses the court at the first quiet intermission. Gather its seven pearls as a party within 22 seconds to refill mana and triple regeneration for 35 seconds. The route returns every four waves. The whale flies once.
+- After wave two, a migrating star whale crosses the court at the first quiet intermission. The original timed mana trail was retired after player feedback. The whale flies once.
 - Tested all thirteen paths against every gate mask, interrupted and missed trails, and shared pickups. Nacre, court, Regent, tide and Diver checks passed with address and undefined behavior sanitizers. All four Chrome camera profiles passed. The four-seat replay reached wave 11 with matching state through the passage. Cinematic capture in `.web-build/nacre.mp4`.
-- Updated the arena guide with the gate graph and combat tips. Next pass: give Asterion a unique form and an encounter built around an eclipse.
+- Updated the arena guide with the gate graph and combat tips. Asterion’s eclipse fight followed in the next pass.
+
+## Shell terraces and the secret flight
+
+- Added a living nautilus, shell galleries, slopes, high vaults, sea-glass seals and weather that changes with guardian victories. Asterion is an antlered creature with a solar disk. Leave the marked area for Sunbreak and enter it for Moonfall.
+- Find one pearl in each area to open the passage at the south end of Manta Quay. Cross it to fly in from the north, charge the manta over enemies and press jump to dive. The party shares discoveries. Each player has a separate 48-second recovery.
+- Nacre and flight fixtures cover every mask, 34,225 landing positions, co-op and interrupts. The full guardian navigation fixture passed 137,050 routes. Four-seat replay matched through wave 11. Chrome tested four camera modes including flight, steering and the dive. Repeated both first-person profiles after hiding the mount from its own rider. The split capture shows the second player still sees it. Controllers were simulated.
+- The current underlying rooms are still rectangular. Next priorities are irregular combat paths and story-driven transitions guided by the three new concept sheets.

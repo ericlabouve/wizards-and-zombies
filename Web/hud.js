@@ -3,6 +3,7 @@ import {bellDiverHUD} from './bellDivers.js'
 import {orreryHUD,orreryRadar} from './orreryTide.js'
 import {consoleView} from './graphics.js'
 import {pyreHeight} from './pyreHeight.js'
+import {courtHeight} from './orreryHeight.js'
 import {mirrorSites} from './abbeyMirrors.js'
 import heroes from './magic.json'
 import dungeon from './adventureLayout.json'
@@ -62,7 +63,7 @@ export function courtTitle(d){
     g.translate(w*.5,h*.82);g.scale(Math.min(w/1200,h/760),Math.min(w/1200,h/760))
     g.shadowColor='#020421';g.shadowBlur=8
     text('Nacre’s Passage',0,0,42,ivory,'center','Cinzel')
-    text('Gather seven pearls for the whole party',0,34,21,gold,'center')
+    text('Find a pearl in every chamber to open the sky gate at Manta Quay',0,34,21,gold,'center')
     g.restore()
     return
   }
@@ -287,7 +288,7 @@ function teammateLabels(d,map,w,h,online){
   for(let i=1;i<d[2438];i++){
     const actor=32+16*i,x=d[actor],z=d[actor+1],hero=heroes[d[actor+6]]
     const down=d[actor+4]<=0,ride=d[1971]&&d[2451]===i
-    const height=(map===1?pyreHeight(x,z):0)+d[2500+8*i]+(ride?.66:map===4&&d[3250+i*3]?.37:0)+(down?.88:2.2)
+    const height=(map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0)+d[2500+8*i]+(ride?.66:map===4?(d[3250+i*3]?.37:d[3381+8*i]):0)+(down?.88:2.2)
     project.set(x,height,z).project(camera)
     if(Math.abs(project.z)>1||Math.abs(project.x)>.9||Math.abs(project.y)>.82)continue
     const label=(teammateName(online,i)||hero.name)+(down?'  ·  Down':'')
@@ -420,7 +421,7 @@ export function drawHUD(d,h,m,yaw,slot,laptopSlot,pad,message,aimPoint,fps,hitMa
   if(spellNotice && spellNoticeTime>0)drawSpellNotice(spellNotice,spellNoticeTime,c,H-(action?192:134),w-32)
   if((d[1850]>=2&&d[1850]<=6)||(!adventure&&d[1850]>=13)){
     const barWidth=Math.min(340,w*.31),left=c-barWidth/2
-    const cue=m===4&&d[3232]?['','','Awakening','Pursuing',['','Resonance','Pendulum','Undertow','Meridian','Starfall','Midnight'][d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
+    const cue=m===4&&d[3232]?['','','Awakening','Pursuing',['','Resonance','Pendulum','Undertow','Meridian','Starfall','Midnight','Sunbreak · Get out','Moonfall · Get in'][d[3233]],'Striking','Staggered'][d[1850]]:adventure?(['','','Drawing power','Dueling',['Soul lance · Sidestep','Grave ring · Get clear','Raising the dead'][d[1873]],['Soul lance','Grave ring','Summoning'][d[1873]],'Staggered'][d[1850]]):(d[1850]===14?'Tail whip  ·  Leave the ring':d[1850]===15?'Swooping':d[1850]===13?'Claw swipe  ·  Back away':['','','Roaring','Stalking','Inhaling  ·  Move aside','Fire breath','Staggered'][d[1850]])
     const mirror=adventure&&(d[1876]>0?'Mirror ward · Dodge returning spells':d[1878]>0?'Mirror forming · Hold your cast':'')
     text(adventure?(d[1875]===2?'Aster, the Twice-Risen':'Aster, the Bellkeeper'):guardianName(m,d[1990])+(d[1990]<4?'  ·  '+['','I','II','III'][d[1990]]:''),c,33,23,ivory,'center','Cinzel')
     rect(left,42,barWidth,6,dark);rect(left,42,barWidth*clamp01(d[1855]/d[1856]),6,d[1990]===5?'#ff483b':'#cc704f')
@@ -445,8 +446,8 @@ function lockMarker(x,y,color,r){
   g.restore()
 }
 function playerTarget(glyph,camera,d,index,w,h,project,map){
-  const p=32+16*index,at=(x,y,z)=>project.set(x,y+(map===1?pyreHeight(x,z):0),z).project(camera)
-  const lift=map===4&&d[3250+3*index]>0?.37:0
+  const p=32+16*index,at=(x,y,z)=>project.set(x,y+(map===1?pyreHeight(x,z):map===4?courtHeight(x,z):0),z).project(camera)
+  const lift=map===4?(d[3250+3*index]>0?.37:d[3381+8*index]):0
   let v=at(d[p],1.99+lift+d[index?2407:7],d[p+1]),x=(v.x+1)*w*.5,y=(1-v.y)*h*.5
   const hue=heroes[d[p+6]].color
   // At arena-wide zoom the original nameplate covers an entire wizard.

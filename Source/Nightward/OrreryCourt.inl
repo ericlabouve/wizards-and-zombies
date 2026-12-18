@@ -1,7 +1,7 @@
 // The court inherits the guardian's targeting slot, loot and XP milestones.
-// Only the third seat is a dragon. Every hazard is telegraphed from a locked
+// Every hazard is telegraphed from a locked
 // origin, and samples the same wall mask as an ordinary spell.
-    enum AstralMove { Still, Toll, Hammer, Undertow, Meridian, Starfall, Midnight };
+    enum AstralMove { Still, Toll, Hammer, Undertow, Meridian, Starfall, Midnight, Sunbreak, Moonfall };
     struct Court {
         int move,serial,hits,marks;
         V mark[4];
@@ -23,6 +23,7 @@
         const int stage=dragon.round;
         if(stage==1)c.move=n%2?Hammer:Toll;
         else if(stage==2)c.move=n%3==2?Toll:Undertow;
+        else if(stage==3)c.move=n%3==2?Starfall:n%3?Moonfall:Sunbreak;
         else if(stage==4)c.move=n%3==2?Starfall:Meridian;
         else{
             constexpr int attacks[]={Midnight,Starfall,Toll,Meridian,Hammer};
@@ -31,6 +32,13 @@
         c.marks=c.hits=0;
         c.reach=stage==1?10.f:stage==2?15.f:19.f;
         c.radius=c.move==Hammer?3.f:2.25f;
+        if(c.move==Sunbreak||c.move==Moonfall){
+            // Frame the nearest wizard in the corona. The circle locks
+            // before anyone starts moving, including in shared view.
+            float r=(party[closestHuman(dragon.p)].p-dragon.p).length();
+            c.radius=low(10,high(5,r+(c.move==Sunbreak?2.6f:-2.6f)));
+            c.reach=18;
+        }
         c.width=c.move==Undertow?1.8f:.8f;
         c.hand=dragon.aim=dragon.dir;
         if(c.move==Starfall||c.move==Hammer){
@@ -43,7 +51,7 @@
             }
         }
         if(c.move==Undertow)c.reach=fireLength(dragon.p,dragon.aim);
-        dragonPhase(4,stage==5&&c.move!=Hammer?1.12f:1.52f);
+        dragonPhase(4,c.move==Sunbreak||c.move==Moonfall?2.2f:stage==5&&c.move!=Hammer?1.12f:1.52f);
         emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
     }
     bool courtContact(int who,float before)const{
@@ -57,6 +65,8 @@
                 if((p-c.mark[i]).length()<=c.radius)return true;
             return false;
         }
+        if(c.move==Sunbreak)return dist<=c.radius;
+        if(c.move==Moonfall)return dist>=c.radius&&dist<=c.reach;
         if(dist>c.reach+.28f)return false;
         if(c.move==Toll){
             return dist>=before*c.reach-.24f&&dist<=dragon.phase*c.reach+.24f;
@@ -69,7 +79,7 @@
         if(c.move==Midnight)return side<c.width||absVal(along)<c.width;
         return along>=0&&side<c.width;
     }
-    float courtRange()const{return dragon.round==1?8.4f:dragon.round==2?13.f:16.f;}
+    float courtRange()const{return dragon.round==1?8.4f:dragon.round==2?13.f:dragon.round==3?11.4f:16.f;}
     void tickCourt(float dt){
         auto& c=court;
         const int stage=dragon.round;
@@ -96,7 +106,7 @@
             }
         }else if(dragon.state==4){
             if(dragon.phase<1)return;
-            const float duration[]={0,1.35f,.38f,.45f,1.9f,.55f,2.3f};
+            const float duration[]={0,1.35f,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f};
             dragonPhase(5,duration[c.move]);
             emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==5){
@@ -112,7 +122,7 @@
                 if(!courtContact(i,high(0,t-dt/dragon.duration)))continue;
                 c.hits|=1<<i;
                 if(c.move==Toll&&i<localPlayers&&player(i).jumpHeight>=.2f)continue;
-                const float amount=stage==1?24.f:stage==2?36.f:stage==4?76.f:112.f;
+                const float amount=stage==1?24.f:stage==2?36.f:stage==3?54.f:stage==4?76.f:112.f;
                 wound(i,dragon.p,amount);
                 // Reflect can start a departure or death even on the last
                 // frame of a sweep. Preserve that transition and its XP.
@@ -122,7 +132,7 @@
         }else if(dragon.phase>=1)dragonPhase(3,.6f);
     }
     void courtSnapshot(float* out)const{
-        if(map!=4||dragon.round==3){out[0]=0;return;}
+        if(map!=4){out[0]=0;return;}
         const auto& c=court;
         out[0]=1;out[1]=c.move;out[2]=c.serial;out[3]=c.hits;out[4]=c.marks;
         out[5]=c.reach;out[6]=c.width;out[7]=c.radius;

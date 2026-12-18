@@ -39,7 +39,7 @@ async function run(mode,first,duo,lite){
     await p.waitForFunction(()=>orreryProbe().passage>0)
     await snap('whale')
     await p.waitForFunction(()=>orreryProbe().passage===0)
-    assert((await p.evaluate(()=>orreryProbe().trail))>21)
+    assert((await p.evaluate(()=>orreryProbe().trail))===1)
     await snap('trail')
     for(let i=0;i<7;i++){
       await p.evaluate(i=>visitPearl(i),i)
@@ -48,6 +48,26 @@ async function run(mode,first,duo,lite){
     await p.waitForFunction(()=>orreryProbe().chorus>0)
     await p.waitForTimeout(1050)
     await snap('reward')
+    {
+      await p.evaluate(()=>visitPassage())
+      await p.waitForTimeout(950)
+      await snap('door')
+      if(duo)await p.evaluate(y=>{navigator.getGamepads()[0].axes[1]=y},first?-1:1)
+      else await p.keyboard.down('w')
+      await p.waitForFunction(()=>orreryProbe().lift>=7.99)
+      await p.waitForTimeout(750)
+      if(duo)await p.evaluate(()=>{navigator.getGamepads()[0].axes[1]=0})
+      else await p.keyboard.up('w')
+      await snap('sky')
+      if(duo){
+        await p.evaluate(()=>{navigator.getGamepads()[0].buttons[0]={value:1,pressed:true}})
+        await p.waitForTimeout(125)
+        await p.evaluate(()=>{navigator.getGamepads()[0].buttons[0]={value:0,pressed:false}})
+      }else await p.keyboard.press('Space',{delay:125})
+      await p.waitForFunction(()=>orreryProbe().rest>0)
+      assert.equal(await p.evaluate(()=>orreryProbe().lift),0)
+      await snap('dive')
+    }
     await p.evaluate(()=>visitRegent())
     await p.waitForFunction(()=>orreryProbe().ink===1)
     await p.waitForTimeout(720)
@@ -57,12 +77,17 @@ async function run(mode,first,duo,lite){
     await p.waitForFunction(duo=>orreryProbe().rides.slice(0,duo?2:1).every(r=>r>0&&r<7.2),duo)
     await snap('surf')
     for(const i of [1,2,3,4,5]){
-      await p.evaluate(i=>visitCourt(i,i===3?2:4,.12),i)
+      await p.evaluate(i=>visitCourt(i,4,.12),i)
       await p.waitForTimeout(410)
       const a=await p.evaluate(()=>orreryProbe())
       assert.equal(a.stage,i)
       assert.deepEqual(a.rides,[0,0])
       await snap(i)
+      if(i===3){
+        await p.evaluate(()=>visitCourt(3,104,.4))
+        await p.waitForTimeout(520)
+        await snap('moon')
+      }
     }
     await p.evaluate(()=>visitCourt(4,11,.6))
     await p.waitForFunction(()=>orreryProbe().state===12)

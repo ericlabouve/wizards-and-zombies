@@ -131,6 +131,7 @@ function compare(ref, {d,seat}, map, tick) {
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
       check(3274+i,1,3274+swap(i))
+      check(3380+8*i,8,3380+8*swap(i))
     }
   }
   if (d[1971]) assert.equal(swap(d[2451]),ref[2451])

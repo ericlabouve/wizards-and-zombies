@@ -270,12 +270,17 @@ export function furnaceArcs(scene,gates){
 }
 
 
-export function breachCameraBlocks(breaches){
+export function breachCameraBlocks(breaches,low=false){
   const blocks=[];
   for(const {x,z,yaw,width} of breaches){
     const sx=Math.round(Math.sin(yaw)),sz=Math.round(Math.cos(yaw));
     function box(lateral,depth,w,d,h){
       blocks.push({x:x+sx*depth+sz*lateral,z:z+sz*depth-sx*lateral,w:sx?d:w,d:sx?w:d,h});
+    }
+    if(low){
+      box(0,0,width,.35,1.12)
+      box(0,-1.67,width,3.04,1.65)
+      continue
     }
     const side=width/2+.17;
     for(const sign of [-1,1]){

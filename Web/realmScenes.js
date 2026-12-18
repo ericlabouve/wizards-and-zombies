@@ -1,3 +1,4 @@
+import {courtHeight} from './orreryHeight.js'
 import {Vector3,MathUtils} from 'three'
 import {whaleCamera} from './nacre.js'
 import {sound} from './audio.js'
@@ -56,6 +57,7 @@ export function realmScenes(){
         eye.set(10*Math.sin(arc)+quake(t*3,tremor),4+23*drop*drop+quake(t*3+.8,tremor),-8.15+drop*4)
         aim.set(0,y,-16)
       }
+      eye.y+=courtHeight(0,-16);aim.y+=courtHeight(0,-16)
     }else if(volcano){
       const erupt=d[1850]===12,daddy=d[1990]===(erupt?5:4)
       const p=d[1857],t=erupt?2.15+p*3.6:p*2.15

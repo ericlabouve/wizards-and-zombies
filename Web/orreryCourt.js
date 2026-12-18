@@ -1,4 +1,7 @@
 import * as T from 'three'
+import {starDoor} from './starDoor.js'
+import {eclipseHart} from './eclipseHart.js'
+import {eclipse} from './eclipse.js'
 import {pearlTrail} from './pearlTrail.js'
 import {passage} from './nacre.js'
 import {sight} from './bellDivers.js'
@@ -16,8 +19,15 @@ const finish=`
 function hazard(scene,lite){
   const n=lite?160:320
   const geometry=new T.BufferGeometry(),indices=[]
-  const verts=new T.BufferAttribute(new Float32Array((n+2)*3),3)
-  for(let i=1;i<=n;i++)indices.push(0,i,i+1)
+  // Radial subdivisions keep the ink on the ramps, including attacks
+  // cast from a low room into the high gallery through an open seal.
+  const rows=32
+  const verts=new T.BufferAttribute(new Float32Array((n+1)*(rows+1)*3),3)
+  for(let i=0;i<n;i++)for(let j=0;j<rows;j++){
+    const a=i*(rows+1)+j,b=a+rows+1
+    if(j)indices.push(a,b,b+1)
+    indices.push(b+1,a+1,a)
+  }
   geometry.setAttribute('position',verts);geometry.setIndex(indices)
   const u={
     move:{value:0},hand:{value:new T.Vector2()},pulse:{value:new T.Vector4()},
@@ -60,6 +70,17 @@ function hazard(scene,lite){
           edge=line(lane-w,.057)+line(lane-w+.22,.022);
           edge+=line(fract(along*.52+.28*lane-time)-.5,.045)*step(lane,w);
           if(along<-.25)discard;
+        }else if(move==7.||move==8.){
+          // Animated chevrons point toward safety. In both eclipses,
+          // gold names the boundary and coral marks the danger.
+          float dir=move==7.?1.:-1.;
+          float safe=(dist-w)*dir;
+          float chevron=abs(fract(radial*3.81972)-.5);
+          float dash=fract(safe*.65+chevron*.75-time*1.6);
+          fill=step(safe,0.)*(.28+.17*t+.18*impact);
+          edge=line(safe,.072)+.62*line(safe-.21,.022);
+          edge+=step(-2.2,safe)*step(safe,-.2)*line(dash-.5,.08)*step(chevron,.31);
+          edge+=step(0.,safe)*line(safe-1.1*(1.-t),.034);
         }else{
           float lane=move==6.?min(abs(across),abs(along)):abs(across);
           if(move!=6.&&along<0.)discard;
@@ -109,14 +130,17 @@ function hazard(scene,lite){
       for(let i=0;i<=n;i++){
         const a=2*Math.PI*i/n,dx=Math.sin(a),dz=Math.cos(a)
         const length=sight(x,z,dx,dz,r,d)
-        verts.setXYZ(i+1,dx*length,0,dz*length)
+        for(let j=0;j<=rows;j++){
+          const rho=length*j/rows
+          verts.setXYZ(i*(rows+1)+j,dx*rho,0,dz*rho)
+        }
       }
       verts.needsUpdate=true
       lastSerial=s;lastMask=gate;lastStage=d[1990]
     }
     mesh.position.set(x,.095,z)
     u.move.value=kind;u.hand.value.set(d[3240],d[3241]);u.sign.value=s%2?1:-1
-    u.time.value=d[10];u.pulse.value.set(t,r,marked?d[3239]:d[3238],strike?1:0)
+    u.time.value=d[10];u.pulse.value.set(t,r,marked||kind>=7?d[3239]:d[3238],strike?1:0)
     if(marked){
       shafts.count=d[3236]
       for(let i=0;i<4;i++){
@@ -134,7 +158,10 @@ function hazard(scene,lite){
 }
 
 export function orreryCourt(scene,lite){
+  const door=starDoor(scene,lite),hart=eclipseHart(scene,lite),sun=eclipse(scene,lite)
   const whale=passage(scene,lite),shoal=pearlTrail(scene,lite)
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
-  return (d,dt)=>{icons(d,dt);rays(d);cast(d);ritual(d);whale(d);shoal(d,dt)}
+  const update=(d,dt)=>{icons(d,dt);rays(d);hart(d);sun(d);cast(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  update.eye=rays.eye
+  return update
 }

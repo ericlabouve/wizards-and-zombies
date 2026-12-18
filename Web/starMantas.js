@@ -153,32 +153,33 @@ export function starMantas(scene,lite){
   const sky=manta('Keeper of the Quay',0x49fff3,0x201553)
   const boss=manta('Sirocco',0x53eeff,0x141651)
   const moon=manta('The Syzygy',0xee92ff,0x310741)
-  return d=>{
+  const update=d=>{
     const now=d[10],state=d[1850],stage=d[1990],t=d[1857]
     for(let i=0;i<4;i++){
       const m=surfers[i],p=3250+i*3,remaining=d[p]
-      m.visible=remaining>0&&state!==11&&state!==12
+      const flight=d[3380+8*i]>0
+      m.visible=(remaining>0||flight)&&state!==11&&state!==12
       if(!m.visible)continue
       const u=m.material.uniforms
       u.now.value=now*1.9
       u.lightInk.value.copy(d[1997]>=3?fire:ice)
       u.flare.value=.22+.12*Math.cos(now*4)
-      const height=surfLift(remaining)
-      m.position.set(d[32+16*i],height*.67+d[2500+8*i],d[33+16*i])
-      m.rotation.set(-.11,Math.atan2(d[p+1],d[p+2]),.065*Math.sin(now*3),'YXZ')
-      const size=height*.75
+      const height=flight?d[3381+8*i]:surfLift(remaining)
+      m.position.set(d[32+16*i],(flight?height-.22:height*.67)+d[2500+8*i],d[33+16*i])
+      m.rotation.set(-.11,flight?Math.atan2(d[34+16*i],d[35+16*i]):Math.atan2(d[p+1],d[p+2]),.065*Math.sin(now*3),'YXZ')
+      const size=flight?.79*Math.min(1,height):height*.75
       m.scale.set(size,size*.32,size*1.36)
     }
     const chart=d[2145]===127
     const angle=now*.105-.69
-    sky.visible=stage!==2&&stage!==4
+    sky.visible=(stage===1&&state<2||stage===5&&state===8)&&!d[3281]
     if(sky.visible){
       const r=chart?26:39
       sky.material.uniforms.now.value=now*.62
       sky.material.uniforms.flare.value=chart?.6:.08
       sky.position.set(Math.sin(angle)*r,chart?9+Math.cos(angle*3)*2:13+Math.cos(angle*3)*3,-Math.cos(angle)*r)
       sky.rotation.set(.16*Math.cos(angle*3),Math.PI*.5-angle,.34+.28*Math.sin(now*.4),'YXZ')
-      sky.scale.setScalar(chart?1.3:1.72)
+      sky.scale.setScalar(chart?1.3:.94)
     }
     boss.visible=(stage===2||stage===4)&&state!==8&&state!==10&&state!==11
     moon.visible=boss.visible&&stage===4
@@ -201,4 +202,10 @@ export function starMantas(scene,lite){
       m.scale.setScalar(s*(twin?.62:1))
     }
   }
+  // In first person the camera looks down through the rider’s feet.
+  // Keep the mount visible to everyone except the current eye.
+  update.eye=who=>{
+    for(let i=0;i<2;i++)surfers[i].layers.set(i===who?31:0)
+  }
+  return update
 }

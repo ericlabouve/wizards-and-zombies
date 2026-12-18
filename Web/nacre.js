@@ -44,9 +44,11 @@ export function whaleCamera(camera,left){
 
 export function passage(scene,lite){
   const {root,animate}=createWhale(lite)
+  root.userData.levelOnSlope=true
   scene.add(root)
   const count=lite?176:490
   const spray=new T.InstancedMesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial(),count)
+  spray.userData.levelOnSlope=true
   spray.frustumCulled=false
   spray.name='Starlight exhalation'
   const gold=new T.Color(0xffcf7c).multiplyScalar(1.8)

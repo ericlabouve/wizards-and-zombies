@@ -102,6 +102,7 @@
             Actor& a=party[i];
             if((t.crossed&(1<<i))||a.p.dot(dir)>tideFront())continue;
             t.crossed|=1<<i;
+            if(soaring(i))continue;
             if(a.hp<=0){t.outcome[i]=-4;continue;}
             const int pad=resonatorAt(a.p);
             if(pad>=0){

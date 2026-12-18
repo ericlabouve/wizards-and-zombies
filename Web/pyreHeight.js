@@ -16,7 +16,9 @@ void main(){
   gl_Position+=projectionMatrix*viewMatrix[1]*rise;
 }`
 
-export function pyreRelief(scene){
+export function pyreRelief(scene,rise=null){
+  const bendShader=rise?warp.replace(/float rise=.*?;/,'float rise='+rise+';'):warp
+  const suffix=rise?'-orrery':'-pyre'
   const saved=new Map()
   function release({target}){
     const prior=saved.get(target)
@@ -35,9 +37,9 @@ export function pyreRelief(scene){
       // A pooled undead mesh can inherit the template's already-bent shader.
       if(src.includes('void levelVertex(')||src.includes('gl_Position.z=gl_Position.w'))return
       const base=src.replace(/void\s+main\s*\(/,'void levelVertex(')
-      if(base!==src)shader.vertexShader=base+warp
+      if(base!==src)shader.vertexShader=base+bendShader
     }
-    m.customProgramCacheKey=()=>signature+'-pyre'
+    m.customProgramCacheKey=()=>signature+suffix
     m.needsUpdate=true
   }
   function bind(node){

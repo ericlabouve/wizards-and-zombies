@@ -13,7 +13,9 @@ const calls=[null,
   [[0,494],[.55,247]],                                  // receding water
   [[0,440],[.25,330],[.5,440],[.75,330]],               // escapement
   [[0,988],[.11,880],[.22,740],[.33,554],[.44,440]],    // falling points
-  [[0,185],[.38,185],[.56,185],[.69,185],[.79,185]]     // midnight accelerates
+  [[0,185],[.38,185],[.56,185],[.69,185],[.79,185]],    // midnight accelerates
+  [[0,185],[.2,277],[.4,370],[.6,554],[.8,740]],      // sun climbs
+  [[0,740],[.2,554],[.4,370],[.6,277],[.8,185]]       // moon falls
 ]
 
 export function createOrreryAudio(ctx,master,reflections,noise,music){
@@ -133,6 +135,11 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       play(null,384,2810,span,.228,0,span*.65)
       play(reed,midnight?277:185,midnight?92:370,span,.111,0,span*.53)
       for(let i=0;i<4;i++)play(brass,847,219,.133,.095,i*span/4)
+    }else if(kind===7||kind===8){
+      const sun=kind===7
+      play(null,sun?370:2260,sun?3322:136,span,.32,0,.032)
+      play(reed,sun?185:370,sun?739:92,span,.17,0,.044)
+      bell(sun?554.37:138.59,1.18,.19,.042)
     }else if(kind===5){
       for(let i=0;i<3;i++){
         play(pearl,[880,740,554][i],87,.39,.18,.065*i)
@@ -151,7 +158,20 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     recent.set(event,t)
     group=event
     priority=1
-    if(event==='whaleSong'){
+    if(event==='ascent'){
+      dip(event,.71,.83)
+      play(null,170,2400,.76,.18,0,.44,pan)
+      play(reed,138.59,554.37,.93,.135,0,.22,pan)
+      for(let i=0;i<4;i++)bell(notes[i+1],1.07,.093,.08+i*.074)
+    }else if(event==='dive'){
+      fall(138,.29)
+      play(null,1570,82,.7,.32)
+      for(let i=0;i<4;i++)bell(notes[4-i],1.25,.117,.045*i)
+    }else if(event==='sounding'){
+      const f=notes[tone%notes.length]
+      play(pearl,f*1.5,f,.32,.134,0,.004,pan)
+      play(null,600,87,.41,.13,0,.015,pan)
+    }else if(event==='whaleSong'){
       dip(event,.43,5.85)
       // Paired portamenti with a faint upper partial, followed by the spray.
       play(reed,98,203,2.52,.201,0,.69,-.37)
@@ -198,7 +218,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
       // Entry is emitted on this same frame. Only land supplies the hit.
       fall(116,.32)
     }else if(event==='courtEntry'){
-      const root=[0,185,164.81,0,138.59,92.5][tone]||185
+      const root=[0,185,164.81,246.94,138.59,92.5][tone]||185
       bell(root,1.88,.198,.068)
       play(reed,root*1.5,root*1.5,1.4,.131,eighth,.056)
     }else if(event==='diverGather'){
@@ -318,7 +338,14 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
         // Positive results already arrive from the shared dial and damage
         // already has a hurt sound. Never replay them from the snapshot.
       }
-      if(ride>0){
+      const at=3380+i*8,air=d[at],pan=duo?(i?.42:-.42):0
+      if(!fresh){
+        if(air&&!s.air)cue('ascent',0,0,pan)
+        if(d[at+3]>s.burst)cue('dive',0,0,pan)
+        if(d[at+4]>s.pulse)cue('sounding',Math.floor((12-air)/1.25),0,pan)
+      }
+      s.air=air;s.pulse=d[at+4];s.burst=d[at+3]
+      if(ride>0||air>0){
         afloat=true
         if(!fresh&&dt>0)speed=max(speed,Math.hypot(x-s.x,z-s.z)/dt)
       }
@@ -343,7 +370,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     // Cancel a pending attack on a stun, kill or other interruption.
     // Re-enter a live warning if we resumed midway through a windup.
     if(d[1850]!==4||!d[3232])silence('courtTell')
-    else if(fresh&&d[1857]<.78)cue('courtTell',d[3233],(d[1990]===5&&d[3233]!==2?1.12:1.52)*(1-d[1857]))
+    else if(fresh&&d[1857]<.78)cue('courtTell',d[3233],(d[3233]>=7?2.2:d[1990]===5&&d[3233]!==2?1.12:1.52)*(1-d[1857]))
     let drawing=0
     for(let q=3205;q<3232;q+=9)if(d[q]&&d[q+1]===1)drawing=q
     if(!drawing)silence('diverGather')

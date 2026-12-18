@@ -246,6 +246,7 @@ static float* snapshot(){
     g.divineSnapshot(output);
     output[3278]=g.nacre.flight;
     g.snapshotNacre(output+3280);
+    g.snapshotPassage(output+3380,viewSeat);
     output[3300]=g.craterOpen;
     if(g.craterOpen){
         p=output+3301;

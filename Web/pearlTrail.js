@@ -1,5 +1,4 @@
 import * as T from 'three'
-import {surfLift} from './starMantas.js'
 
 const {PI,sin,cos,pow,min,max,sqrt}=Math,tau=2*PI
 const {smoothstep}=T.MathUtils
@@ -330,38 +329,6 @@ function windBrush(scene,lite){
   return {mesh,stroke,dab,finish}
 }
 
-// A hairline current runs only between adjacent live notes. The player can
-// begin at either end, so there are no arrows and no implied first pickup.
-function current(brush,lite,x,z,ex,ez,time,phase,fade){
-  const {stroke,dab}=brush
-  const dx=ex-x,dz=ez-z,d=Math.hypot(dx,dz)
-  if(d<.42)return
-  const nx=dz/d,nz=-dx/d,n=lite?12:22
-  for(let s=-1;s<=1;s+=2){
-    for(let j=0;j<=n;j++){
-      const t=j/n,w=sin(t*PI),swell=sin(t*tau-time*2.42+phase)
-      const drift=s*(.066+.124*w)+.139*w*swell
-      const y=.198+.238*w+.078*s*swell
-      const r=(.007+.009*w)*(s>0?1.21:.76)
-      stroke(j,x+t*dx+nx*drift,y,z+t*dz+nz*drift,nx*r,r,nz*r,s>0?ivory:amber,.72*fade)
-    }
-    const t=.5+.421*s*cos(time*1.39+phase),w=sin(t*PI),swell=sin(t*tau-time*2.42+phase)
-    const drift=s*(.066+.124*w)+.139*w*swell
-    dab(x+t*dx+nx*drift,.198+.238*w+.078*s*swell,z+t*dz+nz*drift,.088,ivory,.96*fade)
-  }
-  // The scroll at each midpoint narrows to a hair, like the last stroke
-  // of a broad pen. It rises out of the current and falls back into it.
-  const steps=lite?11:19,f=.49+.083*sin(phase+time*1.41)
-  const rise=.431+.126*cos(phase+time*2.13)
-  for(let i=0;i<=steps;i++){
-    const u=i/steps,a=9.283*u+.34*sin(phase+time),r=.227-.206*u
-    const q=f+r*sin(a)/d,drift=.162+.101*cos(a)*r
-    const w=.014*(1-u)
-    stroke(i,x+q*dx+nx*drift,rise+r*(.74-cos(a)),z+q*dz+nz*drift,
-      w*(nx+nz*sin(a)),w*cos(a),w*(nz-nx*sin(a)),amber,fade*.74)
-  }
-}
-
 // An open gold setting turning in three dimensions, with a warm glint at
 // the end of each horn and a narrow broken reflection down on the paving.
 function setting(brush,lite,x,y,z,time,phase,fade,pulse){
@@ -520,12 +487,12 @@ export function pearlTrail(scene,lite){
 
   function chorus(d,who,clock,fade,opening,dt){
     const at=32+16*who,school=schools[who]
-    if(!(d[at+4]>0)||who>=d[2438]){
+    if(!(d[at+4]>0)||!d[3380+8*who]||who>=d[2438]){
       school.active=false
       return
     }
     const x=d[at],z=d[at+1]
-    const y=(d[2500+8*who]||0)+surfLift(d[3250+3*who]||0)
+    const y=d[3381+8*who]
     // Let the trailing fish slip back in a sprint and bank into the turn.
     // Limit the delay on a teleport, a resurrection or a network correction.
     body.set(x,y,z)
@@ -591,12 +558,13 @@ export function pearlTrail(scene,lite){
     const fade=smoothstep(remaining,0,.363)
     for(let i=0;i<count;i++){
       const bit=1<<i,at=base+5+i*2
+      if(i&&!(d[24]&(bit>>1)))continue
       if(!(mask&bit))caughtAt[i]=-Infinity
       else if(changed&bit)caughtAt[i]=elapsed
       const t=(elapsed-caughtAt[i])/burstLife
       if((remaining<=0||mask&bit)&&t>=1)continue
       const phase=i*1.398+trial*.41
-      const pulse=.5+.5*sin(clock*(remaining<4?9.63:3.35)-phase)
+      const pulse=.5+.5*sin(clock*2.1-phase)
       const x=d[at],z=d[at+1],y=1.01+.078*sin(clock*2.23+phase)
       if(t<1){
         spray(brush,lite,x,y,z,t,phase)
@@ -612,15 +580,15 @@ export function pearlTrail(scene,lite){
       pearls.notes.setXYZW(k,clock+phase,pulse,0,0)
       setting(brush,lite,x,y,z,clock,phase,fade,pulse)
       escort(x,y,z,phase,fade,0,clock)
-      if(i<count-1&&!(mask&(bit<<1)))current(brush,lite,x,z,d[at+2],d[at+3],clock,phase,fade)
+
     }
-    if(reward>0){
+    if(reward>0&&(d[3380]||d[3388]||d[3396]||d[3404])){
       if(chorusStart<0){
         chorusStart=elapsed
         for(const school of schools)school.active=false
       }
-      const gain=smoothstep(reward,0,.81),opening=smoothstep(elapsed-chorusStart,0,.84)
-      for(let i=0;i<4;i++)chorus(d,i,clock,gain,opening,max(0,dt||0))
+      const opening=smoothstep(elapsed-chorusStart,0,.84)
+      for(let i=0;i<4;i++)chorus(d,i,clock,smoothstep(d[3380+8*i],0,.81),opening,max(0,dt||0))
     }else chorusStart=-1
     pearls.finish();fish.finish();brush.finish()
   }

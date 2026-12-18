@@ -80,7 +80,7 @@
     int aimedEntry(int who=0)const{
         const auto& player=party[who];
         // Use must follow the rescue prompt even while facing a gallery.
-        if(player.hp<=0||reviveTarget(who)>=0)return -1;
+        if(player.hp<=0||soaring(who)||reviveTarget(who)>=0)return -1;
         for(int i=0;i<entryCount();i++){
             const auto& site=entry(i);
             if(site.portal||!entryActive(i))continue;

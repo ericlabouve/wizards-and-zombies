@@ -151,6 +151,7 @@ struct Simulation : PlayerState {
 #include "BellDivers.inl"
 #include "InkRegent.inl"
 #include "Nacre.inl"
+#include "StarPassage.inl"
 #include "OrreryCourt.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
@@ -276,6 +277,7 @@ struct Simulation : PlayerState {
     }
     // 0 chest, 1..5 sealed passages, 6 altar, 7 relic, 8 story conversation, 9 mount, 10 dismount, 11 dungeon, 12 revive, 13 sixth gate.
     int nearby(int who=0)const{
+        if(soaring(who))return -1;
         if(party[who].hp<=0)return -1;
         V p=party[who].p;
         if(reviveTarget(who)>=0)return 12;
@@ -309,6 +311,7 @@ struct Simulation : PlayerState {
         // was down. Regroup on wave clear without moving the survivor.
         if(roundClear && sharedCamera && localPlayers==2 && (ally.p-party[1-who].p).length()>6.f){
             auto anchor=party[1-who].p;
+            if(soaring(1-who))anchor=mantaLanding(anchor);
             const float radius=mounted(who)?MountedRadius:.41f;
             ally.p=travel(anchor,{1.35f,0},radius);
             if((ally.p-anchor).length()<.9f)ally.p=travel(anchor,{-1.35f,0},radius);
@@ -715,7 +718,15 @@ struct Simulation : PlayerState {
     // Match the renderer's smooth six-metre climb. Overhead players steer
     // in the horizontal plane, so height is only relevant to eye-level aim.
     float terrainRise(V at)const{
-        if(!raisedTerrain||(sharedCamera&&localPlayers==2))return 0;
+        if(sharedCamera&&localPlayers==2)return 0;
+        if(map==4&&!training){
+            // Match Web/orreryHeight.js so aiming uphill follows the reticle.
+            auto ease=[](float t){t=clamp(t,0.f,1.f);return t*t*(3-2*t);};
+            const float quay=ease((at.z-11)/7),crown=ease((-1-at.z)/12);
+            const float side=1.24f*ease((-7-at.x)/7)-.76f*ease((at.x-7)/7);
+            return 3.12f*crown-1.14f*quay+side*(1-quay);
+        }
+        if(!raisedTerrain)return 0;
         const float t=clamp(((at-V{0,-2}).length()-9.f)/26.f,0.f,1.f);
         return 6.f*(1.f-t*t*(3.f-2.f*t));
     }
@@ -971,7 +982,7 @@ struct Simulation : PlayerState {
         shamble(e,dt,neighbours,crowdPositions(neighbours));
     }
     void wound(int victim,V origin,float amount,bool continuous=false){
-        if(victim<0||victim>=partySize()||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
+        if(victim<0||victim>=partySize()||soaring(victim)||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
         Actor& a=party[victim];
         if(victim<localPlayers&&a.hp>0&&reflectStrength[victim]>0){
             amount=reflectIncoming(victim,origin,amount);
@@ -1012,11 +1023,12 @@ struct Simulation : PlayerState {
         auto& ps=player(who);Actor& hero=party[who];
         if(hero.hp<=0)return;
         ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
-        ps.castMana=low(ps.maxMana,ps.castMana+dt*(map==4&&nacre.chorus>0?15:5));
+        ps.castMana=low(ps.maxMana,ps.castMana+dt*5);
         for(float& c:ps.cooldown)c=decay(c,dt*hero.boost);
         if(facing.dot(facing)>.01f)hero.dir=facing.unit();
         hero.moving=low(1,move.length());
         if(move.length()>1)move=move.unit();
+        if(map==4&&flyPassage(who,dt,move,facing,jump))return;
         if(map==4)orrery.surf[who]=mounted(who)?0:decay(orrery.surf[who],dt);
         const float speed=surfing(who)?(focus?4.5f:10.5f):
                           mounted(who)?(focus?5.4f:9.f):(focus?3.3f:sprint?7.f:5.1f);
@@ -1024,6 +1036,7 @@ struct Simulation : PlayerState {
         V previous=hero.p;
         const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);
         hero.p=boundedMove(who,previous,next,radius);
+        if(map==4&&enterPassage(who,previous,jump))return;
         if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
             ps.jumpVelocity=5.9f;
             emit(JumpTakeoff,who,hero.p,hero.p);

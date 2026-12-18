@@ -224,7 +224,7 @@
     // needs wider turns, even when the rider it follows cuts a corner.
     static constexpr float DragonRadius=1.15f;
     V dragonWaypoint(V goal,float stop){
-        const float engage=map==4&&dragon.round!=3?courtRange()-.1f:dragon.range+1.5f;
+        const float engage=map==4?courtRange()-.1f:dragon.range+1.5f;
         auto approach=[&](V from){
             V gap=goal-from;
             return from+gap.unit()*high(0,gap.length()-stop);
@@ -408,7 +408,7 @@
             }
             return;
         }
-        if(map==4&&dragon.round!=3&&dragon.state>=2&&dragon.state<=6){tickCourt(dt);return;}
+        if(map==4&&dragon.state>=2&&dragon.state<=6){tickCourt(dt);return;}
         if(dragon.state==15){
             const float t=dragon.phase,arc=4*t*(1-t);
             dragon.p=dragon.origin+(dragon.landing-dragon.origin)*t+dragon.bank*arc;

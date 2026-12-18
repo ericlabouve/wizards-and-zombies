@@ -45,11 +45,21 @@ export function sight(x,z,dx,dz,range,d){
 
 function pealMesh(scene,lite){
   const steps=lite?96:160,positions=[],indices=[]
+  // Keep the disc close to the sloping seabed instead of cutting a
+  // chord from its centre to the perimeter through the ramps.
+  const rows=16, stride=rows+3
   for(let i=0;i<=steps;i++){
-    const k=4*i
-    // Disc at floor height followed by the two edges of the standing wave.
-    positions.push(0,0,0,0,0,0,0,1,0,0,2,0)
-    if(i)indices.push(k-4,k-3,k+1,k-2,k-1,k+3,k+3,k+2,k-2)
+    const k=stride*i
+    for(let j=0;j<=rows;j++){
+      positions.push(0,0,0)
+      if(!i||!j)continue
+      const v=k+j
+      if(j>1)indices.push(v-stride-1,v-stride,v)
+      indices.push(v,v-1,v-stride-1)
+    }
+    positions.push(0,1,0,0,2,0)
+    const v=k+rows+1
+    if(i)indices.push(v-stride,v-stride+1,v+1,v+1,v,v-stride)
   }
   const geo=new T.BufferGeometry()
   const p=new T.Float32BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage)
@@ -129,7 +139,8 @@ function pealMesh(scene,lite){
       last=d[24];mesh.position.set(x,.072,z)
       for(let i=0;i<=steps;i++){
         const a=tau*i/steps,dx=cos(a),dz=sin(a),len=sight(x,z,dx,dz,range,d)
-        for(let k=1;k<=3;k++)p.setXYZ(4*i+k,len*dx,k-1,len*dz)
+        for(let k=1;k<=rows;k++)p.setXYZ(stride*i+k,len*dx*k/rows,0,len*dz*k/rows)
+        for(let k=1;k<=2;k++)p.setXYZ(stride*i+rows+k,len*dx,k,len*dz)
       }
       p.needsUpdate=true
     }

@@ -79,15 +79,17 @@ static void moves(int stage,int serial,bool dodge){
     g.windCourtAttack();
     const int move=g.court.move;
     assert(g.dragon.state==4);
-    g.advanceDragon(1.6f);assert(g.dragon.state==5&&a.hp==500);
+    g.advanceDragon(g.dragon.duration+.01f);assert(g.dragon.state==5&&a.hp==500);
     if(dodge){
         if(move==Simulation::Toll)g.jumpHeight=.6f;
         else if(move==Simulation::Midnight||move==Simulation::Meridian)a.p=g.Resonators[6];
+        else if(move==Simulation::Sunbreak)a.p.z=-5;
+        else if(move==Simulation::Moonfall)a.p.z=-13;
         else a.p.x=4.1f;
     }
     for(int j=0;j<180&&g.dragon.state==5;j++)g.advanceDragon(.02f);
     assert(g.dragon.state==3);
-    assert(a.hp==(dodge?500:stage==1?476:stage==2?464:stage==4?424:388));
+    assert(a.hp==(dodge?500:stage==1?476:stage==2?464:stage==3?446:stage==4?424:388));
 }
 // These pockets once let a wizard fire back forever. The short-range
 // guardians must keep seeking a route beyond their own weapon reach.
@@ -109,7 +111,7 @@ static void pursuit(){
 static void lethalReflection(){
     begin();g.opened=63;g.rebuildMap();
     g.placeDragon(1,5);
-    g.windCourtAttack();g.advanceDragon(1.6f);
+    g.windCourtAttack();g.advanceDragon(g.dragon.duration+.01f);
     auto& d=g.dragon;
     d.hp=6;g.reflectStrength[0]=1;g.party[0].p={0,-5.8f};
     d.elapsed=d.duration-.01f;
@@ -121,6 +123,6 @@ static void lethalReflection(){
 }
 int main(){
     lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
-    for(int stage:{1,2,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
-    puts("Orrery: 64 seal masks, five guardians, six attacks with counterplay and continued waves passed");
+    for(int stage:{1,2,3,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
+    puts("Orrery: 64 seal masks, five guardians, eight attacks with counterplay and continued waves passed");
 }

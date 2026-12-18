@@ -222,7 +222,7 @@ export function orreryTide(scene,lite){
     let soon=Infinity,jumpNow=0
     const localDuo=d[2438]===2&&!(d[base+3]&(1<<18))
     for(let i=0;i<(localDuo?2:1);i++){
-      if(d[36+16*i]<=0||d[base+7+i])continue
+      if(d[36+16*i]<=0||d[3380+i*8]||d[base+7+i])continue
       const eta=arrival(d,i)
       soon=Math.min(soon,eta)
       if(eta<=.5)jumpNow|=1<<i
@@ -251,12 +251,9 @@ export function orreryRadar(g,d,unit){
     g.beginPath();g.arc(d[p]*unit,d[p+1]*unit,d[base+6]*unit,0,Math.PI*2)
     g.strokeStyle=d[base+5]&(1<<j)?'#ffce83':'#74ffff';g.lineWidth=1.8;g.stroke()
   }
-  if(d[3282]>0){
-    g.fillStyle='#ffca79';g.strokeStyle='#48243a';g.lineWidth=.8
-    for(let i=0;i<7;i++)if(!(d[3283]&(1<<i))){
-      g.beginPath();g.arc(d[3285+2*i]*unit,d[3286+2*i]*unit,2.8,0,Math.PI*2)
-      g.fill();g.stroke()
-    }
+  if(d[3284]){
+    g.beginPath();g.arc(0,21.6*unit,3.7,0,Math.PI*2)
+    g.strokeStyle='#ffcc83';g.lineWidth=2;g.stroke()
   }
   const [x,z]=heading(d),q=front(d)*unit
   g.beginPath();g.moveTo(x*q-z*68,z*q+x*68);g.lineTo(x*q+z*68,z*q-x*68)
@@ -272,6 +269,7 @@ export function orreryHUD(g,d,x,y,half=0){
   for(let i=0;i<(half?2:1);i++){
     if(d[36+i*16]<=0)continue
     if(d[3282]>0||d[3284]>0)pearlNotice(g,d,x,y+99,i,half)
+    if(d[3380+8*i])continue
     const eta=arrival(d,i),pad=shelter(d,i),outcome=d[base+7+i]
     if(outcome===-4)continue // down during the crossing, later revived
     const prefix=half?'P'+(i+1)+'  ·  ':''
@@ -315,35 +313,34 @@ export function orreryHUD(g,d,x,y,half=0){
   g.restore()
 }
 
-// Point toward the nearest pearl for each camera, including split players
-// facing opposite ways. The shared overhead view always keeps north up.
+// Show a glint when a living wizard is close. The radar only reveals
+// the southern launch point after the party has found all seven.
 function pearlNotice(g,d,x,y,i,half){
-  const width=half?Math.min(half-96,282):270
+  const width=half?Math.min(half-96,260):243
   const left=i?2*half-x-width+12:x
-  const p=32+i*16,active=d[3282]>0,mask=d[3283]
-  let distance=Infinity,dx=0,dz=0,collected=0
+  const p=32+i*16,active=d[3282]>0,mask=d[3283],f=3380+8*i
+  const flying=d[f]>0
+  let near=false,collected=0
   for(let j=0;j<7;j++){
     if(mask&(1<<j)){collected++;continue}
-    const a=d[3285+2*j]-d[p],b=d[3286+2*j]-d[p+1]
-    const length=Math.hypot(a,b)
-    if(length<distance){distance=length;dx=a;dz=b}
+    if(open(d,j)&&Math.hypot(d[3285+2*j]-d[p],d[3286+2*j]-d[p+1])<5.3)near=true
   }
+  const pier=Math.hypot(d[p],d[p+1]-21.6)<6
+  const label=active?(near?'A pearl glimmers nearby':'Hidden pearls')+'   '+collected+'/7':
+    flying?'Fly over foes  ·  Jump to dive  '+Math.ceil(d[f])+'s':
+    d[f+2]?'Sky gate  ·  '+Math.ceil(d[f+2])+'s':
+    pier?(d[1971]&&d[2451]===i?'Dismount to take flight':'Run south through the ring'):'Sky gate open  ·  Manta Quay'
   g.save()
   g.translate(left-6,y-19)
-  g.fillStyle='#16132bea';g.fillRect(0,0,width,36)
-  g.fillStyle='#ffe2ae';g.textAlign='left'
+  g.fillStyle='#081828cb';g.fillRect(0,0,width,32)
+  g.fillStyle=near||flying?'#ffe2ae':'#e0e7e8';g.textAlign='left'
   g.font='600 16px Barlow'
-  const seat=half?'P'+(1+i)+'   ':''
-  g.fillText(seat+(active?'Gather pearls   '+collected+'/7    ·    '+Math.ceil(d[3282])+'s':'Nacre’s song   ·   3× mana regen   '+Math.ceil(d[3284])+'s'),10,19,width-(active?50:16))
-  for(let j=0;j<7;j++){
-    g.fillStyle=mask&(1<<j)?'#ffc575':'#675979'
-    g.fillRect(8+j*(width-16)/7,26,(width-16)/7-3,3)
-  }
-  if(active&&distance<Infinity){
-    g.translate(width-22,15)
-    g.rotate(Math.atan2(dx,-dz)-(half&&d[2440]?0:Math.atan2(d[p+2],-d[p+3])))
-    g.fillStyle='#ffcc75'
-    g.beginPath();g.moveTo(0,-10);g.lineTo(7,7);g.lineTo(0,3);g.lineTo(-7,7);g.closePath();g.fill()
+  g.fillText((half?'P'+(1+i)+'   ':'')+label,10,18,width-18)
+  if(flying){
+    g.fillStyle='#63dedc';g.fillRect(8,25,(width-16)*d[f+7],2)
+  }else if(active)for(let j=0;j<7;j++){
+    g.fillStyle=mask&(1<<j)?'#ffc575':'#51617a'
+    g.fillRect(8+j*(width-16)/7,25,(width-16)/7-3,2)
   }
   g.restore()
 }

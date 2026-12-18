@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {corruption} from './orreryHeight.js'
+import {seaSeals} from './seaSeals.js'
 import {orrerySky} from './orrerySky.js'
 import {orreryPalace} from './orreryPalace.js'
 import {orreryTide} from './orreryTide.js'
@@ -743,7 +745,7 @@ export function buildArena(scene, index, interior, snapshot) {
   const map = interior?.layout ?? maps[index];
   const celestial=index===4;
   const style=celestial?0:index;
-  const theme = celestial ? {...themes[0],fog:0x817caa,key:0xffe1ce,fill:0xc8e2ff,ground:0x9973a6,
+  const theme = celestial ? {...themes[0],fog:0x537581,key:0xffdaab,fill:0xa7ceea,ground:0x346673,
     stone:0xdcdee8,trim:0xffcc79,metal:0xfbc673,glass:0x7dfff4,light:0x7effed,dark:0x415778} : themes[index];
   let seed = 457 + index;
   const random = () => {
@@ -752,12 +754,13 @@ export function buildArena(scene, index, interior, snapshot) {
   };
   const abbey = index === 0, forge = index === 1, grove = index === 2;
   scene.background = new THREE.Color(theme.fog);
-  scene.fog = new THREE.FogExp2(theme.fog, celestial?.013:[0.021, 0.017, 0.026][index]);
+  scene.fog = new THREE.FogExp2(theme.fog, celestial?.018:[0.021, 0.017, 0.026][index]);
   const {part, beam, local, glow, flame, fires, points, submit, windTime} = architecture(scene, theme);
   const pyre=forge?mountPyre(scene,map,{part,local,beam,glow,flame},random,texture(theme.paving,true,16),texture(theme.relief,false,16)):null;
   const sky=celestial&&orrerySky(scene,consoleView)
   const palace=celestial&&orreryPalace(scene,map,consoleView)
   const tide=celestial&&orreryTide(scene,consoleView)
+  const abyss=new THREE.Color(0x183732)
   const panorama=celestial?null:pyre?.panorama??skyDome(scene,theme);
   const moonlight = new THREE.DirectionalLight(theme.key, 2.35);
   moonlight.position.set(19, 30, -17);
@@ -960,7 +963,8 @@ export function buildArena(scene, index, interior, snapshot) {
   }
   const breaches=entries.filter(entry=>!entry.portal);
   const wards=breaches.length?breachWards(scene,breaches):null;
-  for (const site of breaches)
+  const seals=celestial?seaSeals(scene,consoleView,breaches,map):null
+  if(!celestial)for (const site of breaches)
     local(site.x,site.z,site.yaw,()=>breachFrame(style,theme,{part,beam},site.width));
   const portalIndex=entries.findIndex(entry=>entry.portal)
   const portal=portalIndex>=0?roamingPortal(scene,style):null
@@ -982,7 +986,7 @@ export function buildArena(scene, index, interior, snapshot) {
   // Keep the silhouettes of sealed passages readable, even with a crowd in front.
   const links = map.gates.flatMap(gate => gate.openings);
   const lairRow=interior ? -1 : map.gates.reduce((best,gate,i)=>gate.cost>map.gates[best].cost?i:best,0);
-  const curtains = map.gates.map((gate, row) => {
+  const curtains = celestial?[]:map.gates.map((gate, row) => {
     const incoming = links.filter(gap => gap.from === row).length;
     return sigilCurtain(scene, gate, row, incoming + gate.openings.length, row===lairRow?index:-1);
   });
@@ -995,7 +999,7 @@ export function buildArena(scene, index, interior, snapshot) {
       const face = angle => new THREE.Matrix4().makeRotationY(angle).scale(scale).setPosition(cx, 1.6, cz);
       passages.push({row, from,cx,cz,w,vertical,front: face(yaw), back: face(yaw + Math.PI)});
       if(!interior && (row===lairRow || from===lairRow))lairGates.push({cx,cz,w,yaw});
-      local(cx, cz, yaw, () => {
+      if(!celestial)local(cx, cz, yaw, () => {
         archway(w);
         if (!interior && (row===lairRow || from===lairRow)) dragonGate(style,theme,{part,beam,flame,glow},w);
       });
@@ -1017,6 +1021,7 @@ export function buildArena(scene, index, interior, snapshot) {
         if(purchase && (!(previous&(1<<row)) || (from>=0 && !(previous&(1<<from)))))sealBreak.burst(passage);
         continue;
       }
+      if(celestial)continue;
       const curtain = curtains[primaryOpen ? from : row];
       curtain.setMatrixAt(curtain.count++, primaryOpen ? back : front);
     }
@@ -1294,10 +1299,13 @@ export function buildArena(scene, index, interior, snapshot) {
       const wet=floorFields.get(map.blocks).weather[(row*113+column)*4];
       return grove?.13+.15*wet:Math.max(0,wet-.46)*.43;
     },
-    blocks: breaches.length ? map.blocks.concat(breachCameraBlocks(breaches)) : map.blocks, spawns: map.spawns, chest: map.chest,
+    blocks: breaches.length ? map.blocks.concat(breachCameraBlocks(breaches,celestial)) : map.blocks, spawns: map.spawns, chest: map.chest,
     setGates,
     update(time,dt=0) {
-      if(celestial){sky(time,snapshot);palace(time,currentMask,snapshot);tide(snapshot,dt)}
+      if(celestial){
+        scene.fog.color.setHex(theme.fog).lerp(abyss,corruption(snapshot))
+        sky(time,snapshot);palace(time,currentMask,snapshot);tide(snapshot,dt);seals(snapshot)
+      }
       pyre?.update(time);
       windTime.value=time;
       if(portal){
