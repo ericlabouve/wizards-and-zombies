@@ -10,9 +10,9 @@ Keep this list current after playtests and player feedback. A checked item recor
 
 - [x] **Original pitch** Give Astra control of an entire fourth Endless stage, from objectives and easter eggs to bosses, terrain, level dynamics, graphics and cutscenes. Create a reusable [project skill](../../.agents/skills/work-on-astras-level/SKILL.md) with optional parallel agents and either a time or weekly allowance budget.
 - [x] **Project decisions** Stay on the existing branch, isolate development in this level and keep escalating survival waves. Experiment freely with new mechanics.
-- [ ] **Launch and autonomy** Work independently while the player is away. Try ambitious visual experiments and polish them against actual gameplay. For this run, stop with 40% of the weekly allowance remaining, allowing for reporting delay. A future run needs its own budget.
+- [x] **Launch and autonomy** Work independently while the player is away. Try ambitious visual experiments and polish them against actual gameplay. For this run, stop with 40% of the weekly allowance remaining, allowing for reporting delay. A future run needs its own budget.
 - [x] **Boss variety** Give the level its own mini-bosses and bosses. Dragons remain possible, but the earlier levels already feature them heavily. The current cast includes a crab, manta, stag and clockwork guardians.
-- [x] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages. [Six watching shells](Play/README.md#the-watching-shells) keep the same language for the wards. The shell spiral returns as a fossil in the wreck. The hidden pearls light the ray under the sea and the lanterns on the salt flats.
+- [x] **Visual continuity** The original space, heaven and mythology cues were observations. Check that every creature, prop and hazard belongs to the chosen setting, including later stages. [Six watching shells](Play/README.md#the-watching-shells) mark the entrances where the dead climb in. Their eyes appear on the pause chart too. The shell spiral returns as a fossil in the wreck. The hidden pearls light the ray under the sea and the lanterns on the salt flats.
 - [x] **Floor and movement** Vary textures and topography. The court has sloping shell terraces, covered galleries, open water, skiff riding and airborne manta dives.
 - [x] **Pearl feedback and annotation** Explain their purpose and separate the cluster. Seven hidden discoveries now open a shared passage. They persist for the run and give no mana. Each one unlocks [an engraved memory](Play/README.md#inside-a-pearl).
 - [x] **Clutter** Check full-wave captures, including loot. Simplify busy scenes and make hazards easy to pick out.
@@ -68,7 +68,7 @@ The player offered these nine beats as examples. The middle column describes the
 
 ## Three connected sequences
 
-One impossible machine has trapped the sun. Follow its spiral from the shore to its center. The eclipse marks north in every zone. Defeating the Bell Prior splits the ocean. Defeating Asterion pulls the party down the spiral into the machine.
+One impossible machine has trapped the sun. Follow its spiral from the shore to its center. The eclipse marks north until dawn. The broken ring takes over on the salt moon. Defeating the Bell Prior splits the ocean. Defeating Asterion pulls the party down the spiral into the machine.
 
 | The Salt Wake | The Inverted Sea | The Dead Engine |
 | --- | --- | --- |

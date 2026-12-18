@@ -1,7 +1,7 @@
 // A local, map-only record of the final eight seconds. At most 81 short
 // samples. Nothing is added to saved games, network packets or replays.
 const capacity=81,people=4,foes=44
-const fields=[10,1850,1851,1852,1970,1971,1972,1973,1976,2140,2141,3233,3415,3416,3427,3429,3430,3436,3449,3450,3451]
+const fields=[10,1850,1851,1852,1970,1971,1972,1973,1976,2140,2141,3233,3415,3416,3427,3429,3430,3436,3449,3450,3451,2062,2070,2078,2086,2094,2102]
 const wave=people*7+foes*3
 export function lastWatch(){
   const records=Array.from({length:capacity},()=>new Float32Array(wave+fields.length))

@@ -7,7 +7,7 @@ import heroes from './magic.json'
 
 // The plate uses the very same mask, receding walls and banks as sight
 // checks. A filled pearl records the room, never the secret's position.
-const locations=[[0,-2],[-16.75,.3],[17,8],[-16.7,-18],[17,-18],[0,17],[0,-18.5]]
+const locations=[[0,-2],[-16.75,-2.9],[17.45,10.56],[-16.7,-18],[17,-18],[0,17],[0,-18.5]]
 const stages=['The Salt Wake','The Inverted Sea','The Dead Engine']
 const tau=2*Math.PI
 const paper='#efd6a1',silver='#b4f7f3',ink='#071321'
@@ -172,7 +172,7 @@ function stagePlate(g,d){
     dial(g,d[p]*unit,d[p+1]*unit,d[2145]&(1<<i),d[3280]?d[3283]&(1<<i):null)
     const [x,z]=locations[i]
     const name=i?map.gates[i-1].name:'Arrival Court'
-    label(g,name,x*unit,z*unit,'600 19px Cinzel',visible?'#f6eacc':'#e1f0fa',i===3||i===4?139:148)
+    label(g,name,x*unit,z*unit,'600 19px Cinzel',visible?'#f6eacc':'#e1f0fa',i===2?123:i===3||i===4?139:148)
     g.restore()
   }
   for(let i=0;i<map.gates.length;i++){
@@ -210,7 +210,41 @@ function stagePlate(g,d){
   }
   g.restore()
 }
+// The six shell wells are solid even when the surrounding walls sink.
+// Their open side faces the player who can weave a ward. Keep this
+// separate from the static plate so the last stand can replay a breach.
+function shells(g,d){
+  for(let i=0;i<d[2048];i++){
+    const p=2056+i*8
+    if(d[p+5])continue
+    const active=d[p+4],ward=d[p+6]
+    const color=ward?silver:active?'#efb270':'#788890'
+    g.save()
+    g.translate(d[p]*unit,d[p+1]*unit)
+    g.rotate(-Math.atan2(d[p+2],d[p+3]))
+    g.beginPath();g.moveTo(-17,0);g.lineTo(-18,-24)
+    g.quadraticCurveTo(-17,-35,-11,-36)
+    g.lineTo(-8,-33);g.lineTo(0,-40);g.lineTo(8,-33)
+    g.lineTo(11,-36);g.quadraticCurveTo(17,-35,18,-24)
+    g.lineTo(17,0);g.closePath()
+    g.fillStyle=ink;g.fill()
+    g.strokeStyle=active?'#7c9a9d':'#465c68';g.lineWidth=1.8;g.stroke()
+    if(ward)stroke(g,-17,0,34*ward-17,0,silver,4)
+    if(active){
+      // Keep the eye upright on the east and west walls.
+      g.translate(0,-18);g.rotate(Math.atan2(d[p+2],d[p+3]))
+      const gap=7*(1-ward)
+      g.beginPath();g.moveTo(-12,0)
+      g.quadraticCurveTo(0,-2*gap,12,0)
+      g.quadraticCurveTo(0,2*gap,-12,0)
+      g.strokeStyle=color;g.lineWidth=2;g.stroke()
+      if(gap>3)arc(g,0,0,2.8,color,1,color)
+    }
+    g.restore()
+  }
+}
 function pointers(g,d){
+  shells(g,d)
   drawBearing(g,d,unit,true)
   function foe(px,pz){
     const x=px*unit,z=pz*unit
@@ -251,7 +285,7 @@ function pointers(g,d){
 export function addChart(menu,d,watch=null,witness){
   const sheet=document.createElement('aside')
   sheet.className='orrery-chart'
-  sheet.innerHTML='<div class="kicker"></div><canvas width="1400" height="1400" role="img"></canvas><div class="chart-key"><span>Gate cost</span><span>Shield</span><span>Relic</span><span>Chest</span></div><p></p>'
+  sheet.innerHTML='<div class="kicker"></div><canvas width="1400" height="1400" role="img"></canvas><div class="chart-key"><span>Gate cost</span><span>Shield</span><span>Relic</span><span>Chest</span><span>Shell</span></div><p></p>'
   const canvas=sheet.querySelector('canvas'),g=canvas.getContext('2d')
   const plate=document.createElement('canvas')
   plate.width=plate.height=1400
@@ -267,7 +301,9 @@ export function addChart(menu,d,watch=null,witness){
     if(last>=0&&d[10]>=last&&d[10]-last<.18)return
     last=d[10]
     voices?.update(d)
-    const state=[d[3412],d[24],d[26],d[2145],d[3280],d[3283],d[3284],d[3426]===1].join('.')
+    let sealed=0
+    for(let i=0;i<d[2048];i++)if(d[2062+8*i]>0&&!d[2061+8*i])sealed++
+    const state=[d[3412],d[24],d[26],d[2145],d[3280],d[3283],d[3284],d[3426]===1,sealed].join('.')
     if(key!==state){
       key=state
       stagePlate(base,d)
@@ -277,7 +313,7 @@ export function addChart(menu,d,watch=null,witness){
         'Pearls   '+pearls+' / 7   ·   Search areas with hollow dials.':'Jump the tide or stand on a brass dial to turn it.'
       sheet.querySelector('.kicker').textContent=stage
       sheet.querySelector('p').textContent=clue
-      canvas.setAttribute('aria-label',stage+'. '+mapLegend(d)+'. '+clue)
+      canvas.setAttribute('aria-label',stage+'. '+mapLegend(d)+'. Warded shells '+sealed+' of 6. '+clue)
     }
     g.drawImage(plate,0,0)
     g.save();g.setTransform(2,0,0,2,700,700);pointers(g,d);g.restore()

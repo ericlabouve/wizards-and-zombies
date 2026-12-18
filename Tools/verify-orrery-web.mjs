@@ -83,6 +83,11 @@ async function run(mode,first,duo,lite){
       }finally{await p.keyboard.up('KeyF')}
       assert.deepEqual((await state()).eyes,[0,1,1,1,1,1])
       await snap('closed')
+      await p.keyboard.press('Escape')
+      const plate=p.locator('.orrery-chart canvas')
+      await plate.waitFor()
+      assert.match(await plate.getAttribute('aria-label'),/Warded shells 1 of 6/)
+      await snap('chart')
       assert.deepEqual(errors,[])
       console.log(mode,'First-person ward closes only the targeted eye')
       return

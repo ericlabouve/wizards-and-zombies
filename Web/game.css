@@ -479,12 +479,16 @@ dialog.idea::backdrop{background:#020811bf;backdrop-filter:blur(5px)}
 .orrery-chart canvas{position:static;width:min(100%,71vh);height:auto;aspect-ratio:1;margin:.6rem 0;outline:1px solid #ccac7140}
 .pearl-voices canvas{cursor:pointer}
 .orrery-chart p{font:400 .94rem/1.4 Barlow,sans-serif;margin:.34rem 0;text-align:center}
-.chart-key{display:flex;justify-content:center;gap:1rem;color:#d7e6e7;font:600 .89rem Barlow,sans-serif}
+.chart-key{display:flex;flex-wrap:wrap;justify-content:center;gap:.35rem .82rem;color:#d7e6e7;font:600 .89rem Barlow,sans-serif}
 .chart-key span::before{display:inline-block;margin-right:.3rem;color:var(--gold)}
 .chart-key span:nth-child(1)::before{content:"◯"}
 .chart-key span:nth-child(2)::before{content:"✚";color:#a8ece4}
 .chart-key span:nth-child(3)::before{content:"◇"}
 .chart-key span:nth-child(4)::before{content:"▤"}
+.chart-key:not(.last-watch) span:nth-child(5)::before{
+  content:"";width:.88em;height:.6em;border:1px solid #efb270;border-radius:70% 15%;
+  transform:rotate(30deg);background:radial-gradient(circle,#efb270 24%,transparent 28%);
+}
 @media(max-aspect-ratio:1/1){
   #menu.dim .orrery-atlas{width:100%;grid-template-columns:1fr;gap:.7rem}
   #menu.dim .orrery-atlas .panel{padding:1rem}

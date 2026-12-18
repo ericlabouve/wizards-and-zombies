@@ -72,6 +72,10 @@ Six shells give the dead a way in. The side with the gold eye is the side you ca
 | --- | --- |
 | ![A gold slit pupil watches Elara from a blue shell](eye.jpg) | ![The eye closes behind a blue ward at full strength](ward.jpg) |
 
+On the pause chart below, Elara has just sealed the shell immediately to her left. The blue line is the remaining strength of the ward. The other five amber eyes are open. The chart keeps updating for a player who opens it during an online match.
+
+![The Salt Wake with one sealed entrance near the Arrival Court](chart.jpg)
+
 ## The same horde in four places
 
 Each test puts 44 enemies on the same approach. Look for the copper diving bells, the runners’ swept fins and the broken brass arcs over the pilgrims. A red clock face warns of a coming strike on every shore.
