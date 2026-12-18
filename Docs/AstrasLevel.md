@@ -39,4 +39,8 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - After the new galleries, the 44-enemy Chrome benchmark held 60 FPS at 1555×972 over a five-second sample. With the Regent, all four camera profiles passed. Four-seat replay matched 15,073 ticks through wave 16, including guardian, brush and tide state exposed by the checks. See `verify-ink-regent.cpp` for 30/60/120 Hz checks and independent key redemption.
 - Fixed the final frame of a lethal reflected Toll restoring an already defeated guardian. Increased final Hammer warning to 1.52 seconds. The simulated solo party did substantially better taking the Archive relic before the Crown, so the second wave hints at that path.
 
-Next pass: a recurring optional objective that takes the party through open chambers and rewards taking a risk between waves.
+## Nacre’s Passage
+
+- After wave two, a migrating star whale crosses the court at the first quiet intermission. Gather its seven pearls as a party within 22 seconds to refill mana and triple regeneration for 35 seconds. The route returns every four waves. The whale flies once.
+- Tested all thirteen paths against every gate mask, interrupted and missed trails, and shared pickups. Nacre, court, Regent, tide and Diver checks passed with address and undefined behavior sanitizers. All four Chrome camera profiles passed. The four-seat replay reached wave 11 with matching state through the passage. Cinematic capture in `.web-build/nacre.mp4`.
+- Updated the arena guide with the gate graph and combat tips. Next pass: give Asterion a unique form and an encounter built around an eclipse.

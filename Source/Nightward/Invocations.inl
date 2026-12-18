@@ -255,7 +255,7 @@
 
     bool canInvoke(int who)const{
         return who>=0&&who<localPlayers&&party[who].hp>0&&!over&&!won&&!dialogue&&
-            duelPhase!=1&&duelPhase!=3&&!courtScene()&&!volcanoMovie()&&!(map==2&&forestMovie());
+            duelPhase!=1&&duelPhase!=3&&!whaleScene()&&!courtScene()&&!volcanoMovie()&&!(map==2&&forestMovie());
     }
     bool protectedByBarrier(int who)const{
         for(int i=0;i<CastSlots;i++){

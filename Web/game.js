@@ -654,7 +654,7 @@ function playable(){
 }
 function sharedMovie(){
   return flight?flight.cinematic:screen==='story'||screen==='pursuit'||
-    ((map===1||map===4)&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])
+    ((map===1||map===4)&&(data[1850]===11||data[1850]===12))||(map===2&&data[3105])||(map===4&&data[3281]>0)
 }
 function networkFrame(dt,time){
   const n=online,r=n.room

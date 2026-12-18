@@ -244,6 +244,8 @@ static float* snapshot(){
     g.snapshotRegent(output+3262);
     for(int i=0;i<4;i++)output[3274+i]=g.ivoryKeys[swapSeat(i)];
     g.divineSnapshot(output);
+    output[3278]=g.nacre.flight;
+    g.snapshotNacre(output+3280);
     output[3300]=g.craterOpen;
     if(g.craterOpen){
         p=output+3301;

@@ -151,7 +151,22 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     recent.set(event,t)
     group=event
     priority=1
-    if(event==='courtTell'){
+    if(event==='whaleSong'){
+      dip(event,.43,5.85)
+      // Paired portamenti with a faint upper partial, followed by the spray.
+      play(reed,98,203,2.52,.201,0,.69,-.37)
+      play(pearl,197,398,2.61,.112,.06,.74,-.33)
+      play(reed,201,73,3.15,.243,1.85,.61,.18)
+      play(brass,372,145,3.25,.077,1.87,.73,.14)
+      play(null,270,2400,1.85,.32,4.05,.34,.34)
+      play(null,1060,114,1.94,.17,4.22,.23,.41)
+      for(let i=0;i<6;i++)play(pearl,notes[i],notes[i],.88,.086,4.32+.22*i,.01,.24)
+    }else if(event==='pearlNote'){
+      const f=notes[tone-1]
+      play(pearl,f,f,.8,.21)
+      play(brass,f*2,f*2,.27,.11,.02)
+      if(tone===7)for(const n of [277.18,370,554.37,739.99,1108.73])bell(n,1.52,.115,.18)
+    }else if(event==='courtTell'){
       priority=3
       dip(event,.61,duration)
       warning(tone,max(.1,duration))
@@ -279,12 +294,19 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     wake=null
   }
   const seats=[{},{}]
-  let previous=-1,ink=0
+  let previous=-1,ink=0,passage=0,caught=0
   function frame(d,yaw,online){
     const age=d[10],duo=d[2438]===2&&!online
     const dt=age-previous
     const fresh=previous<0||dt<0||dt>.5
     previous=age
+    if(d[3281]>6&&passage!==d[3280])cue('whaleSong')
+    if(d[3283]!==caught&&d[3283]&&!fresh){
+      let count=0
+      for(let bits=d[3283];bits;bits>>=1)count+=bits&1
+      cue('pearlNote',count)
+    }
+    passage=d[3280];caught=d[3283]
     let speed=0,afloat=false
     for(let i=0;i<(duo?2:1);i++){
       const p=32+16*i,s=seats[i],ride=d[3250+3*i]
@@ -321,7 +343,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     // Cancel a pending attack on a stun, kill or other interruption.
     // Re-enter a live warning if we resumed midway through a windup.
     if(d[1850]!==4||!d[3232])silence('courtTell')
-    else if(fresh&&d[1857]<.78)cue('courtTell',d[3233],(d[1990]===5?1.12:1.52)*(1-d[1857]))
+    else if(fresh&&d[1857]<.78)cue('courtTell',d[3233],(d[1990]===5&&d[3233]!==2?1.12:1.52)*(1-d[1857]))
     let drawing=0
     for(let q=3205;q<3232;q+=9)if(d[q]&&d[q+1]===1)drawing=q
     if(!drawing)silence('diverGather')
@@ -344,7 +366,7 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     for(const v of voices)release(v)
     if(wake)dock()
     recent.clear()
-    previous=-1;ink=0
+    previous=-1;ink=passage=caught=0
   }
   return {cue,frame,stop}
 }

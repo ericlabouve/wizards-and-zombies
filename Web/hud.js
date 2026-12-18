@@ -50,6 +50,22 @@ export function clearHUD(){
 }
 // A single title card covers both halves of local split-screen.
 export function courtTitle(d){
+  if(d[3281]>0){
+    const left=d[3281],s=6.5-left
+    const fade=clamp01((s-4.06)*3.8)*clamp01(left*3.8)
+    const w=innerWidth,h=innerHeight
+    g.save()
+    g.fillStyle='#020815';g.fillRect(0,0,w,h*.049);g.fillRect(0,h*.951,w,h*.049)
+    const horizon=g.createLinearGradient(0,h*.65,0,h*.97)
+    horizon.addColorStop(0,'#03061700');horizon.addColorStop(1,'#030617ea')
+    g.globalAlpha=fade;rect(0,h*.65,w,h*.32,horizon)
+    g.translate(w*.5,h*.82);g.scale(Math.min(w/1200,h/760),Math.min(w/1200,h/760))
+    g.shadowColor='#020421';g.shadowBlur=8
+    text('Nacre’s Passage',0,0,42,ivory,'center','Cinzel')
+    text('Gather seven pearls for the whole party',0,34,21,gold,'center')
+    g.restore()
+    return
+  }
   const t=d[1857],arrive=d[1850]===12
   const fade=arrive?clamp01((1-t)*5):clamp01(t*5)
   const H=innerHeight,W=innerWidth,c=W*.5,scale=Math.min(W/1200,H/760)
@@ -271,7 +287,7 @@ function teammateLabels(d,map,w,h,online){
   for(let i=1;i<d[2438];i++){
     const actor=32+16*i,x=d[actor],z=d[actor+1],hero=heroes[d[actor+6]]
     const down=d[actor+4]<=0,ride=d[1971]&&d[2451]===i
-    const height=(map===1?pyreHeight(x,z):0)+d[2500+8*i]+(ride?.66:0)+(down?.88:2.2)
+    const height=(map===1?pyreHeight(x,z):0)+d[2500+8*i]+(ride?.66:map===4&&d[3250+i*3]?.37:0)+(down?.88:2.2)
     project.set(x,height,z).project(camera)
     if(Math.abs(project.z)>1||Math.abs(project.x)>.9||Math.abs(project.y)>.82)continue
     const label=(teammateName(online,i)||hero.name)+(down?'  ·  Down':'')

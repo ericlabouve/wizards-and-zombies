@@ -1,4 +1,5 @@
 import {Vector3,MathUtils} from 'three'
+import {whaleCamera} from './nacre.js'
 import {sound} from './audio.js'
 const {smoothstep}=MathUtils
 const eye=new Vector3(),aim=new Vector3()
@@ -8,6 +9,7 @@ const quake=(t,k)=>k*(Math.sin(t*47)+Math.cos(t*71)*.63)
 export function realmScenes(){
   let phase=0,last=0,warn=0,roots=0
   return (map,d,camera,notify)=>{
+    if(map===4&&d[3281]>0)return whaleCamera(camera,d[3281])
     const volcano=map===1&&(d[1850]===11||d[1850]===12)
     if(map===2){
       const age=d[3101],stage=d[3100]

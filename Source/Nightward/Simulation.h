@@ -150,6 +150,7 @@ struct Simulation : PlayerState {
 #include "OrreryTide.inl"
 #include "BellDivers.inl"
 #include "InkRegent.inl"
+#include "Nacre.inl"
 #include "OrreryCourt.inl"
     int partySize()const{return !adventure&&fillParty?4:localPlayers;}
     const Arena& arena()const{return activeMap;}
@@ -1011,7 +1012,7 @@ struct Simulation : PlayerState {
         auto& ps=player(who);Actor& hero=party[who];
         if(hero.hp<=0)return;
         ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
-        ps.castMana=low(ps.maxMana,ps.castMana+dt*5);
+        ps.castMana=low(ps.maxMana,ps.castMana+dt*(map==4&&nacre.chorus>0?15:5));
         for(float& c:ps.cooldown)c=decay(c,dt*hero.boost);
         if(facing.dot(facing)>.01f)hero.dir=facing.unit();
         hero.moving=low(1,move.length());
@@ -1089,6 +1090,11 @@ struct Simulation : PlayerState {
             return;
         }
         age+=dt;
+        if(whaleScene()){
+            nacre.introduction=decay(nacre.introduction,dt);
+            nacre.flight=Passage-nacre.introduction;
+            return;
+        }
         if(courtScene()){advanceDragon(dt);return;}
         if(volcanoMovie()){evacuateSummit(dt);advanceDragon(dt);advanceEruption(dt);return;}
         for(int i=0;i<partySize();i++){
@@ -1157,7 +1163,7 @@ struct Simulation : PlayerState {
         }
         if(storyMoving())return;
         if(map==2&&!training)tickForest(dt);
-        if(map==4&&!training){tickOrrery(dt);tickRegent(dt);tickBellDivers(dt);}
+        if(map==4&&!training){tickOrrery(dt);tickNacre(dt);tickRegent(dt);tickBellDivers(dt);}
         for(int i=localPlayers;i<partySize();i++){allyAI(i,dt);if(storyMoving())return;}
         // Movement stays in slot order. A compact position array keeps the crowd
         // separation loop cache-friendly and skips empty slots on early waves.
@@ -1200,6 +1206,7 @@ struct Simulation : PlayerState {
         if(!living&&!pending&&!over){
             if(pause<=0){
                 pause=9;
+                if(map==4)callNacre();
                 revivePartnerOnClear();
                 for(auto& a:party){a.hp=a.maxHp;a.returnTime=0;}
             }else if((pause-=dt)<=0){pause=0;nextWave();}

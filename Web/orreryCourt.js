@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {pearlTrail} from './pearlTrail.js'
+import {passage} from './nacre.js'
 import {sight} from './bellDivers.js'
 import {orreryRitual} from './orreryRitual.js'
 import {starMantas} from './starMantas.js'
@@ -132,6 +134,7 @@ function hazard(scene,lite){
 }
 
 export function orreryCourt(scene,lite){
+  const whale=passage(scene,lite),shoal=pearlTrail(scene,lite)
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
-  return (d,dt)=>{icons(d,dt);rays(d);cast(d);ritual(d)}
+  return (d,dt)=>{icons(d,dt);rays(d);cast(d);ritual(d);whale(d);shoal(d,dt)}
 }

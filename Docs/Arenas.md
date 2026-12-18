@@ -9,6 +9,7 @@ Watch the courtyard walls. Zombies approach the sills from outside and expose th
 | Vesper Abbey | The entrance court faces a straight cloister and the sanctum beyond it. | Enter the Cloister, pass a side tomb, then return through the West Crypt or East Chapel. The Bell Court offers space behind the starting area. | 200 |
 | Mount Pyre | Follow the ash trail up to Basalt Rise. | Open Sulfur Steps, enter the Caldera through the western gate and return to Basalt Rise through the southern gate. Entering the Caldera wakes Kilnspine. | 350 |
 | Cursed Elvin Forest | Five glades surround a central clearing. | Leave through Moonwell, travel south into Root Court, then return directly to the clearing. The full outer ring connects Root Court, Briar Hollow, Whispering Glade, Elder Shrine and Moonwell. | 150 |
+| The Drowned Orrery | The Arrival Court faces the eclipse. | Pass through the Indigo Loom to Manta Quay, then return through the south gate. | 40 |
 
 A gate opens when you own both areas beside it. Approach from either side to buy the adjoining area. The interaction prompt shows the name and shard price of the area you can buy from your side.
 
@@ -21,11 +22,21 @@ A gate opens when you own both areas beside it. Approach from either side to buy
 
 Walk over floating teal shards to collect them. A common zombie drops 0 or 1 and a brute drops 4 or 5, with equal odds. Each of the first three dragon defeats drops 10–12 shards. Big Mamma drops 50–60 and Big Daddy drops 75–90. Each monster drops one floating mana orb for every shard it drops. Walk over an orb to restore 1 mana. At full mana, you can still collect shards and leave the orbs for later. Each player has their own pickups, even when a companion lands the killing blow. Both types expire after three minutes.
 
-Clearing a wave restores health and revives fallen teammates without awarding XP or shards. Each chest draw costs 400. It teaches a missing chest spell until you know all three and then adds 15% of base spell damage per draw for the run. Each area unlock is a one-time purchase. Opening all six areas of Mount Pyre costs 700 shards. The five areas in each other arena cost 600 shards. Using the altar, taking the relic and mounting or dismounting the centaur are free.
+Clearing a wave restores health and revives fallen teammates without awarding XP or shards. A chest draw costs 400 shards unless you have an ivory key. It teaches a missing chest spell until you know all three and then adds 15% of base spell damage per draw for the run. Each area unlock is a one-time purchase. Opening all six areas of Mount Pyre costs 700 shards. Vesper Abbey and Cursed Elvin Forest each cost 600 shards. All six Orrery gates cost 190. Using the altar, taking the relic and mounting or dismounting the centaur are free.
 
-The dragon starts behind the 250-shard seal. After each of its first two defeats, it returns the following wave in a different room, preferring a locked one.
+In the Abbey, Pyre and Forest, the dragon starts behind the 250-shard seal. After each of its first two defeats, it returns the following wave in a different room, preferring a locked one.
 
-The chest stands near the starting formation. A cyan altar in Basalt Rise on Mount Pyre or the 150-shard room on the other maps restores the team to full health and grants each member a 100-point shield for up to two minutes. Claim the gold relic in the 250-shard room to add half the base damage to your spell power. Each reward can be claimed once per run.
+The chest stands near the starting formation. A cyan altar in Basalt Rise on Mount Pyre or the 150-shard room in the Abbey or Forest restores the team to full health and grants each member a 100-point shield for up to two minutes. Claim the gold relic in the 250-shard room to add half the base damage to your spell power. Each reward can be claimed once per run.
+
+## The Drowned Orrery
+
+Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and wakes the first of five guardians. For a safer approach, turn left into the **Indigo Loom** (15), then go north to the **Star Archive** (30). Take the relic for +50% spell damage. The eastern route through the **Pearl Arcade** (15) leads to the **Well of Hours** (30), which holds the party shield. **Manta Quay** (25) links the galleries to the south.
+
+- **Star tide** — Jump over the crest, or stand on a brass dial and let it hit you. The dial strikes nearby enemies and restores mana and shards to the party. Change dials on consecutive tides to build a chord. Watch for seven lights on the chart.
+- **Bell Diver** — Jump through the expanding ring. Jumping on a dial sends the sound back into its helm.
+- **Ink Regent** — Every fourth wave, draw the crab’s brushstroke through the horde and sidestep before it lands. Its open shell takes double damage. Defeating it gives each player an ivory key for a free draw at the chest.
+- **Nacre’s Passage** — After wave two, watch the sky during a quiet intermission. Follow the gold pointer to gather seven pearls in 22 seconds. Split the route with your teammates. Completing it restores everyone’s mana and triples regeneration for 35 seconds. You can ignore a trail and keep fighting.
+- **The five guardians** — The first two retreat to a new room on the following wave. After defeating Sirocco, jump a tide away from the dials to ride a star skiff through enemies. When the great clock hands start turning, stand on a brass dial for shelter.
 
 ## Map events
 

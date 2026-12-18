@@ -35,6 +35,19 @@ async function run(mode,first,duo,lite){
     assert.equal(info.players,duo?2:1)
     assert.equal(info.lite,lite)
     if(duo)assert.equal(info.shared,first?0:1)
+    await p.evaluate(()=>visitNacre(4.6))
+    await p.waitForFunction(()=>orreryProbe().passage>0)
+    await snap('whale')
+    await p.waitForFunction(()=>orreryProbe().passage===0)
+    assert((await p.evaluate(()=>orreryProbe().trail))>21)
+    await snap('trail')
+    for(let i=0;i<7;i++){
+      await p.evaluate(i=>visitPearl(i),i)
+      await p.waitForFunction(i=>orreryProbe().caught&(1<<i),i)
+    }
+    await p.waitForFunction(()=>orreryProbe().chorus>0)
+    await p.waitForTimeout(1050)
+    await snap('reward')
     await p.evaluate(()=>visitRegent())
     await p.waitForFunction(()=>orreryProbe().ink===1)
     await p.waitForTimeout(720)
@@ -60,7 +73,7 @@ async function run(mode,first,duo,lite){
     await p.waitForFunction(()=>orreryProbe().rides[0]>0)
     await p.waitForFunction(()=>!orreryProbe().rides.some(Boolean))
     assert.deepEqual(errors,[])
-    console.log(mode,'passed all five encounters, transition and timed skiff')
+    console.log(mode,'passed Nacre, seven pearls, Regent, five guardians, transition and timed skiff')
   }catch(e){
     console.error(mode,errors)
     await snap('failure')

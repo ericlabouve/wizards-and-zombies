@@ -126,7 +126,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(3100,90)
   if(map===4){
     check(2140,7);check(2151,21)
-    check(3200,50);check(3262,12)
+    check(3200,50);check(3262,12);check(3278,22)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
@@ -171,7 +171,7 @@ function verify(map,seed) {
       const digest = clients[0].history.digest()
       for (const {history} of clients) assert.equal(history.digest(),digest,'Seat-dependent digest at '+ticks)
       // Re-run through the meadow/dungeon boundary, timed speech, and escape.
-      if (map===3) assert.ok(clients[3].history.repair(ticks,digest))
+      if (map===3||map===4) assert.ok(clients[3].history.repair(ticks,digest))
     }
     for (let i=800;i<800+d[12]*8;i+=8) {
       if (d[i]===15) casts[d[i+1]]++
@@ -181,12 +181,14 @@ function verify(map,seed) {
     for (let p=100;p<800;p+=16) if (d[p]>0) living++
     peakLiving = Math.max(peakLiving,living)
     if (d[1870]) scenes.add(d[1870])
+    if (map===4&&d[3281]>0) scenes.add('Nacre')
   }
   const wallMs = Math.round(performance.now()-start)
   const simMs = clients.reduce((total,c)=>total+c.simMs,0)
   console.log({map,seed,ticks,wave:d[0],kills:d[4],peakLiving,casts,reflections,scenes:[...scenes],
     wallMs,simMs:Math.round(simMs),clientTicksPerSecond:Math.round(4000*ticks/simMs)})
   assert.ok(casts.every(n=>n>40))
+  if(map===4)assert.ok(scenes.has('Nacre'))
   if (map===3) {
     assert.deepEqual([...scenes],[1,2,3,4,5,6,7,8,9,10])
     assert.ok(reflections>0)

@@ -106,7 +106,7 @@ extern "C" void visitCourt(int round,int state,float phase){
     game.opened=63;game.rebuildMap();
     game.invulnerable=600;game.spawn=600;game.pending=18;game.living=0;
     for(auto& e:game.dead)e={};
-    game.ink={};game.placeDragon(round,5);
+    game.nacre={};game.pause=0;game.ink={};game.placeDragon(round,5);
     for(int i=0;i<game.partySize();i++){
         auto& a=game.party[i];a.attack=i<game.localPlayers?0:600;
         a.p={float(i==1?2:i==2?-3:i==3?3:0),-8.5f};
@@ -116,6 +116,19 @@ extern "C" void visitCourt(int round,int state,float phase){
     else game.dragonPhase(state,state==11?2.15f:state==12?3.f:1.65f);
     game.dragon.phase=phase;game.dragon.elapsed=phase*game.dragon.duration;
     game.orrery={};game.orrery.time=-8;game.orrery.speed=8;game.orrery.serial=1;
+    snapshot();
+}
+extern "C" void visitNacre(float t){
+    visitCourt(1,0,0);
+    game.wave=2;game.opened=0;game.rebuildMap();game.placeDragon(1,5);
+    game.pause=9;game.pending=0;game.nacre={};
+    for(int i=0;i<game.partySize();i++)game.party[i].p={float(i==1?-3:i==2?3:0),9};
+    game.callNacre();game.nacre.introduction=game.Passage-t;game.nacre.flight=t;
+    snapshot();
+}
+extern "C" void visitPearl(int i){
+    if(i<0||i>6||!game.nacre.serial)return;
+    game.party[i%game.localPlayers].p=game.routes[game.nacre.path].knot[i];
     snapshot();
 }
 extern "C" void visitRegent(){
@@ -247,7 +260,7 @@ extern "C" void horde(){
 `
 writeFileSync('.web-build/late.cpp',source)
 run('/opt/homebrew/opt/llvm/bin/clang++',['-std=c++17','--target=wasm32','-ffreestanding','-fno-exceptions','-fno-rtti','-O3','-c','.web-build/late.cpp','-o','.web-build/late.o'])
-run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitSurf','--export=visitRegent','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
+run('node_modules/@oven/zig-darwin-arm64/zig',['wasm-ld','-z','stack-size=262144','--no-entry','--export=beginRun','--export=invoke','--export=godLevel','--export=beginCreation','--export=creationStep','--export=trainingRoom','--export=configureParty','--export=restoreSecondProgress','--export=secondInput','--export=setSharedCamera','--export=restoreProgress','--export=levelForXP','--export=startingXP','--export=startingCapacity','--export=primaryMultiplier','--export=playerXP','--export=spellManaCost','--export=advance','--export=finishCareerRun','--export=visitBreach','--export=approachBreach','--export=visitGuide','--export=practiceRide','--export=horde','--export=coopTrial','--export=visitLairDoor','--export=testOrbCollection','--export=atGate','--export=meadowWaypoint','--export=aimMeadowEnemy','--export=visitCourt','--export=visitSurf','--export=visitRegent','--export=visitNacre','--export=visitPearl','--export=openDragonRoom','--export=watchDragon','--export=defeatGuardian','--export=endDragonWave','--export=caveTrial','--export=tribunal','--export=adventureCrowd','--export=dragonCrowd','--export-memory','.web-build/late.o','-o','.web-build/late.wasm'])
 const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=()=>[
       {level:data[1960],xp:core.playerXP(0),learned:data[5],maxMana:data[1964]},
       {level:data[2432],xp:core.playerXP(1),learned:data[2405],maxMana:data[2436]}
@@ -290,9 +303,11 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.caveProbe=()=>({ready:!meadowScene&&screen==='play',height:camera.position.y,
       clips:(scene?.children||[]).filter(m=>m.isInstancedMesh&&m.material?.clippingPlanes?.length).map(m=>m.material.clippingPlanes.length)});
     window.tribunal=()=>{core.tribunal();yaw=Math.PI;pitch=.025;noticeTime=0};window.adventureCrowd=()=>core.adventureCrowd();
+    window.visitPearl=i=>core.visitPearl(i)
+    window.visitNacre=(sec=0)=>{core.visitNacre(sec);yaw=0;pitch=-.12;noticeTime=0}
     window.visitRegent=()=>{core.visitRegent();yaw=0;pitch=-.08;noticeTime=0}
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
-    window.orreryProbe=()=>({stage:data[1990],state:data[1850],lite:consoleView,ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
+    window.orreryProbe=()=>({stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
     window.visitCourt=(stage,state=2,t=0)=>{core.visitCourt(stage,state,t);yaw=0;pitch=.1;noticeTime=0}
     window.openDragonRoom=all=>core.openDragonRoom(Number(all));
     window.watchDragon=(dist=6,tilt=.08)=>{core.watchDragon(dist);yaw=Math.atan2(data[34],-data[35]);pitch=tilt};
