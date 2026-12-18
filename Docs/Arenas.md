@@ -38,7 +38,7 @@ Face the eclipse to find the **Crown of Noon**. Opening it costs 75 shards and w
 - **Bell Diver** — Jump through the expanding ring. Jumping on a dial sends the sound back into its helm.
 - **Ink Regent** — Every fourth wave, draw the crab’s brushstroke through the horde and sidestep before it lands. Its open shell takes double damage. Defeating it gives each player an ivory key for a free draw at the chest.
 - **Nacre’s Passage** — After wave two, watch the sky during a quiet intermission. Look for one hidden pearl in each of the seven areas. The whole party shares discoveries, with no time limit. Find all seven and run south through the opening at Manta Quay. You emerge above the north shore on a flying manta. Steer across the horde and press jump to dive. Each player gets up to 12 seconds aloft and can return after a 48-second cooldown.
-- **The five guardians** — The first two retreat to a new room on the following wave. After defeating Sirocco, jump a tide away from the dials to ride a star skiff through enemies. When the great clock hands start turning, stand on a brass dial for shelter.
+- **The five guardians** — The first two retreat to a new room on the following wave. After defeating Sirocco, jump a tide away from the dials to ride a star skiff through enemies. The Syzygy attacks with two crossing blades. Shoot either ray and jump when the blades sweep toward you. When the great clock hands start turning, stand on a brass dial for shelter.
 
 ## Map events
 

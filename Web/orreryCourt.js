@@ -16,7 +16,7 @@ const finish=`
 
 // The warning and the strike share the same clipped fan. Keep the spaces
 // behind pillars dark even during a full-screen cast.
-function hazard(scene,lite){
+function hazard(scene,lite,moon=false){
   const n=lite?160:320
   const geometry=new T.BufferGeometry(),indices=[]
   // Radial subdivisions keep the ink on the ramps, including attacks
@@ -31,6 +31,7 @@ function hazard(scene,lite){
   geometry.setAttribute('position',verts);geometry.setIndex(indices)
   const u={
     dials:{value:Array.from({length:7},()=>new T.Vector2())},refuge:{value:0},
+    blade:{value:new T.Vector2()},slope:{value:0},twin:{value:moon?-1:1},
     move:{value:0},hand:{value:new T.Vector2()},pulse:{value:new T.Vector4()},
     time:{value:0},sign:{value:1},marks:{value:Array.from({length:4},()=>new T.Vector2())}
   }
@@ -43,7 +44,8 @@ function hazard(scene,lite){
       uniform vec4 pulse;
       uniform float time,sign,move;
       uniform vec2 hand,marks[4],dials[7];
-      uniform float refuge;
+      uniform float refuge,slope,twin;
+      uniform vec2 blade;
       float line(float f,float w){return 1.-smoothstep(w,w+.045,abs(f));}
       void main(){
         float t=pulse.x,r=pulse.y,w=pulse.z;
@@ -52,6 +54,39 @@ function hazard(scene,lite){
         float across=dot(pos,vec2(hand.y,-hand.x));
         float fill=0.,edge=0.,impact=step(.5,pulse.w);
         float radial=atan(pos.x,pos.y);
+        if(move==9.){
+          // Each jaw is projected from its own caster and clipped to
+          // that caster's sight. Trace the approaching cut in advance.
+          float a=dot(pos,blade);
+          if(a<0.)discard;
+          float cut=dot(pos,vec2(blade.y,-blade.x));
+          float k=slope*twin;
+          float start=across+.12*k*along;
+          float stop=across-1.88*k*along;
+          float center=across-k*along;
+          float contour=abs(cut)-w;
+          float seam=line(contour,.042);
+          float serration=abs(fract(a*1.25-.81*time)-.5);
+          float fin=line(contour+.064+.47*serration,.027);
+          float echo=line(start,.026)+line(stop,.026);
+          float track=1.-smoothstep(.015,.066,abs(center));
+          float sweep=smoothstep(.0,.15,-start*stop);
+          float lit=1.-smoothstep(-.05,.04,contour);
+          float flicker=.56+.44*sin(2.*time-2.*a);
+          float strength=lit*(.25+.20*flicker)+seam+.52*fin;
+          if(impact<.5){
+            float front=across-k*along*mix(-.12,1.88,t);
+            strength+=.12*echo+.085*sweep+.45*line(front,.066);
+            strength+=track*.62*step(.36,fract(a*.73-.56*time));
+          }else{
+            strength+=lit*.4+line(cut,.143);
+          }
+          vec3 glow=twin>0.?vec3(1.54,.235,.04):vec3(1.12,.055,.255);
+          glow=mix(glow,vec3(1.89,1.28,.75),clamp(fin+.77*seam+impact*line(cut,.19),0.,1.));
+          gl_FragColor=vec4(glow,clamp(strength,0.,1.));
+          ${finish}
+          return;
+        }
         if(move<1.5){
           float feature=dist-mix(r*(1.-t),r*t,impact);
           fill=mix(.27+.25*t,line(feature,.44),impact);
@@ -115,7 +150,7 @@ function hazard(scene,lite){
   }))
   mesh.name='The dial of judgment';mesh.frustumCulled=false;mesh.renderOrder=3
   scene.add(mesh)
-  const shafts=new T.InstancedMesh(new T.CylinderGeometry(1,.15,1,lite?8:18,1,true),new T.ShaderMaterial({
+  const shafts=moon?null:new T.InstancedMesh(new T.CylinderGeometry(1,.15,1,lite?8:18,1,true),new T.ShaderMaterial({
     depthWrite:false,transparent:true,side:T.DoubleSide,forceSinglePass:true,uniforms:u,blending:T.AdditiveBlending,
     vertexShader:`varying vec2 v;
       void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
@@ -130,17 +165,23 @@ function hazard(scene,lite){
         ${finish}
       }`
   }),4)
-  shafts.frustumCulled=false;scene.add(shafts)
+  if(shafts){shafts.frustumCulled=false;scene.add(shafts)}
   const matrix=new T.Matrix4()
   let lastSerial=-1,lastMask=-1,lastStage=-1
   return d=>{
     const phase=d[1850],kind=d[3233],t=d[1857],strike=phase===5
     const marked=kind===2||kind===5
-    mesh.visible=!!d[3232]&&(phase===4||strike)
-    shafts.visible=mesh.visible&&marked
+    mesh.visible=!!d[3232]&&(phase===4||strike)&&(!moon||kind===9)
+    if(shafts)shafts.visible=mesh.visible&&marked
     if(!mesh.visible)return
-    const x=d[1851],z=d[1852],s=d[3234],gate=d[24],r=marked?68:d[3237]
-    if(lastSerial!==s||gate!==lastMask||lastStage!==d[1990]){
+    const origin=moon?3415:1851
+    const x=d[origin],z=d[origin+1],s=d[3234],gate=d[24],r=marked?68:d[3237]
+    if(kind===9){
+      const j=moon?3419:3417
+      u.blade.value.set(d[j],d[j+1])
+      u.slope.value=d[3421]
+    }
+    if(lastSerial!==s||gate!==lastMask||lastStage!==d[1990]||mesh.position.x!==x||mesh.position.z!==z){
       if(kind===4||kind===6){
         u.refuge.value=d[2146]
         for(let i=0;i<7;i++){
@@ -162,7 +203,7 @@ function hazard(scene,lite){
     }
     mesh.position.set(x,.095,z)
     u.move.value=kind;u.hand.value.set(d[3240],d[3241]);u.sign.value=s%2?1:-1
-    u.time.value=d[10];u.pulse.value.set(t,r,marked||kind>=7?d[3239]:d[3238],strike?1:0)
+    u.time.value=d[10];u.pulse.value.set(t,r,marked||kind===7||kind===8?d[3239]:d[3238],strike?1:0)
     if(marked){
       shafts.count=d[3236]
       for(let i=0;i<4;i++){
@@ -183,7 +224,8 @@ export function orreryCourt(scene,lite){
   const door=starDoor(scene,lite),hart=eclipseHart(scene,lite),sun=eclipse(scene,lite)
   const whale=passage(scene,lite),shoal=pearlTrail(scene,lite)
   const icons=orreryIcons(scene,lite),rays=starMantas(scene,lite),cast=hazard(scene,lite),ritual=orreryRitual(scene,lite)
-  const update=(d,dt)=>{icons(d,dt);rays(d);hart(d);sun(d);cast(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
+  const secondary=hazard(scene,lite,true)
+  const update=(d,dt)=>{icons(d,dt);rays(d);hart(d);sun(d);cast(d);secondary(d);ritual(d);whale(d);shoal(d,dt);door(d,dt)}
   update.eye=rays.eye
   return update
 }

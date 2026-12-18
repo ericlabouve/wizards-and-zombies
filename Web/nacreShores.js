@@ -799,7 +799,7 @@ export function nacreShores(scene,layout,lite,texture,clock){
   vault(b,-1)
   vault(b,1)
   const coast=scene.children.slice(start)
-  nacreCliffs(b)
+  const wake=nacreCliffs(b,scene,texture,clock)
   b.flush('Cliff edge')
   // A breakwater sinks when the rooms on both sides open. Segments
   // sharing a release condition also share the same draw calls.
@@ -828,6 +828,7 @@ export function nacreShores(scene,layout,lite,texture,clock){
   return d=>{
     const zone=d?.[3412]|0,mask=d?.[24]|0
     for(const m of coast)m.visible=!zone
+    wake?.(zone)
     for(const {block,items} of layers){
       const visible=stands(block,zone,mask)
       for(const m of items)m.visible=visible

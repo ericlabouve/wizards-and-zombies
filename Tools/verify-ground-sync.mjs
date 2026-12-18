@@ -127,7 +127,7 @@ function compare(ref, {d,seat}, map, tick) {
   check(3100,90)
   if(map===4){
     check(2140,7);check(2151,21)
-    check(3200,50);check(3262,12);check(3278,22);check(3412,3)
+    check(3200,50);check(3262,12);check(3278,22);check(3412,10)
     for(let i=0;i<4;i++){
       check(2147+i,1,2147+swap(i))
       check(3250+3*i,3,3250+3*swap(i))
@@ -211,15 +211,16 @@ for(const map of [0,1,2,3,4]){
 
 if(process.argv.includes('--descents')){
   const staged=await WebAssembly.compile(readFileSync('.web-build/late.wasm'))
-  for(const chapter of [1,2]){
+  for(const chapter of [1,2,0]){
     const clients=heroes.map((_,i)=>player(4,i,0x71ca928c,staged))
     for(const c of clients){
-      c.core.visitDescent(chapter,0)
+      if(chapter)c.core.visitDescent(chapter,0)
+      else c.core.visitCourt(4,4,0)
       c.history.reset()
     }
     const d=clients[0].d
     assert.equal(d[3413],chapter)
-    let landed=0
+    let landed=0,twinTicks=0
     for(let tick=1;tick<=480;tick++){
       const frame=new DataView(new ArrayBuffer(44))
       frame.setUint32(0,tick,true)
@@ -229,14 +230,20 @@ if(process.argv.includes('--descents')){
         if(c.seat)compare(d,c,4,tick)
       }
       if(!landed&&!d[3413])landed=tick
+      if(d[3233]===9&&d[1850]===5)twinTicks++
       if(tick%75===0||tick===landed){
         const digest=clients[0].history.digest()
         for(const {history} of clients)assert.equal(history.digest(),digest)
         assert.ok(clients[3].history.repair(tick,digest))
       }
     }
-    assert.equal(d[3412],chapter)
-    assert.ok(landed>=155&&landed<=158)
-    console.log('Depth',chapter,'landed on tick',landed,'for all four seats')
+    if(chapter){
+      assert.equal(d[3412],chapter)
+      assert.ok(landed>=155&&landed<=158)
+      console.log('Depth',chapter,'landed on tick',landed,'for all four seats')
+    }else{
+      assert(twinTicks>=48)
+      console.log('Matching attack state for all four seats across',twinTicks,'ticks of the Shears')
+    }
   }
 }

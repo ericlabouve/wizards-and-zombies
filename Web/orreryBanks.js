@@ -36,6 +36,8 @@ export function ridges(scene,lite,grain,field,clock,depth){
   for(let z=0;z<3;z++){
     const first=indices.length,all=geometry.index.array
     for(let i=0;i<rim.length;i++){
+      // The beach has its own surf-sculpted headlands over these blocks.
+      if(z===0&&Math.abs(verts.getZ(i))>14&&Math.abs(verts.getX(i))>10){rim[i]=0;continue}
       const u=(verts.getX(i)/48+.5)*size-.5,v=(verts.getZ(i)/48+.5)*size-.5
       const x=Math.max(0,Math.floor(u)),y=Math.max(0,Math.floor(v))
       const j=(y*size+x)*4+z,right=x===size-1?0:4,down=y===size-1?0:4*size

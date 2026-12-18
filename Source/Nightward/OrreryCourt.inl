@@ -1,12 +1,13 @@
 // The court inherits the guardian's targeting slot, loot and XP milestones.
 // Every hazard is telegraphed from a locked
 // origin, and samples the same wall mask as an ordinary spell.
-    enum AstralMove { Still, Toll, Hammer, Undertow, Meridian, Starfall, Midnight, Sunbreak, Moonfall };
+    enum AstralMove { Still, Toll, Hammer, Undertow, Meridian, Starfall, Midnight, Sunbreak, Moonfall, Shears };
     struct Court {
         int move,serial,hits,marks;
         V mark[4];
         float reach,width,radius;
-        V hand;
+        V hand,twin,blade[2];
+        float slope;
     } court;
     bool courtScene()const{return map==4&&(dragon.state==11||dragon.state==12);}
     void summonCourt(){
@@ -17,6 +18,76 @@
         constexpr float life[]={1800,4200,9200,15750,24000};
         dragon.hp=dragon.maxHp=life[dragon.round-1];
     }
+    bool twinsApart()const{
+        return map==4&&court.move==Shears&&(dragon.state==4||dragon.state==5);
+    }
+    void swingShears(float t){
+        auto& c=court;
+        const V perp={c.hand.z,-c.hand.x};
+        const float lean=c.slope*(2*t-.12f);
+        c.blade[0]=(c.hand+perp*lean).unit();
+        c.blade[1]=(c.hand-perp*lean).unit();
+    }
+    bool openShears(){
+        auto& c=court;
+        const V prey=party[closestHuman(dragon.p)].p;
+        const V to=prey-dragon.p;
+        const float r=to.length();
+        if(r<4.25f||r>c.reach-.5f)return false;
+        // Use a chord of the circle around the marked player. Both rays
+        // approach that point on the same tick, even across the network.
+        const V heading=to.unit(),normal={heading.z,-heading.x};
+        // Keep the secondary body within 46 degrees of the first.
+        for(float spread=low(3.45f,r*.39f);spread>=1.65f;spread-=.65f){
+            for(int k=0;k<2;k++){
+                const float sine=(k==(c.serial&1)?1.f:-1.f)*spread/r;
+                const float cosine=squareRoot(1-sine*sine);
+                const V across=normal*cosine+heading*sine;
+                const V moon=dragon.p+across*(2*r*sine);
+                if(!inBounds(moon)||!accessible(moon)||!clear(dragon.p,moon,.39f)||!clear(moon,prey,.04f))continue;
+                c.twin=moon;c.hand=heading*cosine-normal*sine;
+                c.slope=sine/cosine;c.width=.68f;
+                swingShears(0);
+                return true;
+            }
+        }
+        return false;
+    }
+    bool moonInSight(V from,V dir)const{
+        if(!twinsApart()||!clear(from,court.twin))return false;
+        const V moon=court.twin-from,sun=dragon.p-from;
+        return moon.dot(dir)>0&&(!clear(from,dragon.p)||moon.unit().dot(dir)>sun.unit().dot(dir));
+    }
+    static constexpr float ShearDuration=1.63f;
+    // Cue only a rider in the upcoming sweep. Project onto the wedge from
+    // the current heading to the blade 0.42s ahead, including its thickness.
+    bool jumpShears(int who)const{
+        if(!twinsApart()||who>=localPlayers||(court.hits&(1<<who))||
+           party[who].hp<=0||soaring(who)||player(who).jumpHeight>0)return false;
+        const float elapsed=dragon.state==4?dragon.elapsed-dragon.duration:dragon.elapsed;
+        if(elapsed<-.42f)return false;
+        const V side={court.hand.z,-court.hand.x};
+        const float lean=court.slope*(2*low(1,(elapsed+.42f)/ShearDuration)-.12f);
+        for(int i=0;i<2;i++){
+            const V origin=i?court.twin:dragon.p,delta=party[who].p-origin;
+            if(delta.dot(delta)>court.reach*court.reach)continue;
+            const V a=court.blade[i],b=(court.hand+side*(i?-lean:lean)).unit();
+            const float da=delta.x*a.z-delta.z*a.x,db=delta.x*b.z-delta.z*b.x;
+            if((delta.dot(a)>0||delta.dot(b)>0)&&
+               (da*db<=0||absVal(da)<=court.width||absVal(db)<=court.width)&&
+               clear(origin,party[who].p,.02f))return true;
+        }
+        return false;
+    }
+    bool shearsContact(V at)const{
+        for(int i=0;i<2;i++){
+            const V origin=i?court.twin:dragon.p;
+            const V gap=at-origin,ray=court.blade[i];
+            if(gap.dot(ray)<0||gap.dot(gap)>court.reach*court.reach)continue;
+            if(absVal(gap.x*ray.z-gap.z*ray.x)<=court.width&&clear(origin,at,.02f))return true;
+        }
+        return false;
+    }
     void windCourtAttack(){
         auto& c=court;
         const int n=c.serial++;
@@ -24,7 +95,7 @@
         if(stage==1)c.move=n%2?Hammer:Toll;
         else if(stage==2)c.move=n%3==2?Toll:Undertow;
         else if(stage==3)c.move=n%3==2?Starfall:n%3?Moonfall:Sunbreak;
-        else if(stage==4)c.move=n%3==2?Starfall:Meridian;
+        else if(stage==4)c.move=n%3==2?Starfall:n%3?Meridian:Shears;
         else{
             constexpr int attacks[]={Midnight,Starfall,Toll,Meridian,Hammer};
             c.move=attacks[n%5];
@@ -41,6 +112,7 @@
         }
         c.width=c.move==Undertow?1.8f:.8f;
         c.hand=dragon.aim=dragon.dir;
+        if(c.move==Shears&&!openShears())c.move=Meridian;
         if(c.move==Starfall||c.move==Hammer){
             // Stack marks, not damage. A co-op partner is never a multiplier.
             for(int k=0;k<localPlayers;k++){
@@ -51,12 +123,13 @@
             }
         }
         if(c.move==Undertow)c.reach=fireLength(dragon.p,dragon.aim);
-        dragonPhase(4,c.move==Sunbreak||c.move==Moonfall?2.2f:stage==5&&c.move!=Hammer?1.12f:1.52f);
+        dragonPhase(4,c.move==Shears?1.94f:c.move==Sunbreak||c.move==Moonfall?2.2f:stage==5&&c.move!=Hammer?1.12f:1.52f);
         emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
     }
     bool courtContact(int who,float before)const{
         const auto& c=court;
         const V p=party[who].p;
+        if(c.move==Shears)return shearsContact(p);
         const V delta=p-dragon.p;
         const float dist=delta.length();
         if(!clear(dragon.p,p,.02f))return false;
@@ -106,11 +179,12 @@
             }
         }else if(dragon.state==4){
             if(dragon.phase<1)return;
-            const float duration[]={0,1.35f,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f};
+            const float duration[]={0,1.35f,.38f,.45f,1.9f,.55f,2.3f,.62f,.62f,ShearDuration};
             dragonPhase(5,duration[c.move]);
             emit(DragonBreath,0,dragon.p,dragon.aim,dragon.duration,map);
         }else if(dragon.state==5){
             const float t=dragon.phase;
+            if(c.move==Shears)swingShears(t);
             if(c.move==Meridian||c.move==Midnight){
                 // Sweep a quarter turn without platform-specific trig.
                 const V dir=dragon.aim;
@@ -121,7 +195,7 @@
                 if(party[i].hp<=0||(c.hits&(1<<i)))continue;
                 if(!courtContact(i,high(0,t-dt/dragon.duration)))continue;
                 c.hits|=1<<i;
-                if(c.move==Toll&&i<localPlayers&&player(i).jumpHeight>=.2f)continue;
+                if((c.move==Toll||c.move==Shears)&&i<localPlayers&&(player(i).jumpHeight>=.2f||soaring(i)))continue;
                 const float amount=stage==1?24.f:stage==2?36.f:stage==3?54.f:stage==4?76.f:112.f;
                 wound(i,dragon.p,amount);
                 // Reflect can start a departure or death even on the last

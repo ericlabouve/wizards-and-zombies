@@ -61,3 +61,9 @@ Run `npm run build`, open `Play Nightward.html`, then select **Endless Survival 
 - The second review fixed stale post-landing tide cues, false danger on safe dials, a duplicate 2.15-second reveal and a potential blank frame on resolution changes. The camera test now checks flight image contrast. Both ascents and dives stay under player control.
 - Physical boundary tests cover 97 wall layouts and 102,675 landing points. Guardian navigation passed 111,578 routes. The court and depth tests passed under address and undefined behavior sanitizers. Four-seat WebAssembly replay matched through wave 11 with separate forced descents landing at tick 157. Checked both falls, the five guardians and secret passage in shoulder, eyes, shared and split views in isolated Chrome with simulated pads.
 - Next pass should give the twin mantas a coordinated attack that rewards reading both bodies. Keep the action visible from behind and above. The current routes bend around raised shelves, but the underlying unlock topology still has straight boundaries.
+
+## The Shears
+
+- New shore silhouettes, twin manta models, matched eclipses and guardian entrances. In the fourth battle, the two rays sweep blades through a target from different angles. Both are vulnerable during the split. A blast covering both can damage them only once. The personal jump cue predicts the next 0.42 seconds of the sweep.
+- Verified with a timed dodge at 30, 60 and 120 Hz under sanitizers. Four WebAssembly seats agreed through 98 ticks of the sweep. Tested multiplayer via loopback and all four camera profiles in Chrome. At 1440 × 900 the 44-actor pacing sample averaged 59.8 FPS. The closest shoulder view can crop the upper mask while both lanes stay visible.
+- Next, break up the original unlock grid and give the final victory a lasting dawn. Investigate ally survivability in the last two fights.

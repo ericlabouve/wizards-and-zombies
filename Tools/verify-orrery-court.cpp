@@ -92,7 +92,7 @@ static void moves(int stage,int serial,bool dodge){
     assert(g.dragon.state==4);
     g.advanceDragon(g.dragon.duration+.01f);assert(g.dragon.state==5&&a.hp==500);
     if(dodge){
-        if(move==Simulation::Toll)g.jumpHeight=.6f;
+        if(move==Simulation::Toll||move==Simulation::Shears)g.jumpHeight=.6f;
         else if(move==Simulation::Midnight||move==Simulation::Meridian)a.p=g.Resonators[6];
         else if(move==Simulation::Sunbreak)a.p.z=-5;
         else if(move==Simulation::Moonfall)a.p.z=-13;
@@ -132,8 +132,59 @@ static void lethalReflection(){
     g.damageDragon(39,true);
     assert(g.xp==reward);
 }
+static void shears(){
+    for(int hz:{30,60,120})for(int serial:{0,3}){
+        begin(4);
+        g.crossing.depth=2;g.opened=63;g.rebuildMap();g.placeDragon(4,5);
+        auto& d=g.dragon;
+        auto& c=g.court;
+        const V p={0,-8.5f};
+        for(auto& a:g.party){a.p=p;a.hp=a.maxHp=500;}
+        c.serial=serial;
+        g.windCourtAttack();
+        assert(g.twinsApart());
+        assert((d.p-c.twin).length()>=3.29f);
+        assert(g.clear(d.p,c.twin,.39f));
+        assert(std::abs((p-c.twin).length()-(p-d.p).length())<.001f);
+        assert(g.moonInSight(p,(c.twin-p).unit())&&!g.moonInSight(p,(d.p-p).unit()));
+        // Either twin accepts a direct cast. A blast covering both bodies
+        // can only reduce the shared life bar once.
+        for(const V body:{d.p,c.twin}){
+            auto& hero=g.party[0];hero.dir=(body-p).unit();
+            g.target=g.aim(p,hero.dir,0,false);
+            assert(g.target==MaxDead);
+            g.eventCount=0;g.gestureSlot=0;
+            float hp=d.hp;
+            g.releaseCast(0);
+            assert(d.hp<hp);
+            assert(g.events[0].type==Release&&(g.events[0].b-body).length()<.01f);
+        }
+        Spell wide=g.spell(0);wide.radius=14;
+        const float before=d.hp;
+        g.splash(p,wide,12);
+        assert(d.hp==before-12);
+        g.advanceDragon(d.duration+.01f);
+        assert(d.state==5);
+        // Same player positions, one timed jump, one already in the air and a
+        // fourth wizard behind them. Only the grounded target gets hit.
+        g.party[3].p={0,-20};
+        const float dt=1.f/hz;
+        for(int j=0;j<2*hz&&d.state==5;++j){
+            g.movePlayer(1,dt,{},{0,-1},0,-1,g.jumpShears(1),false,false,false,{},false);
+            g.player(2).jumpHeight=.5f;
+            assert(!g.jumpShears(2)&&!g.jumpShears(3));
+            g.advanceDragon(dt);
+        }
+        assert(d.state==3&&!g.twinsApart());
+        assert(g.party[0].hp==424&&g.party[1].hp==500&&g.party[2].hp==500&&g.party[3].hp==500);
+        c.serial=0;g.party[0].p=d.p+V{0,1};
+        g.windCourtAttack();
+        assert(c.move==Simulation::Meridian);
+    }
+}
 int main(){
+    shears();
     lethalReflection();pursuit();access();for(int seats:{1,2,4})sequence(seats);
     for(int stage:{1,2,3,4,5})for(int i=0;i<5;i++)for(bool dodge:{false,true})moves(stage,i,dodge);
-    puts("Orrery: 64 seal masks, five guardians, eight attacks with counterplay and continued waves passed");
+    puts("Orrery: 64 seal masks, five guardians, nine attacks with counterplay and continued waves passed");
 }

@@ -1913,7 +1913,7 @@ function events(){
     const school=who>=0&&who<4?data[38+16*who]:hero
     const color=id>=7?'#ffcd70':heroes[school].color
     const origin=new T.Vector3(x,1.16,z),end=new T.Vector3(tx,1.22,tz)
-    if(type===0&&data[1850]>=2&&Math.abs(tx-data[1851])<.03&&Math.abs(tz-data[1852])<.03)end.y=map===3?(data[1875]===2?2.9:1.45):2.45*data[1992]
+    if(type===0&&data[1850]>=2&&((Math.abs(tx-data[1851])<.03&&Math.abs(tz-data[1852])<.03)||(map===4&&data[3233]===9&&Math.abs(tx-data[3415])<.03&&Math.abs(tz-data[3416])<.03)))end.y=map===3?(data[1875]===2?2.9:1.45):2.45*data[1992]
     switch(type){
     case 0:{
       if(guardians)for(let i=0;i<4;i++){
@@ -2057,8 +2057,6 @@ function events(){
       notify(guardianName(map,data[1990])+' roars','',size||1.65);sound(data[1990]===5?'fatherWake':data[1990]===4?'motherWake':'dragonWake',map);shake=Math.max(shake,.21);break
     case 17:
       if(map===4&&data[3232]){
-        const cue=['','Jump the shockwave','Escape the hammer','Leave the tide lane','Dodge the hand or stand on a dial','Move out of the stars','Shelter on a brass dial','Sunbreak  ·  Run outside the ring','Moonfall  ·  Get inside the ring']
-        notify(cue[data[3233]],'',size)
         sound('courtTell',data[3233],size);break
       }
       sound('dragonInhale',map,size);break
@@ -2294,7 +2292,8 @@ function showCasting(dt){
       const kind=heroes[hero].spells[data[27]].kind
       effects.gatherLight(castOrigin,castFocus,kind,hero,data[29],data[27]>=7)
     }
-    if(data[8]===44)castTarget.set(data[1851],map===3?(data[1875]===2?2.9:1.45):2.45*data[1992],data[1852])
+    if(data[8]===44&&data[3422])castTarget.set(data[3415],2.45*data[1992],data[3416])
+    else if(data[8]===44)castTarget.set(data[1851],map===3?(data[1875]===2?2.9:1.45):2.45*data[1992],data[1852])
     else if(data[8]>44)keeperPoint(castTarget,data[8])
     else if(data[8]>=0){
       const p=96+16*data[8]
@@ -2392,7 +2391,8 @@ function render(dt,focus){
     if(stage){
       caster.tip.getWorldPosition(castOrigin);caster.focusAnchor.getWorldPosition(castFocus)
       const target=secondFrame[8]
-      if(target===44)castTarget.set(data[1851],map===3?(data[1875]===2?2.9:1.45):2.45*data[1992],data[1852])
+      if(target===44&&data[3423])castTarget.set(data[3415],2.45*data[1992],data[3416])
+      else if(target===44)castTarget.set(data[1851],map===3?(data[1875]===2?2.9:1.45):2.45*data[1992],data[1852])
       else if(target>44)keeperPoint(castTarget,target)
       else if(target>=0&&target<44){const p=96+target*16;castTarget.set(data[p],1.22,data[p+1])}
       else castTarget.set(data[48]+Math.sin(secondYaw)*12,1.64+data[2407]+Math.tan(secondPitch)*12,data[49]-Math.cos(secondYaw)*12)

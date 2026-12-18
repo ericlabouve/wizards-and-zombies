@@ -250,6 +250,18 @@ static float* snapshot(){
     output[3412]=g.crossing.depth;
     output[3413]=g.descending()?g.crossing.destination:0;
     output[3414]=g.descending()?1-g.crossing.left/g.FallDuration:0;
+    output[3415]=g.court.twin.x;output[3416]=g.court.twin.z;
+    for(int i=0;i<2;i++){
+        output[3417+2*i]=g.court.blade[i].x;
+        output[3418+2*i]=g.court.blade[i].z;
+    }
+    output[3421]=g.court.slope;
+    for(int i=0;i<2;i++){
+        const int seat=swapSeat(i);
+        const auto& a=g.party[seat];
+        output[3424+i]=g.jumpShears(seat);
+        output[3422+i]=g.twinsApart()&&!g.player(seat).autoLocked&&g.moonInSight(a.p,a.dir);
+    }
     output[3300]=g.craterOpen;
     if(g.craterOpen){
         p=output+3301;

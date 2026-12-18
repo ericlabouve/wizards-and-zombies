@@ -343,7 +343,7 @@ const js=await build({stdin:{contents:read('Web/game.js')+`\nwindow.careerProbe=
     window.visitNacre=(sec=0)=>{core.visitNacre(sec);yaw=0;pitch=-.12;noticeTime=0}
     window.visitRegent=()=>{core.visitRegent();yaw=0;pitch=-.08;noticeTime=0}
     window.visitSurf=()=>{core.visitSurf();yaw=0;pitch=-.08;noticeTime=0}
-    window.orreryProbe=()=>({depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
+    window.orreryProbe=()=>({jumpDue:data[3424],move:data[3233],twin:Array.from(data.slice(3415,3422)),phase:data[1857],depth:data[3412],fall:data[3413],fraction:data[3414],stage:data[1990],state:data[1850],lite:consoleView,passage:data[3281],air:data[3380],lift:data[3381],rest:data[3382],trail:data[3282],caught:data[3283],chorus:data[3284],ink:data[3263],rides:[data[3250],data[3253]],time:data[10]})
     window.terrace=(x,z,a=0,tilt=.1)=>{core.visitTerrace(x,z);yaw=a;pitch=tilt;noticeTime=0}
     window.visitCourt=(stage,state=2,t=0)=>{core.visitCourt(stage,state,t);yaw=0;pitch=.1;noticeTime=0}
     window.openDragonRoom=all=>core.openDragonRoom(Number(all));

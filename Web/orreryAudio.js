@@ -15,7 +15,8 @@ const calls=[null,
   [[0,988],[.11,880],[.22,740],[.33,554],[.44,440]],    // falling points
   [[0,185],[.38,185],[.56,185],[.69,185],[.79,185]],    // midnight accelerates
   [[0,185],[.2,277],[.4,370],[.6,554],[.8,740]],      // sun climbs
-  [[0,740],[.2,554],[.4,370],[.6,277],[.8,185]]       // moon falls
+  [[0,740],[.2,554],[.4,370],[.6,277],[.8,185]],      // moon falls
+  [[0,220],[.14,660],[.44,277],[.58,554],[.84,370]]  // two voices converging
 ]
 
 export function createOrreryAudio(ctx,master,reflections,noise,music){
@@ -129,6 +130,11 @@ export function createOrreryAudio(ctx,master,reflections,noise,music){
     }else if(kind===3){
       play(null,279,2970,span,.48,0,.092)
       play(reed,175,51,.81,.22)
+    }else if(kind===9){
+      play(reed,196,784,span,.18,.005,span*.4)
+      play(reed,784,196,span,.18,.005,span*.4)
+      play(null,1950,190,.47,.22,.51*span)
+      bell(392,.87,.16,.56*span)
     }else if(kind===4||kind===6){
       const midnight=kind===6
       if(midnight)bell(92,1.55,.22)

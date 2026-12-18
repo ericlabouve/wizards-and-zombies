@@ -116,6 +116,13 @@ async function run(mode,first,duo,lite){
       assert.equal(a.stage,i)
       assert.deepEqual(a.rides,[0,0])
       await snap(i)
+      if(i===4){
+        assert.equal(a.move,9)
+        assert(a.twin.every(Number.isFinite))
+        assert(Math.abs(a.twin[6])>.1)
+        await p.waitForFunction(()=>orreryProbe().state===5&&orreryProbe().jumpDue)
+        await snap('shears')
+      }
       if(i===3){
         await p.evaluate(()=>visitCourt(3,104,.4))
         await p.waitForTimeout(520)

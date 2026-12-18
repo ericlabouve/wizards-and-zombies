@@ -744,11 +744,12 @@ struct Simulation : PlayerState {
         float best=100;
         int which=-1;
         if(dragonTarget()){
-            V d=dragon.p-p;float along=d.dot(dir),side=absVal(d.x*dir.z-d.z*dir.x);
-            const float lift=adventure?0.f:(dragon.scale-1.f)*2.45f+terrainRise(dragon.p)-floorY;
+            const V body=moonInSight(p,dir)?court.twin:dragon.p;
+            V d=body-p;float along=d.dot(dir),side=absVal(d.x*dir.z-d.z*dir.x);
+            const float lift=adventure?0.f:(dragon.scale-1.f)*2.45f+terrainRise(body)-floorY;
             float height=absVal(pitch*(along+3.6f)-.5f-lift+riderLift(who)+player(who).jumpHeight);
-            project(dragon.p,2.45f+lift,side,height);
-            if(along>0&&along<36&&side<1.6f*rivalScale()+along*(focus?.085f:.14f)&&height<3*rivalScale()+along*.16f&&clear(p,dragon.p)){
+            project(body,2.45f+lift,side,height);
+            if(along>0&&along<36&&side<1.6f*rivalScale()+along*(focus?.085f:.14f)&&height<3*rivalScale()+along*.16f&&clear(p,body)){
                 best=(high(0,side-.8f*rivalScale())+height*.2f)/(along+3)+along*.004f;which=MaxDead;
             }
         }
@@ -798,7 +799,9 @@ struct Simulation : PlayerState {
             if(!treeTarget(id)||(s.kind==sentry&&!treeHostile(id)))continue;
             if((trees[i].p-point).length()<=s.radius+1.f&&clear(point,trees[i].p))damageTree(id,amount,true,who);
         }
-        if(!dragonTarget()||(dragon.p-point).length()>s.radius+1.2f*rivalScale()||!clear(point,dragon.p))return;
+        if(!dragonTarget())return;
+        auto hits=[&](V body){return (body-point).length()<=s.radius+1.2f*rivalScale()&&clear(point,body);};
+        if(!hits(dragon.p)&&!(twinsApart()&&hits(court.twin)))return;
         if(reflectSpell(who,slot,amount))return;
         if(s.kind==curse){dragon.hex=s.duration;dragon.amp=s.power;return;}
         damageDragon(amount,true,who);
@@ -892,7 +895,8 @@ struct Simulation : PlayerState {
         ps.lock=slot==0?.075f:.15f;
         V p=a.p, dir=a.dir;
         V point;
-        if(ps.target>=0)point=targetPoint(ps.target);
+        if(ps.target==MaxDead&&!ps.autoLocked&&moonInSight(p,dir))point=court.twin;
+        else if(ps.target>=0)point=targetPoint(ps.target);
         else if(mounted(who)&&riderSight.dir.dot(riderSight.dir)>.9f){
             // Project the crosshair to the ground, then measure the spell's
             // range from the caster and stop at any wall along the cast.
@@ -913,7 +917,7 @@ struct Simulation : PlayerState {
             bool visited[FirstKeeper+4]={};
             for(int j=0;j<(s.kind==chain?(slot>=7?9:4):1);j++){
                 visited[id]=true;
-                const V from=targetPoint(id);
+                const V from=j?targetPoint(id):point;
                 if(id==MaxDead&&reflectSpell(who,slot,hitPower))break;
                 damageTarget(id,hitPower,true,who);
                 if(s.kind==drain)a.hp=low(a.maxHp,a.hp+s.power*0.16f);
@@ -939,9 +943,11 @@ struct Simulation : PlayerState {
                 if(along>0&&along<range&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who);
             }
             if(dragonTarget()){
-                V d=dragon.p-p;float along=d.dot(dir);
-                if(along>0&&along<range+1.2f*rivalScale()&&absVal(d.x*dir.z-d.z*dir.x)<1.2f*rivalScale()+(coneCast?.8f+along*.65f:s.radius+.32f)&&clear(p,dragon.p))
-                    damageDragon(hitPower,true,who,slot);
+                auto hits=[&](V body){
+                    V d=body-p;float along=d.dot(dir);
+                    return along>0&&along<range+1.2f*rivalScale()&&absVal(d.x*dir.z-d.z*dir.x)<1.2f*rivalScale()+(coneCast?.8f+along*.65f:s.radius+.32f)&&clear(p,body);
+                };
+                if(hits(dragon.p)||(twinsApart()&&hits(court.twin)))damageDragon(hitPower,true,who,slot);
             }
             if(inForest())for(int i=0;i<4;i++){
                 const V delta=trees[i].p-p;const float along=delta.dot(dir);

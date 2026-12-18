@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {shoreRays} from './shoreRays.js'
 
 // A single surface from nose to trailing edge. Draw the ink, gold and
 // constellations in body space so that nothing slides across a beating fin.
@@ -151,10 +152,9 @@ export function starMantas(scene,lite){
   const surfers=Array.from({length:4},(_,i)=>manta('Star skiff '+(i+1),0x5cffff,0x102d61))
   const fire=new T.Color(0xff9633),ice=new T.Color(0x62eaff)
   const sky=manta('Keeper of the Quay',0x49fff3,0x201553)
-  const boss=manta('Sirocco',0x53eeff,0x141651)
-  const moon=manta('The Syzygy',0xee92ff,0x310741)
+  const guardians=shoreRays(scene,lite)
   const update=d=>{
-    const now=d[10],state=d[1850],stage=d[1990],t=d[1857]
+    const now=d[10],state=d[1850],stage=d[1990]
     for(let i=0;i<4;i++){
       const m=surfers[i],p=3250+i*3,remaining=d[p]
       const flight=d[3380+8*i]>0
@@ -181,26 +181,7 @@ export function starMantas(scene,lite){
       sky.rotation.set(.16*Math.cos(angle*3),Math.PI*.5-angle,.34+.28*Math.sin(now*.4),'YXZ')
       sky.scale.setScalar(chart?1.3:.94)
     }
-    boss.visible=(stage===2||stage===4)&&state!==8&&state!==10&&state!==11
-    moon.visible=boss.visible&&stage===4
-    if(!boss.visible)return
-    const flying=state===9||state===12
-    const weight=state===4?t:state===5?1-t:0
-    const s=d[1992]*(state===7?1-t*t:1)
-    const awake=state>=2
-    const lift=awake?2.45+.21*Math.sin(now*2.14):1.09
-    const yaw=Math.atan2(d[1853],d[1854])
-    for(const m of [boss,moon]){
-      if(!m.visible)continue
-      const twin=m===moon
-      const u=m.material.uniforms
-      u.now.value=now+(twin?1.45:0);u.flare.value=weight;u.hurt.value=d[1863]*4
-      const phase=now*1.6
-      const orbit=twin?1.75*s:0
-      m.position.set(d[1851]+orbit*Math.cos(phase),d[1993]+s*(lift+(twin?1.56:0)),d[1852]+orbit*Math.sin(phase))
-      m.rotation.set(flying?-.46:weight*.22,yaw+(twin?Math.PI:0),state===7?t*3.8:.12*Math.sin(phase), 'YXZ')
-      m.scale.setScalar(s*(twin?.62:1))
-    }
+    guardians(d)
   }
   // In first person the camera looks down through the rider’s feet.
   // Keep the mount visible to everyone except the current eye.

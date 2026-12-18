@@ -17,7 +17,7 @@ Keep this list current after playtests and player feedback. A checked item recor
 - [x] **Early concept studies** Use image generation to steer art and assets. Explore multiple designs beyond the Abbey-like first attempt and paint the dark opposite of all three alternatives.
 - [x] **Plot studies** Create several frames for each proposed sequence. The three sheets below show nine key frames. Repeat this process for any new sequence.
 - [x] **Tone and travel** Make the experience dystopian and paranormal. Explore plot events that carry the party between distinct zones. Keep the optional nine-beat journey below available for experiments.
-- [x] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine.
+- [ ] **Layout** Break up the predictable square grid. Check actual routes, collision and enemy paths from above. Some square rooms are fine.
 - [x] **Continuity** Review the entire discussion from the original pitch onward, retain the suggestions here and link this checklist from the development journal.
 
 ## Creative direction

@@ -1,3 +1,4 @@
+import {saltWake} from './coastline.js'
 import {courtHeight} from './orreryHeight.js'
 
 const {PI,sin,cos,abs,pow,sqrt,min,max}=Math
@@ -72,7 +73,8 @@ function tooth(b,u,height,span,direction){
   })
 }
 
-export function nacreCliffs(b){
+export function nacreCliffs(b,scene,texture,clock){
+  const start=scene.children.length
   const {grid,paint,lite}=b
   const segments=lite?156:268
   const profiles=Array.from({length:segments+1},(_,i)=>coast(4*i/segments))
@@ -94,4 +96,13 @@ export function nacreCliffs(b){
     b.fan(x,y-.072,z,.561,u*tau)
   }
   b.flush('The drowned shelves')
+
+  const deepRim=scene.children.slice(start)
+  const wake=saltWake(scene,lite,texture,clock)
+  const update=zone=>{
+    for(const m of deepRim)m.visible=zone!==0
+    wake(zone===0)
+  }
+  update(0)
+  return update
 }
