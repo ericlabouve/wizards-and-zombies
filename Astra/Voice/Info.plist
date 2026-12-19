@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleExecutable</key><string>NightwardVoice</string>
+  <key>CFBundleName</key><string>Nightward Voice</string>
+  <key>CFBundleIdentifier</key><string>local.nightward.Voice</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Nightward uses your microphone to dictate a spell request for up to 30 seconds.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Nightward turns speech into spell text on this Mac. Only the text goes back to the game.</string>
+</dict>
+</plist>

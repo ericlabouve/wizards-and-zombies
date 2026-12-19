@@ -2,6 +2,7 @@
 // No browser profile, model access, remote lookup, or logging of spell data.
 // For verification use --test-output /tmp/<private-dir>/native-spells.json
 // and optionally --test-input /tmp/<private-dir>/god-mode-spells.json.
+import {pathToFileURL} from 'node:url'
 import {homedir,tmpdir} from 'node:os'
 import {dirname,basename,join,sep} from 'node:path'
 import {lstatSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync} from 'node:fs'
@@ -30,9 +31,16 @@ function snapshot(path){
   // readSpells also folds legacy browser edit rows into the pending slot.
   // Select only the active cast, and never copy the whole library record.
   const ids=new Set()
-  const spells=readSpells(file.entries).map(({spellId:id,cast,model,effort,original})=>{
+  const spells=readSpells(file.entries).map(item=>{
+    const id=item.spellId
     if(!id||ids.has(id))throw Error()
     ids.add(id)
+    return nativeSpell(item)
+  })
+  return {version:1,spells}
+}
+
+export function nativeSpell({spellId:id,cast,model,effort,original}){
     const {name,duration,palette,parts,profiles=[],tracks,loop=0,skins=[],countdown=false}=cast
     const art={duration,palette,parts,profiles,tracks,loop,skins,layers:cast.scaling?.layers??[],countdown}
     // Tiers use the same progression and opcode order as invokeCreation.
@@ -43,9 +51,7 @@ function snapshot(path){
       const {damage,categories}=spellDetails(s)
       return {damage,categories,radius:s.radius,duration:s.duration,health:s.health,mana:s.cost,members:s.count,scale:s.scale,tempo:s.tempo,steps}
     })
-    return {id,name,art,tiers,...(original?{notice:true}:{}),...(model&&effort?{model,effort}:{})}
-  })
-  return {version:1,spells}
+    return {id,name,art,tiers,design:JSON.stringify(cast),...(original?{notice:true}:{}),...(model&&effort?{model,effort}:{})}
 }
 
 function testPath(path,name){
@@ -76,4 +82,4 @@ function convert(args){
     try{unlinkSync(tmp)}catch(error){if(error.code!=='ENOENT')throw error}
   }
 }
-try{convert(process.argv.slice(2))}catch{process.exitCode=1}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url)try{convert(process.argv.slice(2))}catch{process.exitCode=1}

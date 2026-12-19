@@ -1,6 +1,6 @@
 // Personal loopback pilot only. No Codex files, browser tokens or API keys.
 import {createHash,createPublicKey,randomBytes,randomUUID,verify} from 'node:crypto'
-import {mkdir,readFile,writeFile} from 'node:fs/promises'
+import {mkdir,readFile,writeFile,rename,unlink} from 'node:fs/promises'
 import {createServer as callbackServer} from 'node:http'
 import {once} from 'node:events'
 import {homedir} from 'node:os'
@@ -9,6 +9,7 @@ import {createServer} from '../Server/server.mjs'
 import {planAccess} from '../Server/pilot.mjs'
 import {planModels} from '../Server/generationSettings.mjs'
 import {matchesClient} from './personalAudience.mjs'
+import {nativeWorkshop} from './nativeWorkshop.mjs'
 import {personalLibrary} from './personalLibrary.mjs'
 import {createVerifier} from '../Server/password.mjs'
 
@@ -123,13 +124,22 @@ async function authorize(){
 
 const html=await readFile(new URL('../Play Nightward.html',import.meta.url))
 const password=random()
+const ticket=random(),ticketPath=join(dir,'native-ticket')
+async function retire(){
+  try{if(await readFile(ticketPath,'utf8')===ticket)await unlink(ticketPath)}catch{}
+}
 let game,session
 try{
   session=await authorize()
   const {personalPlan,generationModels}=session
-  game=createServer({origin,verifier:await createVerifier(password),html,personalPlan,generationModels,spellLibrary:personalLibrary(join(dir,'god-mode-spells.json')),deviceFile:join(dir,'personal-devices.json')})
+  const spellLibrary=personalLibrary(join(dir,'god-mode-spells.json'))
+  const native=nativeWorkshop({library:spellLibrary,dir,models:generationModels,ticket,origin})
+  game=createServer({origin,verifier:await createVerifier(password),html,personalPlan,generationModels,native,spellLibrary,deviceFile:join(dir,'personal-devices.json')})
   game.listen(8427,host)
   await once(game,'listening')
+  const temp=ticketPath+'.'+randomUUID()
+  await writeFile(temp,ticket,{mode:0o600,flag:'wx'})
+  await rename(temp,ticketPath)
   // Commit a local page before navigating. A cross-site redirect alone
   // would withhold the Strict game cookie on the first request.
   game.rememberPersonalBrowser(browserResponse)
@@ -139,9 +149,10 @@ try{
 }catch(error){
   if(browserResponse&&!browserResponse.headersSent)browserResponse.writeHead(500).end('Nightward could not finish sign-in. Check the personal launcher and try again.')
   game?.close()
+  await retire()
   if(session)await session.revoke()
   throw error
 }
 console.log('Open',origin,'on this computer. Temporary game password',password)
 console.log('Enable God Mode in Settings. Press Ctrl+C here to disconnect your plan.')
-process.once('SIGINT',async()=>{game.close();try{await session.revoke()}finally{process.exit()}})
+for(const signal of ['SIGINT','SIGTERM'])process.once(signal,async()=>{game.close();await retire();try{await session.revoke()}finally{process.exit()}})

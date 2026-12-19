@@ -44,7 +44,7 @@ export function personalLibrary(path){
     renameSync(pathToReview,pathToReview+'.imported-'+randomUUID())
   }
 
-  return async(req,reply)=>{
+  const handler=async(req,reply)=>{
     if(req.headers['content-type']?.split(';')[0]!=='application/json')return reply(415)
     const chunks=[]
     let bytes=0
@@ -88,4 +88,16 @@ export function personalLibrary(path){
     if(dirty)persist(next)
     return reply(200,JSON.stringify({revision,entries,conflict}),'application/json')
   }
+  // Both front ends share one writer. Reference identity protects edits
+  // against a browser tab changing the original during a long generation.
+  handler.current=()=>({entries,revision})
+  handler.update=(before,after)=>{
+    if(before&&!entries.includes(before))throw Error('Spell changed. Refresh and try again.')
+    const item=record(after)
+    if(before&&item&&before.spellId!==item.spellId)throw Error('Unexpected spell ID')
+    if(!before&&(!item||entries.length>=60||entries.some(e=>e.spellId===item.spellId)))throw Error('Library full or duplicate ID')
+    persist(before?entries.flatMap(e=>e!==before?[e]:item?[item]:[]):[item,...entries])
+    return item
+  }
+  return handler
 }

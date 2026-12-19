@@ -198,7 +198,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Text(X+Width*.5f,Y+344,Footer,18,Fog,false,true,Width);
         return;
     }
-    float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
+    float Width=Page==Screen::Request?904:Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
     const bool DuoDraft=CouchPair&&(Choose||Page==Screen::Adventure)&&!PartyActive();
     if((DuoDraft&&Picked&&SecondPicked)||(InWaitingRoom()&&Waiting.Count>0)){
         const FString pair=InWaitingRoom()?Waiting.Picture():FString::Printf(TEXT("duo%d%d.png"),FMath::Min(Hero,CouchHero),FMath::Max(Hero,CouchHero));
@@ -367,7 +367,9 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Setting(HelpFrame,3,TEXT("Combat framing"),Framing?TEXT("On"):TEXT("Off"));
             Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
             Setting(HandStyle,5,TEXT("First-person hands"),IllustratedHands?TEXT("Illustrated"):TEXT("Modeled"));
-            Text(X,Y+587,ReduceMotion?TEXT("Reduced motion overrides shake, blur, dynamic zoom and execution cuts."):
+            if(First&&(PartyPlaying||Joining||Gathering())){
+                Setting(MovementSwitch,6,TEXT("Movement preview  ·  Online"),PreviewMovement?TEXT("On"):TEXT("Off"));
+            }else Text(X,Y+587,ReduceMotion?TEXT("Reduced motion overrides shake, blur, dynamic zoom and execution cuts."):
                 TEXT("Follow distance, shoulder and combat framing affect third person."),19,Fog,false,false,Width);
             Footer();return;
         }
@@ -380,7 +382,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Setting(SteadyCamera,5,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
         Setting(FlipY,6,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
         Setting(FlipX,7,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
-        Setting(LocalGod,8,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
+        Setting(LocalGod,8,TEXT("God Mode"),SoloGod?TEXT("On"):TEXT("Off"));
         Setting(MusicSwitch,9,TEXT("Music"),MusicMode==0?TEXT("Off"):MusicMode==1?TEXT("Soft"):TEXT("Full"));
         Setting(SoundSwitch,10,TEXT("Sound"),SoundEnabled?TEXT("On"):TEXT("Off"));
         Setting(OpenLens,11,TEXT("Camera"),TEXT("Adjust  ›"));
@@ -394,7 +396,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Selected==InputPreset?TEXT("Select mouse or trackpad shortcuts. Xbox controls are always available."):
             Selected==MusicSwitch?TEXT("Change the score without affecting dialogue or combat sounds."):
             Selected==SoundSwitch?TEXT("Mute all sound without changing your volume or music preferences."):
-            Selected==LocalGod?(SoloGod&&LocalSpells.IsEmpty()?TEXT("No saved spells found. Create one in the personal launcher."):TEXT("Solo only. Switch with D-pad up or down and tap Y to cast.")):
+            Selected==LocalGod?(SoloGod&&LocalSpells.IsEmpty()?TEXT("No saved spells found. Create one in the personal launcher."):TEXT("Tap Y or G to cast. Hold to dictate. Press / to type.")):
             Selected==OpenLens?TEXT("Adjust framing, shoulder, shake, zoom, smoothing and execution shots."):
             Selected==Controls?TEXT("See bindings for keyboard, mouse, trackpad and Xbox."):
             Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
@@ -411,17 +413,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         return;
     }
     if(Page==Screen::Request){
-        Heading(TEXT("Feature Request"),TEXT("NIGHTWARD    /    LOCAL FEEDBACK"));
-        Text(X,Y+143,TEXT("What would you change? Your request is saved on this Mac."),21,Fog,false,false,Width);
-        Key(IdeaField,X,Y+183,Width,197,false,Editing==IdeaField,Blue);
-        FString Draft=Idea+(Editing==IdeaField?TEXT("|"):TEXT(""));
-        if(Draft.IsEmpty())Draft=TEXT("Write an idea…");
-        for(int I=0;I*50<Draft.Len();I++)Text(X+17,Y+206+24*I,Draft.Mid(50*I,50),20,White,false,false,Width-34);
-        float Half=(Width-12)/2;
-        Button(Category,X,Y+407,Half,58,Topic());
-        Button(Subject,X+Half+12,Y+407,Half,58,SubjectName());
-        Button(Ground,X,Y+478,Width,55,PlaceName());
-        Footer(SaveIdea,TEXT("Save request"));return;
+        #include "FeatureArt.inl"
     }
     if(Page==Screen::Guides){
         if(InGamePanel&&G.nacre.serial){

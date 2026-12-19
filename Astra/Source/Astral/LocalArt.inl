@@ -187,7 +187,7 @@ void DrawLocalSpells(){
     // Never evict another active summon and recompile it every frame.
     if(DivineRigs.Num()>=8){
         TSet<int> alive;
-        for(const auto& call:G.calls)if(call.code>=Sim::FirstCreation)alive.Add(call.code);
+        for(int i=0;i<Sim::CastSlots;i++)if(G.calls[i].code>=Sim::FirstCreation)alive.Add(G.creations[i].program.art);
         for(auto it=DivineRigs.CreateIterator();it;++it)if(!alive.Contains(it.Key()))it.RemoveCurrent();
     }
     for(int slot=0;slot<Sim::CastSlots;slot++){
@@ -198,10 +198,10 @@ void DrawLocalSpells(){
         const auto& spell=G.creations[slot];
         const auto& program=spell.program;
         if(++active>24||DivineArt.Points.Num()>=180000||
-           (DivineRigs.Num()>=24&&!DivineRigs.Contains(summon.code))){
+           (DivineRigs.Num()>=24&&!DivineRigs.Contains(program.art))){
             Put("LD6",Pos(summon.position,.48f),FRotator(0,Time*45,0),FVector(.24));continue;
         }
-        auto& rig=DivineRigs.FindOrAdd(summon.code);
+        auto& rig=DivineRigs.FindOrAdd(program.art);
         if(rig.Source.Pin()!=entry)rig.Compile(entry);
         const float elapsed=FMath::Max(0.f,program.duration-summon.life);
         float age=elapsed*LocalSpellTempo(slot);
@@ -215,6 +215,7 @@ void DrawLocalSpells(){
         if(DivineArt.Points.Num()+rig.Points.Num()>180000){
             Put("LD6",anchor+FVector(0,0,.48),FRotator(0,age*45,0),FVector(.34*scale));continue;
         }
+        const int FirstVertex=DivineArt.Points.Num();
         const FTransform base(FRotator(0,Yaw(summon.dir),0),anchor,FVector(scale));
         for(auto& bone:rig.Bones){
             auto frame=bone.Sample(age);
@@ -244,6 +245,8 @@ void DrawLocalSpells(){
                 if(k)DivineArt.Row(bone.Cols);
             }
         }
+        if(PartyMagicTrial&&G.online&&program.art>=1&&program.art<=3&&DivineArt.Points.Num()>FirstVertex&&scale>0)
+            PartyTrialDrawn|=1<<(program.art-1);
         const int hue=G.party[spell.owner].type;
         if(elapsed<.65f)Band(Pos(summon.position,.1f),(.45f+elapsed)*scale,hue);
         if(spell.index>=0&&spell.index<program.count){

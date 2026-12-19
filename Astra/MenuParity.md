@@ -22,25 +22,25 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Xbox movement, look, sprint, jump, interact and pause. LT focuses, RT attacks or charges, LB defends or parries, RB casts, B dodges, X executes. Hold D-pad left for the wheel or tap right to cycle specials. View expands the map and clicking the right stick changes view.
 - [x] Native extras include horizontal and vertical stick inversion, independent mouse and right-stick speed sliders, volume slider, graphics, reduced flashes and reduced camera motion.
 - [x] Bind from the action list or diagram, choose an alternate input, cancel, swap conflicts, reset a device and persist independent layouts for the three presets. Stick axes, menu actions, Escape, Xbox B and the scroll gesture are fixed.
-- [x] Independent main and P2 Xbox layouts. Named profiles have not been ported.
+- [x] Independent main and P2 Xbox layouts. Control bindings are device-specific. Named party profiles apply to saved God Mode spells.
 - [x] Separate laptop and mouse presets. Laptop uses trackpad cast and focus, Q and E for defense and special, T and R for cycling. Mouse uses left, right, both, wheel, Q and E.
-- [ ] Review direct slots 1–0, Tab book, frame-rate, music and mute shortcuts against native map, view and graphics keys.
+- [x] Press 1–9 or 0 for learned slots 1–10, or for a spellbook selection. Tab opens the field spellbook. V or F3 toggles FPS, N cycles music and M toggles sound. Hold I to expand the map, press U to switch view and K to change graphics. [Shortcut checks](Tests/Shortcuts.cpp) cover input focus and resource checks.
 - [x] Choose modeled or illustrated first-person hands in camera settings. Illustrated grips match the selected wizard and follow the casting motion.
 - [x] Music → Off, Soft or Full, plus Sound on or off. Keep independent music and master settings. Verify changes during pause.
-- [ ] Online first-person Movement preview on or off. Check local movement prediction before enabling.
+- [x] In first-person party setup or play, Settings → Camera → Movement preview starts off. The [preview](Source/Astral/MovementPreview.inl) moves the camera up to 18 cm. It backs off at obstacles and while focusing, casting or reconnecting. [Simulation checks](Tests/MovementPreview.cpp) compare the party state before and after each update.
 - [x] Offline Settings → Reset Adventure with confirmation. Saves chapter completion and preserves Endless records and controls. Character stats follow the selected chapter.
 
 ## Guides and God Mode
 
 - [x] Guides → Spellbook or Shard guide, with Back. Spellbook has four schools, ten selectable spells each, description, category, mana, cooldown and first or third person preview. Reselect a spell to replay. Practice includes damageable targets.
-- [x] Dedicated Replay button, target hits and kills, damage totals, restored status, remaining seeds and active summons. In the pause spellbook add learned markers and source labels for Starter, Level 2/4/6/8 and Chest only. Native can already equip a learned special without leaving play.
+- [x] Dedicated Replay button, target hits and kills, damage totals, restored status, remaining seeds and active summons. The pause spellbook shows learned markers and source labels for Starter, Level 2/4/6/8 and Chest only. Equip a learned special without leaving play.
 - [x] Native Astra's World shard guide shows common and brute drops, unlock prices from the simulation, chest cost, ivory key and mana pickups.
 - [x] Shard Guide with routes and rewards for all four grounds and the Adventure dungeon. Gate prices come from the simulation.
-- [x] Settings → God Mode on or off for saved spells in solo play. Use D-pad up and down or Page Up and Page Down to cycle, and tap Y or H to cast. The [local converter](Art/local-spells.mjs) resolves the accepted library by level at launch.
-- [x] Spellbook → God Mode. Choose a saved spell, wizard and camera. Test all ten tiers, see category, cost, cooldown, notice, model, effort, duration, damage and range. Adjust the solo mana cap or toggle saved spells in game.
-- [ ] Connect live request creation, model and thinking controls, plan status and Manage usage to the signed-in launcher. Support three concurrent requests, dictation, progress, retry and accepting results.
-- [ ] Workshop edits → Edit spell, Cancel edit, Preview changes, Show original or Preview edit, Accept edit or Discard edit. Support Restore name or Restore request where available. Keep Remove and Confirm removal admin-only.
-- [ ] Add live creation, microphone hold, typed recall, multiplayer casting and per-player loadouts. The browser uses G for God Mode and / for text.
+- [x] Settings → God Mode on or off for solo and online ground combat. Use D-pad up and down or Page Up and Page Down to cycle, and tap Y or G to cast. The [local converter](Art/local-spells.mjs) resolves the accepted library by level at launch.
+- [x] Spellbook → God Mode. Choose a saved spell, wizard and camera. Test all ten tiers, see category, cost, cooldown, notice, model, effort, duration, damage and range. Adjust the personal mana cap or toggle saved spells in game.
+- [x] Guides → Spellbook → God Mode → Workshop connects to the [signed-in personal launcher](../Docs/GodMode.md#native-workshop). Check connection, choose model and thinking level, open Manage usage, type or dictate, and follow up to three jobs. View replays a saved result. Retry resubmits a failure.
+- [x] Select a saved spell before opening Workshop. Edit spell, Cancel edit, Preview changes, Preview edit, Show original, Accept edit and Discard edit act on that design. Restore request also repairs eligible legacy names. Remove → Confirm removal requires the personal launcher owner session.
+- [x] Tap G or Y to cast, hold to dictate, or type with / and confirm with Enter. Solo and [online party](Relay/README.md#casting-saved-spells) ground combat support creation and saved casts. A party name has its own learned spells and selection on each Mac. Shared-screen co-op, Stormflight and The Last Draw keep their dedicated controls.
 
 ## Online party
 
@@ -64,10 +64,12 @@ This inventory follows the browser routes and their selectable items. Checked ro
 ## Feature Request
 
 - [x] Enter an idea, optionally tag a mode, wizard and ground, save locally or go back.
-- [ ] Match 2,500 characters, multi-select wizards and levels, filtered options by mode, all four Adventure chapters, Close, Save locally or hosted Submit, Export all for local and owner sessions, and submission feedback. Normalize the browser form's older Drowned Orrery label to Astra's World.
+- [x] [Feature Request](README.md#saving-and-sharing-requests) accepts 2,500 characters and multiple wizards and levels. Choose a mode to filter four arenas or four Adventure chapters. Close returns home. Save locally or Submit shows the result. Export all is available locally or with owner access. Both forms use Astra’s World. New submissions and native exports normalize the older Drowned Orrery label.
 
 ## Verification and sources
 
-Run `python3 Astra/verify.py navigation settings controls0 controls1 controls2 join pause pause_settings fieldbook` after packaging. Check the focus modes in both camera views with a physical controller. Verify online menu returns with a partially filled party draft and confirm party play continues during menu use.
+Run `node --test Astra/Tests/feature-request.test.mjs Astra/Tests/native-workshop.test.mjs Astra/Tests/local-spells.test.mjs` for the isolated form, launcher and library checks. [Verification instructions](../Docs/GodMode.md#verification) cover the Mac speech helper and reconnect test.
+
+Run `python3 Astra/verify.py navigation settings controls0 controls1 controls2 join pause pause_settings fieldbook request vaultstudio vaultvoice` after packaging. Menu trials bypass the personal launcher. Verify live plan status and microphone consent separately. Check the focus modes in both camera views with a physical controller. Verify online menu returns with a partially filled party draft and confirm party play continues during menu use.
 
 The browser audit covers [menu routes](../Web/game.js), [controls](../Web/controls.js), [device diagrams](../Web/controlsView.js), [spells](../Web/spellbook.js), [workshop](../Web/workshop.js), [God Mode](../Web/godMode.js), [chart](../Web/orreryChart.js), [feature form](../Web/featureRequest.js) and [options](../Server/requests.mjs). Compare against [native navigation](Source/Astral/FrontEnd.inl), [panels](Source/Astral/MenuArt.inl), [pause](Source/Astral/PlayMenu.inl), [diagrams](Source/Astral/ControlGuide.inl) and [input](Source/Astral/Controls.inl).

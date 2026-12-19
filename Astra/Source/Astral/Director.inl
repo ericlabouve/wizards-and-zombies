@@ -127,7 +127,7 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     const float beat=FMath::Sin(Time*72.f);
     const float kick=drift*(first?.27f:1.f);
     if(first){
-        eye=pivot+FVector(0,0,-.28f);
+        eye=pivot+FVector(-EyePreview.Offset.z,EyePreview.Offset.x,-.28f);
     }else{
         const FVector side=FRotator(0,Bearing+90,0).Vector();
         // Keep the feet above the terrain when tracking a high, close head.

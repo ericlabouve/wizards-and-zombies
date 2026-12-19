@@ -1,4 +1,5 @@
 #include "Astral.h"
+#include <cmath>
 #include "InputKeyEventArgs.h"
 #include "ProceduralMeshComponent.h"
 #include "Modules/ModuleManager.h"
@@ -43,6 +44,9 @@
 #include "HAL/PlatformFileManager.h"
 #include "WebSocketsModule.h"
 #include "IWebSocket.h"
+#include "HttpModule.h"
+#include "Interfaces/IHttpRequest.h"
+#include "Interfaces/IHttpResponse.h"
 #include "Json.h"
 #include "Misc/Base64.h"
 THIRD_PARTY_INCLUDES_START
@@ -75,6 +79,7 @@ struct FExpedition {
     #include "Shore.inl"
     #include "Water.inl"
     #include "LocalSpells.inl"
+    #include "Workshop.inl"
     #include "LocalArt.inl"
     #include "Sight.inl"
     #include "Passage.inl"
@@ -146,7 +151,7 @@ struct FExpedition {
     void Frame(float dt){
         FpsSpan+=dt;++FramesSeen;
         if(FpsSpan>=.5f){DisplayFPS=FMath::RoundToInt(FramesSeen/FpsSpan);FramesSeen=0;FpsSpan=0;}
-        if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
+        GlobalShortcuts();
         dt=FMath::Min(dt,.10f);
         const bool wasCrossing=Passage();
         if(Test>=92&&Test<=95)dt=1.f/30;
@@ -162,7 +167,10 @@ struct FExpedition {
         }
         if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=161))dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
+        PreviewSample=false;
+        StudioTick();
         Input(dt);
+        if(!PreviewSample)EyePreview={};
         for(auto& device:CouchDevices)device.Value.Pressed.Reset();
         if(G.adventure&&!G.online&&G.won&&!Menu&&!InGamePanel)TravelOn();
         if(counterTime)dt*=Sim::CounterSpeed;
@@ -173,6 +181,7 @@ struct FExpedition {
         }
         UpdateVaultLights();UpdateBreathLight();SyncPointer(); Story(); Sound(dt,SpeechKey);
         if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(SoundEnabled?Volume*.1f:0.f);
+        TickChant(dt);
         if(Menu&&!Reading()){
             if(RenderedWorld){
                 SeaSurface.Commit();Plasma.Commit();Irises.Commit();HairArt.Commit();
@@ -219,7 +228,7 @@ struct FExpedition {
 AExpeditionMode::AExpeditionMode(){DefaultPawnClass=nullptr; HUDClass=AExpeditionHUD::StaticClass();PrimaryActorTick.bCanEverTick=true;PrimaryActorTick.bStartWithTickEnabled=true;}
 void AExpeditionMode::BeginPlay(){Super::BeginPlay();SetActorHiddenInGame(false);SetActorTickEnabled(true);Run=new FExpedition(this);}
 void AExpeditionMode::Tick(float Seconds){Super::Tick(Seconds);if(Run)Run->Frame(Seconds);}
-void AExpeditionMode::EndPlay(const EEndPlayReason::Type Why){if(Run)Run->PartyStop();delete Run;Run=nullptr;Super::EndPlay(Why);}
+void AExpeditionMode::EndPlay(const EEndPlayReason::Type Why){if(Run){Run->VoiceCancel();Run->PartyStop();}delete Run;Run=nullptr;Super::EndPlay(Why);}
 void AExpeditionHUD::DrawHUD(){
     Super::DrawHUD();
     auto* mode=GetWorld()->GetAuthGameMode<AExpeditionMode>();

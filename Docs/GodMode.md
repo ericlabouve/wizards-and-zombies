@@ -2,17 +2,42 @@
 
 ## Blender and Unreal quick start
 
-This is the personal macOS workflow. **Create** in the browser workshop. **Play** accepted spells in a solo Unreal expedition. The Unreal game runs without Blender, a ChatGPT connection or the Unreal Editor. The current local launcher needs Node to import a personal library. Live dictation, editing and online God Mode casting are still browser features.
+On macOS you can create and edit spells in Unreal or the browser. The signed-in personal launcher serves both workshops on the same Mac. For saved spells alone, launch with `Astra/Play.command` and Node installed. Casting an accepted design needs no live model session, Blender or Unreal Editor.
 
 ### Set up a creator computer
 
 1. Install [Node.js 22 or later with npm](https://nodejs.org/en/download), [Google Chrome](https://www.google.com/chrome/) with WebGL enabled, and [Blender](https://www.blender.org/download/). Prefer **5.3.1** over 4.4.1. Both passed the animation bake on Apple Silicon. Blender includes Python and `bpy`. There are no pip packages to install.
 2. Open Terminal in the Nightward project root. On a fresh checkout run `npm run god:setup`. This performs a clean install from [package-lock.json](../package-lock.json) and runs the offline creator check. It replaces the checkout’s node_modules. On an already configured computer run `npm run god:check` instead.
 3. Run `npm run personal`. Leave the terminal open. Follow its private sign-in link on that computer and check your [plan and credit settings](#connect-your-chatgpt-plan). The workshop opens on the local server after sign-in. If you reach the menu, choose **Guides → Spellbook → God Mode**.
-4. Type a spell or choose **Dictate**, review the transcript, then choose **Create spell**. Test the result with **Cast spell**. For edits, choose **Accept edit** to replace the active version. Keep the workshop open while it syncs. Only accepted designs reach Unreal.
-5. Launch or relaunch with `Astra/Play.command` from the same macOS account. Use a [packaged build](../Astra/README.md) if available. With no build the launcher attempts a local Unreal build, which requires the development tools. Choose **Settings → God Mode · Saved spells**, enable it and start a solo **Endless Survival → Astra’s World** run. Select with **D-pad up/down** or **Page Up/Page Down** and cast with **Y** or **H**. The launcher refreshes the snapshot on each start. Opening the app bundle directly skips the refresh.
+4. For Unreal, open `Astra/Play.command` from the same macOS account. It selects the newest signed [packaged build](../Astra/README.md#build) or attempts a local build if none exists. Launching the app bundle directly skips library import and voice setup. From the title screen choose **Guides → Spellbook → God Mode → Workshop**.
+5. In either workshop, type a spell or choose **Dictate**. Review the text, then choose **Create spell**. In Unreal choose **View** on the result and **Replay spell** to try again. In the browser use **Cast spell**. Turn on **Settings → God Mode** when you want to cast during a run.
 
-### Check the installation
+## Native workshop
+
+The [Workshop panel](../Astra/Source/Astral/WorkshopPanel.inl) shows **ChatGPT plan** once it can reach the signed-in personal launcher. If it shows **Offline**, check that `npm run personal` is still running on this Mac, finish sign-in, then choose **Check connection**. The label confirms the connection. For allowances and billing preferences, **Manage usage** opens ChatGPT settings in the browser.
+
+- **Create a spell.** Cycle through the available models and thinking levels. The game remembers your choices. Enter up to 200 characters, press Enter to finish typing and choose **Create spell**. Up to three requests can run together. The progress bars are estimates. Keep the launcher running while you play. A success saves and selects the design for the requesting profile. **View** opens the result in practice. Highlight a failed job to read the error and choose **Retry** to resubmit it.
+- **Edit a spell.** Choose a spell in **Saved spells**, open **Workshop**, then choose **Edit spell**. Enter the change and choose **Preview changes**, or use **Cancel edit** to leave the draft. When the job finishes, compare **Preview edit** with **Show original**. **Accept edit** updates the shared spell. **Discard edit** keeps the original. A pending edit stays in the personal library and out of combat. If another window changes the spell, refresh and review it again.
+- **Restore a request.** When **Restore request** appears, enter the words originally used to create the spell. The launcher checks the saved fingerprint locally and can also restore an eligible older name. This operation uses no generation.
+- **Remove a spell.** In the personal launcher owner session, choose **Remove** and then **Confirm removal**. This deletes the entry from the shared library for all profiles using it. Hosting an online party grants no workshop access.
+
+### Voice and typed recall in Unreal
+
+The optional [Nightward Voice helper](../Astra/Voice/main.swift) uses the Mac's on-device speech recognizer. `Astra/Play.command` builds it with Swift if needed. Allow Microphone and Speech Recognition when prompted. The helper listens for up to 30 seconds and passes text back through a temporary file. On first use, grant access before speaking. If the recording ends during a permission prompt, try again. If your locale lacks on-device recognition or the helper is unavailable, use the keyboard.
+
+On foot, the wizard rises in an aura while listening. **Reduce camera motion** and **Reduce flashes** soften the effect. In Workshop, **Dictate → Finish dictation** leaves the transcript in the text box for review. In ground combat, **hold G or Xbox Y** to listen and **release to submit**. Press **/** to type, **Enter** to submit or **Esc** to cancel. Solo play pauses while listening or typing. An online match keeps running. The helper keeps audio on the Mac. New requests send the transcript to the signed-in launcher for review and generation using the connected plan.
+
+An exact saved name equips a spell locally, ignoring case. Other wording goes to the launcher, which checks for a matching request under the selected model and thinking level before asking for a new design. Choose spells with **Page Up / Page Down**, **D-pad up / down** or the amber wheel entries. **Tap G or Y** to cast. Native ground casting supports solo and online parties. Shared-screen co-op, Stormflight and The Last Draw use their own controls.
+
+Solo play and practice expose the accepted library. Each online party name starts with an empty loadout on this Mac. Learning a spell by recall or creation saves its ID and selection. A party name is a local preference, so anyone using the same name under the same macOS account shares that list. Other players seeing a cast do not learn it automatically.
+
+### Native access and privacy
+
+After sign-in, the launcher writes a temporary owner ticket in `~/.nightward/native-ticket`. The game uses it for requests to `127.0.0.1:8427`. Keep that directory private. Anyone with access to the active ticket can use the connected workshop, change the shared library or export the owner’s feedback. The launcher holds the ChatGPT tokens in memory and retires the ticket when stopped with Ctrl+C. Switch off the launcher when finished.
+
+The [private native relay](../Astra/Relay/README.md#casting-saved-spells) receives the selected design, including its name, and the player's spending limit on a cast. It validates the design and distributes artwork and combat instructions for a synchronized tick. Reconnecting clients replay missed casts. The relay receives no microphone recording, separate prompt text, account ticket or library. A spell name can reflect your request, so keep private details out of it.
+
+## Check the installation
 
 | Command | What should happen |
 | --- | --- |
@@ -42,7 +67,9 @@ Ship the native game and reviewed, baked assets together. For a store build, rep
 
 Choose **Feature Request** beside **Settings**. Only the idea is required. Players can select several wizards or levels and can narrow the levels by mode. The form accepts up to 2,500 characters. Ask players to leave personal information out of the idea.
 
-On the game server, authenticated submissions are appended to a private JSON Lines file alongside the device registry. A server-recognized owner can open the form and choose **Export all** to download the requests as JSON. Hosting a party alone does not grant this permission. The owner check relies on the existing trusted loopback proxy configuration. On the Mac mini, the equivalent read-only export from the Compose directory is
+In Unreal, **Save locally** stores requests in `Saved/FeatureRequests`. **Export all** includes earlier native text files and writes `Saved/nightward-requests.json`. When connected to the personal launcher, **Submit** writes to the launcher's private journal. Only an owner can export that journal. Both export modes use the same destination, so copy a previous export before switching modes. The form keeps a failed submission for retry. **Close** returns to the title.
+
+On the game server, authenticated submissions are appended to a private JSON Lines file alongside the device registry. A server-recognized owner can open the form and choose **Export all** to download the requests as JSON. Hosting a party alone does not grant this permission. The shared server uses its trusted loopback proxy configuration to recognize owners. On the Mac mini, the equivalent read-only export from the Compose directory is
 
 ```sh
 docker compose exec -T game cat /var/lib/nightward/feature-requests.jsonl > nightward-requests.jsonl
@@ -52,6 +79,8 @@ The file first appears after a successful submission. Exporting keeps the origin
 
 ## Play the pilot
 
+These instructions cover the browser edition. For Mac game controls see [Voice and typed recall in Unreal](#voice-and-typed-recall-in-unreal).
+
 1. Enable **Settings → God Mode**. Each browser starts with it off. Try Endless or the ground portion of Adventure. Scripted flight, pipe and boxing stages use separate controls.
 2. Hold **G** or Xbox **Y**, allow microphone access and wait for **Listening**. Release to submit. Recording stops after 30 seconds. Tap **Y** to cast the selected God Mode spell. Use **D-pad up/down** to cycle between learned spells. Reassign these inputs under Controls.
 3. Press **/** to type a request. **Enter** submits it. Leave the field empty and use **↑ / ↓** to browse your learned spells, then press **Enter** to cast. **Esc** cancels. To get a fresh design for a previous request, type the request and use **Shift+Enter** with generation enabled.
@@ -59,7 +88,7 @@ The file first appears after a successful submission. Exporting keeps the origin
 
 ## Test spells without starting a run
 
-Open **Guides → Spellbook → God Mode**. Select a saved spell for a live demonstration against five training targets. Use **Cast spell** to repeat it or switch perspectives. This works even with God Mode turned off for gameplay.
+In the browser, open **Guides → Spellbook → God Mode**. Select a saved spell for a live demonstration against five training targets. Use **Cast spell** to repeat it or switch perspectives. This works even with God Mode turned off for gameplay.
 
 **Preview level** starts at 19. Drag the slider to a level from 1 to 19, or use the − and + buttons. Releasing the slider casts that version. The list updates its mana and categories for your preview level. **Current / Max** compares your selection with the fully unlocked design. The bar tracks the share of that spell’s full mana budget. The table compares mana, duration, average damage per second to one enemy and the largest active radius. DPS assumes every hit lands. The tally in the scene shows the damage the five targets actually took. For a group summon, the preview also counts active companions.
 
@@ -79,7 +108,7 @@ The creation bar shows your words during review, then the spell name above an es
 
 ## Model and thinking level
 
-With **God Mode** on, select **Model** or **Thinking level** in Settings. Click to cycle forward, or use left and right on the keyboard or controller. Each browser remembers its choices. Nightward defaults to GPT-6.3 Astra and Medium where available. If you change models, an unsupported thinking level resets to Medium or the first available option. [Higher reasoning effort](https://developers.openai.com/api/docs/guides/reasoning) may take longer and use more tokens.
+In the browser with **God Mode** on, select **Model** or **Thinking level** in Settings. In Unreal, both selectors are in Workshop. Click to cycle forward, or use left and right on the keyboard or controller. Each browser remembers its choices. Nightward defaults to GPT-6.3 Astra and Medium where available. If you change models, an unsupported thinking level resets to Medium or the first available option. [Higher reasoning effort](https://developers.openai.com/api/docs/guides/reasoning) may take longer and use more tokens.
 
 Without a connected generator, the game can recall previously created spells in this browser on the same origin. New requests show a connection message. Earlier preset libraries remain in browser storage and are excluded from automatic and manual recall. In a connected session the model and thinking level are part of the cache key. To compare settings on the same description, submit the same text with each setting. Use Shift+Enter for another version at the current settings.
 
@@ -93,13 +122,13 @@ Players can describe a summon entirely by voice. When a player names a character
 
 ## Personal library
 
-Use **http://127.0.0.1:8427/** for all local sessions after starting the personal launcher. Nightward imports existing saved designs, transcripts and pending edits from that address into `~/.nightward/god-mode-spells.json`. The file is private to the current operating system user. Authenticated browsers on this launcher share the same 60 design slots. Changes sync on focus and every five seconds while the tab is visible. A stale edit cannot overwrite a newer edit. The browser keeps a recovery copy of conflicting changes under `nightwardSummonsV3.conflict`.
+Use **http://127.0.0.1:8427/** for all local sessions after starting the personal launcher. Nightward imports existing saved designs, transcripts and pending edits from that address into `~/.nightward/god-mode-spells.json`. The file is private to the current operating system user. Authenticated browsers and the native workshop on this launcher share the same 60 design slots. Changes sync on focus and every five seconds while the tab is visible. A stale edit cannot overwrite a newer edit. The browser keeps a recovery copy of conflicting changes under `nightwardSummonsV3.conflict`.
 
-The personal library is separate from the public party server and the standalone preview. Player unlocks, selected spells, controls and campaign progress remain in the browser profile.
+The personal library is separate from the public party server and the standalone preview. Each edition stores player unlocks, selected spells, controls and campaign progress separately.
 
 ## Reusing saved spells
 
-Each player starts with an empty list. Requesting a spell adds it to the requester’s list and selects it, including exact matches, Luna matches and new Astra spells. A workshop creation goes to the first local player. To learn an existing device spell, say or type its saved name. Previewing it or seeing someone else cast it leaves your list unchanged.
+In the browser each player starts with an empty list. Requesting a spell adds it to the requester’s list and selects it, including exact matches, Luna matches and new Astra spells. A workshop creation goes to the first local player. To learn an existing device spell, say or type its saved name. Previewing it or seeing someone else cast it leaves your list unchanged.
 
 Each browser keeps two local profiles and one profile per online party name. Return with the same name in that browser on the same site to keep your spells and selection across matches, seat changes and wizard swaps. Changing devices or clearing browser storage starts a new list. The shared workshop stores the designs once. Accepting an edit updates that spell for all its local owners. Removing it from the workshop removes it from their available spells.
 
@@ -180,13 +209,29 @@ The selected model writes a JavaScript generator. A short-lived server process r
 
 Only validated data reaches the browser. The renderer samples the agent's animation by simulation time. Combat effects must use the supported game commands. A new power outside those commands still requires an engine change.
 
-In multiplayer the server checks the run, scene and design. Each client simulates the same mana charge. It sends the validated design once to each peer before the cast tick. The normal input frame carries a one-byte slot. Repeated casts reuse the registered design. A reconnecting client receives missed designs before replay. Other players see the summon even with their own God Mode switched off. The microphone recording and original request stay out of the multiplayer messages. The personal launcher only listens on this computer. Remote online generation requires separate server configuration.
+In browser multiplayer the server checks the run, scene and design. Each client simulates the same mana charge. It sends the validated design once to each peer before the cast tick. The normal input frame carries a one-byte slot. Repeated casts reuse the registered design. A reconnecting client receives missed designs before replay. Other players see the summon even with their own God Mode switched off. The microphone recording and original request stay out of the multiplayer messages. The personal launcher only listens on this computer. Remote online generation requires separate server configuration.
 
 Paid or remote distribution needs [OpenAI approval for plan usage](https://developers.openai.com/siwc/token-sharing-open-source). For Steam, plan for [Valve's content survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey?l=english) and describe any live AI generation and guardrails.
 
 ## Verification
 
-After building, run the following from the project root. The Chrome tests simulate speech results and model responses. They use no microphone or paid inference.
+Run the following checks from the project root. The Node fixtures use temporary libraries and scripted responses. The Mac voice check builds and verifies the helper without requesting microphone access.
+
+```sh
+node --test Astra/Tests/native-workshop.test.mjs Astra/Tests/local-spells.test.mjs Astra/Tests/feature-request.test.mjs
+python3 Astra/Tests/Voice.py
+```
+
+With a signed Mac package, check the offline Workshop and request menus. The `vaultvoice` trial exercises the listening pose and aura without recording audio. Then run the [party cast test](../Astra/Relay/magic-probe.mjs). This opens two game clients with separate synthetic libraries, forces a reconnect, and checks all three summons and the frame 150 state on both clients. Set `ASTRA_OUTPUT` to the directory containing the app if needed.
+
+```sh
+python3 Astra/verify.py vaultstudio vaultvoice request navigation
+node --test Astra/Relay/magic-probe.mjs
+```
+
+These tests bypass live sign-in, actual speech recognition and model usage. Verify them separately on the intended Mac with the player's permission.
+
+After building the browser game, run the following from the project root. The Chrome tests simulate speech results and model responses. They use no microphone or paid inference.
 
 ```sh
 node --test Server/*.test.mjs

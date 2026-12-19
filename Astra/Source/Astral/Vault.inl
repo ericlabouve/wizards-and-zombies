@@ -20,15 +20,17 @@ void FrameVault(FVector& eye,FRotator& rot,float fov)const{
     eye=FVector(FMath::Min(-4.0,look.X-needed),hands?0:-2.35,hands?1.67:4.55+.22*(tall-2.15));
     rot=(look-eye).Rotation();
 }
+#include "WorkshopPanel.inl"
 bool VaultAction(int id){
     if(id==OpenVault){
-        ShowVault=true;VaultReturn=Spell;Spell=0;
+        WorkshopOpen=false;WorkshopPoll=0;ShowVault=true;VaultReturn=Spell;Spell=0;
         Demonstrate();
         if((!QA()||Preview.StartsWith(TEXT("vault")))&&LocalSpells.IsEmpty())LoadLocalSpells();
         Selected=LocalSpells.IsEmpty()?Back:PickCreation+LocalIndex;
         return true;
     }
     if(!InGallery())return false;
+    if(StudioAction(id))return true;
     if(id==Back){
         ShowVault=false;Spell=VaultReturn;Selected=OpenVault;
         Note.Reset();Demonstrate();return true;
@@ -48,19 +50,22 @@ bool VaultAction(int id){
     }else if(LocalSpells.IsValidIndex(id-PickCreation)){
         LocalIndex=id-PickCreation;
     }else return false;
+    if(LocalSpells.IsValidIndex(id-PickCreation))SaveEquipped();
     Note.Reset();Demonstrate();return true;
 }
 template<class TT,class TR,class TB,class TK>
 void DrawVault(float x,float y,float w,TT& text,TR& rect,TB& button,TK& key){
     const FLinearColor gold(1,.68,.30),ice(.32,.87,1),ink(.91,.94,1),fog(.60,.73,.80);
+    if(WorkshopOpen){DrawStudio(x,y,w,text,rect,button,key);return;}
     const int n=LocalSpells.Num();
+    button(EnterStudio,x+258,y+158,148,42,TEXT("Workshop"));
     button(Back,x,y+619,176,55,TEXT("Spellbook"));
     button(GodLimit,x+187,y+619,w-417,55,LimitTier==9?FString(TEXT("Mana  ·  Auto")):FString::Printf(TEXT("Cap  ·  %d mana"),10*(LimitTier+1)));
     button(SetInGame,x+w-219,y+619,219,55,SoloGod?TEXT("In game  ·  On"):TEXT("In game  ·  Off"),SoloGod);
     if(!LocalSpells.IsValidIndex(LocalIndex)){
         text(x,y+242,TEXT("No saved spells"),27,gold,true);
-        text(x,y+305,TEXT("Create a spell in the personal launcher."),23,ink);
-        text(x,y+346,TEXT("Open Nightward again to practice it here."),22,fog);
+        text(x,y+305,TEXT("Open Workshop to create a spell."),23,ink);
+        text(x,y+346,TEXT("You can preview it here as soon as it’s ready."),22,fog);
         return;
     }
     const int rank=GalleryRank;

@@ -62,6 +62,7 @@ void Draw(UCanvas* canvas){
     auto meter=[&](float x,float y,float length,float frac,C color,float thick=6.f){
         box(x,y,length,thick,ink);box(x,y,length*FMath::Clamp(frac,0.f,1.f),thick,color);
     };
+    DrawCreationStatus(m,say,box);
     const auto& a=G.party[Seat];const auto& p=G.player(Seat);
     auto fmt=[](const char* s){return FString(UTF8_TO_TCHAR(s));};
     if(Test==94){
@@ -85,6 +86,7 @@ void Draw(UCanvas* canvas){
     }
     DrawInk(canvas);
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
+    if(ShowFPS)say(w-86,7,FString::Printf(TEXT("%d FPS"),DisplayFPS),15,paper,true);
     if(InSky()||InDraw()){
         if(InSky())SkyHUD(w,h,box,say,meter);
         else DrawBoutHUD(w,h,box,say,meter);
@@ -298,8 +300,7 @@ void Draw(UCanvas* canvas){
         }
         if(!Quest.IsEmpty()){box(24,111,338,33,ink);say(36,118,Quest,17,Hue,false,314);}
     }
-    if(ShowFPS)say(w-86,7,FString::Printf(TEXT("%d FPS"),DisplayFPS),15,paper,true);
-    const bool Expanded=GameHeld(Trackpad?EKeys::M:EKeys::Tab)||GameHeld(EKeys::Gamepad_Special_Left);
+    const bool Expanded=GameHeld(EKeys::I)||GameHeld(EKeys::Gamepad_Special_Left);
     // Keep the telegraph readable even with a held map on a 4:3 display.
     const float r=Expanded?FMath::Min(248.f,(m-284.f)*.5f):87.f;
     float extent=27.f;
@@ -374,7 +375,7 @@ void Draw(UCanvas* canvas){
     if(Expanded&&!InFlight){
         say(cx-r*.48f,cy+r+4,Goal>=0?TEXT("Gold   /   Goal"):TEXT("Red   /   Foes"),16,Goal>=0?gold:rose,true);
         say(cx+r*.48f,cy+r+4,TEXT("Blue   /   Dials"),16,ice,true);
-    }else say(cx,cy+r+4,KeyPair(Trackpad?EKeys::M:EKeys::Tab,EKeys::Gamepad_Special_Left)+TEXT("    Map"),15,paper,true,2*r-8);
+    }else say(cx,cy+r+4,KeyPair(EKeys::I,EKeys::Gamepad_Special_Left)+TEXT("    Map"),15,paper,true,2*r-8);
     int openCount=0;
     for(int room=0;room<map.roomCount;room++)if(G.opened&(1<<room))++openCount;
     box(cx-r,cy+r+24,2*r,23,ink);
@@ -533,7 +534,7 @@ void Draw(UCanvas* canvas){
             else say(150,y,i<G.localPlayers?FString::Printf(TEXT("Down  ·  %d m"),FMath::CeilToInt((a.p-friendActor.p).length())):
                 FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
         }
-        if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT(" or ")+ShortKey(GameplayKey(EKeys::Tab))+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
+        if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
         else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+ShortKey(GameplayKey(EKeys::Gamepad_DPad_Right))+TEXT("   Cycle       Hold  ")+KeyPair(EKeys::B,EKeys::Gamepad_DPad_Left)+TEXT("   Spell wheel"),16,paper,true,460);
         for(int j=0;j<3;j++){
             int k=j<2?j:Slot;
@@ -559,12 +560,12 @@ void Draw(UCanvas* canvas){
             meter(x,h-25,174,seeds>0?seeds/100.f:1-p.cooldown[k]/spell.cooldown,palette[a.type&3],3);
         }
     }
-    if(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()){
+    if(SoloGod&&LocalSolo()){
         box(w-305,h-142,281,39,ink);
-        say(w-294,h-133,KeyPair(EKeys::H,EKeys::Gamepad_FaceButton_Top)+TEXT("   ")+LocalSpellLabel(),17,teal,false,260);
+        say(w-294,h-133,KeyPair(EKeys::G,EKeys::Gamepad_FaceButton_Top)+TEXT("   ")+LocalSpellLabel(),17,teal,false,260);
     }
     if(!G.soaring(Seat)&&a.hp>0){
-        const float y=h-(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()?185:142);
+        const float y=h-(SoloGod&&LocalSolo()?185:142);
         box(w-267,y,243,39,ink);
         say(w-252,y+8,KeyPair(EKeys::LeftAlt,EKeys::Gamepad_FaceButton_Right)+TEXT("    Dodge"),18,paper,false,128);
         for(int j=0;j<2;j++)meter(w-114+j*41,y+17,36,j<p.dodges?1.f:j==p.dodges?1.f-p.dodgeRecovery/2.f:0.f,ice,6);

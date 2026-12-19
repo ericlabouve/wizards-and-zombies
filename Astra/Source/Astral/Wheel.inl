@@ -25,8 +25,8 @@ void CloseWheel(){
 void EquipWheel(int Id){
     if(Id>=10){
         if(!SoloGod||!LocalSolo()||!LocalSpells.IsValidIndex(Id-10))return;
-        LocalIndex=Id-10;
-        Notify(ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::H))+TEXT("    ")+LocalSpellLabel());
+        LocalIndex=Id-10;SaveEquipped();
+        Notify(ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::G))+TEXT("    ")+LocalSpellLabel());
     }else{
         if(Id<2||!(G.player(Seat).learned&(1<<Id)))return;
         Slot=Id;
@@ -88,7 +88,7 @@ void BuildWheel(){
     WheelPage=0;WheelPick=-1;WheelPointer=FVector2D::ZeroVector;
     WheelSpells.Reset();
     for(int I=2;I<10;I++)if(G.player(Seat).learned&(1<<I))WheelSpells.Add(I);
-    if(SoloGod&&LocalSolo())for(int I=0;I<LocalSpells.Num();I++)WheelSpells.Add(10+I);
+    if(SoloGod&&LocalSolo())for(int I=0;I<LocalSpells.Num();I++)if(UnlockedSpell(I))WheelSpells.Add(10+I);
     WheelOpen=!WheelSpells.IsEmpty();
 }
 bool WheelInput(float Delta){
@@ -106,7 +106,7 @@ bool WheelInput(float Delta){
         BuildWheel();
         if(!WheelOpen)return false;
         WheelPad=Pad;
-        PrimaryWasDown=Chord=BufferedPrimary=false;
+        PrimaryWasDown=Chord=false;BufferedSlot=-1;
         SuppressSpellInput=true;
         if(PartyActive()){PartyEdges=0;PartyCast=-1;}
         else G.player(Seat).cancelCharge();
@@ -320,7 +320,7 @@ void DrawWheel(UCanvas* Canvas,float W,float H,float Scale,PaintBox& Box,TSay& S
         Say(P.X,P.Y-46,Label,16,Letter,true,Limit-8);
         Say(P.X,P.Y-24,Name.Len()>22?Name.Left(21)+TEXT("…"):Name,22,White,true,Limit);
         Say(P.X,P.Y+3,WheelPower(Id),18,Letter,true,Limit);
-        const FString Key=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::H)):
+        const FString Key=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::G)):
             ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_RightShoulder:Trackpad?EKeys::E:EKeys::MiddleMouseButton));
         const FString Resource=Cool(Id)>.01f?FString::Printf(TEXT("%.1f s"),Cool(Id)):
             FString::Printf(TEXT("%d mana"),Mana(Id));
@@ -357,7 +357,7 @@ void DrawWheel(UCanvas* Canvas,float W,float H,float Scale,PaintBox& Box,TSay& S
         const FString Cost=FString::Printf(TEXT("%d mana   ·   "),Mana(Id))+
             (CD>0?FString::Printf(TEXT("%.1f s cooldown"),CD):FString(TEXT("No cooldown")));
         Say(X,Y+67,Cost,17,Accent,true,214);
-        const FString Button=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::H)):
+        const FString Button=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::G)):
             ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_RightShoulder:Trackpad?EKeys::E:EKeys::MiddleMouseButton));
         Say(X,Y+95,(Equipped(Id)?TEXT("Equipped   /   "):TEXT("Release to set   "))+Button,19,White,true,163);
     }else{

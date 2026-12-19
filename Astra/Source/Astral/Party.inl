@@ -15,6 +15,8 @@ int PartyID=0, PartyRun=0, PartyCount=2, PartyCast=-1, PartyEdges=0;
 unsigned PartySequence=0, PartyFrame=0, PartyCheckpoint=0;
 float PartyElapsed=0;
 bool PartyActive() const{return PartyOn;}
+#include "PartyMagic.inl"
+#include "PartyMagicProbe.inl"
 
 void PartyFail(FString Reason){
     if(PartyFailed||!PartyOn)return;
@@ -35,13 +37,13 @@ void PartyDropSocket(int32 Code=1000){
         PartySocket->Close(Code);
         PartySocket.Reset();
     }
-    PartyQueue.Reset(); PartyFragment.Reset();
+    PartyQueue.Reset(); PartyFragment.Reset();PartyMagicQueue.Reset();PartyMagicWait=0;
 }
 void PartyStop(){
     Waiting={};PartyCount=FMath::Clamp(PartyCount,2,4);
     if(PartyPlaying&&PartySocket.IsValid()&&PartySocket->IsConnected())PartySocket->Send(TEXT("{\"t\":\"leave\"}"));
     PartyDropSocket(PartyComplete?4002:PartyPlaying?4001:1000);
-    PartyOn=PartyPlaying=false;
+    PartyOn=PartyPlaying=false;PartyMagicArt.Reset();
     PartyToken.Reset();PartyNotice.Reset();PartyURL.Reset();
 }
 void PartyLost(){
@@ -62,6 +64,11 @@ void PartyMessage(const FString& Line){
     FString Kind;
     if(!FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Line),Msg)||!Msg.IsValid()||
         !Msg->TryGetStringField(TEXT("t"),Kind))return PartyFail(TEXT("Unexpected relay response"));
+    if(Kind==TEXT("creation"))return PartyMagicMessage(Msg);
+    if(Kind==TEXT("spellDeclined")){
+        if(PartyPlaying)Notify(TEXT("Spell unavailable. Try again in a moment."));
+        return;
+    }
     if(Kind==TEXT("welcome")){
         FString Token;
         int ID=0;
@@ -96,7 +103,10 @@ void PartyMessage(const FString& Line){
     if(!Msg->TryGetStringField(TEXT("phase"),Phase)||!Msg->TryGetArrayField(TEXT("players"),Players)||
         Players->Num()>4||!PartyID)return PartyFail(TEXT("Invalid party roster"));
     if(Phase==TEXT("lobby")){
-        if(Waiting.Enabled){GatherMessage(Msg,*Players);return;}
+        if(Waiting.Enabled){
+            PartyMagicQueue.Reset();PartyMagicArt.Reset();PartyMagicWait=0;
+            GatherMessage(Msg,*Players);return;
+        }
         if(PartyRun){
             FString Reason;
             Msg->TryGetStringField(TEXT("reason"),Reason);
@@ -117,7 +127,7 @@ void PartyMessage(const FString& Line){
         FollowPortal=false;
         PartyStatus=FString(TEXT("Entering "))+(Map==3?AdventureTitle(RunChapter):RealmName(Map));
         LoadGround(Map);
-        PartyRun=Run;
+        PartyRun=Run;PartyMagicQueue.Reset();PartyMagicArt.Reset();PartyMagicWait=0;
         PartySocket->Send(FString::Printf(TEXT("{\"t\":\"loaded\",\"run\":%d}"),PartyRun));
         return;
     }
@@ -153,6 +163,10 @@ void PartyMessage(const FString& Line){
     PrepareRealm();
     PartyPlaying=true;Menu=Paused=Focus=false;
     OnPartyStart();
+    PartyMagicTrialStart();
+    if(PartyFailed)return;
+    if(!PartyMagicTrial&&SoloGod&&LocalSpells.IsEmpty())LoadLocalSpells();
+    RestoreEquipped();
     UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | run %d | seat %d of %d | seed %d"),PartyRun,Seat+1,PartyCount,Seed);
 }
 bool PartyBoot(bool FromMenu=false){
@@ -189,7 +203,7 @@ bool PartyBoot(bool FromMenu=false){
 bool PartyDial(FString Name,int Wish){
     const FString& URL=PartyURL;
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-16"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-17"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -202,7 +216,7 @@ bool PartyDial(FString Name,int Wish){
     }
     PartyConnectUntil=FPlatformTime::Seconds()+2.;
     PartySocket=FWebSocketsModule::Get().CreateWebSocket(URL,FString(),Headers);
-    PartySocket->SetTextMessageMemoryLimit(8192);
+    PartySocket->SetTextMessageMemoryLimit(65536);
     PartySocket->OnConnected().AddLambda([this,Name,Wish](){
         auto Msg=MakeShared<FJsonObject>();
         if(PartyRetryAt>0||PartyFailed)return;
@@ -213,7 +227,7 @@ bool PartyDial(FString Name,int Wish){
             if(PartyFrame>=150)Msg->SetNumberField(TEXT("digest"),PartyCheckpoint);
             Msg->SetNumberField(TEXT("run"),PartyRun);
         }else Msg->SetBoolField(TEXT("canResume"),true);
-        Msg->SetStringField(TEXT("build"),TEXT("astral-16"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-17"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("map"),PartyAdventure?3:GroundChoice?GroundChoice-1:4);
@@ -293,7 +307,8 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
     const int Budget=PartyQueue.Num()>30?240:8;
     for(int i=0;i<Budget&&PartyQueue.Num();i++){
         if(i>=32&&!(i%8)&&FPlatformTime::Seconds()-Now>.012)break;
-        const auto& FrameData=PartyQueue[0];
+        auto& FrameData=PartyQueue[0];
+        if(!PartyMagicStep(FrameData,PartyFrame+1))return;
         ++PartyFrame;
         if(InSky()||InDraw()){
             Sim::PlayerInput commands[4]{};
@@ -309,6 +324,7 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         }
         PartyQueue.RemoveAt(0,1,EAllowShrinking::No);
         if(G.adventure&&G.won)TravelOn();
+        if(PartyMagicTrial){PartyMagicTrialStep();if(PartyFailed)return;}
         // Exercise the online panel across a reconnect with the local pair probe.
         if((PartyFrame==30||PartyFrame==59||PartyFrame==72||PartyFrame==108||PartyFrame==128)&&
            Preview==TEXT("alice")&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&

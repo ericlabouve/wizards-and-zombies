@@ -22,6 +22,34 @@ struct FAstraWire {
         dst[7]=input.slot>=0&&input.slot<10?input.slot:255;
         dst[8]=flags&255;dst[9]=flags>>8;
     }
+    // Only the relay can issue a marker, and only for its exact seat.
+    // Keep ordinary Decode strict. Consume the marker before any chapter
+    // interprets a slot as a local ability, a prompt or a counter input.
+    static int MagicMask(const Night::Simulation& sim,const unsigned char* bytes,int size,unsigned expected){
+        if(!sim.online||sim.localPlayers<2||sim.localPlayers>4||size!=4+10*sim.localPlayers||Read32(bytes)!=expected)return -1;
+        int mask=0;
+        for(int i=0;i<sim.localPlayers;i++){
+            const int slot=Signed(bytes[11+10*i]);
+            if(slot==10+Night::Simulation::FirstCreation+i)mask|=1<<i;
+            else if(slot< -1||slot>9)return -1;
+        }
+        return mask;
+    }
+    // Only called with programs already validated by beginCreation and
+    // creationStep. Invoke enforces the actual seat's level, mana and slots.
+    static bool Summon(Night::Simulation& sim,int who,const Night::Simulation::Program& tape,int serial){
+        if(!sim.online||who<0||who>=sim.localPlayers||tape.id!=Night::Simulation::FirstCreation+who||
+            !tape.count||serial<=0||!sim.canInvoke(who))return false;
+        sim.staging[who]=tape;
+        sim.staging[who].art=serial;
+        sim.invoke(who,tape.id);
+        const bool success=sim.staging[who].id==0;
+        sim.staging[who]={};
+        if(!success)return false;
+        sim.participate(who);
+        sim.party[who].casting=.31f;
+        return true;
+    }
     static bool Decode(const Night::Simulation& sim,const unsigned char* bytes,int size,unsigned expected,
                        Night::Simulation::PlayerInput* commands,bool* third){
         if(!sim.online||sim.localPlayers<2||sim.localPlayers>4||size!=4+10*sim.localPlayers||Read32(bytes)!=expected)return false;
@@ -110,7 +138,24 @@ struct FAstraWire {
             marks(p.marks);marks(p.bufferedMarks);marks(p.shotMarks);count(p.autoLocked);
             sample(p.primaryCharge);sample(p.shotCharge);sample(p.bufferedCharge);sample(p.bufferLeft);
         }
+        // A summon can outlive the input and move to a secondary slot.
+        // Hash effect state as well as the ordinary wizard resource totals.
+        for(int i=0;i<Night::Simulation::CastSlots;i++){
+            const auto& call=sim.calls[i];
+            if(call.code<Night::Simulation::FirstCreation)continue;
+            const auto& cast=sim.creations[i];
+            count(i);count(cast.owner);count(cast.member);count(cast.index);
+            count(cast.program.art);count(cast.program.mana);count(cast.resurrected);
+            point(call.position);point(call.dir);point(cast.target);
+            sample(call.life);sample(call.attack);sample(cast.hp);
+        }
+        for(int i=0;i<sim.localPlayers;i++){
+            sample(sim.reflectStrength[i]);sample(sim.rescueRest[i]);sample(sim.terrainReturnRest[i]);
+            const auto& lost=sim.lostGuardians[i];
+            if(lost.call.code){count(lost.runtime.program.art);sample(float(lost.runtime.remaining));}
+        }
         for(const auto& enemy:sim.dead){
+            if(enemy.pact){count(enemy.pact);count(enemy.pactOwner);sample(enemy.pactTime);sample(enemy.pactPower);}
             sample(enemy.hp);
             if(enemy.hp>0){point(enemy.p);sample(enemy.posture);sample(enemy.staggerLeft);count(enemy.type);count(enemy.entryPhase);
                 sample(enemy.mind.swipeLeft);sample(enemy.casting);count(enemy.mind.victim);

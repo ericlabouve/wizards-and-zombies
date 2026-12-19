@@ -4,10 +4,11 @@ enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Co
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
-    NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
+    NameField,IdeaField,SaveIdea,ExportIdeas,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
     HandStyle,OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,OpenVault,PrevCreation,NextCreation,RankDown,RankUp,SetInGame,GodLimit,
-    Destination=80,ChooseHero=100,ChooseSpell=200,LockRoster=400,LeaveRoom,BeginMatch,RoomReady,UseQuick,KickYes,KickIndex,PickCreation=500
+    IdeaMode=120,IdeaWizard=123,IdeaLevel=127,
+    MovementSwitch=79,Destination=80,ChooseHero=100,ChooseSpell=200,LockRoster=400,LeaveRoom,BeginMatch,RoomReady,UseQuick,KickYes,KickIndex,PickCreation=500
 };
 Screen Page=Screen::Home;
 struct Hit {int Id;float X,Y,W,H;};
@@ -23,7 +24,7 @@ struct FGroundRecord { int Waves=0,Slain=0,Encounter=0; };
 FGroundRecord LocalRecords[3]{};
 int RecordMap=4,GuideMap=4;
 bool ShardRewards=false;
-int SubjectIndex=0,GroupIndex=0,GroundIndex=0,Spell=0,PreviewHero=0;
+int Spell=0,PreviewHero=0;
 float Ratio=1,Repeat=0,DemoTime=0;
 FVector2D PreviousMouse{-1,-1};
 FIntPoint LastStep{0,0};
@@ -33,7 +34,7 @@ bool ShowVault=false;
 int GalleryRank=9;
 bool InGallery()const{return ShowVault&&Reading();}
 #include "Vault.inl"
-bool LiveFirst()const{return Reading()?BookFirst:!SharedRun()&&First;}
+bool LiveFirst()const{return ChantMix==0&&(Reading()?BookFirst:!SharedRun()&&First);}
 // Native Astra defaults to assisted focus. Manual aim remains an explicit choice.
 bool Trackpad=false,PadMenu=false;
 int ClickSlot=0;
@@ -99,6 +100,7 @@ void Preferences(bool Save){
     if(Save)num(TEXT("AimMode"),AimMode);
     flag(TEXT("ReduceFlashes"),ReduceFlashes);
     flag(TEXT("ReduceMotion"),ReduceMotion);
+    flag(TEXT("PreviewMovement"),PreviewMovement);
     flag(TEXT("DynamicField"),DynamicField);flag(TEXT("ExecutionView"),ExecutionView);
     flag(TEXT("LeftRig"),LeftRig);flag(TEXT("Framing"),Framing);
     num(TEXT("Boom"),Boom);Boom=FMath::Clamp(Boom,6,15);
@@ -140,6 +142,7 @@ void Go(Screen Target,int Id){
     CancelBinding();Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
+    VoiceCancel();GodHeld=0;WorkshopTyping=VoiceHeld=false;
     PartyStop();CouchPair=false;ResetJoiningPads();RunGround=4;RunChapter=1;Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
 }
 static constexpr int DemoTargets=7;
@@ -177,7 +180,7 @@ void Practice(float DT){
     // Keep every hit visible until the current effect ends. A sentry can
     // fire long after the five-second blast preview would normally reset.
     const bool Firing=G.spell(Spell).kind==Night::sentry&&G.living&&G.sentryAmmo(0)>0;
-    const auto* custom=InGallery()&&LocalSpells.IsValidIndex(LocalIndex)?&LocalSpells[LocalIndex].Tiers[GalleryRank]:nullptr;
+    const auto* custom=InGallery()&&LocalSpells.IsValidIndex(LocalIndex)?&PracticeDesign().Tiers[GalleryRank]:nullptr;
     const float duration=InGallery()?(custom?custom->duration:0.f):G.spell(Spell).duration;
     if((!InGallery()||custom)&&DemoTime>FMath::Max(5.5f,duration+1.5f)&&(InGallery()||!Firing||DemoTime>24.f))
         Demonstrate(true);
@@ -198,32 +201,17 @@ void Practice(float DT){
         AfterStep();Acc-=1.f/60;DemoTime+=1.f/60;
     }
 }
+#include "FeatureRequest.inl"
 bool TypeChar(TCHAR Ch){
+    if(StudioChar(Ch))return true;
     if(!Menu||!Editing)return false;
-    FString& Line=Editing==NameField?Alias:Idea;
-    if(Ch==8)Line.LeftChopInline(1);
-    else if(Ch>=32&&Ch!=127&&Line.Len()<(Editing==NameField?20:320))Line.AppendChar(Ch);
+    if(Editing==IdeaField)return IdeaChar(Ch);
+    if(Ch==8)Alias.LeftChopInline(1);
+    else if(Ch>=32&&Ch!=127&&Alias.Len()<20)Alias.AppendChar(Ch);
     return true;
 }
-FString Topic()const{
-    const TCHAR* Modes[]={TEXT("Any mode"),TEXT("Endless Survival"),TEXT("Adventure"),TEXT("Online Party")};
-    return Modes[GroupIndex];
-}
-FString SubjectName()const{return SubjectIndex?FString(UTF8_TO_TCHAR(Night::roster[SubjectIndex-1].name)):TEXT("Any wizard");}
-FString PlaceName()const{
-    const TCHAR* Areas[]={TEXT("Any ground"),TEXT("Astra's World"),TEXT("Vesper Abbey"),TEXT("Mount Pyre"),TEXT("Cursed Elvin Forest")};
-    return Areas[GroundIndex];
-}
-void SubmitIdea(){
-    if(Idea.TrimStartAndEnd().IsEmpty()){Editing=Selected=IdeaField;return;}
-    const FString Folder=FPaths::ProjectSavedDir()/TEXT("FeatureRequests");
-    const FString File=Folder/(FGuid::NewGuid().ToString()+TEXT(".txt"));
-    const FString Body=FDateTime::UtcNow().ToIso8601()+TEXT("\n")+Topic()+TEXT(" / ")+SubjectName()+TEXT(" / ")+PlaceName()+TEXT("\n\n")+Idea+TEXT("\n");
-    if(IFileManager::Get().MakeDirectory(*Folder,true)&&FFileHelper::SaveStringToFile(Body,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
-        Idea.Reset();Note=TEXT("Saved on this Mac in Saved/FeatureRequests");
-    }else Note=TEXT("Save failed. Your draft is still here.");
-}
 void Activate(int Id){
+    if(Page==Screen::Request&&IdeaAction(Id))return;
     if(FinishAction(Id)||PanelAction(Id))return;
     if(Reading()&&VaultAction(Id))return;
     if(Page==Screen::Controls&&GuideAction(Id))return;
@@ -276,6 +264,7 @@ void Activate(int Id){
         }
         return;
     case Guides: Go(Screen::Guides,Book);break;
+    case MovementSwitch:PreviewMovement=!PreviewMovement;EyePreview={};Preferences(true);return;
     case HandStyle:IllustratedHands=!IllustratedHands;Preferences(true);return;
     case OpenLens:Go(Screen::LensOptions,DistanceScale);return;
     case AutoFOV:DynamicField=!DynamicField;Preferences(true);return;
@@ -283,7 +272,7 @@ void Activate(int Id){
     case LeftSide:LeftRig=!LeftRig;Preferences(true);return;
     case HelpFrame:Framing=!Framing;Preferences(true);return;
     case Settings: Go(Screen::Settings,View);break;
-    case Request: Go(Screen::Request,IdeaField);break;
+    case Request: OpenIdea();break;
     case Controls:
         if(!QA())GuideDevice=Tap(EKeys::Gamepad_FaceButton_Bottom)?2:Trackpad?1:0;
         Go(Screen::Controls,GuideTab+GuideDevice);break;
@@ -297,11 +286,7 @@ void Activate(int Id){
     case ShardPage:ShardRewards=!ShardRewards;return;
     case ReplayDemo:if(Reading())Demonstrate();return;
     case Book: ShowVault=false;PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
-    case NameField:case IdeaField:Editing=Id;Note.Reset();break;
-    case Category:GroupIndex=(GroupIndex+1)%4;break;
-    case Subject:SubjectIndex=(SubjectIndex+1)%5;break;
-    case Ground:GroundIndex=(GroundIndex+1)%5;break;
-    case SaveIdea:SubmitIdea();break;
+    case NameField:Editing=Id;Note.Reset();break;
     case CouchToggle:
         CouchPair=!CouchPair;ResetJoiningPads();
         Picking=Picked&&CouchPair?1:0;Note.Reset();
@@ -330,8 +315,7 @@ void Activate(int Id){
     case Quality:Picture();break;
     case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
     case SteadyCamera:ReduceMotion=!ReduceMotion;break;
-    case SoundSwitch:SoundEnabled=!SoundEnabled;Preferences(true);return;
-    case MusicSwitch:MusicMode=(MusicMode+2)%3;Preferences(true);return;
+    case SoundSwitch:case MusicSwitch:AudioShortcut(Id==MusicSwitch);return;
     case LocalGod:
         SoloGod=!SoloGod;
         if(SoloGod&&LocalSpells.IsEmpty()&&!QA())LoadLocalSpells();
@@ -353,6 +337,8 @@ void OpenFront(){
     }
     if(Preview.StartsWith(TEXT("vault"))){
         Activate(Guides);Activate(Book);Activate(OpenVault);
+        if(Preview==TEXT("vaultstudio"))Activate(EnterStudio);
+        if(Preview==TEXT("vaultreview"))StudioReviewTest();
         if(Preview==TEXT("vault1")){GalleryRank=0;Activate(ReplayDemo);}
         if(Preview==TEXT("vaultfirst"))Activate(View);
     }
@@ -432,6 +418,8 @@ void Navigate(FIntPoint Dir){
 int CastFrame=0,CastPage=0;
 bool TrialReleased=false;
 void MenuInput(float DT){
+    if(StudioEditInput())return;
+    if(Page==Screen::Request)CheckFeatureReply();
     // Reflect the last menu input without discarding the keyboard profile.
     if(Tap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::Gamepad_FaceButton_Right)
         ||Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::Gamepad_DPad_Down)
@@ -489,6 +477,10 @@ void MenuInput(float DT){
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
     if(Page==Screen::Controls&&BindingActive()){CaptureBinding();return;}
+    if(Page==Screen::Book&&ShortcutsAvailable()&&!InGallery()){
+        if(Tap(EKeys::Tab)){Activate(Back);return;}
+        if(const int digit=NumberSlot();digit>=0){Activate(Selected=ChooseSpell+digit);return;}
+    }
     if(InGamePanel&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right)||(SharedRun()&&LocalPause()))){ClosePanel();return;}
     if(Page==Screen::Controls){
         if(Tap(EKeys::Gamepad_LeftShoulder))GuideAction(Selected=GuideTab+(GuideDevice+2)%3);
@@ -499,6 +491,7 @@ void MenuInput(float DT){
     bool Confirm=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
     if(CouchPair&&Menu&&(Page==Screen::Choose||Page==Screen::Adventure)&&PadSelectWizard())return;
     if(Editing){
+        if(Editing==IdeaField&&EditIdea())return;
         if(Confirm){Editing=0;return;}
         if(!Tap(EKeys::LeftMouseButton))return;
         Editing=0;
@@ -546,8 +539,9 @@ void MenuInput(float DT){
     }
     if(PartyActive())return;
     if(Page==Screen::Choose||Reading()){
-        if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top))Activate(View);
+        if(Tap(EKeys::U)||Tap(EKeys::Gamepad_FaceButton_Top))Activate(View);
         if(!Reading()&&!Joining&&(Tap(EKeys::C)||Tap(EKeys::Gamepad_FaceButton_Left)))Activate(FriendsToggle);
+        if(Reading())return;
         FKey Keys[]={EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four};
         for(int i=0;i<4;i++)if(Tap(Keys[i]))Activate(Selected=ChooseHero+i);
     }
@@ -580,7 +574,24 @@ void NavigationProbe(){
         Activate(Back);break;
     case 3: Activate(Back);break;
     case 4: Downward();Verify(Selected==Request);Activate(Selected);break;
-    case 5: Activate(IdeaField);TypeChar('a');Verify(Idea==TEXT("a"));Activate(Back);Activate(Back);break;
+    case 5:{
+        Verify(!FeatureHosted&&Buttons.ContainsByPredicate([](const Hit& B){return B.Id==ExportIdeas;}));
+        Activate(IdeaField);TypeChar('a');Verify(Idea==TEXT("a"));
+        for(int I=0;I<FFeatureFields::Limit;I++)TypeChar('b');
+        Verify(Idea.Len()==FFeatureFields::Limit);TypeChar(8);
+        Activate(Back);Activate(IdeaWizard);Activate(IdeaWizard+2);
+        Activate(IdeaLevel+3);Activate(IdeaLevel+4);Activate(IdeaMode+2);Activate(IdeaLevel+7);
+        Verify(!IdeaTags.Level[3]&&IdeaTags.Level[4]&&IdeaTags.Level[7]);
+        FString Body;
+        FFeatureStore::FItems Saved;
+        Verify(FJsonSerializer::Serialize(FFeatureStore::Item(Idea,IdeaTags),TJsonWriterFactory<>::Create(&Body)));
+        Verify(FFeatureStore::ReadItem(Body,Saved)&&Saved.Num()==1);
+        Verify(Saved[0]->AsObject()->GetArrayField(TEXT("wizards")).Num()==2&&
+               Saved[0]->AsObject()->GetArrayField(TEXT("levels")).Num()==2);
+        Verify(FFeatureStore::Legacy(TEXT("2026-01-01T00:00:00Z\nAny mode / Any wizard / The Drowned Orrery\n\nDraft\n"),Saved));
+        Verify(Saved[1]->AsObject()->GetArrayField(TEXT("levels"))[0]->AsString()==TEXT("Astra's World"));
+        Idea.Reset();IdeaTags={};IdeaCursor=0;Activate(Back);break;
+    }
     case 6: Navigate({-1,0});Verify(Selected==Settings);Activate(Selected);break;
     case 7:
         Activate(View);Activate(View);
@@ -639,6 +650,8 @@ void NavigationProbe(){
             TSet<FKey> Used;
             for(auto& S:Layout(D)){Verify(Choices(D).Contains(S.Key)&&!Used.Contains(S.Key));Used.Add(S.Key);}
         }
+        for(int D=0;D<2;D++)for(FKey K:{EKeys::Tab,EKeys::V,EKeys::M,EKeys::N,EKeys::Slash,EKeys::One,EKeys::Zero})
+            Verify(!Choices(D).Contains(K));
         Activate(GuideTab);Activate(GuideRow+6);Verify(ChoosingSlot);
         ChoosingSlot=false;ProposeBinding(EKeys::RightMouseButton);Verify(SwapOther>=0);CancelBinding();
         Verify(GameplayKey(EKeys::LeftMouseButton)==EKeys::LeftMouseButton);
@@ -660,6 +673,9 @@ void NavigationProbe(){
         Activate(FlipY);Activate(Back);
         Activate(QuitRun);Verify(Selected==Back);Activate(Back);Activate(ResumeRun);
         Verify(!Paused&&!InGamePanel&&!Menu&&G.player(0).mana==57&&InvertStickY);
+        OpenPanel();DirectBook=true;Activate(Book);Activate(ChooseSpell+9);
+        Verify(Page==Screen::Book&&Spell==9&&Paused&&!Reading());
+        Activate(Back);Verify(!InGamePanel&&!Paused&&G.player(0).mana==57);
         UE_LOG(LogTemp,Display,TEXT("ASTRA FRONT navigation passed with 40 spells"));break;
     }
 }

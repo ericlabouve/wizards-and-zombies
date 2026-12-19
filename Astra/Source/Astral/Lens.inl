@@ -180,7 +180,11 @@ void Camera(float dt){
             rot=(Pos({0,1.4f},1.19f)-eye).Rotation();
         }
         fov=LiveFirst()?92:79;
-        if(InGallery())FrameVault(eye,rot,fov);
+        if(InGallery()&&ChantMix>0){
+            const FVector center=Pos(a.p,1.6f);
+            eye=center+FVector(5.25,-1.65,1.03);
+            rot=(center-eye).Rotation();fov=69;
+        }else if(InGallery())FrameVault(eye,rot,fov);
         rot.Yaw-=FMath::RadiansToDegrees(FMath::Atan(.52f*FMath::Tan(FMath::DegreesToRadians(fov*.5f))));
     }
     Lens->SetActorLocationAndRotation(eye*100,rot);Lens->GetCameraComponent()->SetFieldOfView(fov);

@@ -70,6 +70,8 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if 70<=stage<=79:
         assert 'ASTRA LOCAL cast slot ' in lines and 'ASTRA LOCAL spells loaded ' in lines,key
     if key in ('wheel','wheel_god'):assert 'ASTRA WHEEL sectors' in lines
+    if key=='vaultreview':assert 'ASTRA STUDIO isolated edit preview passed' in lines,key
+    if key=='vaultvoice':assert 'ASTRA VOICE full-body pose and aurora passed' in lines,key
     if key in ('vault','vault1','vaultfirst'):assert 'ASTRA VAULT cast tier '+('0' if key=='vault1' else '9')+' mana' in lines,key
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')

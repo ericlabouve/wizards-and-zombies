@@ -34,7 +34,8 @@ test('local spell snapshot preserves accepted programs without copying private r
   assert.equal(readFileSync(source,'utf8'),body)
   assert.equal(snapshot.spells.length,1)
   const [spell]=snapshot.spells
-  assert.deepEqual(Object.keys(spell).sort(),['art','id','name','tiers'])
+  assert.deepEqual(Object.keys(spell).sort(),['art','design','id','name','tiers'])
+  assert.equal(JSON.parse(spell.design).health,cast.health)
   assert.deepEqual(spell.art.parts,cast.parts)
   assert.deepEqual(spell.art.tracks,cast.tracks)
   assert.equal(spell.tiers.length,10)

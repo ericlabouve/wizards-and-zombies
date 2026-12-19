@@ -8,8 +8,16 @@ import {fileURLToPath} from 'node:url'
 import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
+const design={
+  name:'Moon Moth',duration:5,palette:['#ffffff','#509ace'],
+  parts:[[-1,'wing',1,0,0,0,1,1,1]],
+  tracks:[[0,[[0,0,0,0,0,0,0,1],[1,0,1,0,90,0,0,1]]]],
+  skins:[[1,32,Array.from({length:4096},(_,i)=>i%2)]],
+  program:[['guard',1,20,1],['strike',1,30,2]]
+}
+const summon=(run,fields={})=>({t:'summon',run,design:JSON.stringify(design),limit:10,...fields})
 const frames=150
-const build='astral-16'
+const build='astral-17'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending,ground=4,chapter=1){
@@ -22,7 +30,7 @@ async function exercise(size,binary,ending,ground=4,chapter=1){
     const output=await Promise.all(Array.from({length:size},(_,i)=>new Promise((resolve,reject)=>{
       let socket,token,run,dropped=false,resumed=false,retrying=false
       const name='Player'+(i+1)
-      const history=[]
+      const history=[], magic=[]
       let loaded=false, probe, outgoing=Buffer.alloc(0), sent=0
       function bind(){
         socket=clients[i]=new WebSocket(url,options)
@@ -35,11 +43,22 @@ async function exercise(size,binary,ending,ground=4,chapter=1){
             if(!probe||data.length!==4+10*size||data.readUInt32LE(0)!==history.length+1)return reject(Error('Frame gap'))
             history.push(data)
             probe.stdin.write(data)
+            for(let j=0;j<size;j++)if(data[11+j*10]===48+j){
+              const entry=magic.find(m=>m.tick===history.length&&m.seat===j)
+              if(!entry)return reject(Error('Missing cast data'))
+              const {serial,tier:{duration,health,mana,members,steps}}=entry
+              probe.stdin.write([serial,health,mana,members,steps.length,duration,...steps.flat()].join(' ')+'\n')
+            }
+            if(ending==='resume'&&ground===4&&i===1&&history.length===32){
+              send(socket,summon(run))
+              send(socket,summon(run,{design:JSON.stringify({...design,palette:['#111111','#333333']})}))
+            }
             if(ending==='resume'&&!i&&history.length===30){dropped=true;socket.terminate()}
             return
           }
           const msg=JSON.parse(data)
           if(msg.t==='welcome')token=msg.token
+          if(msg.t==='creation')magic.push(msg)
           if(msg.t==='resumed'){
             if(!dropped||msg.run!==run||msg.tick!==history.length||msg.tick<35)return reject(Error('Incomplete replay'))
             resumed=true
@@ -71,7 +90,7 @@ async function exercise(size,binary,ending,ground=4,chapter=1){
             if(dropped&&(!resumed||!history.slice(30,60).some(b=>b.readUInt16LE(6+10*seat)===0&&b.readInt8(11+10*seat)===-1&&b.readUInt16LE(12+10*seat)===0)))return reject(Error('No neutral frames'))
             const digest=outgoing.readUInt32LE(0)
             send(socket,{t:'check',run:msg.run,tick:frames,digest})
-            resolve({digest,history})
+            resolve({digest,history,magic})
           })
         })
       }
@@ -79,6 +98,12 @@ async function exercise(size,binary,ending,ground=4,chapter=1){
     })))
     for(const peer of output){
       assert.deepEqual(peer,output[0])
+      if(ending==='resume'&&ground===4){
+        assert.deepEqual(peer.magic.map(m=>m.serial),[1,2])
+        assert.deepEqual(peer.magic[0].art.skins,design.skins)
+        assert.deepEqual(peer.magic[1].art.palette,['#111111','#333333'])
+        assert.ok(peer.magic.every(m=>m.seat===1&&m.tick>30&&peer.history[m.tick-1][21]===49))
+      }
       for(let i=0;i<size;i++)assert.ok(peer.history.some(b=>b.readUInt16LE(4+i*10)>100))
     }
     for(let i=0;i<100&&room.room.checks.get(frames)?.values.size!==size;i++)await new Promise(r=>setTimeout(r,10))
@@ -311,4 +336,80 @@ test('a dodge, parry and target switch survive packet coalescing exactly once',t
     assert.equal(next(),2|(4<<10))
     assert.equal(next(),0)
   }
+})
+
+test('party designs are validated, seat-bound and tick ordered behind ordinary casts',t=>{
+  const {room,a,b,resume}=seats(t)
+  const cast=fields=>room.command(b,summon(room.run,fields))
+  const spells=p=>p.messages.filter(x=>typeof x==='string').map(x=>JSON.parse(x)).filter(x=>x.t==='creation')
+  for(const fields of [
+    {run:room.run+1},{code:37},{limit:1000},{limit:15},{design:'{'},{design:'x'.repeat(49153)},
+    {design:JSON.stringify({...design,program:[['unknown',1,20,1]]})},
+    {design:JSON.stringify({...design,parts:[[-1,'https://example.invalid',1,0,0,0,1,1,1]]})}
+  ])cast(fields)
+  assert.equal(b.player.invocation,undefined)
+  const malicious={...design,damage:999999,script:'ignored',model:'private',pending:{name:'private'}}
+  cast({seat:0,serial:99,design:JSON.stringify(malicious)})
+  room.command(a,summon(room.run))
+  const input=Buffer.alloc(10)
+  input[7]=3
+  room.input(b,input)
+  room.broadcast(performance.now())
+  const first=a.messages.at(-1)
+  assert.equal(first[11],48)
+  assert.equal(first[21],3)
+  room.broadcast(performance.now())
+  assert.equal(b.messages.at(-1)[21],49)
+  const [one,two]=spells(b)
+  assert.deepEqual(spells(a),[one,two])
+  assert.equal(one.seat,0)
+  assert.equal(two.seat,1)
+  assert.equal(two.tick,2)
+  assert.equal(two.serial,2)
+  assert.deepEqual(two.tier,one.tier)
+  assert.equal(two.tier.mana,10)
+  assert.deepEqual(two.art.parts,design.parts)
+  assert.ok(!/private|ignored|999999/.test(JSON.stringify(two)))
+  room.disconnect(a)
+  const resumed=resume({tick:1})
+  assert.deepEqual(spells(resumed),[two])
+  assert.equal(resumed.messages.filter(Buffer.isBuffer).length,1)
+})
+
+test('rapid requests and disconnected or finished seats cannot flood or repeat casts',t=>{
+  const {room,a,b}=seats(t)
+  for(let n=0;n<20;n++)room.command(a,summon(room.run))
+  assert.equal(a.player.castQueue.length,2)
+  for(let n=0;n<8;n++)room.broadcast(performance.now())
+  assert.equal(b.messages.filter(m=>Buffer.isBuffer(m)&&m[11]===48).length,3)
+  room.command(a,summon(room.run))
+  assert.equal(a.player.invocation,undefined)
+  for(let n=0;n<8;n++)room.broadcast(performance.now())
+  room.command(a,summon(room.run))
+  assert.ok(a.player.invocation)
+  room.disconnect(a)
+  room.command(b,summon(room.run))
+  room.command(b,{t:'finished',run:room.run})
+  room.command(b,summon(room.run))
+  room.broadcast(performance.now())
+  assert.equal(b.messages.at(-1)[11],255)
+  assert.equal(b.messages.at(-1)[21],255)
+})
+
+test('large art survives the complete 240-tick recovery window with bounded history',t=>{
+  const {room,a,b,resume}=seats(t)
+  const raw=JSON.stringify({...design,skins:[[1,128,new Array(24064).fill(1)]]})
+  assert.ok(raw.length>48000&&raw.length<49152)
+  for(let i=0;i<301;i++){
+    if(i%15===0)for(const peer of [a,b])room.command(peer,summon(room.run,{design:raw}))
+    room.broadcast(performance.now())
+  }
+  assert.equal(room.retired.length,32)
+  const next=resume({tick:61})
+  const spells=next.messages.filter(m=>typeof m==='string'&&m.includes('"creation"'))
+  assert.equal(spells.length,32)
+  assert.ok(spells.every(m=>Buffer.byteLength(m)<65536))
+  assert.equal(JSON.parse(spells[0]).tick,76)
+  assert.equal(JSON.parse(spells.at(-1)).tick,301)
+  assert.equal(next.messages.filter(Buffer.isBuffer).length,240)
 })

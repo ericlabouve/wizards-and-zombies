@@ -1,4 +1,4 @@
-// Solo expedition only. The launcher exports an owner's approved creations
+// Local expedition and party casting. The launcher exports an owner's approved creations
 // as numeric, level-resolved tapes. Never interpret script or load URLs.
 struct FLocalSpell {
     FString Id,Name,Model,Effort;
@@ -10,9 +10,19 @@ struct FLocalSpell {
     float Scales[10]{},Tempos[10]{};
 };
 TArray<FLocalSpell> LocalSpells;
+TOptional<FLocalSpell> StudioPreview;
+const FLocalSpell& PracticeDesign()const{
+    const auto& Entry=LocalSpells[LocalIndex];
+    return InGallery()&&WorkshopOpen&&StudioPreview.IsSet()&&StudioPreview->Id==Entry.Id?StudioPreview.GetValue():Entry;
+}
 int LocalIndex=0,LimitTier=9;
-bool LocalSolo()const{return !G.online&&!PartyActive()&&G.localPlayers==1&&Seat==0;}
-int LocalTier()const{return FMath::Clamp((G.godLevel(0)-1)/2,0,LimitTier);}
+bool LocalSolo()const{return G.online||(!PartyActive()&&G.localPlayers==1&&Seat==0);}
+#include "WorkshopLoadout.inl"
+// Keep an active animation bound to its original art when the library
+// refreshes or a newer revision arrives during combat.
+TMap<int,FLocalSpell> ActiveDesigns;
+int DesignSerial=0;
+int LocalTier()const{return FMath::Clamp((G.godLevel(Seat)-1)/2,0,LimitTier);}
 static bool LocalNumber(const TSharedPtr<FJsonValue>& Value,double& Out){
     return Value.IsValid()&&Value->Type==EJson::Number&&Value->TryGetNumber(Out)&&FMath::IsFinite(Out)&&Out>=-100000&&Out<=100000;
 }
@@ -49,12 +59,29 @@ bool ReadLocalTier(const FJsonObject& Source,int Index,int Rank,FLocalSpell& Ent
     Entry.Tempos[Rank]=FMath::Clamp(float(Number(TEXT("tempo"))),.05f,50.f);
     return true;
 }
+bool ParseDesign(const TSharedPtr<FJsonObject>& Record,int SlotIndex,FLocalSpell& Entry){
+        const TArray<TSharedPtr<FJsonValue>>* Levels=nullptr;
+        if(!Record.IsValid()||
+           !Record->TryGetStringField(TEXT("id"),Entry.Id)||Entry.Id.IsEmpty()||Entry.Id.Len()>256||
+           !Record->TryGetStringField(TEXT("name"),Entry.Name)||Entry.Name.TrimStartAndEnd().IsEmpty()||
+           !Record->TryGetArrayField(TEXT("tiers"),Levels)||Levels->Num()!=10)return false;
+        Entry.Name=Entry.Name.Left(96).Replace(TEXT("\n"),TEXT(" ")).Replace(TEXT("\r"),TEXT(" "));
+        Record->TryGetBoolField(TEXT("notice"),Entry.Notice);
+        Record->TryGetStringField(TEXT("model"),Entry.Model);
+        Record->TryGetStringField(TEXT("effort"),Entry.Effort);
+        Entry.Json=Record;
+        int Rank=0;
+        for(;Rank<10;Rank++){
+            const TSharedPtr<FJsonObject>* Level=nullptr;
+            if(!(*Levels)[Rank].IsValid()||!(*Levels)[Rank]->TryGetObject(Level)||!Level->IsValid()||
+               !ReadLocalTier(**Level,SlotIndex,Rank,Entry))break;
+        }
+        if(Rank!=10)return false;
+        return true;
+}
 bool LoadLocalSpells(){
     if(!LocalSolo())return false;
-    // Keep indexes stable while older casts are retained in secondary slots.
-    for(const auto& Call:G.calls)if(Call.code>=Sim::FirstCreation)return false;
     const FString Previous=LocalSpells.IsValidIndex(LocalIndex)?LocalSpells[LocalIndex].Id:FString();
-    LocalIndex=0;LocalSpells.Reset();
     const FString Path=FPlatformMisc::GetEnvironmentVariable(TEXT("NIGHTWARD_LOCAL_SPELLS"));
     if(Path.IsEmpty()||FPaths::IsRelative(Path)||!Path.EndsWith(TEXT(".json")))return false;
     const int64 Size=IFileManager::Get().FileSize(*Path);
@@ -66,57 +93,51 @@ bool LoadLocalSpells(){
        !FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(Data),Library)||!Library.IsValid()||
        !Library->TryGetNumberField(TEXT("version"),Version)||Version!=1||
        !Library->TryGetArrayField(TEXT("spells"),Entries))return false;
+    LocalIndex=0;LocalSpells.Reset();
     const auto Saved=G.staging[0];
     for(const auto& Item:*Entries){
         if(LocalSpells.Num()>Sim::LastCreation-Sim::FirstCreation)break;
         const TSharedPtr<FJsonObject>* Record=nullptr;
-        const TArray<TSharedPtr<FJsonValue>>* Levels=nullptr;
         FLocalSpell Entry;
-        if(!Item.IsValid()||!Item->TryGetObject(Record)||!Record->IsValid()||
-           !(*Record)->TryGetStringField(TEXT("id"),Entry.Id)||Entry.Id.IsEmpty()||Entry.Id.Len()>256||
-           !(*Record)->TryGetStringField(TEXT("name"),Entry.Name)||Entry.Name.TrimStartAndEnd().IsEmpty()||
-           !(*Record)->TryGetArrayField(TEXT("tiers"),Levels)||Levels->Num()!=10||
+        if(!Item.IsValid()||!Item->TryGetObject(Record)||!ParseDesign(*Record,LocalSpells.Num(),Entry)||
            LocalSpells.ContainsByPredicate([&](const FLocalSpell& E){return E.Id==Entry.Id;}))continue;
-        Entry.Name=Entry.Name.Left(96).Replace(TEXT("\n"),TEXT(" ")).Replace(TEXT("\r"),TEXT(" "));
-        (*Record)->TryGetBoolField(TEXT("notice"),Entry.Notice);
-        (*Record)->TryGetStringField(TEXT("model"),Entry.Model);
-        (*Record)->TryGetStringField(TEXT("effort"),Entry.Effort);
-        Entry.Json=*Record;
-        int Rank=0;
-        for(;Rank<10;Rank++){
-            const TSharedPtr<FJsonObject>* Level=nullptr;
-            if(!(*Levels)[Rank].IsValid()||!(*Levels)[Rank]->TryGetObject(Level)||!Level->IsValid()||
-               !ReadLocalTier(**Level,LocalSpells.Num(),Rank,Entry))break;
-        }
-        if(Rank!=10)continue;
         if(Entry.Id==Previous)LocalIndex=LocalSpells.Num();
         LocalSpells.Add(MoveTemp(Entry));
     }
     G.staging[0]=Saved;
+    if(!InGallery())RestoreEquipped();
     if(Test)UE_LOG(LogTemp,Display,TEXT("ASTRA LOCAL spells loaded %d of %d"),LocalSpells.Num(),Entries->Num());
-    return !LocalSpells.IsEmpty();
+    return Entries->Num()==0||!LocalSpells.IsEmpty();
 }
 FString LocalSpellLabel()const{
-    if(!LocalSolo())return TEXT("Solo only");
-    if(!LocalSpells.IsValidIndex(LocalIndex))return TEXT("No saved spells");
+    if(!LocalSolo())return TEXT("Individual screen required");
+    if(!UnlockedSpell(LocalIndex))return TEXT("Hold to summon");
     const auto& SpellData=LocalSpells[LocalIndex];
     return FString::Printf(TEXT("%s  ·  %d mana"),*SpellData.Name,SpellData.Tiers[LocalTier()].mana);
 }
 void CycleLocalSpell(int Direction){
-    if(LocalSolo()&&!LocalSpells.IsEmpty())
-        LocalIndex=(LocalIndex+LocalSpells.Num()+(Direction>0?1:-1))%LocalSpells.Num();
+    if(LocalSolo())for(int i=1;i<=LocalSpells.Num();i++){
+        int Next=(LocalIndex+LocalSpells.Num()*2+(Direction>0?i:-i))%LocalSpells.Num();
+        if(UnlockedSpell(Next)){LocalIndex=Next;SaveEquipped();break;}
+    }
     Notify(LocalSpellLabel());
 }
 bool CastLocalSpell(){
-    if(!LocalSolo()||!LocalSpells.IsValidIndex(LocalIndex)){Notify(LocalSpellLabel());return false;}
+    if(!LocalSolo()||!UnlockedSpell(LocalIndex)){Notify(LocalSpellLabel());return false;}
+    if(G.online)return PartyMagicCast(LocalIndex,LocalTier());
     if(!G.canInvoke(0))return false;
-    const auto& Tape=LocalSpells[LocalIndex].Tiers[InGallery()?GalleryRank:LocalTier()];
+    const auto& Tape=PracticeDesign().Tiers[InGallery()?GalleryRank:LocalTier()];
     if(G.player(0).castMana<Tape.mana){Notify(TEXT("Not enough mana"));return false;}
     G.staging[0]=Tape;
+    TSet<int> alive;
+    for(int i=0;i<Sim::CastSlots;i++)if(G.calls[i].code>=Sim::FirstCreation&&G.calls[i].life>0)alive.Add(G.creations[i].program.art);
+    for(auto It=ActiveDesigns.CreateIterator();It;++It)if(!alive.Contains(It.Key()))It.RemoveCurrent();
+    G.staging[0].art=++DesignSerial;
     G.invoke(0,Tape.id);
     const bool Success=G.staging[0].id==0;
     G.staging[0]={};
     if(!Success){Notify(TEXT("Spell unavailable"));return false;}
+    ActiveDesigns.Add(DesignSerial,PracticeDesign());
     G.participate(0);
     G.party[0].casting=.31f;
     SoundStage.Cue(TEXT("spearl"),.53f);
@@ -124,9 +145,10 @@ bool CastLocalSpell(){
     return true;
 }
 const FLocalSpell* LocalSpellAt(int SlotId)const{
+    if(G.online)return PartyMagicAt(SlotId);
     if(SlotId<0||SlotId>=Sim::CastSlots||!LocalSolo()||G.calls[SlotId].code<Sim::FirstCreation)return nullptr;
     const int Index=G.creations[SlotId].program.art;
-    return LocalSpells.IsValidIndex(Index)?&LocalSpells[Index]:nullptr;
+    return ActiveDesigns.Find(Index);
 }
 TSharedPtr<FJsonObject> LocalSpellArt(int SlotId)const{
     const auto* Data=LocalSpellAt(SlotId);return Data?Data->Json:nullptr;

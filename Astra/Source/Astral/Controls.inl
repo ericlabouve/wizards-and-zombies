@@ -4,6 +4,10 @@ float Axis(FKey key)const{
     float v=PC->GetInputAnalogKeyState(key);
     return FMath::Abs(v)>.16f?FMath::Sign(v)*(FMath::Abs(v)-.16f)/.84f:0;
 }
+#include "MovementPreview.inl"
+#include "Shortcuts.inl"
+FMovementPreview EyePreview;
+bool PreviewMovement=false,PreviewSample=false;
 bool ScrollFocus=false,Fast=false;
 float MouseGain=.52f;
 void Picture(){
@@ -19,6 +23,7 @@ void Picture(){
 void Start(){
     Soul={};StepsTaken={};
     for(auto& name:PartyNames)name.Reset();
+    if(!PartyActive()&&SoloGod)RestoreEquipped();
     G.start(Hero,RunGround,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(CouchPair?2:1,Friends&&!G.adventure,CouchPair?CouchHero:(Hero+1)%4,CouchPair);
     CouchSlots[0]=CouchSlots[1]=2;
     ClearLocalActions();
@@ -211,7 +216,8 @@ void TrackFocus(float dt){
     Bearing+=FMath::Clamp(FMath::FindDeltaAngleDegrees(Bearing,Yaw(delta))*follow,-limit,limit);
     Look+=FMath::Clamp((pitch-Look)*follow,-limit,limit);
 }
-bool PrimaryWasDown=false,Chord=false,BufferedPrimary=false;
+bool PrimaryWasDown=false,Chord=false;
+int BufferedSlot=-1;
 int DuelEdges=0;
 bool CounterReady=false,CounterReading=false;
 int ReadCounterFlick(float sx,float sy){
@@ -256,11 +262,12 @@ void CounterReview(){
     }
 }
 void ResetButtons(){
+    EyePreview={};
     if(CounterReading)WheelBlockStick=true;
     CounterReady=CounterReading=false;
     CloseWheel();DuelEdges=0;SweepLeft=0;
     ScrollFocus=Focus=false;
-    PrimaryWasDown=Chord=BufferedPrimary=false;
+    PrimaryWasDown=Chord=false;BufferedSlot=-1;
     SuppressSpellInput=true;
     ClearLocalActions();
 }
@@ -293,9 +300,19 @@ void Input(float dt){
     }
     if(Soul.Host>0){TickSoulFlight(transferTrial?1.f/50:dt);return;}
     if(Menu){MenuInput(dt);return;}
+    if(!InGamePanel&&SoloGod&&!G.over&&!G.won&&!Cinema()&&!InDraw()&&!InSky()&&!SharedRun()&&Tap(EKeys::Slash)&&!WorkshopTyping&&!VoiceActive){
+        WorkshopTyping=true;DraftSpell.Reset();GodHeld=0;ResetButtons();
+    }
+    if(StudioEditInput()){
+        if(PartyPlaying)PartyTick(dt,{{},G.party[Seat].dir,0,-1,0},!First);
+        return;
+    }
     StepsTaken.Track(G,Seat);
+    const bool openBook=!InGamePanel&&!VoiceActive&&!G.won&&!G.over&&!Cinema()&&!InSky()&&!InDraw()&&
+        (!PartyActive()||PartyPlaying)&&ShortcutsAvailable()&&Tap(EKeys::Tab);
+    if(openBook){OpenPanel();DirectBook=true;Activate(Book);}
     if(InGamePanel){
-        MenuInput(dt);
+        if(!openBook)MenuInput(dt);
         // Private parties stay in lockstep. A local menu must not pause
         // simulation for other seats or leave any held buttons active.
         if(PartyPlaying){
@@ -314,7 +331,7 @@ void Input(float dt){
         else MenuInput(dt);
         return;
     }
-    if(back){OpenPanel();return;}
+    if(back){GodHeld=0;VoiceHeld=false;VoiceCancel();OpenPanel();return;}
     if(SharedRun()&&!InSky()&&!InDraw()){CouchGround(dt);return;}
     if(InSky()){SkyInput(dt);return;}
     if(InDraw()){
@@ -340,26 +357,20 @@ void Input(float dt){
         if(CounterReading){WheelBlockStick=true;CounterReady=CounterReading=false;}
         if(WheelInput(dt)){DuelEdges=0;return;}
     }
-    if(GameTap(EKeys::G)){Picture();Preferences(true);}
+    if(GameTap(EKeys::K)){Picture();Preferences(true);}
     if(GameTap(EKeys::LeftBracket)||GameTap(EKeys::RightBracket)){
         AdjustScale(MouseScale,ScaleValue(MouseScale)+(GameTap(EKeys::RightBracket)?1:-1));
         Notify(FString::Printf(TEXT("Mouse / trackpad    %.1fx"),MouseGain/.13f));
     }
-    if(GameTap(EKeys::V)||GameTap(EKeys::Gamepad_RightThumbstick)){First=!First;Preferences(true);}
+    if(GameTap(EKeys::U)||GameTap(EKeys::Gamepad_RightThumbstick)){First=!First;Preferences(true);}
     if(GameTap(Trackpad?EKeys::L:EKeys::T)){CycleAim();Notify(FString(TEXT("Focus lock  ·  "))+AimLabel());}
     if(!Trackpad&&GameTap(EKeys::MouseScrollUp))ScrollFocus=true;
     if(GameTap(EKeys::MouseScrollDown))ScrollFocus=false;
     const int spinSpell=int(GameTap(EKeys::Gamepad_DPad_Down)||GameTap(EKeys::PageDown))-int(GameTap(EKeys::Gamepad_DPad_Up)||GameTap(EKeys::PageUp));
-    const bool summon=GameTap(EKeys::Gamepad_FaceButton_Top)||GameTap(EKeys::H);
-    if((spinSpell||summon)&&!Cinema()&&!SuppressSpellInput){
-        if(PartyActive())Notify(TEXT("Saved God Mode spells are solo only"));
-        else if(!SoloGod)Notify(TEXT("Enable God Mode in Settings to use saved spells"));
-        else if(LocalSpells.IsEmpty())Notify(TEXT("No saved spells found on this Mac"));
-        else if(spinSpell)CycleLocalSpell(spinSpell);
-        else CastLocalSpell();
-    }
+    GodControls(dt,spinSpell);
+    if(VoiceActive&&!PartyActive())return;
     if(Trackpad){
-        if(GameTap(EKeys::R)||GameTap(EKeys::Tab))CycleClick(1);
+        if(GameTap(EKeys::R))CycleClick(1);
         if(GameTap(EKeys::T))CycleClick(-1);
         if(ClickSlot>=2)ClickSlot=Slot;
     }
@@ -440,7 +451,13 @@ void Input(float dt){
         if(!a&&!b&&!special)SuppressSpellInput=false;
     }else{
         if(!a&&!b&&!special)Chord=false;
-        if(special||(!Trackpad&&click&&GameHeld(EKeys::RightMouseButton)&&!shield)){cast=Slot;Chord=true;}
+        const int direct=counter?-1:DirectSlot(Seat,Slot);
+        if(direct>=0){
+            cast=direct;Chord=true;
+            if(Trackpad)ClickSlot=direct;
+            if(direct==1)DuelEdges|=64;
+        }
+        else if(special||(!Trackpad&&click&&GameHeld(EKeys::RightMouseButton)&&!shield)){cast=Slot;Chord=true;}
         else if(shield){cast=1;Chord=true;}
         else if(!Chord&&b)cast=1;
         else if(!Chord&&a)held=true;
@@ -492,19 +509,27 @@ void Input(float dt){
             if(cycle==119)flags|=0x4000;
             if(cycle>=30&&cycle<100){flags|=16;cast=-1;}
         }
+        const bool preview=PreviewMovement&&First&&hasFocus&&!Focus&&!held&&cast<0&&
+            !SuppressSpellInput&&!WheelOpen&&!PartyReplay&&PartyQueue.Num()<=1&&PartyCast<0&&
+            !(flags&32)&&PartySocket.IsValid()&&PartySocket->IsConnected();
         PartyTick(dt,{move,face,slope,cast,flags},!First);
         if(PartyPlaying)TrackFocus(dt);
+        if(preview&&PartyPlaying&&PartyFrame&&!PartyReplay&&!PartyQueue.Num()&&
+           FPlatformTime::Seconds()-PartyLastFrameAt<=.1&&!Cinema()&&!InGamePanel&&
+           !G.dialogue&&!InSky()&&!InDraw()){
+            EyePreview.Update(G,Seat,move,sprint,dt);
+            PreviewSample=true;
+        }
         return;
     }
     // A release can fall between two fixed simulation steps on fast displays.
-    if(cast==0)BufferedPrimary=true;
-    if(cast>0)BufferedPrimary=false;
+    if(cast>=0)BufferedSlot=cast;
     Acc=FMath::Min(Acc+dt,.17f);
     while(Acc>=1.f/60){
-        const int action=(DuelEdges&64)?1:BufferedPrimary?0:cast;
-        G.step(1.f/60,move,face,slope,action,jump,(DuelEdges&2)!=0,Focus,sprint,{},wardHeld,autoLock,held&&!BufferedPrimary,DuelEdges);
+        const int action=(DuelEdges&64)?1:BufferedSlot>=0?BufferedSlot:cast;
+        G.step(1.f/60,move,face,slope,action,jump,(DuelEdges&2)!=0,Focus,sprint,{},wardHeld,autoLock,held&&BufferedSlot<0,DuelEdges);
         DuelEdges=0;
-        BufferedPrimary=false;
+        BufferedSlot=-1;
         if(cast==0&&!(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))))cast=-1;
         AfterStep(); Acc-=1.f/60;
         if(G.over){Acc=0;break;}

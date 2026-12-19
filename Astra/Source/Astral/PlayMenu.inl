@@ -1,7 +1,7 @@
 // Local overlay on a live world. Never call Demonstrate or Start when
 // navigating the field guide, since both replace the active simulation.
 bool InGamePanel=false,InvertStickY=false,InvertStickX=false,SuppressSpellInput=false;
-bool DirectControls=false,RestartingLevel=false;
+bool DirectControls=false,DirectBook=false,RestartingLevel=false;
 int StickSpeed=4,Dragging=0;
 void ClosePanel(){
     InGamePanel=Paused=false;
@@ -12,7 +12,7 @@ void OpenPanel(){
     ResetButtons();
     if(!PartyPlaying)for(int i=0;i<G.localPlayers;i++)G.player(i).cancelCharge();
     RestartingLevel=false;
-    DirectControls=false;
+    DirectControls=DirectBook=false;
     InGamePanel=true;Paused=!PartyPlaying;
     PartyEdges=0;PartyCast=-1;
     Go(Screen::Vigil,ResumeRun);
@@ -48,10 +48,11 @@ bool PanelAction(int Id){
                 if(viewer==Seat)Slot=Spell;
             }
         }
-        Go(Screen::Vigil,ResumeRun);return true;
+        if(DirectBook)ClosePanel();else Go(Screen::Vigil,ResumeRun);
+        return true;
     }
     if(Id!=Back)return false;
-    if(Page==Screen::Vigil)ClosePanel();
+    if(Page==Screen::Vigil||(DirectBook&&Page==Screen::Book))ClosePanel();
     else if(Page==Screen::LensOptions)Go(Screen::Settings,OpenLens);
     else if(Page==Screen::ExitCheck)Go(Screen::Vigil,RestartingLevel?RestartRun:QuitRun);
     else if(Page==Screen::Settings||Page==Screen::Guides)

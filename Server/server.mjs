@@ -106,7 +106,7 @@ function preparePage(html,astra,models,shared) {
   return {game: Buffer.from(page, 'latin1'), assets}
 }
 
-export function createServer({origin, verifier, html, graceMs, loadMs, hostLoginHash = '', deviceFile, personalPlan, spellLibrary, studio, generationModels=baseModels}) {
+export function createServer({origin, verifier, html, graceMs, loadMs, hostLoginHash = '', deviceFile, personalPlan, spellLibrary, native, studio, generationModels=baseModels}) {
   const url = endpoint(origin)
   const secure = url.protocol === 'https:'
   const verify = passwordCheck(verifier)
@@ -168,6 +168,14 @@ export function createServer({origin, verifier, html, graceMs, loadMs, hostLogin
     // A navigation from the temporary OAuth port is only same-site.
     if (personalPlan && read && req.url === '/personal') {
       return reply(200, '<!doctype html><title>Nightward</title><meta http-equiv="refresh" content="0;url=/#god-mode"><a href="/#god-mode">Open God Mode</a>', 'text/html')
+    }
+    // Personal-only capability. A browser session or a relay client cannot
+    // present this per-process secret. Reject cross-site and forwarded traffic.
+    if (personalPlan && native && req.method === 'POST' && sameOrigin(req) &&
+        req.socket.remoteAddress === '127.0.0.1' && !req.headers['x-forwarded-for'] &&
+        req.headers['x-nightward-native'] === native.ticket && native.ticket) {
+      if (req.url === '/native/workshop') return native.handle(req, reply)
+      if (['/features', '/features/owner', '/features/export','/summon'].includes(req.url)) return pilot(req, reply, true, res)
     }
     if (spellLibrary && req.method === 'POST' && req.url === '/spell-library') {
       if (!sameOrigin(req) || !session(req)) return reply(403)

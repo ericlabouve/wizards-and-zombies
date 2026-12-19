@@ -25,7 +25,7 @@ void SkyCastInput(FFlight::Input& input,TAction&& pressed){
 template<class TTap>
 int SkyCycle(TTap&& pressed){
     const bool left=pressed(Trackpad?EKeys::T:EKeys::Q)||pressed(EKeys::Gamepad_DPad_Left);
-    const bool right=pressed(Trackpad?EKeys::R:EKeys::E)||pressed(EKeys::Gamepad_DPad_Right)||(Trackpad&&pressed(EKeys::Tab));
+    const bool right=pressed(Trackpad?EKeys::R:EKeys::E)||pressed(EKeys::Gamepad_DPad_Right);
     return int(right)-int(left);
 }
 FFlight::Input SharedSkyControl(int i,bool& skip){
@@ -107,7 +107,7 @@ void SkyReview(int trial){
 }
 void SkyInput(float dt){
     if(SharedRun()){SharedSkyInput(dt);return;}
-    if(GameTap(EKeys::V)||GameTap(EKeys::Gamepad_RightThumbstick))First=!First;
+    if(GameTap(EKeys::U)||GameTap(EKeys::Gamepad_RightThumbstick))First=!First;
     if(const int turn=SkyCycle([&](FKey key){return GameTap(key);}))Change(turn);
     if(!G.online)Sky.players[0].equipped=Slot;
     const bool skip=GameTap(EKeys::Enter)||GameTap(EKeys::SpaceBar)||GameTap(EKeys::Gamepad_FaceButton_Bottom);

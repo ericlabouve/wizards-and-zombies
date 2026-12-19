@@ -158,6 +158,7 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
         Put(name,p,q.Rotator(),FVector(factor));
     };
 
+#include "VoiceAura.inl"
 #include "WizardGait.inl"
 #include "HordeTravel.inl"
 #include "CentaurPass.inl"
@@ -236,9 +237,12 @@ void Actors(){
         TravelPose(index,dt,switched,riding||soaring||surf||fallen||Cinema()||Menu||G.over,jump);
         const auto& motion=WizardMotion[index];
         const auto& style=StyleOf(model);
-        const float air=motion.Air;
+        const float chant=index==Seat?ChantMix:0.f;
+        if(chant>0)PaintChant(Pos(a.p,jump));
+        const float air=FMath::Lerp(motion.Air,1.f,chant);
         const float run=motion.Run;
-        const float lift=jump+(soaring?Night::Simulation::mantaLift(G.manta[index].left):G.riderLift(index))+motion.Height;
+        const float floatHeight=chant>0?FMath::Lerp(motion.Height,ChantHeight(),chant):motion.Height;
+        const float lift=jump+(soaring?Night::Simulation::mantaLift(G.manta[index].left):G.riderLift(index))+floatHeight;
         const float effort=FMath::SmoothStep(.08f,1.85f,motion.Speed);
         CastPace[index]+=(effort-CastPace[index])*(1.f-FMath::Exp(-stepTime*16.f));
         const float pace=fallen||riding||soaring||surf||passage?0.f:CastPace[index]*(1-air)*(1-FMath::SmoothStep(0.f,.32f,jump));
@@ -353,11 +357,13 @@ void Actors(){
         FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-bank*7.f-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
             rider.Roll+bank*5.3f-brake*motion.Lateral*4.f+pass*(1.6+1.5*run)+motion.Lateral*style.Roll*(pace+air*1.7f)+
             air*1.8*FMath::Sin(anim*3.1)+(model==3?9.:3.)*(charge-beat.Fire));
+        if(chant>0)torso=FQuat::Slerp(torso,Rotary(5.f+breath),chant);
         if(human&&InDraw())torso=DrawHeroTurn(torso,false,index);
         const FQuat chest=facing*torso;
         auto upper=[&](int j){return at(b[0]+torso.RotateVector(b[j]-b[0]));};
         FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f+rider.Look+bank*10.f,
             breath*.8+rider.Level);
+        if(chant>0)head=FQuat::Slerp(head,chest*Rotary(24.f+breath),chant);
         if(human&&InDraw())head=DrawHeroTurn(head,true,index);
         const FVector headPoint=upper(1);
         FaceReaction(index,model,switched,fallen,dt,anim,effortHit,charge,headPoint,head);
@@ -421,8 +427,9 @@ void Actors(){
             const bool styled=Sculpted(model);
             const float raiseOffset=styled?16.f:0.f;
             const float bendOffset=styled?44.f:0.f;
-            const FQuat arm=chest*Rotary(upperPitch-raiseOffset,swingArm,-side*(spreadArm-(styled?4.f:0.f)));
-            const FQuat hand=arm*Rotary(forePitch-bendOffset,styled?0.f:side*(k?6.f:1.f),side*spread*.31f);
+            FQuat arm=chest*Rotary(upperPitch-raiseOffset,swingArm,-side*(spreadArm-(styled?4.f:0.f)));
+            FQuat hand=arm*Rotary(forePitch-bendOffset,styled?0.f:side*(k?6.f:1.f),side*spread*.31f);
+            if(chant>0)ChantArms(b,j,side,chest,arm,hand);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);
             Emit(Part[model][j],armTop,arm,scale);

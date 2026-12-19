@@ -1,6 +1,8 @@
 // Isolated Astra relay. Use Nightward's exact room, fixed clock, rate limits,
 // input merging and state checks. This listener never serves browser assets.
 import {Room,Peer} from '../../Server/room.mjs'
+import {castDesign,firstCreation,operations} from '../../Server/creation.mjs'
+import {spellAtLevel} from '../../Server/power.mjs'
 import {WebSocketServer} from 'ws'
 import {createServer as http} from 'node:http'
 import {createServer as https} from 'node:https'
@@ -8,7 +10,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 
-const build='astral-16'
+const build='astral-17'
 class Expedition extends Room {
   constructor(options){
     super(options)
@@ -46,7 +48,44 @@ class Expedition extends Room {
     // must also end disconnected seats, which cannot receive a repair event.
     if(this.checks.get(tick)?.repaired)this.lobby('Simulation mismatch.')
   }
+  summon(peer,msg){
+    const p=peer.player
+    if(!p||this.phase!=='play'||p.finished||msg.run!==this.run)return
+    // Reserve only the sender's own seat. A burst of three taps is fine,
+    // then two per second. Even four full queues fit the 8 MiB replay cap.
+    const decline=()=>peer.send({t:'spellDeclined',run:this.run})
+    if(msg.code!==undefined||p.castQueue.length>=2||p.nextSummon>this.tick+30)return decline()
+    if(typeof msg.design!=='string'||Buffer.byteLength(msg.design)>49152||
+       !Number.isInteger(msg.limit)||msg.limit<10||msg.limit>100||msg.limit%10)return decline()
+    let raw
+    try{raw=JSON.parse(msg.design)}catch{return decline()}
+    const design=castDesign(raw)
+    if(!design)return decline()
+    const request={design,limit:msg.limit,seat:this.players.indexOf(p)}
+    if(p.invocation===undefined)p.invocation=request
+    else p.castQueue.push(request)
+    p.nextSummon=Math.max(this.tick,p.nextSummon)+15
+    this.partyActivity()
+  }
+  registerCreation({design,limit,seat}){
+    // Room.broadcast assigns the actual tick (after ordinary one-shot
+    // spells). Recompute every stat from the validated design. Each client
+    // independently checks the caster's level, resources and play state.
+    const s=spellAtLevel(design,19,limit)
+    const {palette,parts,profiles,tracks,loop,skins}=design
+    const art={palette,parts,profiles,tracks,loop,skins,layers:design.scaling?.layers}
+    const steps=s.program.map(([op,...values],i)=>[operations.indexOf(op),...values,s.impacts[i]])
+    const tier={duration:s.duration,mana:s.cost,members:s.count,health:s.health,steps,scale:s.scale,tempo:s.tempo}
+    const message=JSON.stringify({t:'creation',run:this.run,tick:this.tick,seat,serial:++this.artSerial,art,tier})
+    // Native callbacks can deliver text and frames in separate batches.
+    // Pair each marker by tick and seat, including Room.join's replay.
+    this.retired=this.retired.filter(entry=>entry.last>this.tick-240)
+    this.retired.push({last:this.tick,message})
+    for(const player of this.players)player.peer?.send(message)
+    return firstCreation+seat
+  }
   command(peer,msg){
+    if(msg?.t==='summon')return this.summon(peer,msg)
     if(msg?.t==='resume'&&!peer.player){
       const p=this.players.find(player=>player.token===msg.token)
       if(this.phase!=='play'||msg.run!==this.run||msg.build!==build||!p?.canResume||p.finished||
@@ -146,6 +185,8 @@ class Expedition extends Room {
     if(msg?.t==='finished'&&peer.player&&msg.run===this.run&&this.phase==='play'){
       // Every seat must consume the last frame before we drop the connection.
       peer.player.finished=true
+      peer.player.invocation=undefined
+      peer.player.castQueue=[]
       peer.player.input.fill(0)
       peer.player.input.writeInt8(-1,7)
       peer.player.heldCast=-1
@@ -192,7 +233,7 @@ export function relay({key='',cert,tlsKey}={}){
   const room=new Expedition({build,graceMs:10000})
   const denied=(_,response)=>{response.writeHead(404);response.end()}
   const server=tls?https({cert,key:tlsKey,minVersion:'TLSv1.2'},denied):http(denied)
-  const wss=new WebSocketServer({noServer:true,maxPayload:1024,perMessageDeflate:false})
+  const wss=new WebSocketServer({noServer:true,maxPayload:65536,perMessageDeflate:false})
   server.on('upgrade',(req,socket,head)=>{
     socket.on('error',()=>socket.destroy())
     const supplied=Buffer.from(req.headers['x-astra-key']??'')

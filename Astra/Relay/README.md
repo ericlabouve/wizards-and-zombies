@@ -18,6 +18,14 @@ Start the relay before joining. **Online Party** defaults to `ws://127.0.0.1:848
 
 **Quick party** and direct command-line launches use the separate automatic join flow. Set the same party size and Adventure chapter on each client. It starts on the last join and closes after the run. A relay can serve only one of the two flows at once.
 
+## Casting saved spells
+
+Enable God Mode and select an accepted spell on your own Mac during ground combat. Each player controls their own selection and spending limit. Other players see the summon even if they have no saved spells or leave God Mode off. Flight and Last Draw keep their own controls.
+
+A cast shares the selected design with the private relay. The relay validates the design against the 48 KiB browser schema and sends everyone the artwork and a numeric program for the chosen spending limit. The rest of the library, edits awaiting approval, prompts and model details stay local. Each machine checks the wizard's current level, health and mana before applying the cast. The relay accepts a burst of three requests per seat and replenishes one every 15 ticks.
+
+Slots 48 through 51 identify relay-issued casts for seats 0 through 3. The corresponding text record carries the run, tick, seat and a unique art serial. Ordinary one-shot spells take priority. Reconnects replay the records for missed frames and keep earlier active summons. The loopback test below casts two visually different spells while a fourth client reconnects and compares all four simulations.
+
 ## Local test
 
 From the repository root, install the project's npm dependencies if needed.
@@ -27,6 +35,8 @@ Use Node 22 and a C++17 compiler for the integration test.
 node --test Astra/Relay/party.test.mjs Astra/Relay/gather.test.mjs
 # Also exercises two packaged clients when a Mac build is available
 node --test Astra/Relay/gather-probe.mjs
+# Two synthetic libraries, wheel selection, three rendered summons and a forced reconnect
+node --test Astra/Relay/magic-probe.mjs
 node Astra/Relay/server.mjs
 ```
 
@@ -112,7 +122,7 @@ ASTRA_TEST_RECONNECT=1 ASTRA_TEST_STALL=1 node --test Astra/Relay/menu-probe.mjs
 ## Two-Mac exercise
 
 Use the same locally built app and this relay checkout on two trusted Macs.
-The current native protocol is `astral-16`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The 10-byte seat input uses flag 32 for dodge and 64 for a fresh parry attempt. Bits 10–13 carry the Use prompt when Use is pressed. Otherwise they carry a single counter flick (1 left, 2 right, 3 up, 4 down). All seats simulate the same quarter-speed interval at the usual relay tick rate. The rhythm gate allows 140 ms on either side of a beat plus two relay ticks of late tolerance. Each seat tracks its own target, sequence, length, beat deadline and incoming damage. The party checksum includes the pending hit. Every peer resolves the unblocked share locally. Bits 14–15 select the previous target, next target or next weak point. The server needs the shared
+The current native protocol is `astral-17`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The 10-byte seat input uses flag 32 for dodge and 64 for a fresh parry attempt. Bits 10–13 carry the Use prompt when Use is pressed. Otherwise they carry a single counter flick (1 left, 2 right, 3 up, 4 down). All seats simulate the same quarter-speed interval at the usual relay tick rate. The rhythm gate allows 140 ms on either side of a beat plus two relay ticks of late tolerance. Each seat tracks its own target, sequence, length, beat deadline and incoming damage. The party checksum includes the pending hit. Every peer resolves the unblocked share locally. Bits 14–15 select the previous target, next target or next weak point. The server needs the shared
 `Server` modules and the installed `ws` dependency. This test runs an
 isolated listener. Pick unused loopback ports and a writable working directory.
 Forward the guest port to the host over an existing trusted SSH connection.

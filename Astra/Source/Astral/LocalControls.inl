@@ -105,7 +105,7 @@ bool PadSelectWizard(){
 }
 struct FCouchCommand {
     Sim::PlayerInput Input{};
-    int Edges=0;
+    int Edges=0,NumberCast=-1;
     bool Ignore=true,WasHeld=false,WaitRelease=false,Centered=false;
     bool Down=false,Lock=false;
 };
@@ -174,7 +174,12 @@ void ReadCouchGround(int who){
     int cast=-1;
     bool charge=false;
     if(!c.Ignore&&!counter){
-        if(special){cast=CouchSlots[who];c.WaitRelease=true;}
+        const int direct=pad?-1:DirectSlot(who,CouchSlots[who]);
+        if(direct>=0){
+            c.NumberCast=direct;c.WaitRelease=true;c.Down=false;
+            if(direct==1)c.Edges|=64;
+        }
+        else if(special){cast=CouchSlots[who];c.WaitRelease=true;}
         else if(guard){cast=1;c.WaitRelease=true;if(deflect)c.Edges|=64;}
         else if(!c.WaitRelease){
             charge=primary;
@@ -203,8 +208,8 @@ void CouchGround(float dt){
             inputs[i]=cmd.Input;
             inputs[i].flags|=cmd.Edges;
             if(cmd.Edges&64)inputs[i].slot=1;
-            else if(cmd.Down){inputs[i].slot=0;inputs[i].flags&=~16;}
-            cmd.Down=false;cmd.Edges=0;
+            else if(cmd.NumberCast>=0||cmd.Down){inputs[i].slot=cmd.NumberCast>=0?cmd.NumberCast:0;inputs[i].flags&=~16;}
+            cmd.Down=false;cmd.Edges=0;cmd.NumberCast=-1;
         }
         G.queuedInput[1]=inputs[1];
         const auto& lead=inputs[0];

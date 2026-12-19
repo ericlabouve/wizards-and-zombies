@@ -325,7 +325,7 @@ void Magic(float dt){
     }
     if(!Menu&&!Cinema())DuelArt();
     for(int i=0;i<G.localPlayers;i++){TraceCrystal(i);GatherLight(i);}
-    if((!Menu||InGallery())&&!PartyActive()&&!G.descending())DrawLocalSpells();
+    if((!Menu||InGallery())&&!G.descending())DrawLocalSpells();
     Warnings();
     for(int i=Flares.Num()-1;i>=0;--i){
         auto& fx=Flares[i];const auto& e=fx.E;float u=(t-fx.StartAt)/fx.Span;

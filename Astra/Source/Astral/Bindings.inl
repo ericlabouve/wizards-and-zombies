@@ -4,17 +4,17 @@ struct LayoutSlot {int Row;FKey Key;};
 const TArray<LayoutSlot>& Layout(int Device)const{
     static const TArray<LayoutSlot> Mouse={
         {0,EKeys::W},{0,EKeys::A},{0,EKeys::S},{0,EKeys::D},{1,EKeys::SpaceBar},{2,EKeys::LeftShift},
-        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::LeftControl},{5,EKeys::V},
+        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::LeftControl},{5,EKeys::U},
         {6,EKeys::LeftMouseButton},{6,EKeys::Z},{7,EKeys::RightMouseButton},{7,EKeys::X},
         {8,EKeys::MiddleMouseButton},{8,EKeys::C},{9,EKeys::Q},{9,EKeys::E},
-        {10,EKeys::F},{11,EKeys::Tab},{12,EKeys::P},{13,EKeys::G},{14,EKeys::T},{15,EKeys::H},{16,EKeys::PageUp},{16,EKeys::PageDown},
+        {10,EKeys::F},{11,EKeys::I},{12,EKeys::P},{13,EKeys::K},{14,EKeys::T},{15,EKeys::G},{16,EKeys::PageUp},{16,EKeys::PageDown},
         {18,EKeys::LeftAlt},{19,EKeys::B}
     };
     static const TArray<LayoutSlot> Laptop={
         {0,EKeys::W},{0,EKeys::A},{0,EKeys::S},{0,EKeys::D},{1,EKeys::SpaceBar},{2,EKeys::LeftShift},
-        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::RightMouseButton},{4,EKeys::C},{4,EKeys::LeftControl},{5,EKeys::V},
-        {6,EKeys::Z},{7,EKeys::Q},{7,EKeys::X},{8,EKeys::E},{9,EKeys::T},{9,EKeys::R},{9,EKeys::Tab},
-        {10,EKeys::F},{11,EKeys::M},{12,EKeys::P},{13,EKeys::G},{14,EKeys::L},{15,EKeys::H},{16,EKeys::PageUp},{16,EKeys::PageDown},{17,EKeys::LeftMouseButton},
+        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::RightMouseButton},{4,EKeys::C},{4,EKeys::LeftControl},{5,EKeys::U},
+        {6,EKeys::Z},{7,EKeys::Q},{7,EKeys::X},{8,EKeys::E},{9,EKeys::T},{9,EKeys::R},
+        {10,EKeys::F},{11,EKeys::I},{12,EKeys::P},{13,EKeys::K},{14,EKeys::L},{15,EKeys::G},{16,EKeys::PageUp},{16,EKeys::PageDown},{17,EKeys::LeftMouseButton},
         {18,EKeys::LeftAlt},{19,EKeys::B}
     };
     static const TArray<LayoutSlot> Pad={
@@ -30,8 +30,11 @@ const TArray<FKey>& Choices(int Device)const{
     static const TArray<FKey> Keyboard=[&](){
         TArray<FKey> Keys{EKeys::Enter,EKeys::BackSpace,EKeys::RightShift,EKeys::RightControl,EKeys::ThumbMouseButton,EKeys::ThumbMouseButton2};
         for(int D=0;D<2;D++)for(auto& S:Layout(D))Keys.AddUnique(S.Key);
-        for(TCHAR Ch='A';Ch<='Z';Ch++)Keys.AddUnique(FKey(FName(*FString::Chr(Ch))));
-        for(FKey K:{EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine})Keys.Add(K);
+        // Numbers, Tab, V, M, N and Slash belong to fixed shortcuts.
+        for(TCHAR Ch='A';Ch<='Z';Ch++){
+            if(Ch=='V'||Ch=='M'||Ch=='N')continue;
+            Keys.AddUnique(FKey(FName(*FString::Chr(Ch))));
+        }
         return Keys;
     }();
     static const TArray<FKey> Pad=[&](){TArray<FKey> Keys;for(auto& S:Layout(2))Keys.Add(S.Key);return Keys;}();
@@ -68,7 +71,7 @@ FString KeyPair(FKey A,FKey B)const{return ShortKey(GameplayKey(A))+TEXT(" / ")+
 void BindPreferences(bool Save,const TCHAR* Section){
     for(int profile=0;profile<4;profile++){
         const int D=FMath::Min(profile,2);
-        const FString Entry=FString::Printf(TEXT("LayoutV1_%d"),profile);
+        const FString Entry=FString::Printf(TEXT("LayoutV%d_%d"),D==2?1:2,profile);
         FString Value;
         if(Save){
             for(auto& S:Layout(D)){
@@ -76,10 +79,18 @@ void BindPreferences(bool Save,const TCHAR* Section){
                 Value+=Bound(profile,S.Key).ToString();
             }
             GConfig->SetString(Section,*Entry,*Value,GGameUserSettingsIni);
-        }else if(GConfig->GetString(Section,*Entry,Value,GGameUserSettingsIni)){
+        }else{
+            const bool legacy=!GConfig->GetString(Section,*Entry,Value,GGameUserSettingsIni);
+            if(legacy&&(D==2||!GConfig->GetString(Section,*FString::Printf(TEXT("LayoutV1_%d"),profile),Value,GGameUserSettingsIni)))continue;
             TArray<FString> Parts;
             // New actions are appended so existing customized profiles survive.
-            const int Saved=Value.ParseIntoArray(Parts,TEXT("|"),false);
+            Value.ParseIntoArray(Parts,TEXT("|"),false);
+            // Old laptop layouts stored a third cycle key after T and R.
+            if(legacy&&D==1&&(Parts.Num()==Layout(D).Num()+1||Parts.Num()==Layout(D).Num()-1)){
+                const int Next=Layout(D).IndexOfByPredicate([](const LayoutSlot& S){return S.Key==EKeys::R;});
+                Parts.RemoveAt(Next+1);
+            }
+            const int Saved=Parts.Num();
             if(Saved==Layout(D).Num()-(D==2?1:2)){
                 for(int I=Saved;I<Layout(D).Num();I++){
                     FKey Added=Layout(D)[I].Key;
@@ -91,6 +102,25 @@ void BindPreferences(bool Save,const TCHAR* Section){
                 }
             }
             if(Parts.Num()!=Layout(D).Num())continue;
+            // Move the old G graphics default to K before migrating H to
+            // God Mode's G. A deliberately remapped G stays on its action.
+            if(legacy)for(int I=0;I<Parts.Num();I++){
+                const int Row=Layout(D)[I].Row;
+                if(Row==13&&Parts[I]==TEXT("G"))Parts[I].Reset();
+                if(Row==15&&Parts[I]==TEXT("H")&&!Parts.Contains(TEXT("G")))Parts[I]=TEXT("G");
+            }
+            // Keep valid custom assignments in place. Move only conflicts
+            // with new shortcuts to their new default or another free key.
+            if(D!=2)for(int I=0;I<Parts.Num();I++){
+                if(Choices(D).Contains(FKey(FName(*Parts[I]))))continue;
+                FKey Key=Layout(D)[I].Key;
+                if(Parts.Contains(Key.ToString()))for(FKey Candidate:Choices(D)){
+                    if(Candidate==EKeys::Enter||Candidate==EKeys::BackSpace||
+                       Layout(D).ContainsByPredicate([&](const LayoutSlot& S){return S.Key==Candidate;}))continue;
+                    if(!Parts.Contains(Candidate.ToString())){Key=Candidate;break;}
+                }
+                Parts[I]=Key.ToString();
+            }
             Overrides[profile].Reset();
             TSet<FKey> Seen;
             for(int I=0;I<Parts.Num();I++){
