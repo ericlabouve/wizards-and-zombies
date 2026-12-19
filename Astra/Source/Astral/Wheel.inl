@@ -48,16 +48,28 @@ void WheelProbe(){
         }
     }
     SoloGod=true;WheelPad=true;
+    G.restoreProgress(Night::totalXPForLevel(13),0);
     G.player(0).learned=127;
     LocalSpells.Reset();
+    using Step=Sim::CreationStep;
+    const Step::Op Effects[]={Step::Push,Step::Pack,Step::Burst,Step::Rain};
     for(const TCHAR* Title:{TEXT("Tidal Wave"),TEXT("Frost Wolf"),TEXT("Solar Flare"),TEXT("Star Rain")}){
         FLocalSpell Entry;
         Entry.Name=Title;
         auto& Program=Entry.Tiers[LocalTier()];
-        Program.mana=10;Program.duration=5;Program.count=1;
-        Program.steps[0].op=Sim::CreationStep::StrikeTarget;
+        Program.mana=40+10*LocalSpells.Num();Program.duration=12;Program.count=1;Program.members=1;
+        Program.steps[0]={Effects[LocalSpells.Num()],1,80,8,24};
+        if(Program.steps[0].op==Step::Pack){
+            Program.steps[0].impact=0;Program.members=2;Program.health=160;Program.count=2;
+            Program.steps[1]={Step::Frost,.5f,45,6,12};
+        }
         LocalSpells.Add(MoveTemp(Entry));
     }
+    Verify(WheelRoles(10)==TEXT("Control")&&WheelRoles(12)==TEXT("Attack"));
+    Verify(WheelRoles(11)==TEXT("Summon · Control · Defense")&&WheelPower(11)==TEXT("Tier 5 / 10"));
+    Verify(WheelRoles(2)==TEXT("Control")&&WheelPower(2)==TEXT("3.2s freeze"));
+    for(const auto& Mage:Night::roster)for(const auto& Entry:Mage.spells)
+        Verify(!SchoolPower(Entry,1.f).IsEmpty());
     BuildWheel();
     Verify(WheelCount()==8&&WheelPages()==2&&WheelId(0)==2&&WheelId(5)==10);
     WheelPage=1;
@@ -112,7 +124,7 @@ bool WheelInput(float Delta){
         else WheelPointer+=FVector2D(DX,-DY)*.012;
         if(GameHeld(EKeys::RightMouseButton))WheelPointer=FVector2D::ZeroVector;
     }
-    if(Trial)WheelPointer=FVector2D(1,-1);
+    if(Trial)WheelPointer=FParse::Param(FCommandLine::Get(),TEXT("GodPick"))?FVector2D(-1,0):FVector2D(1,-1);
     if(WheelPointer.SizeSquared()>1)WheelPointer.Normalize();
     WheelPick=WheelSector(WheelPointer,WheelCount());
     if(!Held){
@@ -142,6 +154,62 @@ bool WheelInput(float Delta){
 FString WheelName(int Id)const{
     return Id>=10?LocalSpells[Id-10].Name:FString(UTF8_TO_TCHAR(G.spell(Id,Seat).name));
 }
+// Resolve roles from the same active effects as Web/spellDetails.mjs.
+// A movement step alone does not make an attack a summon.
+FString WheelRoles(int Id)const{
+    if(Id<10)return FString(UTF8_TO_TCHAR(G.spell(Id,Seat).category));
+    const auto& Tape=LocalSpells[Id-10].Tiers[LocalTier()];
+    using Step=Sim::CreationStep;
+    FString Roles;
+    auto Add=[&](const TCHAR* Role){
+        if(Roles.Contains(Role))return;
+        if(!Roles.IsEmpty())Roles+=TEXT(" · ");
+        Roles+=Role;
+    };
+    float Elapsed=0;
+    for(int I=0;I<Tape.count&&Elapsed<Tape.duration;I++){
+        const auto& Action=Tape.steps[I];
+        Elapsed+=Action.seconds;
+        if(!Action.strength&&Action.op!=Step::Barrier&&Action.impact<=0)continue;
+        switch(Action.op){
+        case Step::StrikeTarget:case Step::Burst:case Step::Rain:case Step::Chain:case Step::Cataclysm:
+            Add(TEXT("Attack"));break;
+        case Step::Push:case Step::Pull:case Step::Frost:case Step::Convert:case Step::SlowTime:
+            Add(TEXT("Control"));break;
+        case Step::Heal:case Step::Revive:Add(TEXT("Healing"));break;
+        case Step::Shield:case Step::Barrier:case Step::Reflect:Add(TEXT("Defense"));break;
+        case Step::MarkTarget:Add(TEXT("Support"));break;
+        case Step::Fly:case Step::Pack:case Step::Raise:Add(TEXT("Summon"));break;
+        default:break;
+        }
+    }
+    if(Tape.health)Add(TEXT("Defense"));
+    if(Roles.IsEmpty())Add(TEXT("Summon"));
+    return Roles;
+}
+// A shield, a stun and a damage pulse have different units. Only direct
+// damage uses the caster's power multiplier. Report one hit before debuffs.
+static FString SchoolPower(const Night::Spell& S,float Scale){
+    const int Damage=FMath::RoundToInt(S.power*Scale);
+    switch(S.kind){
+    case Night::ward:return FString::Printf(TEXT("%.0f shield"),S.power);
+    case Night::heal:return FString::Printf(TEXT("+%.0f HP"),S.power);
+    case Night::sanctuary:return FString::Printf(TEXT("+%.0f HP / pulse"),S.power);
+    case Night::haste:return FString::Printf(TEXT("+%.0f%% speed"),(S.power-1)*100);
+    case Night::curse:return FString::SanitizeFloat(S.power,1)+TEXT("× damage");
+    case Night::freeze:return FString::Printf(TEXT("%.1fs freeze"),S.duration);
+    case Night::repel:return FString::Printf(TEXT("%.1fs stun"),S.duration);
+    case Night::storm:case Night::vortex:return FString::Printf(TEXT("%d DMG / pulse"),Damage);
+    case Night::sentry:return FString::Printf(TEXT("%d DMG / seed"),Damage);
+    case Night::chain:return FString::Printf(TEXT("%d DMG / hit"),Damage);
+    default:return FString::Printf(TEXT("%d DMG"),Damage);
+    }
+}
+FString WheelPower(int Id)const{
+    if(Id<10)return SchoolPower(G.spell(Id,Seat),G.player(Seat).powerScale);
+    // The resolved budget may be below the caster's current ceiling.
+    return FString::Printf(TEXT("Tier %d / 10"),LocalSpells[Id-10].Tiers[LocalTier()].mana/10);
+}
 FString WheelDetails(int Id)const{
     if(Id<10)return FString(UTF8_TO_TCHAR(G.spell(Id,Seat).description));
     // Describe the actual level-resolved program. The launcher deliberately
@@ -160,12 +228,19 @@ FString WheelDetails(int Id)const{
         if(!Traits.IsEmpty())Traits+=TEXT("  ·  ");
         Traits+=Actions[Op];
     }
-    return Traits+FString::Printf(TEXT("   /   %.1f s duration"),Tape.duration);
+    return Traits;
+}
+FString WheelStats(int Id)const{
+    const auto& Tape=LocalSpells[Id-10].Tiers[LocalTier()];
+    FString Stats=FString::Printf(TEXT("%.1fs"),Tape.duration);
+    if(Tape.members>1)Stats+=FString::Printf(TEXT("  ·  %d allies"),Tape.members);
+    if(Tape.health)Stats+=FString::Printf(TEXT("  ·  %d total HP"),Tape.health);
+    return Stats;
 }
 template<class PaintBox,class TSay>
 void DrawWheel(UCanvas* Canvas,float W,float H,float Scale,PaintBox& Box,TSay& Say){
     using C=FLinearColor;
-    const C White(.96f,.97f,1),Gold(1.f,.74f,.16f),Ice(.20f,.82f,1),Mist(.47f,.65f,.78f),Ink(.004f,.011f,.024f,.96f);
+    const C White(.96f,.97f,1),Gold(1.f,.63f,.105f),Ice(.12f,.86f,1),Mist(.47f,.65f,.78f),Ink(.004f,.011f,.024f,.96f);
     const int Count=WheelCount();
     if(!Count)return;
     const float X=W*.5f,Y=H*.5f;
@@ -210,9 +285,12 @@ void DrawWheel(UCanvas* Canvas,float W,float H,float Scale,PaintBox& Box,TSay& S
         const C Hue=Id>=10?Gold:Ice;
         const bool Active=WheelPick==I;
         const float A=I*Step;
-        Arc(A,Step-.017f,158,301,Active?C(Hue.R*.12f,Hue.G*.16f,Hue.B*.20f,.97f):Ink);
-        Arc(A,Step-.017f,Active?294:299,301,Active?White:Hue);
-        Arc(A,Step-.017f,158,160,Active?White:Hue);
+        const C WedgeFill=Id>=10?(Active?C(.25f,.063f,.003f):C(.105f,.024f,.003f)):
+                             (Active?C(.008f,.113f,.235f):C(.004f,.032f,.104f));
+        Arc(A,Step-.014f,158,301,WedgeFill);
+        Arc(A,Step-.014f,Active?294:297,301,Active?White:Hue);
+        Arc(A,Step-.014f,158,160,Active?White:Hue);
+        if(Id>=10)Arc(A,Step-.035f,289,291,Gold);
         if(Equipped(Id)){
             Diamond(A,294,11,Hue);
             Diamond(A,294,6,Ink);
@@ -231,37 +309,57 @@ void DrawWheel(UCanvas* Canvas,float W,float H,float Scale,PaintBox& Box,TSay& S
         const C Hue=Id>=10?Gold:Ice;
         const FVector2D P=Point(I*Step,228);
         const FString Name=WheelName(Id);
-        const float Limit=FMath::Abs(P.Y-Y)<5?130:148;
-        Say(P.X,P.Y-22,Name.Len()>22?Name.Left(21)+TEXT("…"):Name,21,Id>=10?Gold:White,true,Limit);
+        // Four horizontal lines fit inside the narrowest eight-sector wedge.
+        const float Limit=FMath::Abs(P.Y-Y)<5?126:132;
+        const FString Roles=WheelRoles(Id);
+        FString Primary=Roles;
+        int Split=Roles.Find(TEXT(" · "));
+        if(Split>=0)Primary=Roles.Left(Split)+TEXT(" +");
+        const FString Label=(Id>=10?FString(TEXT("GOD · ")):FString())+Primary.ToUpper();
+        const C Letter=WheelPick==I?(Id>=10?C(1.f,.88f,.43f):C(.59f,.97f,1.f)):Hue;
+        Say(P.X,P.Y-46,Label,16,Letter,true,Limit-8);
+        Say(P.X,P.Y-24,Name.Len()>22?Name.Left(21)+TEXT("…"):Name,22,White,true,Limit);
+        Say(P.X,P.Y+3,WheelPower(Id),18,Letter,true,Limit);
         const FString Key=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::H)):
             ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_RightShoulder:Trackpad?EKeys::E:EKeys::MiddleMouseButton));
         const FString Resource=Cool(Id)>.01f?FString::Printf(TEXT("%.1f s"),Cool(Id)):
             FString::Printf(TEXT("%d mana"),Mana(Id));
-        Say(P.X,P.Y+4,Equipped(Id)?Key+TEXT("  ·  ")+Resource:Resource,17,Player.castMana<Mana(Id)?C(1.f,.35f,.24f):Hue,true,Limit);
+        Say(P.X,P.Y+26,Equipped(Id)?Key+TEXT("  ·  ")+Resource:Resource,16,Player.castMana<Mana(Id)?C(1.f,.35f,.24f):White,true,Limit-8);
     }
     if(HasPick){
         const int Id=WheelId(WheelPick);
-        const FString Kind=Id>=10?FString(TEXT("GOD MODE")):FString(UTF8_TO_TCHAR(G.spell(Id,Seat).category)).ToUpper();
-        Say(X,Y-112,Kind,17,Accent,true,158);
+        const FString Source=Id>=10?TEXT("GOD MODE"):TEXT("REGULAR");
+        Say(X,Y-122,Source,16,Accent,true,146);
         const FString Name=WheelName(Id);
-        Say(X,Y-82,Name.Len()>35?Name.Left(34)+TEXT("…"):Name,25,White,true,232);
+        Say(X,Y-98,Name.Len()>35?Name.Left(34)+TEXT("…"):Name,25,White,true,218);
+        Say(X,Y-68,WheelRoles(Id).ToUpper(),17,Accent,true,245);
+        FString Strength=WheelPower(Id);
+        if(Id>=10){
+            const auto& Tape=LocalSpells[Id-10].Tiers[LocalTier()];
+            float Peak=0;
+            for(int J=0;J<Tape.count;++J)Peak=FMath::Max(Peak,Tape.steps[J].impact);
+            if(Peak>0)Strength+=FString::Printf(TEXT("  ·  %.1f peak DMG / hit"),Peak*Player.powerScale);
+            Say(X,Y+33,WheelStats(Id),17,Accent,true,241);
+        }
+        Say(X,Y-45,Strength,21,White,true,264);
         FString Description=WheelDetails(Id);
-        for(int Line=0;Line<4&&!Description.IsEmpty();Line++){
+        const int Lines=Id>=10?2:4;
+        for(int Line=0;Line<Lines&&!Description.IsEmpty();Line++){
             int End=FMath::Min(Description.Len(),31);
-            if(End<Description.Len()&&Line<3){
+            if(End<Description.Len()&&Line+1<Lines){
                 while(End>0&&Description[End]!=' ')--End;
                 if(!End)End=31;
             }else End=Description.Len();
-            Say(X,Y-39+Line*20,Description.Left(End),18,White,true,254);
+            Say(X,Y-14+Line*18,Description.Left(End),16,White,true,252);
             Description=Description.Mid(End).TrimStart();
         }
         const float CD=Id>=10?0.f:G.spell(Id,Seat).cooldown;
         const FString Cost=FString::Printf(TEXT("%d mana   ·   "),Mana(Id))+
             (CD>0?FString::Printf(TEXT("%.1f s cooldown"),CD):FString(TEXT("No cooldown")));
-        Say(X,Y+56,Cost,18,Accent,true,222);
+        Say(X,Y+67,Cost,17,Accent,true,214);
         const FString Button=Id>=10?ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_FaceButton_Top:EKeys::H)):
             ShortKey(GameplayKey(WheelPad?EKeys::Gamepad_RightShoulder:Trackpad?EKeys::E:EKeys::MiddleMouseButton));
-        Say(X,Y+89,(Equipped(Id)?TEXT("Equipped   /   "):TEXT("Release to set   "))+Button,19,White,true,163);
+        Say(X,Y+95,(Equipped(Id)?TEXT("Equipped   /   "):TEXT("Release to set   "))+Button,19,White,true,163);
     }else{
         Say(X,Y-63,TEXT("SPELL WHEEL"),25,White,true,228);
         Say(X,Y-13,WheelPad?TEXT("Point with the right stick"):TEXT("Move the mouse or use arrows"),19,Ice,true,265);
