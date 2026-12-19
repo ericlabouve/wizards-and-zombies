@@ -20,8 +20,17 @@ bool RecordDuel(const Night::Event& e){
         }
         return true;
     }
+    // The shield replaces both legacy rings during the rhythm sequence.
+    if((e.type==Night::Parry||e.type==Night::Stagger)&&G.player(e.who).counterChain.left>0){
+        if(e.type==Night::Parry){
+            SoundStage.Cue(TEXT("stoll"),local?.6f:.24f);
+            SoundStage.Cue(TEXT("scrack"),local?.49f:.20f);
+            if(local)CombatRumble(.56f,.115f);
+        }
+        return true;
+    }
     if(DuelVFX.Num()>=40)DuelVFX.RemoveAt(0,1,EAllowShrinking::No);
-    DuelVFX.Add({e,Time,e.type==Night::CounterHit?(e.size==e.combo?.54f:.115f):e.type==Night::Execute?1.15f:e.type==Night::Evade?.49f:.58f,school,false});
+    DuelVFX.Add({e,Time,e.type==Night::CounterHit?(e.size==e.combo?.70f:.088f):e.type==Night::Execute?1.15f:e.type==Night::Evade?.49f:.58f,school,false});
     auto& s=SoundStage;
     const float volume=local?.6f:.34f/(1.f+(e.a-G.party[Seat].p).length()*.16f);
     switch(e.type){
@@ -50,6 +59,7 @@ bool RecordDuel(const Night::Event& e){
     }
     return true;
 }
+#include "Aegis.inl"
 void DuelArt(){
     const FVector up=FVector::UpVector;
     const float glare=ReduceFlashes?.33f:.82f;
@@ -103,7 +113,12 @@ void DuelArt(){
     }
     for(int who=0;who<G.localPlayers;++who){
         const auto& p=G.player(who);
-        if(p.parryLeft<=0||G.party[who].hp<=0)continue;
+        if(G.party[who].hp<=0)continue;
+        if(p.counterChain.left>0){
+            DrawAegis(who,nullptr,0);
+            continue;
+        }
+        if(p.parryLeft<=0)continue;
         const auto& a=G.party[who];
         const FVector centre=Pos(a.p+a.dir*.76f,1.27f+p.jumpHeight);
         const float radius=.55f+.38f*FMath::Sin(PI*p.parryLeft/.25f);
@@ -128,46 +143,7 @@ void DuelArt(){
         FVector target=foot+up*(e.slot==2?1.47:1.04);
         const auto radial=[](float angle){return FVector(FMath::Cos(angle),FMath::Sin(angle),0.);};
         if(e.type==Night::CounterHit){
-            // Seal the foe with one cut per beat in a plane facing the caster.
-            // The last stroke bursts into the wizard's own school of magic.
-            const bool final=e.size==e.combo;
-            const FVector tip=WandPoint[e.who];
-            ChargedShot(tip.IsNearlyZero()?source:tip,fx.Contact,s,e.who,final?1.f:.42f,t);
-            // Trace the seal just above the surface of the armor. At
-            // point-blank range keep it within the first-person field of view.
-            const bool guardian=e.slot==Night::MaxDead;
-            const float distance=(e.b-e.a).length();
-            const bool inHands=e.who==Eyes&&distance<2.75f;
-            const FRotator facing(inHands?Look:0.f,inHands?Bearing:Yaw(e.b-e.a),0);
-            const float gap=FMath::Min(guardian?1.1f:.7f,.5f*distance);
-            // When a brute leans over the camera, open the rune between
-            // the hands. The bolt still travels to the real contact point.
-            const FVector centre=inHands?
-                Pos(local.p,1.67f+G.player(Seat).jumpHeight+WizardLift(Seat)+G.riderLift(Seat))+facing.Vector()*.42:
-                fx.Contact-facing.Vector()*gap;
-            const FVector across=facing.RotateVector(FVector::RightVector);
-            const FVector vertical=facing.RotateVector(up);
-            const float lens=inHands?(guardian?.06f:.09f):e.who==Eyes?FMath::Clamp((distance-gap)*.24f,.11f,1.f):1.f;
-            const float radius=(guardian?1.22f:.82f)*lens*(final?1.f+.48f*t:1.f);
-            const float weight=glare*fade*FMath::Sqrt(lens);
-            auto spoke=[&](float angle){return vertical*FMath::Cos(angle)+across*FMath::Sin(angle);};
-            const float stroke=FMath::SmoothStep(.04f,.36f,t);
-            for(int k=0;k<int(e.size);k++){
-                const auto a=centre+spoke(k*2*PI/e.combo)*radius;
-                const auto b=centre+spoke((k+1)*2*PI/e.combo)*radius;
-                const auto end=FMath::Lerp(a,b,k+1==int(e.size)?stroke:1.f);
-                Ray(a,end,k+1==int(e.size)?5:s,weight*3.7f);
-                Put(Gems(5),end,FRotator(0,Yaw(e.b-e.a),t*150),FVector(.055,.055,.15)*(fade*lens));
-            }
-            if(final){
-                Band(centre,radius*(.61f+t),5,FRotator(90+facing.Pitch,facing.Yaw,0),2.5f*weight);
-                const float burst=FMath::SmoothStep(.23f,.95f,t);
-                for(int k=0;k<(Fast?12:24);k++){
-                    const FVector dir=spoke(k*2.4f);
-                    const FVector spark=centre+dir*radius*(.4f+burst*(.84f+.21f*(k%4)));
-                    Ray(spark,spark+dir*(.32f*fade*lens),k%3?s:5,weight*2.f);
-                }
-            }
+            DrawAegis(e.who,&fx,t);
             continue;
         }
         if(e.type==Night::Evade){

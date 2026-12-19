@@ -24,7 +24,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     charge=40<=stage<=47
     # Record the moving track before contact and after its first beat,
     # then capture a first-person finisher and a guardian two-shot.
-    shot_at={100:49,101:76,102:95,103:115,106:138}.get(stage,205 if charge else 69)
+    shot_at={100:57,101:88,102:103,103:168,106:144}.get(stage,205 if charge else 69)
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
               'DEFER '*shot_at+'Shot showui filename='+str(shot)+' -nosuffix']
     if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (370 if charge else 225 if stage in (104,105) else 265 if 100<=stage<=103 or stage==106 else 165 if stage==99 else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))

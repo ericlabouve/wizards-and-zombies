@@ -169,7 +169,7 @@ bool PartyBoot(bool FromMenu=false){
 bool PartyDial(FString Name,int Wish){
     const FString& URL=PartyURL;
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-14"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-15"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -193,7 +193,7 @@ bool PartyDial(FString Name,int Wish){
             if(PartyFrame>=150)Msg->SetNumberField(TEXT("digest"),PartyCheckpoint);
             Msg->SetNumberField(TEXT("run"),PartyRun);
         }else Msg->SetBoolField(TEXT("canResume"),true);
-        Msg->SetStringField(TEXT("build"),TEXT("astral-14"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-15"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);

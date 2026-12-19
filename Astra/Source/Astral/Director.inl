@@ -161,6 +161,8 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
             rig.CounterSide=score(mirror)+.015f>=score(-mirror)?mirror:-mirror;
         }
     }else{
+        // Hold the two-shot until the last fragments reach the attacker.
+        if(rig.CounterMix>0&&ShowingAegis(Seat))rig.CounterHold=.04f;
         rig.CounterHold=FMath::Max(0.f,rig.CounterHold-tick);
         if(!rig.CounterHold)rig.CounterMix=FMath::Max(0.f,rig.CounterMix-tick/.36f);
         if(!rig.CounterMix)rig.CounterSide=0;

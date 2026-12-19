@@ -78,7 +78,7 @@
     }
     // Seconds on the input clock, independent of the slow world clock.
     // The relay permits two extra frames on the late side of each beat.
-    static constexpr float CounterLead=.85f, CounterBeat=.35f, CounterSpeed=.25f, CounterTolerance=.14f;
+    static constexpr float CounterLead=1.05f, CounterBeat=.35f, CounterSpeed=.25f, CounterTolerance=.14f;
     static_assert(2*CounterTolerance+2.f/30.f<CounterBeat,"Online strike windows must not overlap");
     float counterLate()const{return CounterTolerance+(online?2.f/30.f:0.f);}
     float untilCounterBeat(int who)const{return player(who).counterChain.left-counterLate();}

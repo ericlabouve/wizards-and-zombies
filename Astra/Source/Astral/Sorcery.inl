@@ -3,6 +3,8 @@
 // The generated bank uses +X as the nose and +Z as the crown of a sculpture.
 bool DrawSorcery(const Sim& world,const FSchoolCast& c,const FVector& base,const FVector& hit,float size,bool flying){
     const float t=c.Time,p=c.Life>0?t/c.Life:0,r=c.Radius;
+    // A timed parry replaces the defense spell presentation, never its effects.
+    if(c.Slot==1&&c.Seat>=0&&c.Seat<world.localPlayers&&Host->ShowingAegis(c.Seat))return true;
     const int spellIndex=c.Hero*10+c.Slot;
     const FVector f=c.Forward,y=Up^f,origin=c.Aim,mid=base+Up*91;
     const bool fp=bFirstPerson&&c.Seat==Host->Seat;

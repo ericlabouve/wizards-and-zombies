@@ -1,6 +1,6 @@
 # Astra’s World · Native art queue
 
-Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **574 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
+Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **579 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
 
 Ordering estimates screen time in a run starting on Salt Wake with a full party. The four wizards tie, with menu order breaking the tie. Move the selected pair of grips to the top in first person. Shared items rank before scenery specific to one crossing. Early encounters usually reach more players than the return trip. These are estimates from [spawn rules](../../Source/Nightward/Simulation.h), [scene placement](../../Astra/Source/Astral/Shore.inl) and the [story](Story.md), without player telemetry.
 
@@ -23,6 +23,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | Grip | [grips](../../Astra/Art/grips.blend) | 16 |
 | L | [light](../../Astra/Art/light.blend) | 47 |
 | V | [passage](../../Astra/Art/passage.blend) | 4 |
+| Aegis | [shield and burst](../../Astra/Art/aegis.blend) | 5 |
 | FX | [sorcery](../../Astra/Art/sorcery.blend) | 28 |
 | S | [shore](../../Astra/Art/shore.blend) | 54 |
 | C | [court](../../Astra/Art/court.blend) | 323 |
@@ -45,7 +46,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | 9 | [Bell Diver gear](Studies/diver.png) | `ADiver AToll` | 2 | Fit the helmet to the brute rig. Read the toll windup. |
 | 10 | [Magic rings](Studies/passage.png) | `LR*` | 8 | Flight cues, telegraphs and caster circles share eight tints. |
 | 11 | [Magic beams](../../Web/Art/Selection/quartet.webp) | `LB[0-7] LBark LOnyx LStem LAlloy` | 12 | Check path guides and casting trails against surf. |
-| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7] LSpirit LFrostHelm LCoal LBud LFrond LPetal LCinder LObsidian FX*` | 44 | Keep sparks behind the silhouette and below hit flashes. |
+| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7] LSpirit LFrostHelm LCoal LBud LFrond LPetal LCinder LObsidian FX* Aegis*` | 49 | Keep sparks behind the silhouette and below hit flashes. |
 
 ## First-person view
 
