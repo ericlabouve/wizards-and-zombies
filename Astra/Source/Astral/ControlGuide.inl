@@ -152,8 +152,8 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
     }
     const TCHAR* Tip=Active>=0&&Active<int(UE_ARRAY_COUNT(Rows))?Rows[Active].Tip:Rows[6].Tip;
     if(Active==7)Tip=GuideDevice==2?
-        TEXT("Parry just before impact. Flick RS to match each arrow. Dodge red attacks."):
-        TEXT("Parry just before impact. Tap the matching arrow keys. Dodge red attacks.");
+        TEXT("Parry just before impact. Flick RS as arrows enter the gate. Dodge red attacks."):
+        TEXT("Parry just before impact. Tap arrows as they enter the gate. Dodge red attacks.");
     if(Active==4&&GuideDevice==0)Tip=TEXT("Scroll forward to focus, backward to release. Or hold Ctrl.");
     if(Active==3&&GuideDevice==1)Tip=TEXT("Slide one finger to look around, or use the arrow keys.");
     if(Active==8&&GuideDevice==0)Tip=TEXT("Click both buttons together, press the wheel, or press C.");

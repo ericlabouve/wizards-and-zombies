@@ -83,8 +83,23 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Text(X+Width/2,Y+Height*.49f,Title,Main?24:21,Main?C(.024,.012,.004):Selected==Id?Ivory:White,true,true,Width-24);
     };
     auto Utf=[](const char* S){return FString(UTF8_TO_TCHAR(S));};
+    // Use the same school sigil, typography and focus treatment when
+    // choosing a starting wizard or transferring into a surviving ally.
+    auto WizardCard=[&](int Id,int School,float Left,float Top,float CW,bool Small,bool On,float Life=-1.f){
+        const bool Survivor=Life>=0;
+        const float CH=Small?52:Survivor?134:114;
+        const C Hue=Tint[School];
+        Key(Id,Left,Top,CW,CH,false,On,Hue);
+        if(!Small)Art(FString::Printf(TEXT("sigil%d.png"),School),Left+CW*.5-24,Top+(Survivor?11:15),48,48,Hue);
+        Text(Left+CW*.5,Top+(Small?26:Survivor?76:86),Utf(Night::roster[School].name),21,On?Hue:White,true,true,CW-10);
+        if(Survivor){
+            Text(Left+CW*.5,Top+102,FString::Printf(TEXT("%d%% HP"),FMath::CeilToInt(100*Life)),18,White,false,true,CW-18);
+            Rect(Left+16,Top+118,CW-32,4,C(.09f,.13f,.16f));
+            Rect(Left+16,Top+118,(CW-32)*Life,4,Hue);
+        }
+    };
     bool Home=Page==Screen::Home&&!PartyActive(),Choose=Page==Screen::Choose&&!PartyActive();
-    if(!Menu&&!InGamePanel&&(G.over||G.won)){DrawFinished(Canvas,W,H,K,Rect,Frame,Text,Button);return;}
+    if(!Menu&&!InGamePanel&&(G.over||G.won)){DrawFinished(Canvas,W,H,K,Rect,Frame,Text,Button,WizardCard);return;}
     if(InGamePanel){
         Rect(0,0,W,H,C(.001,.004,.009,Page==Screen::Vigil?.45f:.66f));
     }else if(!Reading()){
@@ -189,11 +204,8 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     };
     auto Cards=[&](float Top,bool Small){
         for(int I=0;I<4;I++){
-            float CW=(Width-30)/4,X0=X+I*(CW+10),CH=Small?52:114;
-            bool On=Small?I==PreviewHero:Picked&&Hero==I;
-            Key(ChooseHero+I,X0,Top,CW,CH,false,On,Tint[I]);
-            if(!Small)Art(FString::Printf(TEXT("sigil%d.png"),I),X0+CW*.5-24,Top+15,48,48,Tint[I]);
-            Text(X0+CW*.5,Top+(Small?26:86),Utf(Night::roster[I].name),21,On?Tint[I]:White,true,true,CW-10);
+            const float CW=(Width-30)/4;
+            WizardCard(ChooseHero+I,I,X+I*(CW+10),Top,CW,Small,Small?I==PreviewHero:Picked&&Hero==I);
         }
     };
     if(PartyActive()&&!InGamePanel){

@@ -15,13 +15,13 @@ bool RecordDuel(const Night::Event& e){
     const int school=G.party[e.who].type&3;
     if(e.type==Night::CounterMiss){
         if(local){
-            CounterResult=FString::Printf(TEXT("Counter ended   ·   %d / 3"),e.slot);CounterResultUntil=Time+1.f;
+            CounterResult=FString::Printf(TEXT("Counter ended   ·   %d / %d"),e.slot,e.combo);CounterResultUntil=Time+1.f;
             SoundStage.Cue(TEXT("shit"),.19f);
         }
         return true;
     }
     if(DuelVFX.Num()>=40)DuelVFX.RemoveAt(0,1,EAllowShrinking::No);
-    DuelVFX.Add({e,Time,e.type==Night::CounterHit?(e.size>=3?.54f:.14f):e.type==Night::Execute?1.15f:e.type==Night::Evade?.49f:.58f,school,false});
+    DuelVFX.Add({e,Time,e.type==Night::CounterHit?(e.size==e.combo?.54f:.115f):e.type==Night::Execute?1.15f:e.type==Night::Evade?.49f:.58f,school,false});
     auto& s=SoundStage;
     const float volume=local?.6f:.34f/(1.f+(e.a-G.party[Seat].p).length()*.16f);
     switch(e.type){
@@ -30,10 +30,10 @@ bool RecordDuel(const Night::Event& e){
             // the struck body even after the next tick clears contactMask.
             DuelVFX.Last().Contact=e.slot==Night::MaxDead?BossContact(e.b):ContactAt(e.b);
             if(DuelVFX.Last().Contact.IsNearlyZero())DuelVFX.Last().Contact=Pos(e.b,1.85f);
-            s.Cue(e.size==1?TEXT("spearl"):e.size==2?TEXT("srift"):TEXT("sburst"),volume);
+            s.Cue(e.size==e.combo?TEXT("sburst"):int(e.size)%2?TEXT("spearl"):TEXT("srift"),volume);
             if(local){
-                CombatRumble(e.size>=3?.69f:.26f,e.size>=3?.16f:.056f);
-                if(e.size>=3){CounterResult=TEXT("Perfect counter   ·   3 / 3");CounterResultUntil=Time+1.2f;}
+                CombatRumble(e.size==e.combo?.69f:.26f,e.size==e.combo?.16f:.056f);
+                if(e.size==e.combo){CounterResult=FString::Printf(TEXT("Perfect counter   ·   %d / %d"),e.combo,e.combo);CounterResultUntil=Time+1.2f;}
             }
             break;
         case Night::Evade:s.Cue(TEXT("srift"),volume*.59f);break;
@@ -128,9 +128,9 @@ void DuelArt(){
         FVector target=foot+up*(e.slot==2?1.47:1.04);
         const auto radial=[](float angle){return FVector(FMath::Cos(angle),FMath::Sin(angle),0.);};
         if(e.type==Night::CounterHit){
-            // Seal the foe with three cuts in a plane facing the caster.
+            // Seal the foe with one cut per beat in a plane facing the caster.
             // The last stroke bursts into the wizard's own school of magic.
-            const bool final=e.size>=3;
+            const bool final=e.size==e.combo;
             const FVector tip=WandPoint[e.who];
             ChargedShot(tip.IsNearlyZero()?source:tip,fx.Contact,s,e.who,final?1.f:.42f,t);
             // Trace the seal just above the surface of the armor. At
@@ -153,8 +153,8 @@ void DuelArt(){
             auto spoke=[&](float angle){return vertical*FMath::Cos(angle)+across*FMath::Sin(angle);};
             const float stroke=FMath::SmoothStep(.04f,.36f,t);
             for(int k=0;k<int(e.size);k++){
-                const auto a=centre+spoke(k*2*PI/3)*radius;
-                const auto b=centre+spoke((k+1)*2*PI/3)*radius;
+                const auto a=centre+spoke(k*2*PI/e.combo)*radius;
+                const auto b=centre+spoke((k+1)*2*PI/e.combo)*radius;
                 const auto end=FMath::Lerp(a,b,k+1==int(e.size)?stroke:1.f);
                 Ray(a,end,k+1==int(e.size)?5:s,weight*3.7f);
                 Put(Gems(5),end,FRotator(0,Yaw(e.b-e.a),t*150),FVector(.055,.055,.15)*(fade*lens));

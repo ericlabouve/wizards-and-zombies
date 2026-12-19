@@ -76,7 +76,11 @@
         e.mind.followup=false;
         emit(Stagger,who,party[who].p,e.p,1,-1);
     }
-    static constexpr float CounterWindow=2.4f, CounterSpeed=.25f;
+    // Seconds on the input clock, independent of the slow world clock.
+    // The relay permits two extra frames on the late side of each beat.
+    static constexpr float CounterLead=1.05f, CounterBeat=.55f, CounterSpeed=.25f, CounterTolerance=.18f;
+    float counterLate()const{return CounterTolerance+(online?2.f/30.f:0.f);}
+    float untilCounterBeat(int who)const{return player(who).counterChain.left-counterLate();}
     // Prompt bits carry a direction only on ticks without Use. Left,
     // right, up and down are physical directions, independent of look inversion.
     static constexpr int CounterMask=0x3c00;
@@ -90,13 +94,14 @@
         if(ps.counterChain.left>0||!targetAlive(id)||party[who].hp<=0)return;
         if(id!=MaxDead&&dead[id].type!=2)return;
         auto& c=ps.counterChain;
-        c={};c.left=CounterWindow;c.source=id;c.round=dragon.round;
+        c={};c.left=CounterLead+counterLate();c.source=id;c.round=dragon.round;
+        c.count=id==MaxDead?(dragon.round>=5?6:5):(dead[id].maxHp>=600?4:3);
         c.moon=id==MaxDead&&court.moonOnly;
         // Do not advance the random stream used for enemy attacks and drops.
         const unsigned key=++ps.counterSerial*2654435761u+unsigned(id*17+who*71+wave);
         c.pattern[0]=1+int((key>>16)%4);
-        for(int i=1;i<3;++i)c.pattern[i]=1+(c.pattern[i-1]+int((key>>(i*5))%3))%4;
-        ps.invulnerable=high(ps.invulnerable,CounterWindow*CounterSpeed+.08f);
+        for(int i=1;i<c.count;++i)c.pattern[i]=1+(c.pattern[i-1]+int((key>>(i*5))%3))%4;
+
     }
     void advanceCounter(int who,float dt,int flags,int slot){
         auto& ps=player(who);
@@ -111,19 +116,21 @@
         if((at-from).length()>36.f||!clear(from,at)){c={};return;}
         const int dir=(flags&CounterMask)>>10;
         c.left=decay(c.left,dt);
-        if(!c.left||(dir&&dir!=c.pattern[c.done])){
-            emit(CounterMiss,who,from,at,0,c.done);
+        if(!c.left||(dir&&(dir!=c.pattern[c.done]||untilCounterBeat(who)>CounterTolerance+.00001f))){
+            emit(CounterMiss,who,from,at,0,c.done,c.count);
             c={};return;
         }
+        ps.invulnerable=high(ps.invulnerable,.09f);
         if(!dir)return;
-        const int beat=++c.done;
+        const int beat=++c.done,count=c.count;
         const int id=c.source;
-        if(beat==3)c={};
+        if(beat==count)c={};
+        else c.left+=CounterBeat; // Preserve the rhythm even after early/late hits.
         // Damage is committed one beat at a time. Never retarget if an
         // earlier hit (or a teammate) kills the original attacker.
         const float base=spell(0,who).power*primaryAttackAtLevel(ps.characterLevel);
-        const float amount=base*(beat==1?.6f:beat==2?.9f:3.f);
-        emit(CounterHit,who,from,at,float(beat),id);
+        const float amount=base*(beat==count?3.f:beat==1?.6f:beat==2?.9f:1.05f);
+        emit(CounterHit,who,from,at,float(beat),id,count);
         party[who].casting=.23f;
         if(boss)damageDragon(amount,true,who);
         else damage(dead[id],amount,true,who,at-from,.71f,0);

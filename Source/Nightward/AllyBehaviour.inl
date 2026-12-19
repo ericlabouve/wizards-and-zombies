@@ -134,20 +134,24 @@
 
     // The private relay has human seats only. In solo play the simulation
     // remains stopped at defeat until the client completes the soul flight.
+    bool canTakeBody(int host)const{
+        return nativeShore&&!online&&localPlayers==1&&over&&!won&&party[0].hp<=0&&
+            host>0&&host<partySize()&&party[host].hp>0&&party[host].maxHp>0;
+    }
+    // Proximity sets the initial highlight only. Every living CPU is eligible.
     int soulHost()const{
-        if(!nativeShore||online||localPlayers!=1||!over||won||party[0].hp>0)return -1;
         int best=-1;
         float score=0;
         for(int i=1;i<partySize();++i){
             const auto& a=party[i];
-            if(a.hp<=0||a.maxHp<=0)continue;
+            if(!canTakeBody(i))continue;
             const float weight=(a.p-party[0].p).length()+(clear(party[0].p,a.p)?0.f:1000.f);
             if(best<0||weight<score){best=i;score=weight;}
         }
         return best;
     }
     bool takeBody(int host){
-        if(host<1||host!=soulHost())return false;
+        if(!canTakeBody(host))return false;
         const int last=partySize()-1;
         const float life=party[host].hp/party[host].maxHp;
         if(mounted(0)){centaur.parked=party[0].p;centaur.riding=false;}

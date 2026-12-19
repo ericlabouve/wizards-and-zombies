@@ -92,6 +92,13 @@ void AfterStep(){
     for(auto& effect:Weave.SchoolCasts)effect.Time+=interval;
     PlantStep+=interval;
     SoundEvents();
+    // Signal the leading edge of each window once, on the input clock.
+    const float beat=G.untilCounterBeat(Seat);
+    if(!Menu&&!Paused&&!InGamePanel&&!PartyReplay&&G.player(Seat).counterChain.left>0&&
+       beat<=Sim::CounterTolerance&&beat+(PartyPlaying?1.f/30:1.f/60)>Sim::CounterTolerance){
+        SoundStage.Cue(TEXT("skey"),.2f);
+        CombatRumble(.14f,.045f);
+    }
     if(OldMask!=G.nacre.mask){OldMask=G.nacre.mask;
         Notify(OldMask==127?TEXT("Passage open  /  Cross the southern arch"):TEXT("Pearl found  /  A memory returns"));}
     for(int i=0;i<G.eventCount;i++){

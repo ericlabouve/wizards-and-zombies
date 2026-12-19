@@ -104,7 +104,7 @@ struct Actor {
     float posture,staggerLeft;
 };
 struct Area { V p; float life,tick; int slot, owner; V impact; float flight; int pods=0; };
-struct Event { int type, who; V a,b; float size; int slot; };
+struct Event { int type, who; V a,b; float size; int slot; int combo=0; };
 // Casting, movement and progression belong to the controller that owns a wizard.
 struct PlayerState {
     float dodgeLeft,dodgeRecovery,riposte,parryLeft,parryRecovery,executeLeft;
@@ -127,7 +127,7 @@ struct PlayerState {
     float primaryCharge, shotCharge, bufferedCharge, bufferLeft;
     struct Counter {
         float left;
-        int source,round,done,pattern[3];
+        int source,round,done,count,pattern[6];
         bool moon;
     } counterChain;
     unsigned counterSerial;
@@ -455,8 +455,8 @@ struct Simulation : PlayerState {
         seed=seed*1664525u+1013904223u;
         return (seed>>8)%n;
     }
-    void emit(int type,int who,V a,V b,float size=1,int slot=0){
-        if(eventCount<MaxEvents)events[eventCount++]={type,who,a,b,size,slot};
+    void emit(int type,int who,V a,V b,float size=1,int slot=0,int combo=0){
+        if(eventCount<MaxEvents)events[eventCount++]={type,who,a,b,size,slot,combo};
     }
     bool clear(V a,V b,float margin=0.06f,int ignoreBlock=-1)const{
         V half=(b-a)*0.5f, center=a+half;

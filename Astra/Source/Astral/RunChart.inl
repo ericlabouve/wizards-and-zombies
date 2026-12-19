@@ -120,12 +120,12 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
         Text(Left+14,Top+533,KeyText[I],17,Paper,false,false,79);
     }
 }
-enum { Again=510,Reselect,HomeAfterRun,ContinueSoul };
+enum { Again=510,Reselect,HomeAfterRun,SoulChoice };
 bool FinishAction(int Id){
     if(Menu||InGamePanel||(!G.over&&!G.won))return false;
-    if(Id==ContinueSoul){
-        const int host=G.soulHost();
-        if(host>0&&Soul.Host<0){
+    if(Id>SoulChoice&&Id<=SoulChoice+3){
+        const int host=Id-SoulChoice;
+        if(G.canTakeBody(host)&&Soul.Host<0){
             Soul.Host=host;Soul.Elapsed=0;
             ResetButtons();Buttons.Reset();Acc=0;
             SoundStage.Cue(TEXT("srift"),.46f);
@@ -141,8 +141,8 @@ bool FinishAction(int Id){
     }else ReturnHome();
     return true;
 }
-template<class TRect,class TFrame,class TText,class TButton>
-void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Frame,TText& Text,TButton& Button){
+template<class TRect,class TFrame,class TText,class TButton,class TWizardCard>
+void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Frame,TText& Text,TButton& Button,TWizardCard& WizardCard){
     using C=FLinearColor;
     // Noninteractive fixtures bypass OpenFront and start directly in the
     // arena. Give them the same typefaces as a run started from the menu.
@@ -151,21 +151,29 @@ void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Fr
     const C Gilt(1,.7f,.3f),Ice(.54f,.88f,1);
     Rect(0,0,W,H,C(.003f,.009f,.015f,.54f));
     Rect(L,T,538,556,C(.002f,.008f,.016f,.95f));Frame(L,T,538,556,Gilt);
-    Text(M,T+51,TEXT("N I G H T W A R D      /      A S T R A ’ S   W O R L D"),18,Gilt,false,true,460);
-    const int host=G.soulHost();
-    Text(M,T+119,host>0?TEXT("A soul can cross"):G.won?TEXT("One minute past noon"):TEXT("The tide took you"),40,C::White,true,true,470);
-    Rect(L+46,T+166,446,1,Gilt);
+    int survivors[3],count=0;
+    for(int i=1;i<G.partySize();++i)if(G.canTakeBody(i))survivors[count++]=i;
+    Text(M,T+(count?35:51),TEXT("N I G H T W A R D      /      A S T R A ’ S   W O R L D"),18,Gilt,false,true,460);
+    Text(M,T+(count?86:119),count?TEXT("Transfer your soul"):G.won?TEXT("One minute past noon"):TEXT("The tide took you"),40,C::White,true,true,470);
+    Rect(L+46,T+(count?124:166),446,1,Gilt);
     const int Bosses=G.crossing.revolutions*6+G.dragonsSlain();
-    Text(M,T+210,FString::Printf(TEXT("Wave %02d    ·    %d slain    ·    %d guardians"),G.wave,G.kills,Bosses),23,Ice,false,true);
-    Text(M,T+248,FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),G.player(Seat).characterLevel,G.player(Seat).mana),21,C::White,false,true);
-    if(host>0){
-        if(Selected<Again||Selected>ContinueSoul)Selected=ContinueSoul;
-        const auto& body=G.party[host];
-        Text(M,T+292,FString::Printf(TEXT("Keep your progress    ·    %d%% health    ·    %d %s left"),
-            FMath::CeilToInt(body.hp*100/body.maxHp),G.partySize()-2,G.partySize()==3?TEXT("ally"):TEXT("allies")),19,Ice,false,true,472);
-        Button(ContinueSoul,L+46,T+323,446,67,FString(TEXT("Continue as "))+UTF8_TO_TCHAR(Night::roster[body.type].name),true);
+    Text(M,T+(count?152:210),FString::Printf(TEXT("Wave %02d    ·    %d slain    ·    %d guardians"),G.wave,G.kills,Bosses),23,Ice,false,true);
+    Text(M,T+(count?184:248),FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),G.player(Seat).characterLevel,G.player(Seat).mana),21,C::White,false,true);
+    if(count){
+        if((Selected<Again||Selected>HomeAfterRun)&&!G.canTakeBody(Selected-SoulChoice))
+            Selected=SoulChoice+G.soulHost();
+        Text(M,T+229,TEXT("Choose a wizard to continue with your progress"),20,Gilt,false,true,462);
+        // Bind by party slot, never by visible index. The middle ally may
+        // have fallen and previous transfers can reorder the CPU slots.
+        const float width=(446.f-12*(count-1))/count;
+        for(int i=0;i<count;++i){
+            const int host=survivors[i],id=SoulChoice+host;
+            const auto& body=G.party[host];
+            WizardCard(id,body.type,L+46+i*(width+12),T+254,width,false,Selected==id,
+                       FMath::Clamp(body.hp/body.maxHp,0.f,1.f));
+        }
         Button(Again,L+46,T+409,216,52,TEXT("Restart"));
-        Button(Reselect,L+276,T+409,216,52,TEXT("Change wizard"));
+        Button(Reselect,L+276,T+409,216,52,TEXT("New run setup"));
         Button(HomeAfterRun,L+46,T+474,446,50,TEXT("Main menu"));
         DrawChart(Canvas,L+566,T,K,Rect,Frame,Text);
         return;

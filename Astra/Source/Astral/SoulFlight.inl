@@ -12,7 +12,7 @@ void TickSoulFlight(float dt){
     ResetButtons();ResetFX();Slot=2;ClickSlot=0;Acc=0;Selected=Endless;
     SoundStage.Cue(TEXT("slevel"),.52f);
     Notify(FString(TEXT("Now playing as "))+UTF8_TO_TCHAR(Night::roster[G.party[0].type].name));
-    if(Test==99)UE_LOG(LogTemp,Display,TEXT("ASTRA soul arrived hero=%d party=%d hp=%.1f"),G.party[0].type,G.partySize(),G.party[0].hp);
+    if(Test==99||Test==104||Test==105)UE_LOG(LogTemp,Display,TEXT("ASTRA soul arrived hero=%d party=%d hp=%.1f"),G.party[0].type,G.partySize(),G.party[0].hp);
 }
 void DrawSoulFlight(){
     const auto& body=G.party[Soul.Host];

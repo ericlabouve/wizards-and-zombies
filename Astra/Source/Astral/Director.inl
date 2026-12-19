@@ -4,6 +4,9 @@ struct FFollowRig{
     float Range=4.75f, Arm=0, Clearance=1, Field=80, Lift=0, Bank=0, Last=-1;
     float Thump=0, Side=0, Punch=0, Slip=0, Hurt=0, Crowd=0;
     float OrbitSide=0,ImpactTime=0,DrawIn=0;
+    // Retain the last contact through the finisher, even on a killing hit.
+    FVector CounterAim{};
+    float CounterSide=0,CounterMix=0,CounterHold=0;
     bool Set=false;
 } RigView;
 void DirectorEvent(int Index){
@@ -133,7 +136,52 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     FVector frameTarget=FVector::ZeroVector;
     float arcBlend=0;
     if(state.executeLeft<=0||firstSample)rig.OrbitSide=0;
-    if(!first&&ExecutionView&&!steady&&state.executeLeft>0){
+    const auto& chain=state.counterChain;
+    const bool inCounter=chain.left>0;
+    if(first||steady||!Framing||firstSample){
+        rig.CounterMix=rig.CounterHold=rig.CounterSide=0;
+    }else if(inCounter){
+        const V at=G.targetPoint(chain.source);
+        const FVector contact=chain.source==Night::MaxDead?BossContact(at):Pos(at,1.66f);
+        const FVector shoulder=Pos(actor.p,1.24f+state.jumpHeight);
+        if(!rig.CounterMix)rig.CounterAim=contact;
+        else rig.CounterAim=FMath::Lerp(rig.CounterAim,contact,1.f-FMath::Exp(-tick*20));
+        rig.CounterMix=FMath::Min(1.f,rig.CounterMix+tick/(.44f*Sim::CounterSpeed));
+        rig.CounterHold=.09f;
+        if(!rig.CounterSide){
+            // Commit to one side. Favor an unobstructed two-shot with
+            // the smallest yaw change, independent of the focus lock.
+            const float heading=Yaw(at-actor.p);
+            auto score=[&](float sign){
+                const FRotator angle(-10,heading+sign*62,0);
+                const FVector end=(shoulder+contact)*.5-angle.Vector()*(3.3+.46*FVector::Dist(shoulder,contact));
+                return OpenBoom(actor.p,end)+.6f*OpenBoom(at,end)
+                    -.002f*FMath::Abs(FMath::FindDeltaAngleDegrees(Bearing,float(angle.Yaw)));
+            };
+            rig.CounterSide=score(mirror)+.015f>=score(-mirror)?mirror:-mirror;
+        }
+    }else{
+        rig.CounterHold=FMath::Max(0.f,rig.CounterHold-tick);
+        if(!rig.CounterHold)rig.CounterMix=FMath::Max(0.f,rig.CounterMix-tick/.36f);
+        if(!rig.CounterMix)rig.CounterSide=0;
+    }
+    if(rig.CounterMix>0){
+        const FVector shoulder=Pos(actor.p,1.24f+state.jumpHeight);
+        const FVector gap=rig.CounterAim-shoulder;
+        const float span=float(gap.Size());
+        frameTarget=shoulder+gap*.5;
+        const float heading=float(gap.Rotation().Yaw)+rig.CounterSide*(59.f+7.f*rig.CounterMix);
+        // Longer encounters need extra room on the near shoulder.
+        const float range=2.72f+.57f*span+.32f*FMath::Max(0.f,span-3.f);
+        const FVector orbit=frameTarget-FRotator(-11,heading,0).Vector()*range;
+        arcBlend=FMath::SmoothStep(0.f,1.f,rig.CounterMix);
+        // Sweep along an arc instead of passing through the wizard when
+        // the attack came from behind. The normal wall check still applies.
+        const FVector from=eye-pivot,to=orbit-pivot;
+        const auto turn=FQuat::Slerp(from.Rotation().Quaternion(),to.Rotation().Quaternion(),arcBlend);
+        eye=pivot+turn.GetForwardVector()*FMath::Lerp(from.Size(),to.Size(),double(arcBlend));
+        if(DynamicField)ideal+=(69.f-ideal)*arcBlend;
+    }else if(!first&&ExecutionView&&!steady&&state.executeLeft>0){
         // Start with the actual pair, hold the side with most clearance
         // for the orbit, then blend back before control returns.
         const float t=FMath::Clamp(1-state.executeLeft/1.15f,0.f,1.f);

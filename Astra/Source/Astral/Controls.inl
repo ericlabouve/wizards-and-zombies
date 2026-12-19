@@ -45,15 +45,17 @@ void Fixture(int idx){
         for(auto& e:G.dead)e={};
         G.party[0].p={-1.7f,9};G.party[0].dir={0,-1};
         auto& foe=*G.addDead({-1.7f,7.26f},2);
-        foe.dir={0,1};foe.hp=foe.maxHp=1000;
+        foe.dir={0,1};foe.hp=foe.maxHp=idx==101?1000:450;
         foe.mind.victim=0;foe.mind.swipeLeft=.09f;
         Bearing=0;Look=-7;
         return;
     }
-    if(idx==98||idx==99){
+    if(idx==98||idx==99||idx==104||idx==105){
         Hero=0;Friends=true;Start();G.training=true;
         G.party[1].p={4,8};G.party[2].p={-6,6};G.party[3].p={2,3};
-        G.party[1].hp=67;
+        G.party[1].hp=idx==105?0:67;
+        G.party[2].hp=idx==104?0:42;
+        G.party[3].hp=idx==105?0:89;
         G.wound(0,{0,6},500);
         return;
     }
@@ -213,8 +215,9 @@ int ReadCounterFlick(float sx,float sy){
 int CounterFrame=0,CounterProof=0;
 void CounterReview(){
     const int frame=CounterFrame++;
+    if(Test==103&&frame<240&&frame%2==0)Plate(TEXT("Bell"),frame/2);
     auto& c=G.player(0).counterChain;
-    const bool pulse=Test==100?(frame==36||frame==80||frame==110):(frame==24||frame==38||frame==56);
+    const bool pulse=c.left>0&&G.untilCounterBeat(0)<=1.f/60;
     int dir=pulse&&c.left>0?c.pattern[c.done]:0;
     if(frame==0)ensureAlways(ReadCounterFlick(1,0)==0);
     const int flick=ReadCounterFlick((dir==2)-(dir==1),(dir==3)-(dir==4));
@@ -222,8 +225,12 @@ void CounterReview(){
     G.step(1.f/60,{},{0,-1},0,frame?-1:1,false,false,false,false,{},false,false,false,frame?Sim::counterEdge(flick):64);
     for(int i=0;i<G.eventCount;i++)if(G.events[i].type==Night::CounterHit)++CounterProof;
     AfterStep();
-    if(frame==135){
-        if(CounterProof==3&&(Test==103?G.dragon.hp<G.dragon.maxHp:G.dead[0].hp<1000)&&!c.left){UE_LOG(LogTemp,Display,TEXT("ASTRA COUNTER passed"));}
+    if(frame==68){
+        ensureAlways(Test==102?RigView.CounterMix==0:RigView.CounterMix>.9f);
+    }
+    if(frame==243){
+        const int expected=Test==103?5:Test==101?4:3;
+        if(CounterProof==expected&&(Test==103?G.dragon.hp<G.dragon.maxHp:G.dead[0].hp<G.dead[0].maxHp)&&!c.left&&!RigView.CounterMix){UE_LOG(LogTemp,Display,TEXT("ASTRA COUNTER passed"));}
         else {UE_LOG(LogTemp,Error,TEXT("ASTRA COUNTER failed, hits %d"),CounterProof);}
     }
 }
@@ -243,8 +250,20 @@ void Input(float dt){
     if(Test==94){HordeReview();return;}
     if(Test==95){ChargeCameraInput();return;}
     if(Test>=100&&Test<=103){CounterReview();return;}
-    if(Test==99&&++SoulTrial==12)FinishAction(ContinueSoul);
-    if(Soul.Host>0){TickSoulFlight(Test==99?1.f/50:dt);return;}
+    const bool transferTrial=Test==99||Test==104||Test==105;
+    if(transferTrial&&G.over&&Soul.Host<0){
+        if(++SoulTrial==(Test==99?12:78)){
+            // Exercise the same hit map as the D-pad, including a gap
+            // where the second CPU has fallen and a lone surviving CPU.
+            ensureAlways(Buttons.Num()==(Test==99?6:Test==104?5:4));
+            Selected=Buttons[0].Id;
+            if(Test==99)Navigate({1,0});
+            if(Test!=105)Navigate({1,0});
+            Activate(Selected);
+        }
+        return;
+    }
+    if(Soul.Host>0){TickSoulFlight(transferTrial?1.f/50:dt);return;}
     if(Menu){MenuInput(dt);return;}
     StepsTaken.Track(G,Seat);
     if(InGamePanel){

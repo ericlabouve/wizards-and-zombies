@@ -9,7 +9,7 @@ import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 const frames=150
-const build='astral-11'
+const build='astral-12'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending){
