@@ -20,8 +20,6 @@
         return map==4&&!training&&mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
     }
     V tideHeading()const{
-        // Native breakers wash in from the southern strand toward the Crown.
-        if(nativeShore&&!crossing.depth)return {0,-1};
         // The browser shore teaches four bearings. Beneath the sea, turn
         // through the eight points of the compass. The Engine skips two
         // points per turn. The Strand reverses the original procession.
@@ -91,11 +89,44 @@
             damage(e,80.f+e.maxHp*(.29f+.11f*t.streak),true,who);
         }
     }
+    // In the native game the brass plates recharge together. Each human
+    // can ring one plate per interval without waiting for a moving front.
+    // A shared plate pays only once, leaving the other seat free to move.
+    static constexpr float DialRecharge=20.f;
+    void tickDials(float dt){
+        auto& t=orrery;
+        if(!t.serial)t.serial=1;
+        t.speed=0;
+        t.time+=dt;
+        if(t.time>=DialRecharge){
+            ++t.serial;t.time-=DialRecharge;
+            if(!t.fired)t.streak=0;
+            t.lastPads=t.fired;
+            t.crossed=t.fired=0;
+            for(auto& outcome:t.outcome)outcome=0;
+        }
+        for(int i=0;i<localPlayers;i++){
+            const auto& a=party[i];
+            if((t.crossed&(1<<i))||a.hp<=0||soaring(i))continue;
+            const int pad=resonatorAt(a.p);
+            if(pad<0||(t.fired&(1<<pad)))continue;
+            t.crossed|=1<<i;
+            const int before=t.chart;
+            ringResonator(pad,i);
+            t.outcome[i]=(before!=127&&t.chart==127)?5:t.streak;
+            // Keep the earned ride as an optional jump from a lit plate.
+            if(mounted(i)||(dragonsSlain()>=2&&player(i).jumpHeight>=.2f)){
+                t.surf[i]=SurfDuration;
+                t.bearing[i]=a.dir;
+            }
+        }
+    }
     void tickOrrery(float dt){
         if(map!=4||training||over||hordeFrozen()||hordeFleeing())return;
         auto& t=orrery;
-        if(!t.serial){t.serial=1;t.speed=crossing.revolutions?13:8;t.time=-8;}
         for(auto& f:t.flash)f=decay(f,dt*1.5f);
+        if(nativeShore){tickDials(dt);return;}
+        if(!t.serial){t.serial=1;t.speed=crossing.revolutions?13:8;t.time=-8;}
         // Never start a new warning during the between-wave respite. A
         // visible crest keeps moving, so a jump timed for it still works.
         if(pause>0&&t.time<-5.f)return;
@@ -133,7 +164,6 @@
                 }
             }
             else{
-                if(nativeShore&&!crossing.depth){t.outcome[i]=-3;continue;}
                 const float hp=a.hp;
                 wound(i,a.p-dir*2,low(30,15+1.5f*wave));
                 t.outcome[i]=a.hp<hp?-1:-3;

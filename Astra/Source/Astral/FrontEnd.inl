@@ -5,7 +5,7 @@ enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
-    ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,
+    ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -25,6 +25,13 @@ FIntPoint LastStep{0,0};
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
 bool LiveFirst()const{return Reading()?BookFirst:First;}
 // Keep browser order. Default locks only for shared overhead play.
+bool Trackpad=false,PadMenu=false;
+int ClickSlot=0;
+const TCHAR* KeyboardName()const{
+    return Trackpad?TEXT("Laptop + trackpad"):TEXT("Keyboard + mouse");
+}
+bool SoundEnabled=true;
+int MusicMode=2;
 bool SoloGod=false;
 int AimMode=0;
 const TCHAR* AimLabel()const{
@@ -44,9 +51,12 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
+    flag(TEXT("Trackpad"),Trackpad);BindPreferences(Save,Section);
     flag(TEXT("SoloGod"),SoloGod);
     flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
     num(TEXT("StickSpeed"),StickSpeed);StickSpeed=FMath::Clamp(StickSpeed,1,12);
+    flag(TEXT("SoundEnabled"),SoundEnabled);
+    num(TEXT("MusicMode"),MusicMode);MusicMode=FMath::Clamp(MusicMode,0,2);
     num(TEXT("Volume"),Volume);Volume=FMath::Clamp(Volume,0,10);
     flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);
     if(!Save&&!GConfig->GetInt(Section,TEXT("AimMode"),AimMode,GGameUserSettingsIni)){
@@ -73,32 +83,55 @@ void RecordRun(){
     }
 }
 void SyncPointer(){
-    if(Pointer==(Menu||InGamePanel))return;
-    Pointer=Menu||InGamePanel;PC->bShowMouseCursor=Pointer;
+    if(Pointer==(Menu||InGamePanel||G.over||G.won))return;
+    Pointer=Menu||InGamePanel||G.over||G.won;PC->bShowMouseCursor=Pointer;
     if(Pointer)PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
     else PC->SetInputMode(FInputModeGameOnly());
 }
 void Go(Screen Target,int Id){
-    Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
+    CancelBinding();Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
     PartyStop();Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
 }
-void Demonstrate(){
+static constexpr int DemoTargets=7;
+int DemoHitMask=0;
+float DemoRest=0,DemoBaseHP=0;
+bool FieldLearned(int Index)const{
+    return InGamePanel&&PreviewHero==G.party[Seat].type&&(G.player(Seat).learned&(1<<Index));
+}
+void Demonstrate(bool Restore=false){
     G.start(PreviewHero,4,113,true);
     G.configureParty(1,false,(PreviewHero+1)%4,false);
     G.training=true;G.pending=G.living=0;G.learned=1023;G.invulnerable=20;
     G.castMana=G.maxMana=200;
     Seat=0;Bearing=0;Look=-9;Time=Acc=DemoTime=0;Focus=false;
     G.party[0].p={0,4};G.party[0].dir={0,-1};
-    for(int i=0;i<7;i++)G.addDead({(i%3-1)*1.7f,-.5f-2*(i/3)},0);
+    const auto Kind=G.spell(Spell).kind;
+    if(Kind==Night::heal||Kind==Night::sanctuary||Kind==Night::drain)G.party[0].hp=40;
+    DemoBaseHP=G.party[0].hp;
+    DemoRest=Restore?.84f:0.f;
+    DemoHitMask=0;
+    // Discard the expedition's two distant beach sentries. Only the seven
+    // visible targets belong to the range or its hit and damage totals.
+    for(auto& Walker:G.dead)Walker={};
+    for(int i=0;i<DemoTargets;i++)G.addDead({i==6?0.f:(i%3-1)*1.7f,-.5f-2*(i/3)},0);
     ResetFX();
 }
 void Practice(float DT){
-    if(DemoTime>FMath::Max(5.5f,G.spell(Spell).duration+1.5f))Demonstrate();
+    // Keep every hit visible until the current effect ends. A sentry can
+    // fire long after the five-second blast preview would normally reset.
+    const bool Firing=G.spell(Spell).kind==Night::sentry&&G.living&&G.sentryAmmo(0)>0;
+    if(DemoTime>FMath::Max(5.5f,G.spell(Spell).duration+1.5f)&&(!Firing||DemoTime>24.f))
+        Demonstrate(true);
+    if(DemoRest>0){DemoRest=FMath::Max(0.f,DemoRest-DT);return;}
     Acc+=DT;
     while(Acc>=1.f/60){
         G.step(1.f/60,{},V{0,-1},0,DemoTime<.015f?Spell:-1,false,false,false,false,{},false,false);
+        for(int i=0;i<DemoTargets;i++){
+            const auto& Walker=G.dead[i];
+            if(Walker.hp<Walker.maxHp||Walker.stun>0||Walker.hex>0)DemoHitMask|=1<<i;
+        }
         AfterStep();Acc-=1.f/60;DemoTime+=1.f/60;
     }
 }
@@ -139,7 +172,7 @@ void OpenWeb(){
     Note=Error.IsEmpty()?TEXT("Opened in your browser."):TEXT("Could not open the browser.");
 }
 void Activate(int Id){
-    if(PanelAction(Id))return;
+    if(FinishAction(Id)||PanelAction(Id))return;
     if(Page==Screen::Controls&&GuideAction(Id))return;
     if(PartyActive()&&!InGamePanel){
         if(Id==Back)ReturnHome();
@@ -178,8 +211,15 @@ void Activate(int Id){
     case Guides: Go(Screen::Guides,Book);break;
     case Settings: Go(Screen::Settings,View);break;
     case Request: Go(Screen::Request,IdeaField);break;
-    case Controls: Go(Screen::Controls,GuideTab+GuideDevice);break;
+    case Controls:
+        if(!QA())GuideDevice=Tap(EKeys::Gamepad_FaceButton_Bottom)?2:Trackpad?1:0;
+        Go(Screen::Controls,GuideTab+GuideDevice);break;
+    case InputPreset:
+        Trackpad=!Trackpad;
+        ScrollFocus=false;ClickSlot=0;
+        Preferences(true);return;
     case Shards: Go(Screen::Shards,Back);break;
+    case ReplayDemo:if(Reading())Demonstrate();return;
     case Book: PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
     case NameField:case IdeaField:Editing=Id;Note.Reset();break;
     case Category:GroupIndex=(GroupIndex+1)%4;break;
@@ -197,6 +237,8 @@ void Activate(int Id){
     case Quality:Picture();break;
     case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
     case SteadyCamera:ReduceMotion=!ReduceMotion;break;
+    case SoundSwitch:SoundEnabled=!SoundEnabled;Preferences(true);return;
+    case MusicSwitch:MusicMode=(MusicMode+2)%3;Preferences(true);return;
     case LocalGod:
         SoloGod=!SoloGod;
         if(SoloGod&&LocalSpells.IsEmpty()&&!QA())LoadLocalSpells();
@@ -256,6 +298,15 @@ void Navigate(FIntPoint Dir){
 int CastFrame=0,CastPage=0;
 bool TrialReleased=false;
 void MenuInput(float DT){
+    // Reflect the last menu input without discarding the keyboard profile.
+    if(Tap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::Gamepad_FaceButton_Right)
+        ||Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::Gamepad_DPad_Down)
+        ||Tap(EKeys::Gamepad_DPad_Left)||Tap(EKeys::Gamepad_DPad_Right)
+        ||FMath::Abs(Axis(EKeys::Gamepad_LeftX))>.5f||FMath::Abs(Axis(EKeys::Gamepad_LeftY))>.5f)
+        PadMenu=true;
+    else if(Tap(EKeys::LeftMouseButton)||Tap(EKeys::Enter)||Tap(EKeys::Escape)
+        ||Tap(EKeys::Up)||Tap(EKeys::Down)||Tap(EKeys::Left)||Tap(EKeys::Right))
+        PadMenu=false;
     if(Preview==TEXT("weave")){
         if(CastFrame==0){
             if(CastPage==80){
@@ -266,7 +317,18 @@ void MenuInput(float DT){
             TrialReleased=false;BookFirst=CastPage>=40;
             Activate(ChooseHero+(CastPage/10)%4);Activate(Selected=ChooseSpell+CastPage%10);
         }
-        Practice(.075f);
+        // Use the same fixed clock for both simulation and renderer in the plate sweep.
+        Practice(Spell==0?1.f/30:.075f);
+        // Catch the delayed strikes at contact and the orchard after it branches.
+        const int Peak = Spell==5&&PreviewHero<2 ? (PreviewHero==1?20:14) : Spell==3&&PreviewHero==2 ? 18 :
+                         Spell==9&&PreviewHero==0 ? 15 : Spell==8 ? 13 : 9;
+        if(Spell==0){
+            for(const auto& fx:Flares){
+                if(fx.E.type!=Night::Beam||fx.E.who!=0||fx.E.slot!=0)continue;
+                const float elapsed=Time-fx.StartAt;
+                if(elapsed>=.060f&&elapsed<.093f)Plate(TEXT("cast"),CastPage);
+            }
+        }else if(CastFrame==Peak)Plate(TEXT("cast"),CastPage);
         if(++CastFrame==22){
             if(!TrialReleased||G.player(0).windup>0||!Absent.IsEmpty()||!Reading()){
                 UE_LOG(LogTemp,Error,TEXT("ASTRA WEAVE failed %d"),CastPage);
@@ -278,6 +340,7 @@ void MenuInput(float DT){
     }
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
+    if(Page==Screen::Controls&&BindingActive()){CaptureBinding();return;}
     if(InGamePanel&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right))){ClosePanel();return;}
     if(Page==Screen::Controls){
         if(Tap(EKeys::Gamepad_LeftShoulder))GuideAction(Selected=GuideTab+(GuideDevice+2)%3);
@@ -361,6 +424,10 @@ void NavigationProbe(){
                 Verify(G.training&&G.party[0].type==I&&G.castMana<200&&G.living==7);
             }
         }
+        Activate(ChooseHero);Activate(ChooseSpell);Practice(.45f);
+        Verify(DemoHitMask!=0);
+        Activate(ReplayDemo);Verify(DemoHitMask==0&&DemoTime==0&&G.living==DemoTargets);
+        Practice(.5f);DemoTime=6;Practice(.05f);Verify(DemoRest>0&&G.living==DemoTargets);
         Activate(Back);break;
     case 3: Activate(Back);break;
     case 4: Downward();Verify(Selected==Request);Activate(Selected);break;
@@ -368,6 +435,8 @@ void NavigationProbe(){
     case 6: Navigate({-1,0});Verify(Selected==Settings);Activate(Selected);break;
     case 7:
         Activate(View);Activate(View);
+        Downward();Verify(Selected==InputPreset&&!Trackpad);
+        Activate(Selected);Verify(Trackpad);Activate(Selected);Verify(!Trackpad);
         Downward();Verify(Selected==Lock&&AimMode==0);
         Activate(Selected);Verify(AimMode==1);Activate(Selected);Verify(AimMode==2);
         Activate(Selected);Verify(AimMode==0);Downward();Verify(Selected==Quality);
@@ -379,6 +448,11 @@ void NavigationProbe(){
         Verify(StickLook(1,InvertStickY)==-1&&StickLook(1,InvertStickX)==1);
         Activate(Selected);Downward();Verify(Selected==FlipX);
         Downward();Verify(Selected==LocalGod);Activate(Selected);Verify(SoloGod);Activate(Selected);
+        Downward();Verify(Selected==MusicSwitch&&MusicMode==2);
+        Activate(Selected);Verify(MusicMode==1);Activate(Selected);Verify(MusicMode==0);
+        Activate(Selected);Verify(MusicMode==2);
+        Downward();Verify(Selected==SoundSwitch&&SoundEnabled);Activate(Selected);
+        Verify(!SoundEnabled&&MusicMode==2&&Volume==8);Activate(Selected);
         Downward();Verify(Selected==MouseScale);Right();Verify(ScaleValue(MouseScale)==9);
         Downward();Verify(Selected==PadScale);Right();Verify(StickSpeed==5);
         Downward();Verify(Selected==VolumeScale);Navigate({-1,0});Verify(Volume==7);
@@ -405,12 +479,34 @@ void NavigationProbe(){
         Verify(Paused&&InGamePanel&&Selected==ResumeRun);Downward();Verify(Selected==Guides);
         Activate(Selected);break;
     case 11:
-        Activate(Book);Activate(ChooseHero+3);Activate(ChooseSpell+8);Activate(Back);
+        Activate(Book);Verify(FieldLearned(2)&&!FieldLearned(3));
+        Activate(ChooseHero+3);Activate(ChooseSpell+8);Verify(!FieldLearned(2));Activate(Back);
         Verify(!Reading()&&!G.training&&G.party[0].type==1&&G.player(0).mana==57);
         Activate(Back);Activate(Settings);Activate(Controls);break;
     case 12:
         Verify(Page==Screen::Controls&&Buttons.Num()>3);
+        for(int D=0;D<3;D++){
+            TSet<FKey> Used;
+            for(auto& S:Layout(D)){Verify(Choices(D).Contains(S.Key)&&!Used.Contains(S.Key));Used.Add(S.Key);}
+        }
+        Activate(GuideTab);Activate(GuideRow+6);Verify(ChoosingSlot);
+        ChoosingSlot=false;ProposeBinding(EKeys::RightMouseButton);Verify(SwapOther>=0);CancelBinding();
+        Verify(GameplayKey(EKeys::LeftMouseButton)==EKeys::LeftMouseButton);
+        Activate(GuideRow+1);ProposeBinding(EKeys::J);
+        Verify(GameplayKey(EKeys::SpaceBar)==EKeys::J&&Bound(1,EKeys::SpaceBar)==EKeys::SpaceBar);
+        Activate(GuideTab+2);Activate(GuideRow+6);ProposeBinding(EKeys::Gamepad_LeftTrigger);
+        Verify(SwapOther>=0);AcceptBinding();
+        Verify(GameplayKey(EKeys::Gamepad_RightTrigger)==EKeys::Gamepad_LeftTrigger);
+        Verify(GameplayKey(EKeys::Gamepad_LeftTrigger)==EKeys::Gamepad_RightTrigger);
+        Activate(RestoreKeys);AcceptBinding();
+        Verify(Overrides[2].IsEmpty()&&GameplayKey(EKeys::SpaceBar)==EKeys::J);
+        Activate(GuideTab);Activate(RestoreKeys);AcceptBinding();Verify(Overrides[0].IsEmpty());
         Activate(Back);Verify(Page==Screen::Settings&&Selected==Controls);
+        Activate(InputPreset);Verify(Trackpad&&ClickSlot==0);
+        CycleClick(-1);Verify(ClickSlot==2);CycleClick(1);Verify(ClickSlot==0);
+        CycleClick(1);Verify(ClickSlot==1);Activate(InputPreset);
+        Activate(MusicSwitch);Activate(SoundSwitch);
+        Verify(Paused&&!SoundEnabled&&MusicMode==1&&Volume==10);
         Activate(FlipY);Activate(Back);
         Activate(QuitRun);Verify(Selected==Back);Activate(Back);Activate(ResumeRun);
         Verify(!Paused&&!InGamePanel&&!Menu&&G.player(0).mana==57&&InvertStickY);

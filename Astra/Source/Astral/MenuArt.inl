@@ -84,6 +84,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     };
     auto Utf=[](const char* S){return FString(UTF8_TO_TCHAR(S));};
     bool Home=Page==Screen::Home&&!PartyActive(),Choose=Page==Screen::Choose&&!PartyActive();
+    if(!Menu&&!InGamePanel&&(G.over||G.won)){DrawFinished(Canvas,W,H,K,Rect,Frame,Text,Button);return;}
     if(InGamePanel){
         Rect(0,0,W,H,C(.001,.004,.009,Page==Screen::Vigil?.45f:.66f));
     }else if(!Reading()){
@@ -96,7 +97,9 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     if(InGamePanel&&(Page==Screen::Vigil||Page==Screen::ExitCheck)){
         const bool Exit=Page==Screen::ExitCheck,OnlineNow=PartyPlaying;
         const float PanelW=538,PanelH=Exit?368:556;
-        const float L=W*.5f-PanelW*.5f,T=(H-PanelH)*.5f,M=W*.5f;
+        // The virtual canvas is at least 1320 × 800, even in portrait.
+        const float M=W*.5f-(Exit?0.f:292.f),L=M-PanelW*.5f,T=(H-PanelH)*.5f;
+        if(!Exit)DrawChart(Canvas,L+PanelW+28,T,K,Rect,Frame,Text);
         const auto& Player=G.player(Seat);
         Rect(L,T,PanelW,PanelH,C(.002,.008,.016,.95f));
         Frame(L,T,PanelW,PanelH,C(.63,.43,.2,.72),1.4f);
@@ -115,12 +118,32 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Button(EndRun,L+281,T+264,215,59,OnlineNow?TEXT("End party"):TEXT("Main menu"));return;
         }
         const float A=L+45,B=PanelW-90;
+        if(OnlineNow){
+            // Render the latest synchronized party state even while the panel is open.
+            for(int i=0;i<PartyCount;++i){
+                const auto& Member=G.party[i];
+                const auto& Stats=G.player(i);
+                const float Row=T+203+i*30;
+                Text(A,Row,PartyNames[i],18,i==Seat?Gold:White,false,false,159);
+                Text(A+170,Row,FString::Printf(TEXT("Lv %d"),Stats.characterLevel),17,Fog);
+                Text(A+236,Row,Member.hp>0?FString::Printf(TEXT("%d HP"),FMath::CeilToInt(Member.hp)):FString(TEXT("Down")),17,Member.hp>0?White:Gold);
+                Text(A+337,Row,FString::Printf(TEXT("%d shards"),Stats.mana),17,Fog,false,false,110);
+            }
+            Button(ResumeRun,A,T+330,B,53,TEXT("Resume"),true);
+            const float Half=(B-16)*.5f;
+            Button(Guides,A,T+394,Half,47,TEXT("Guides"));
+            Button(Settings,A+Half+16,T+394,Half,47,TEXT("Settings"));
+            Button(Controls,A,T+451,Half,47,TEXT("My controls"));
+            Button(QuitRun,A+Half+16,T+451,Half,47,TEXT("Leave party"));
+            Text(M,T+514,TEXT("The fight continues. Leaving ends the run for everyone."),17,Gold,false,true,PanelW-46);
+            return;
+        }
         Button(ResumeRun,A,T+216,B,65,TEXT("Resume"),true);
         Button(Guides,A,T+297,B,53,TEXT("Guides"));
         Button(Settings,A,T+361,B,53,TEXT("Settings"));
-        Button(QuitRun,A,T+425,B,53,OnlineNow?TEXT("Leave party"):TEXT("Main menu"));
-        Text(M,T+514,OnlineNow?TEXT("The fight continues. Leaving ends the run for everyone."):
-            FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),Player.characterLevel,Player.mana),19,OnlineNow?Gold:Fog,false,true,PanelW-46);
+        Button(QuitRun,A,T+425,B,53,TEXT("Main menu"));
+        Text(M,T+514,
+            FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),Player.characterLevel,Player.mana),19,Fog,false,true,PanelW-46);
         return;
     }
     if(Home){
@@ -142,6 +165,10 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Text(Mid,Y+266,Labels[I],15,Gold,false,true);
             Text(Mid,Y+299,FString::Printf(TEXT("%02d"),Records[I]),29,Ivory,true,true);
         }
+        const TCHAR* BossNames[]={TEXT("Bell Prior"),TEXT("Sirocco"),TEXT("Asterion"),TEXT("Dawn & Dusk"),TEXT("Last Astronomer"),TEXT("Last Hour")};
+        FString Footer=PadMenu?FString(TEXT("Xbox controller")):KeyboardName();
+        if(Reached>0)Footer+=FString::Printf(TEXT("     /     %s   ·   Crossing %d"),BossNames[(Reached-1)%6],1+(Reached-1)/6);
+        Text(X+Width*.5f,Y+344,Footer,18,Fog,false,true,Width);
         return;
     }
     float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
@@ -215,19 +242,22 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     if(Page==Screen::Settings){
         Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
-            const float Top=Y+126+Index*39;
-            Key(Id,X,Top,Width,35);
-            Text(X+16,Top+19,Label,21,White);
-            Text(X+Width-117,Top+19,Value,20,Selected==Id?Ivory:Blue,false,true,208);
+            const float Top=Y+120+Index*29.5f;
+            Key(Id,X,Top,Width,28);
+            Text(X+16,Top+15,Label,20,White);
+            Text(X+Width-117,Top+15,Value,20,Selected==Id?Ivory:Blue,false,true,208);
         };
         Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
-        Setting(Lock,1,TEXT("Focus lock  ·  Auto aim"),AimLabel());
-        Setting(Quality,2,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
-        Setting(DimFlashes,3,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
-        Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
-        Setting(FlipY,5,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
-        Setting(FlipX,6,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
-        Setting(LocalGod,7,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
+        Setting(InputPreset,1,TEXT("Input style"),KeyboardName());
+        Setting(Lock,2,TEXT("Focus lock  ·  Auto aim"),AimLabel());
+        Setting(Quality,3,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
+        Setting(DimFlashes,4,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
+        Setting(SteadyCamera,5,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
+        Setting(FlipY,6,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
+        Setting(FlipX,7,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
+        Setting(LocalGod,8,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
+        Setting(MusicSwitch,9,TEXT("Music"),MusicMode==0?TEXT("Off"):MusicMode==1?TEXT("Soft"):TEXT("Full"));
+        Setting(SoundSwitch,10,TEXT("Sound"),SoundEnabled?TEXT("On"):TEXT("Off"));
         auto Slider=[&](int Id,float Top,const TCHAR* Name,const FString& Value){
             const float L=X+TrackLeft,Len=Width-TrackLeft-TrackRight,Mid=Top+21;
             const float U=float(ScaleValue(Id)-ScaleMin(Id))/(ScaleMax(Id)-ScaleMin(Id)),Knob=L+U*Len;
@@ -239,13 +269,16 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(Knob-6,Mid-11,12,22,Accent);Rect(Knob-1,Mid-7,2,14,C(.01,.035,.065));
             Text(X+Width-46,Mid,Value,21,Accent,false,true,70);
         };
-        Slider(MouseScale,Y+440,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
-        Slider(PadScale,Y+484,TEXT("Right stick speed"),FString::Printf(TEXT("%.2f×"),StickSpeed*.25f));
-        Slider(VolumeScale,Y+533,TEXT("Volume"),FString::Printf(TEXT("%d%%"),Volume*10));
+        Slider(MouseScale,Y+448,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
+        Slider(PadScale,Y+492,TEXT("Right stick speed"),FString::Printf(TEXT("%.2f×"),StickSpeed*.25f));
+        Slider(VolumeScale,Y+536,TEXT("Master volume"),FString::Printf(TEXT("%d%%"),Volume*10));
         const TCHAR* Hint=Selected==Lock?
             (AimMode==0?TEXT("Default locks only in shared overhead view. Use Always on for solo or online."):
              AimMode==1?TEXT("Focus with LT or the mouse wheel to lock on in first or third person."):
              TEXT("Focus narrows your view while you aim manually.")):
+            Selected==InputPreset?TEXT("Select mouse or trackpad shortcuts. Xbox controls are always available."):
+            Selected==MusicSwitch?TEXT("Change the score without affecting dialogue or combat sounds."):
+            Selected==SoundSwitch?TEXT("Mute all sound without changing your volume or music preferences."):
             Selected==LocalGod?(SoloGod&&LocalSpells.IsEmpty()?TEXT("No saved spells found. Create one in the personal launcher."):TEXT("Solo only. Switch with D-pad up or down and tap Y to cast.")):
             Selected==Controls?TEXT("See bindings for keyboard, mouse, trackpad and Xbox."):
             Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
@@ -306,17 +339,67 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         }
         const auto& Mage=Night::roster[PreviewHero];
         Text(X,Y+36,TEXT("Spellbook"),36,Ivory,true);
-        if(InGamePanel)Text(X+Width-105,Y+34,TEXT("FIELD GUIDE"),17,Gold,false,true);
-        else Button(View,X+Width-218,Y+12,218,47,BookFirst?TEXT("Third person"):TEXT("First person"));
+        if(InGamePanel){
+            if(PreviewHero!=G.party[Seat].type)Text(X+Width-105,Y+34,TEXT("FIELD GUIDE"),17,Gold,false,true);
+        }
+        else {
+            Button(ReplayDemo,X+Width-346,Y+12,118,47,TEXT("Replay"));
+            Button(View,X+Width-218,Y+12,218,47,BookFirst?TEXT("Third person"):TEXT("First person"));
+            // Count actual lost HP rather than overkill, and never count the
+            // same walker twice during a sustained field or turret burst.
+            int Touched=0,Active=0;
+            float Lost=0;
+            for(int I=0;I<DemoTargets;I++){
+                const auto& Target=G.dead[I];
+                Lost+=FMath::Clamp(Target.maxHp-Target.hp,0.f,Target.maxHp);
+                if(DemoHitMask&(1<<I))++Touched;
+            }
+            for(const auto& Field:G.zones)if(Field.life>0&&Field.owner==0){
+                if(G.spell(Field.slot).kind==Night::sentry)++Active;
+                if(PreviewHero==3&&Field.slot==8)Active+=2; // Eclipse's paired demons
+            }
+            const auto& SubjectPlayer=G.party[0];
+            const int Seeds=G.sentryAmmo(0);
+            FString Result=FString::Printf(TEXT("%d / %d hit     ·     %d defeated     ·     %.1f HP lost"),Touched,DemoTargets,G.kills,Lost);
+            if(DemoRest>0)Result=TEXT("Targets restored");
+            else if(SubjectPlayer.shield>0)Result=FString::Printf(TEXT("%.0f shield     ·     %.1fs left"),SubjectPlayer.shield,SubjectPlayer.shieldTime);
+            else if(SubjectPlayer.boostTime>0)Result=FString::Printf(TEXT("%.2f× speed     ·     %.1fs left"),SubjectPlayer.boost,SubjectPlayer.boostTime);
+            else if(DemoBaseHP==40&&SubjectPlayer.hp>DemoBaseHP){
+                const FString Aid=FString::Printf(TEXT("%.0f HP restored"),SubjectPlayer.hp-DemoBaseHP);
+                Result=Touched?Result+TEXT("     ·     ")+Aid:Aid;
+            }
+            const float Centre=.5f*(X+Width+34+W),Panel=FMath::Min(500.f,W-X-Width-76.f);
+            const float Floor=H-64;
+            Rect(Centre-Panel*.5f,Floor-22,Panel,44,C(.005,.012,.025,.9f));
+            Rect(Centre-Panel*.5f,Floor-22,Panel,1,Tint[PreviewHero]);
+            Text(Centre,Floor,Result,21,DemoRest>0?Blue:Ivory,false,true,Panel-22);
+            if(Active){
+                FString Summons=FString::Printf(TEXT("%d summon%s active"),Active,Active==1?TEXT(""):TEXT("s"));
+                if(Seeds>0)Summons+=FString::Printf(TEXT("    ·    %d seeds left"),Seeds);
+                Rect(Centre-Panel*.5f,Floor-57,Panel,35,C(.005,.012,.025,.84f));
+                Text(Centre,Floor-40,Summons,19,Tint[PreviewHero],false,true,Panel-20);
+            }
+        }
         Cards(Y+83,true);
-        Text(X+9,Y+166,TEXT("SPELL"),16,Gold);Text(X+261,Y+166,TEXT("CATEGORY"),16,Gold);
+        Text(X+9,Y+166,TEXT("SPELL"),16,Gold);
+        if(InGamePanel)Text(X+191,Y+166,TEXT("SOURCE"),16,Gold);
+        Text(X+(InGamePanel?305:261),Y+166,TEXT("CATEGORY"),16,Gold);
         Text(X+430,Y+166,TEXT("MANA"),16,Gold);Text(X+507,Y+166,TEXT("COOLDOWN"),16,Gold);
         for(int I=0;I<10;I++){
             float Top=Y+186+I*37;
             const auto& Entry=Mage.spells[I];
             Key(ChooseSpell+I,X,Top,Width,33,false,I==Spell,Tint[PreviewHero]);
-            Text(X+9,Top+16,Utf(Entry.name),19,I==Spell?Tint[PreviewHero]:White,false,false,239);
-            Text(X+261,Top+16,Utf(Entry.category),18,Fog,false,false,157);
+            const bool Known=FieldLearned(I);
+            if(InGamePanel){
+                const FString Access=I<3?FString(TEXT("Starter")):I<7?FString::Printf(TEXT("Level %d"),2*(I-2)):FString(TEXT("Chest only"));
+                Text(X+191,Top+16,Access,17,Known?Blue:Fog,false,false,107);
+                if(Known){
+                    Rect(X+10,Top+12,7,7,Blue);
+                    if(Spell==I)Frame(X+7,Top+9,13,13,Blue);
+                }
+            }
+            Text(X+(InGamePanel?25:9),Top+16,Utf(Entry.name),19,I==Spell?Tint[PreviewHero]:White,false,false,InGamePanel?159:239);
+            Text(X+(InGamePanel?305:261),Top+16,Utf(Entry.category),18,Fog,false,false,InGamePanel?117:157);
             Text(X+448,Top+16,FString::FromInt(Night::spellManaCost(I)),19,White,false,true);
             Text(X+545,Top+16,FString::Printf(TEXT("%.1fs"),Entry.cooldown),19,White,false,true);
         }
@@ -327,7 +410,11 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Type==TEXT("Healing")?TEXT("Restores lost health."):
             Type==TEXT("Control")?TEXT("Disrupts enemy movement."):
             Type==TEXT("Summon")?TEXT("Calls an ally to fight for you."):TEXT("Strengthens your party.");
-        if(InGamePanel&&PreviewHero==G.party[Seat].type&&Spell>=2&&(G.player(Seat).learned&(1<<Spell))){
+        if(InGamePanel&&PreviewHero==G.party[Seat].type){
+            Rect(X+Width-172,Y+31,7,7,Blue);
+            Text(X+Width-154,Y+34,TEXT("Learned this run"),18,Blue);
+        }
+        if(Spell>=2&&FieldLearned(Spell)){
             Footer(EquipSpell,Slot==Spell?TEXT("Equipped"):TEXT("Equip spell"));
         }else{
             Text(X+171,Y+645,Type+TEXT("   /   ")+Meaning,19,Fog,false,false,Width-173);Footer();

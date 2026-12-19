@@ -51,7 +51,7 @@
         return (opened&(1<<dragon.room))&&absVal(p.x-room.x)<=room.w*.5f&&absVal(p.z-room.z)<=room.d*.5f;
     }
     void discoverDragon(){
-        if(!dragon.state&&(opened&(1<<dragon.room)))dragonPhase(1,3);
+        if(!dragon.state&&(opened&(1<<dragon.room)))dragonPhase(1,nativeShore?5.f:3.f);
     }
     void relocateDragon(){
         int options[5],count=0;
@@ -75,7 +75,7 @@
         return fallen;
     }
     bool hordeFleeing()const{
-        return !adventure&&((dragon.state==11&&dragon.round==4)||(dragon.state==12&&dragon.round==5));
+        return !nativeShore&&!adventure&&((dragon.state==11&&dragon.round==4)||(dragon.state==12&&dragon.round==5));
     }
     bool hordeFrozen()const{return daybreakScene()||(!adventure&&(dragon.state==11||dragon.state==12)&&!hordeFleeing());}
     bool fearLair()const{return hordeFleeing();}
@@ -131,7 +131,7 @@
     }
     void wakeDragon(){
         faceHuman();
-        dragonPhase(2,map==4?5.f:1.65f);emit(DragonWake,0,dragon.p,{},dragon.duration,map);
+        dragonPhase(2,nativeShore?5.5f:map==4?5.f:1.65f);emit(DragonWake,0,dragon.p,{},dragon.duration,map);
     }
     void dropParentReward(){
         // Bring clusters near walls closer to the dragon's feet so even
@@ -161,12 +161,18 @@
             grantPlayerXP(gap>reward?gap:reward,who);
         }
     }
-    void damageDragon(float base,bool personal,int owner=0,int slot=-1){
+    void damageDragon(float base,bool personal,int owner=0,int slot=-1,bool moon=false){
         if(!dragonTarget()||reflectSpell(owner,slot,base))return;
         const float amount=base*(personal?player(owner).powerScale:1)*(dragon.hex>0?dragon.amp:1);
-        dragon.hp=high(0,dragon.hp-amount);
+        const bool paired=nativeShore&&twinsApart();
+        const V struck=paired&&moon?court.twin:dragon.p;
+        if(paired)strikeRay(amount,moon);
+        else{
+            dragon.hp=high(0,dragon.hp-amount);
+            if(nativeShore&&court.moonOnly)court.moonHp=dragon.hp;
+        }
         dragon.hurt=.22f;
-        if(personal||eventCount<MaxEvents/3)emit(DragonHit,owner,dragon.p,{},amount,map);
+        if(personal||eventCount<MaxEvents/3)emit(DragonHit,owner,struck,{},amount,map);
         if(dragon.hp>0)return;
         if(adventure&&duelPhase==0){beginPotion();return;}
         if(adventure)grantXP(240);else grantDragonVictoryXP();
@@ -395,6 +401,7 @@
                 const int next=dragon.round+1;
                 const V landing=map==4?dragonSites[4][5].nest:map==1?dragonSites[1][1].nest:parentLanding(dragon.p,next==5?3.3f:2.2f);
                 placeDragon(next,map==4?5:map==1?1:dragon.room);dragon.p=landing;
+                if(nativeShore)skyArrival();
                 if(next==5&&map!=4)faceHuman();
                 if(map==1){
                     dragon.dir=dragon.aim={0,1};
@@ -506,7 +513,7 @@
                 dragonPhase(8,1);
                 openDepth(crossing.revolutions?Heal:Eclipse);
             }else if(dragon.round==3||dragon.round==4){
-                dragonPhase(11,2.15f);
+                dragonPhase(11,nativeShore?5.f:2.15f);
                 if(map==4&&dragon.round==3)openDepth(2);
                 for(auto& enemy:dead){enemy.moving=0;enemy.casting=0;}
                 emit(HordeScream,0,dragon.p,{},dragon.duration,map);

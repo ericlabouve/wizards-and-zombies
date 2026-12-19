@@ -44,24 +44,33 @@ void Camera(float dt){
     Post.BloomIntensity=ReduceFlashes?.08f:.68f;
     Post.bOverride_ColorGainHighlights=ReduceFlashes;
     Post.ColorGainHighlights=FVector4(.69,.69,.69,1.);
-    Post.bOverride_MotionBlurAmount=ReduceMotion;
-    Post.MotionBlurAmount=0.f;
+    // Keep the silhouette of the moving robe and feet legible at speed.
+    Post.bOverride_MotionBlurAmount=true;
+    Post.MotionBlurAmount=ReduceMotion?0.f:.12f;
     const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);
-    const int region=life?4:G.crossing.depth;
+    const int region=life?4:Passage()?(G.crossing.destination==2&&PassageShot()==0?1:G.crossing.destination):G.crossing.depth;
     const FLinearColor sun[]={{1,.56f,.33f},{.34f,.87f,1},{.91f,.39f,.21f},{.83f,.84f,1},{1,.91f,.66f}};
     const FLinearColor rim[]={{.37f,.65f,1},{.2f,.51f,.95f},{.38f,.64f,1},{.86f,.49f,.4f},{.54f,.74f,.95f}};
     Sun->SetLightColor(sun[region]);Sun->SetIntensity(life?5:3.1f);
     Rim->SetLightColor(rim[region]);Rim->SetIntensity(1.65f);
     const auto& a=G.party[Seat];
     const auto& ps=G.player(Seat);
-    FVector target=Pos(a.p,1.95f+ps.jumpHeight+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
+    FVector target=Pos(a.p,1.95f+ps.jumpHeight+WizardLift(Seat)+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
     Lantern->SetWorldLocation((target+FVector(0,0,.5))*100);
     Lantern->SetLightColor(Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
     Lantern->SetIntensity(280.f);
     FRotator rot(Look,Bearing,0);
     FVector eye;
     float fov=Focus?(ReduceMotion?69.f:57.f):80.f;
-    if(G.soaring(Seat)){
+    if(Test==92){
+        const float phase=FMath::Clamp((TravelFrame-1)%120/119.f,0.f,1.f);
+        const float angle=Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;
+        target.Z-=.88f;
+        eye=target-FRotator(-8.f,angle,0).Vector()*5.16f;
+        rot=(target-eye).Rotation();fov=66;
+    }else if(Passage()){
+        PassageLens(eye,target,fov);rot=(target-eye).Rotation();
+    }else if(G.soaring(Seat)&&!Cinema()){
         eye=target-FRotator(-32,Bearing,0).Vector()*7;
         rot=FRotator(-34,Bearing,0);
     }else if(G.whaleScene()){
@@ -92,15 +101,26 @@ void Camera(float dt){
         float yaw=Reversal()?88+14*t:crossing?240*t:Yaw(d.dir)-29+52*t;
         float distance=Reversal()?11.8f:crossing?8+10*FMath::Sin(PI*t):8.45f*d.scale;
         if(!crossing){
-            target.Z+=FMath::Min(6.f,d.height)+(d.round==2||d.round==4?1.52f:d.round==6?.93f:.28f);
+            const float mid[]={0,2.45f,2.73f,3.18f,3.3f,4.49f,3.31f};
+            target=ArrivalRoot()+FVector(0,0,mid[d.round]);
+            target.Z=FMath::Max(target.Z,double(Height(center)+1.17f));
+            if(d.round==4&&G.twinsApart()){
+                const FVector other=ArrivalRoot(true)+FVector(0,0,2.95);
+                const FVector side=other-target;
+                target=(other+target)*.5;
+                distance=FMath::Max(15.f,float(side.Size())*.86f+8.5f);
+                yaw=side.Rotation().Yaw-90.f+12.f*(t-.5f);
+                if((Pos(a.p)-target).Dot(FRotator(0,yaw,0).Vector())<0)yaw+=180;
+            }else if(d.round==2||d.round==3)distance+=3.2f;
+            if(d.state==12)distance+=3.f;
             // Select an open side of the boss instead of cutting through a gate.
             const float base=yaw;
-            for(int i=0;i<12;i++){
+            for(int i=0;i<12&&d.state!=12&&d.round!=4;i++){
                 const float candidate=base+((i%2)?1:-1)*((i+1)/2)*30;
                 if(G.clear(center,center+Forward(candidate)*distance,.14f)){yaw=candidate;break;}
             }
         }
-        eye=target+FRotator(crossing&&!Reversal()?12+42*FMath::Sin(PI*t):10,yaw,0).Vector()*distance;
+        eye=target+FRotator(crossing&&!Reversal()?12+42*FMath::Sin(PI*t):d.state==12?4:d.round==4?16:10,yaw,0).Vector()*distance;
         rot=(target-eye).Rotation();fov=Reversal()?67:60;
     }else if(LiveFirst()){
         eye=target-FVector(0,0,.28);
@@ -110,6 +130,18 @@ void Camera(float dt){
         while(distance>.36f&&!G.clear(a.p,a.p+back*distance,.13f))distance-=.14f;
         eye=target-rot.Vector()*distance+FVector(0,0,.62);
         eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
+    }
+    FVector lockAt;
+    if(!Reading()&&FocusContact(lockAt)){
+        // The boom can be shortened and raised by a bank. Resolve parallax
+        // from that final eye, including the current animation sample.
+        const auto sight=(lockAt-eye).Rotation();
+        const float err=FMath::Abs(FMath::FindDeltaAngleDegrees(float(rot.Yaw),float(sight.Yaw)));
+        if(err<18.f)rot=sight;
+        if(G.player(Seat).target==Night::MaxDead){
+            const float near=FMath::Clamp((12.f-float((lockAt-eye).Size()))/8.f,0.f,1.f);
+            fov+=near*(ReduceMotion?9.f:21.f);
+        }
     }
     if(Reading()){
         // Compose around the centre of the uncovered half. Pull back

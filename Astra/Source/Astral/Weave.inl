@@ -17,7 +17,7 @@ template<class TClient> struct TWeave {
     FVector Position(V P,float H)const{return Host->Pos(P,H)*100;}
     FVector WandPoint(const Sim& Game,int I)const{
         const FVector Hand=Host->WandPoint[I]*100;
-        const FVector Heart=Position(Game.party[I].p,1.3f+Game.player(I).jumpHeight+Game.riderLift(I));
+        const FVector Heart=Position(Game.party[I].p,1.3f+Game.player(I).jumpHeight+Host->WizardLift(I)+Game.riderLift(I));
         return FVector::DistSquared(Hand,Heart)<22500?Hand:Heart;
     }
     static int Dye(uint32 Hue){
@@ -74,5 +74,8 @@ template<class TClient> struct TWeave {
             Host->Put(Piece,P*.01,Turn,FVector(W*.0058,W*.0058,H*.017));
         }
     }
+    #define NIGHTWARD_INSTANCED_SORCERY
     #include "VigilSchools.inl"
+    #undef NIGHTWARD_INSTANCED_SORCERY
+    #include "Sorcery.inl"
 };

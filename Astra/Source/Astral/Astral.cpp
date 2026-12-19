@@ -74,6 +74,9 @@ struct FExpedition {
     #include "Water.inl"
     #include "LocalSpells.inl"
     #include "LocalArt.inl"
+    #include "Sight.inl"
+    #include "Passage.inl"
+    #include "Beacon.inl"
     #include "Court.inl"
     #include "Actors.inl"
     #include "Audio.inl"
@@ -82,6 +85,7 @@ struct FExpedition {
     #include "Controls.inl"
     #include "Lens.inl"
     #include "FrontEnd.inl"
+    #include "RunChart.inl"
     #include "ControlGuide.inl"
     #include "MenuArt.inl"
     #include "Interface.inl"
@@ -101,7 +105,7 @@ struct FExpedition {
                 if(Test==50){G.wave=2;G.callNacre();G.nacre.introduction-=1.7f;}
                 else if(Test==51||Test==52){
                     Bearing=180;Look=-10;First=Test==52;
-                    G.party[0].p={0,3};G.orrery.serial=1;G.orrery.speed=8;G.orrery.time=.90f;
+                    G.party[0].p={0,3};
                 }else if(Test>=53&&Test<=56){
                     Hero=Test-53;Start();G.training=true;G.spawn=999;G.invulnerable=60;
                     G.addDead(G.party[0].p+G.party[0].dir*6.f,2);
@@ -126,8 +130,15 @@ struct FExpedition {
         if(FpsSpan>=.5f){DisplayFPS=FMath::RoundToInt(FramesSeen/FpsSpan);FramesSeen=0;FpsSpan=0;}
         if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
         dt=FMath::Min(dt,.10f);
-        Input(dt); SyncPointer(); Story(); Sound(dt,SpeechKey);
-        if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(Volume*.1f);
+        const bool wasCrossing=Passage();
+        if(Test==92)dt=1.f/30;
+        Input(dt);
+        if(Preview==TEXT("weave"))dt=Spell==0?1.f/30:.075f;
+        if(wasCrossing&&!Passage()&&!Menu&&!Reading()){
+            Bearing=G.crossing.depth==2?0.f:Yaw(G.party[Seat].dir);Look=-5;ResetButtons();
+        }
+        SyncPointer(); Story(); Sound(dt,SpeechKey);
+        if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(SoundEnabled?Volume*.1f:0.f);
         if(Menu&&!Reading()){
             if(RenderedWorld){
                 SeaSurface.Commit();Plasma.Commit();Irises.Commit();
@@ -142,12 +153,13 @@ struct FExpedition {
         if(!Paused)Time+=dt;
         Eyes=LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
         PetDraw=false;
-        Shore();
+        if(Passage())PassageSet();else Shore();
         // When the river thaws the arena's props and enemies are gone.
         // No chest, sleeping guardian or dial can linger in the closing shot.
-        if(Reversal())Echoes();
+        if(Passage())Actors();
+        else if(Reversal())Echoes();
         else if(!G.won&&!(G.descending()&&G.crossing.destination==Sim::Heal)){
-            Actors();Court();Magic(Paused?0.f:dt);
+            Actors();Court();Magic(Paused?0.f:dt);GuideLights();
         }
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;

@@ -4,6 +4,10 @@
 
 A child was building a sandcastle at noon when the tide took her. Her father asked the Last Astronomer to give him a minute to reach her. The clock takes a whole day from the world to buy one second. Every time he tries again, his daughter lives through the same wave. The player hears her before learning who her father is.
 
+## The crossings in Unreal
+
+The bell carries the wizards down its chain into the Inverted Sea. When Asterion releases the water, the riders break through the surface on rays. They see the Astronomer’s ship for the first time above the clouds. Dawn and Dusk power its wheels together. After the Glass Newt falls, the broken hull and the party plunge to the salt. The [crossing paintings](Spells/README.md) and [recordings](../../Astra/Sound.md) follow this sequence.
+
 ## The route
 
 | Place | What brings the party here | What changes when they leave |

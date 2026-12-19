@@ -78,7 +78,7 @@ export function pressureEvents(score,bar){
   return events
 }
 
-// A 5.2-second transition played during each fall, a 12-second glide,
+// A transition matched to the lens cuts played during each fall, a 12-second glide,
 // and a quiet, looping major-mode coda after restoration. Each fall
 // borrows the sound of the next place before the new ground appears.
 const bridges={
@@ -91,7 +91,7 @@ const bridges={
 }
 export function specialCue(name){
   const changes=bridges[name],bars=changes.length
-  const duration=name==='noon'?32:name==='flight'?12:5.2
+  const duration=name==='noon'?32:name==='flight'?12:name==='film2'?14:10.5
   return {id:name,changes,meter:6,bpm:360*bars/duration,scene:name==='noon'?null:name}
 }
 export function colour(score,k,bar){
@@ -128,6 +128,13 @@ export function colour(score,k,bar){
       if(!k)note(.01,'bronze',54,7,.148)
       if(clock)for(let i=0;i<=k;i++)note(6*i/(k+1),'press',35,2.05,.149)
       if(k===3)note(0,'buoy',root,6.2,.172)
+      if(clock){
+        const arch=[[54,59,62,66,71,74],[74,78,83,78,74,71],[73,68,65,61,65,68],[66,69,73,78,73,69]]
+        arch[k].forEach((pitch,i)=>note(.12+i,'ice',pitch,3.5,.168))
+        note(0,'viola',[62,74,68,66][k],6.3,.204)
+        note(0,'war',34,4.7,.222)
+      }else if(id==='film1')note(.75,'reef',fifth,5.57,.247)
+      else note(.24,'box',third+12,4.35,.135)
     }
     return events
   }

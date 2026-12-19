@@ -91,7 +91,7 @@ cannot evict players and exercises completion, early exit, deadlines,
 mid-match disconnects, neutral input, resumed play and explicit departure.
 
 After packaging on macOS, run the rendered two-client probe normally and with
-a forced disconnect at tick 45. Both variants compare frame 150 hashes.
+a forced disconnect at tick 45. Both variants compare frame 150 hashes. One client opens My controls from the live party overlay and returns to combat. When testing a build in another directory set ASTRA_OUTPUT to the full path of the directory containing Astral.app.
 
 ```sh
 node --test Astra/Relay/menu-probe.mjs
@@ -101,7 +101,7 @@ ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
 ## Two-Mac exercise
 
 Use the same locally built app and this relay checkout on two trusted Macs.
-The current native protocol is `astral-6`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The server needs the shared
+The current native protocol is `astral-7`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The server needs the shared
 `Server` modules and the installed `ws` dependency. This test runs an
 isolated listener. Pick unused loopback ports and a writable working directory.
 Forward the guest port to the host over an existing trusted SSH connection.

@@ -38,7 +38,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if 70<=stage<=79:
         assert 'ASTRA LOCAL cast slot ' in lines and 'ASTRA LOCAL spells loaded ' in lines,key
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
-    if 'ASTRA score | 131 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
+    if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines
     if key=='tour':assert 'ASTRA TOUR victory after 12 guardians' in lines
     assert shot.exists() and shot.stat().st_mtime>=start and 'ASTRA READY' in lines,key

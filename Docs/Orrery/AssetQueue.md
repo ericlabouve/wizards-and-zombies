@@ -1,6 +1,6 @@
 # Astra’s World · Native art queue
 
-Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **542 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
+Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **574 mesh sections** are pieces of these assets. For example, all twelve pieces of Elara belong to one wizard, whether a human or the CPU controls her.
 
 Ordering estimates screen time in a run starting on Salt Wake with a full party. The four wizards tie, with menu order breaking the tie. Move the selected pair of grips to the top in first person. Shared items rank before scenery specific to one crossing. Early encounters usually reach more players than the return trip. These are estimates from [spawn rules](../../Source/Nightward/Simulation.h), [scene placement](../../Astra/Source/Astral/Shore.inl) and the [story](Story.md), without player telemetry.
 
@@ -9,7 +9,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 - Rows 35–42 add incised brass, worn plates and rotating wheels, wind-scoured salt, a fractured sky, half-buried wrecks and seven witnesses with chained collars and caged staff lamps.
 - Rows 43–63 add relief to all 19 court forms, a fluted chain and a rideable ray with mouth fins, scalloped wings and forked tail streamers. The living Rime keeps its existing skeletal mesh and animation. The returned pet gains frost spines. The whale keeps its spray. Court animation keys are reused, with new runtime cues for the Newt bite and sweeping clock.
 - Rows 64–66 use a thawing river, an overgrown armillary and a wave of tree growth. Review the camera at victory as well as during the transition.
-- Twelve light sections support the spell choreography. They share the existing effects groups and include dark glass, leaves, buds, cinders, frost and the two demon cloaks. The original retired coffer still has no live instance.
+- Twenty-eight new [Blender sculptures](../../Astra/Art/sorcery.py) complement the twelve light sections for spell choreography. They share the existing effects groups and include dark glass, leaves, buds, cinders, frost and the two demon cloaks. The original retired coffer still has no live instance.
 
 **Review each row in Unreal.** Compare the linked painting to a close shot and the normal gameplay camera. Check silhouette, contact with the ground or hands, materials in shadow, then movement through a whole action. Capture a matching before and after and check frame time in a crowded fight before advancing. Use the [wizard lineup](../../Web/Art/Source/wizards.jpg), [undead profiles](../../Web/Art/Source/undead-profiles.jpg), [hand study](../Illustrated%20Hands.jpg) and [boss comparisons](Bosses/README.md) as additional angles.
 
@@ -22,6 +22,8 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | A | [actors](../../Astra/Art/actors.blend) | 102 |
 | Grip | [grips](../../Astra/Art/grips.blend) | 16 |
 | L | [light](../../Astra/Art/light.blend) | 47 |
+| V | [passage](../../Astra/Art/passage.blend) | 4 |
+| FX | [sorcery](../../Astra/Art/sorcery.blend) | 28 |
 | S | [shore](../../Astra/Art/shore.blend) | 54 |
 | C | [court](../../Astra/Art/court.blend) | 323 |
 | Separate skeletal mesh | [Rime](../../Astra/Art/Rime.blend) → [mesh](../../Astra/Content/Rime/Rime.uasset) and [Prowl animation](../../Astra/Content/Rime/Prowl.uasset) | — |
@@ -43,7 +45,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | 9 | [Bell Diver gear](Studies/diver.png) | `ADiver AToll` | 2 | Fit the helmet to the brute rig. Read the toll windup. |
 | 10 | [Magic rings](Studies/passage.png) | `LR*` | 8 | Flight cues, telegraphs and caster circles share eight tints. |
 | 11 | [Magic beams](../../Web/Art/Selection/quartet.webp) | `LB[0-7] LBark LOnyx LStem LAlloy` | 12 | Check path guides and casting trails against surf. |
-| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7] LSpirit LFrostHelm LCoal LBud LFrond LPetal LCinder LObsidian` | 16 | Keep sparks behind the silhouette and below hit flashes. |
+| 12 | [Magic motes](../../Web/Art/Selection/quartet.webp) | `LD[0-7] LSpirit LFrostHelm LCoal LBud LFrond LPetal LCinder LObsidian FX*` | 44 | Keep sparks behind the silhouette and below hit flashes. |
 
 ## First-person view
 
@@ -85,7 +87,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 | 34 | [Distant ray](Studies/passage.png) | `SRay SRayL SRayR` | 3 | Ambient school only. Distinguish from the rideable ray. |
 | 35 | [Dead Engine ground](dead-engine.jpg) | `SFloor2 SLine2 SSurf2 SBank2` | 4 | Preserve brass seams under moving shadow. |
 | 36 | [Dead Engine sky](dead-engine.jpg) | `SVault2 SCorona2` | 2 | Separate the corona from the moving gears. |
-| 37 | [Engine bastion](dead-engine.jpg) | `SBastion2` | 1 | Frame the arena without obscuring the route. |
+| 37 | [Engine bastion](dead-engine.jpg) | `SBastion2 VBell VChime VClock VClockFire` | 5 | Frame the arena without obscuring the route. |
 | 38 | [Clock wheel](daybreak.jpg) | `SWheel` | 1 | Check perimeter rotation and the overhead wheel. |
 | 39 | [Astra’s World ground](strand.jpg) | `SFloor3 SLine3 SSurf3 SBank3` | 4 | Keep feet and cast shadows anchored in pale salt. |
 | 40 | [Astra’s World sky](strand.jpg) | `SVault3 SCorona3` | 2 | Hold the silhouettes against the broken horizon. |

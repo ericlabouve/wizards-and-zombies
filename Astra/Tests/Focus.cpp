@@ -34,6 +34,7 @@ static void encounter(int seats,int who,bool third,int boss){
     if(boss){
         g.opened=63;g.rebuildMap();g.placeDragon(boss,5);
         g.dragon.p=g.dragon.lair={-2.6f,2.5f};g.dragon.dir={0,1};g.dragonPhase(3,30.f);
+        if(boss==4)g.court.twin={1.2f,3};
         hp=&g.dragon.hp;
     }else{
         auto* e=g.addDead({2.6f,3.8f},2);
@@ -48,7 +49,7 @@ static void encounter(int seats,int who,bool third,int boss){
     tick(who,third,true,true,0);
     assert(ps.autoLocked&&ps.target==(boss?MaxDead:0));
     const V facing=g.party[who].dir;
-    const V wanted=(g.targetPoint(ps.target)-g.party[who].p).unit();
+    const V wanted=((boss==4?g.court.twin:g.targetPoint(ps.target))-g.party[who].p).unit();
     assert(facing.dot(wanted)>.99f);
     for(int j=0;j<g.localPlayers;j++)if(j!=who)assert(!g.player(j).autoLocked);
     for(int n=0;n<10;n++)tick(who,third,true,true);

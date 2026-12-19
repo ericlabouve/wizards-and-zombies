@@ -1,6 +1,7 @@
 // Local overlay on a live world. Never call Demonstrate or Start when
 // navigating the field guide, since both replace the active simulation.
 bool InGamePanel=false,InvertStickY=false,InvertStickX=false,SuppressSpellInput=false;
+bool DirectControls=false;
 int StickSpeed=4,Dragging=0;
 void ClosePanel(){
     InGamePanel=Paused=false;
@@ -10,12 +11,14 @@ void ClosePanel(){
 void OpenPanel(){
     ResetButtons();
     if(!PartyPlaying)G.player(Seat).cancelCharge();
+    DirectControls=false;
     InGamePanel=true;Paused=!PartyPlaying;
     PartyEdges=0;PartyCast=-1;
     Go(Screen::Vigil,ResumeRun);
 }
 bool PanelAction(int Id){
     if(!InGamePanel)return false;
+    if(Id==Controls)DirectControls=Page==Screen::Vigil;
     if(Id==ResumeRun){ClosePanel();return true;}
     if(Id==QuitRun){Go(Screen::ExitCheck,Back);return true;}
     if(Id==EndRun){Test=0;ClosePanel();ReturnHome();return true;}
@@ -36,7 +39,7 @@ bool PanelAction(int Id){
     else if(Page==Screen::ExitCheck)Go(Screen::Vigil,QuitRun);
     else if(Page==Screen::Settings||Page==Screen::Guides)
         Go(Screen::Vigil,Page==Screen::Settings?Settings:Guides);
-    else if(Page==Screen::Controls)Go(Screen::Settings,Controls);
+    else if(Page==Screen::Controls)Go(DirectControls?Screen::Vigil:Screen::Settings,Controls);
     else Go(Screen::Guides,Page==Screen::Book?Book:Shards);
     return true;
 }

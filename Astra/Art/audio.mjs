@@ -4,13 +4,15 @@ import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
 import {minuteVoices,colour,pressureEvents,specialCue} from './minute.mjs'
+import {fauna,instruments,courtBar,overture,stanza,chamber} from './procession.mjs'
 const root=fileURLToPath(new URL('../../',import.meta.url))
 const web=root+'Web/'
 const mod=file=>import('data:text/javascript;base64,'+readFileSync(web+file).toString('base64'))
 const {unpackStems}=await mod('scoreCodec.mjs')
 const {movement,writeBar}=await mod('tideBook.js')
 const {tideVoices}=await mod('tideMusicVoices.js')
-const {testimony}=await mod('courtStory.js')
+const testimony=readFileSync(root+'Astra/Source/Astral/Lines.inl','utf8').split('\n')
+  .filter(s=>s.includes('TEXT(')).map(s=>[...s.matchAll(/TEXT\(("(?:[^"\\]|\\.)*")\)/g)].map(m=>JSON.parse(m[1])))
 const {exp,sin,min,max,PI,round}=Math
 const rate=24000
 const files=new Map()
@@ -33,17 +35,20 @@ function add(name,signal,level=0){
   }
   files.set(name,out)
 }
-const {table,rate:sourceRate}=JSON.parse(readFileSync(web+'Audio/court.json'))
+const {table,rate:sourceRate}=JSON.parse(readFileSync(root+'Astra/Art/court-speech.json'))
 assert.equal(sourceRate,rate)
-const source=readFileSync(web+'Audio/court.adpcm')
-for(const [id,[speaker,...lines]] of Object.entries(testimony)){
+const source=readFileSync(root+'Astra/Art/court-speech.adpcm')
+for(const [id,speaker,a,b] of testimony){
+  const lines=a===b?[a]:[a,b]
   for(const [n,line] of lines.entries()){
+    assert(table[speaker]?.[line], 'Rebuild the new reading with node Astra/Art/speech.mjs: '+id)
     const [start,length]=table[speaker][line]
     assert(start>=0&&start+length<=source.length)
     // These two stems store consecutive halves of a single voice.
     const audio=new Float32Array(2*length)
     unpackStems(source.subarray(start,start+length),audio.subarray(0,length),audio.subarray(length))
-    add('v'+n+id,audio)
+    chamber(audio,speaker,rate)
+    add('v'+n+id,audio,.159)
   }
 }
 const speechCount=files.size
@@ -54,10 +59,18 @@ const voices=tideVoices({
     return {data,hz,getChannelData:()=>data}
   }
 })
-Object.assign(voices,minuteVoices(rate))
+Object.assign(voices,minuteVoices(rate),instruments(rate))
+// Give the first crossing its own four new themes straight away, then
+// introduce the browser suite as the second movement after three minutes.
+const alternates=['strand','deep','escapement','frost']
 function render(name,d,drumsOnly=false){
-  const score=d?movement(d):specialCue(name),tick=rate*60/score.bpm
-  const bars=drumsOnly?4:score.changes.length
+  const firstZone=d?.[3456]===0?d[3412]:undefined
+  const fresh=(firstZone!==undefined&&!alternates.includes(name))||name==='title'
+  const score=fresh?overture(alternates[firstZone]??name):d?movement(d):specialCue(name)
+  const boss=score.round&&!score.scene
+  if(score.scene==='clear')score.bpm=360*score.changes.length/(score.round===5?6.8:4.6)
+  const tick=rate*60/score.bpm
+  const bars=drumsOnly?4:score.changes.length*(boss?2:1)
   const n=round(score.meter*bars*tick)
   const track=new Float32Array(n),send=new Float32Array(n)
   if(score.recorded&&!drumsOnly){
@@ -68,14 +81,15 @@ function render(name,d,drumsOnly=false){
     for(let i=0;i<n;i++)track[i]=.6*track[i]+.26*drums[i]
   }
   for(let bar=0;bar<bars;bar++){
-    const base=d&&!drumsOnly?writeBar(score,bar):[]
-    const phrase=drumsOnly?pressureEvents(score,bar):base.concat(colour(score,bar,base))
+    const base=d&&!fresh&&!drumsOnly?writeBar(score,bar):[]
+    const phrase=drumsOnly?pressureEvents(score,bar):boss?courtBar(score,bar,base):
+      fresh?stanza(score,bar):base.concat(colour(score,bar,base))
     for(const e of phrase){
       const voice=voices[e.part],{data,hz}=voice.buffer
       const speed=2**((e.key-voice.key)/12)*hz/rate
       const start=round(e.beat*tick),span=min(round(e.span*tick),Math.floor((data.length-1)/speed))
       const gain=e.volume*(e.accent&&!score.round?.11:1)
-      const dry=['press','wire','hide','rim','frame','bronze'].includes(e.part)
+      const dry=['press','wire','hide','rim','frame','bronze','war','snare','motor'].includes(e.part)
       const rise=min(.46*span,voice.attack*rate),fall=min(.43*span,.271*rate)
       for(let j=0;j<span;j++){
         const cursor=j*speed,lo=Math.floor(cursor)
@@ -97,6 +111,24 @@ function render(name,d,drumsOnly=false){
       if(i+delay<n||!score.scene)track[(i+delay)%n]+=gain*filter
     }
   }
+  // Down through the surf, then up out of it. Cross the waterline at
+  // the sky cut, land a low boom when the glass ship splits.
+  if(['film1','film2','film3'].includes(name)){
+    let a=0,b=0,c=0,seed=1743
+    for(let i=0;i<n;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0
+      const x=i/n,t=i/rate
+      a+=.032*(seed/2147483648-1-a)
+      b+=.28*(a-b)
+      c+=.009*(b-c)
+      if(name==='film1')track[i]+=(b*.159+c*.52)*sin(PI*x)**2+.023*sin(t*510-19*t*t)*sin(PI*x)
+      if(name==='film2'){
+        const crest=max(0,1-Math.abs(x-.333)*3)
+        track[i]+=(b*.37+c*.56)*crest+.018*sin(t*207+31*t*t)*crest
+      }
+      if(name==='film3')track[i]+=(.8*b+.09*sin(t*315+13*(1-exp(-6*t))))*exp(-1.76*t)+b*.32*sin(PI*x)
+    }
+  }
   if(score.scene){
     for(let i=0;i<n;i++)track[i]*=min(1,(n-i)/5600)
   }
@@ -107,7 +139,7 @@ function render(name,d,drumsOnly=false){
     add(name,track,.105)
   }else{
     add(name,track,score.round&&!score.scene?.146:.122)
-    if(d&&!score.scene)render('pulse'+name,d,true)
+    if(d&&!score.scene&&!alternates.includes(name))render('pulse'+name,d,true)
   }
 }
 for(let echo of [0,1]){
@@ -118,7 +150,8 @@ for(let echo of [0,1]){
   }
 }
 for(let end of [4,5])render('film'+end,{3413:end,3414:0})
-for(const name of ['film1','film2','film3','flight','noon'])render(name)
+for(const name of ['film1','film2','film3','flight','noon','title'])render(name)
+alternates.forEach((id,j)=>render(id,{3412:j,3456:0}))
 const stems=[...files.keys()].filter(id=>id.startsWith('pulse')).length
 const songCount=files.size-speechCount-stems
 
@@ -167,6 +200,7 @@ for(const [i,hz] of [660,263,392,175].entries()){
     return exp(-6.4*t)*(sin(f)*.137+sin(f*1.998)*.051+sin(f*.51)*.08+b+d*(i===1?.45:.11))
   })
 }
+fauna(add,rate)
 const header=Buffer.alloc(12)
 header.write('AUD1');header.writeUInt32LE(rate,4);header.writeUInt32LE(files.size,8)
 const folder=root+'Astra/Content/AstraData/'

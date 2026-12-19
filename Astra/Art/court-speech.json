@@ -1,0 +1,249 @@
+{
+  "rate": 24000,
+  "table": {
+    "Shore child": {
+      "I was building a castle when the sun stopped.": [
+        0,
+        23090
+      ],
+      "See the gold lights? Follow them to the bell tower.": [
+        23090,
+        31936
+      ],
+      "I remember this wave. This time, let the bell ring once.": [
+        189486,
+        38412
+      ],
+      "Hold tight! The bell is dragging us under.": [
+        460885,
+        28748
+      ],
+      "Down we go. This time I know where the rope ends.": [
+        489633,
+        33940
+      ],
+      "That’s Sirocco! He keeps my breath in his throat.": [
+        523573,
+        30844
+      ],
+      "He’s come to swallow my voice again.": [
+        554417,
+        21691
+      ],
+      "I can breathe! See the antlers? They hold the sea up.": [
+        576108,
+        34579
+      ],
+      "It’s the stag next. We have to let the water rise.": [
+        610687,
+        32054
+      ],
+      "The whole ocean’s rushing up through the roots!": [
+        775759,
+        26313
+      ],
+      "Here comes the updraft. Hang on!": [
+        802072,
+        23059
+      ],
+      "Both wheels stopped. Who’s still winding the clock?": [
+        897459,
+        32850
+      ],
+      "The wheels stopped. I can hear her winding it.": [
+        930309,
+        28500
+      ],
+      "He’s winding them backwards.": [
+        1343156,
+        17101
+      ],
+      "But only the bones remember.": [
+        1360257,
+        16598
+      ],
+      "Even the key bearers.": [
+        1412465,
+        12667
+      ],
+      "Father! We’re the shadow over the beach!": [
+        1446483,
+        23492
+      ],
+      "You let go. Look, Father. The tide’s going out.": [
+        1469975,
+        34020
+      ],
+      "It’s one minute past noon.": [
+        1530754,
+        15203
+      ],
+      "The water’s upside down. Something stole my breath.": [
+        1545957,
+        33917
+      ],
+      "Sirocco’s bones are swimming. I can hear them.": [
+        1579874,
+        30430
+      ],
+      "We’re above the clouds! Is that a ship?": [
+        1610304,
+        23854
+      ],
+      "There’s the ship. He put it back together.": [
+        1634158,
+        24589
+      ],
+      "My beach, under all that salt. Father’s waiting there.": [
+        1723922,
+        33676
+      ],
+      "I see the beach! This time we can stop the clock.": [
+        1757598,
+        31667
+      ]
+    },
+    "Bell Prior": {
+      "The Regent writes the names of the drowned. Take his key.": [
+        55026,
+        41064
+      ],
+      "That book still has a page for you.": [
+        96090,
+        27211
+      ],
+      "Who pulls my rope? No one follows that child into the sea.": [
+        301899,
+        47560
+      ],
+      "He made me guard the water again. Break this bell!": [
+        349459,
+        36361
+      ],
+      "Her father answered my bell. Take the rope down to him.": [
+        385820,
+        42774
+      ],
+      "The rope is free. Follow it down to her.": [
+        428594,
+        32291
+      ]
+    },
+    "Last Astronomer": {
+      "There! Under the glass. Lure it onto the brass.": [
+        123301,
+        29984
+      ],
+      "The floor remembers its footsteps. Watch the cracks.": [
+        153285,
+        36201
+      ],
+      "My stag guards the way out. His antlers anchor the tide.": [
+        642741,
+        44727
+      ],
+      "He chained the sea to my stag’s bones.": [
+        687468,
+        28077
+      ],
+      "The tide’s loose! Get on a ray. Ride it up!": [
+        715545,
+        30000
+      ],
+      "Quick! Take a ray before the current turns!": [
+        745545,
+        30214
+      ],
+      "Dawn steals a day. Dusk spends it to buy him one second.": [
+        825131,
+        42317
+      ],
+      "Dawn and Dusk are feeding on yesterday.": [
+        867448,
+        30011
+      ],
+      "I gave her father one minute to save her. I will keep my word.": [
+        958809,
+        46114
+      ],
+      "I buried my heart in this engine. Break it.": [
+        1004923,
+        33118
+      ],
+      "Every minute drowns her again. Break the glass newt. Bring my ship down.": [
+        1038041,
+        47827
+      ],
+      "The newt’s sealed the hull. Break it open. Take me home.": [
+        1085868,
+        36968
+      ],
+      "The hull’s splitting! Brace for the fall!": [
+        1122836,
+        27538
+      ],
+      "The hull’s gone. Hold on!": [
+        1150374,
+        20435
+      ],
+      "He’s stolen my hands.": [
+        1392306,
+        20159
+      ],
+      "My clock ship. The twins keep her flying.": [
+        1658747,
+        29973
+      ],
+      "My clock is running backwards. Find the twins.": [
+        1688720,
+        35202
+      ]
+    },
+    "Last Hour": {
+      "Seven lanterns. All those years, and still they wait.": [
+        227898,
+        39754
+      ],
+      "You brought them all back. Even the little one.": [
+        267652,
+        34247
+      ],
+      "I am the Last Hour. One more minute and I can reach her.": [
+        1170809,
+        41744
+      ],
+      "She was right here. I can still feel her hand.": [
+        1212553,
+        32560
+      ],
+      "I can bring them back. All of them!": [
+        1245113,
+        30850
+      ],
+      "Go on, little one. I’ll let the minute pass.": [
+        1275963,
+        35052
+      ],
+      "Rise!": [
+        1311015,
+        9581
+      ],
+      "Bell ringer. Fetch me the tide.": [
+        1320596,
+        22560
+      ],
+      "Turn the wheels!": [
+        1376855,
+        15451
+      ],
+      "Just one more minute.": [
+        1425132,
+        21351
+      ],
+      "I’d forgotten the smell of rain.": [
+        1503995,
+        26759
+      ]
+    }
+  }
+}

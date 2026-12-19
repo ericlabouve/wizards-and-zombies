@@ -17,16 +17,17 @@ void Picture(){
     if(!Menu)Notify(Fast?TEXT("Performance"):TEXT("Full resolution"));
 }
 void Start(){
+    StepsTaken={};
     for(auto& name:PartyNames)name.Reset();
     G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
-    Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;Time=Acc=0;
+    Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;ClickSlot=0;Time=Acc=0;
     Menu=false;Paused=Focus=false;ResetButtons();ResetFX();
 }
-void OnPartyStart(){ResetButtons();Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
+void OnPartyStart(){StepsTaken={};ResetButtons();Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;ClickSlot=0;Time=Acc=0;ResetFX();}
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
-    if(idx==1||idx==90)return;
+    if(idx==1||idx==90||idx==91||idx==92)return;
     if(LockFixture()){
         Friends=false;Start();
         First=idx==49||idx==61;AimMode=1;
@@ -109,12 +110,24 @@ void Fixture(int idx){
     G.party[0].p={0,5};G.party[0].dir={0,-1};G.invulnerable=600;G.learned=1023;
     G.mana=450;G.castMana=G.maxMana=8000;G.dragon.hp=G.dragon.maxHp=120000.f;
     Bearing=0;Look=-4;
+    if(boss==4){G.court.moonHp=G.dragon.hp*.5f;G.court.twin={6,-5};G.court.twinDir={0,1};}
     if(FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){
         for(int i=0;i<Night::MaxDead;i++){
             V p=V{0,3}+Forward(float(i*137))*(7.f+.225f*i);
             G.addDead(G.mantaLanding(p),i%7==0?2:i%2);
         }
     }
+}
+// A trackpad click follows the selected slot, including starter and
+// defense. A quick special and RB always retain the last learned special.
+void CycleClick(int direction){
+    const int available=G.player(Seat).learned;
+    for(int i=0;i<10;++i){
+        ClickSlot=(ClickSlot+direction+10)%10;
+        if(available&(1<<ClickSlot))break;
+    }
+    if(ClickSlot>=2)Slot=ClickSlot;
+    Notify(FString(TEXT("Click   ·   "))+UTF8_TO_TCHAR(G.spell(ClickSlot,Seat).name));
 }
 void Change(int dir){
     for(int k=0;k<8;k++){
@@ -123,35 +136,21 @@ void Change(int dir){
     }
 }
 #include "Tour.inl"
+#include "Storyboard.inl"
 bool LockFixture()const{return Test==48||Test==49||Test==60||Test==61;}
 // The simulation turns the caster for a locked shot, but the player sees
 // through the camera. Track after ticking so the crosshair, wand and camera
 // agree even when strafing, jumping, or changing perspective. No extra wire
 // fields are needed. Only the local viewer eases toward their own target.
 void TrackFocus(float dt){
+    FVector contact;
+    if(!FocusContact(contact))return;
     const auto& state=G.player(Seat);
-    if(!Focus||AimMode!=1||!state.autoLocked||!G.targetAlive(state.target)||
-       Cinema()||G.soaring(Seat)||G.party[Seat].hp<=0||G.won||G.over)return;
-    const int id=state.target;
     const auto& caster=G.party[Seat];
-    const V at=G.focusPoint(Seat,id);
-    const V delta=at-caster.p;
-    const float distance=delta.length();
-    if(distance<.05f)return;
-    float center=0.f;
-    if(id==Night::MaxDead){
-        const auto& boss=G.dragon;
-        const bool ray=boss.round==2||boss.round==4;
-        center=boss.height+(boss.round==6?2.5f:(ray?2.6f:1.8f)*boss.scale);
-    }else{
-        const auto& enemy=G.dead[id];
-        center=enemy.entryLift+(enemy.type==2?1.83f:1.23f);
-    }
-    // The chase camera retreats along its view vector. Aim from the
-    // effective pivot, including the vertical boom offset, not the wand.
-    const float pivot=Height(caster.p)+state.jumpHeight+G.riderLift(Seat)+(First?1.67f:2.57f);
-    const float elevation=Height(at)+center-pivot;
-    const float pitch=FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(elevation,distance)),-59.f,57.f);
+    const FVector pivot=Pos(caster.p,state.jumpHeight+WizardLift(Seat)+G.riderLift(Seat)+(First?1.67f:2.57f));
+    const FVector line=contact-pivot;
+    const V delta={float(line.Y),float(-line.X)};
+    const float pitch=FMath::Clamp(float(line.Rotation().Pitch),-64.f,74.f);
     const float follow=1.f-FMath::Exp(-(ReduceMotion?9.f:17.f)*dt);
     const float limit=(ReduceMotion?120.f:280.f)*dt;
     Bearing+=FMath::Clamp(FMath::FindDeltaAngleDegrees(Bearing,Yaw(delta))*follow,-limit,limit);
@@ -165,7 +164,10 @@ void ResetButtons(){
 }
 void Input(float dt){
     if(Test==90){Tour();return;}
+    if(Test==91){Storyboard();return;}
+    if(Test==92){TravelReview();return;}
     if(Menu){MenuInput(dt);return;}
+    StepsTaken.Track(G,Seat);
     if(InGamePanel){
         MenuInput(dt);
         // Private parties stay in lockstep. A local menu must not pause
@@ -176,28 +178,28 @@ void Input(float dt){
         }
         return;
     }
-    const bool accept=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
-    const bool back=Tap(EKeys::Escape)||Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right);
+    const bool back=Tap(EKeys::Escape)||GameTap(EKeys::P)||GameTap(EKeys::Gamepad_Special_Right);
     if(PartyActive()&&!PartyPlaying){
         if(back)ReturnHome();
         return;
     }
     if(G.over||G.won){
-        if(accept||Tap(EKeys::R)){Test=0;ReturnHome();}
+        if(!G.online&&Tap(EKeys::R))FinishAction(Again);
+        else MenuInput(dt);
         return;
     }
     if(back){OpenPanel();return;}
-    if(Tap(EKeys::G)){Picture();Preferences(true);}
-    if(Tap(EKeys::LeftBracket)||Tap(EKeys::RightBracket)){
-        AdjustScale(MouseScale,ScaleValue(MouseScale)+(Tap(EKeys::RightBracket)?1:-1));
+    if(GameTap(EKeys::G)){Picture();Preferences(true);}
+    if(GameTap(EKeys::LeftBracket)||GameTap(EKeys::RightBracket)){
+        AdjustScale(MouseScale,ScaleValue(MouseScale)+(GameTap(EKeys::RightBracket)?1:-1));
         Notify(FString::Printf(TEXT("Mouse / trackpad    %.1fx"),MouseGain/.13f));
     }
-    if(Tap(EKeys::V)||Tap(EKeys::Gamepad_RightThumbstick)){First=!First;Preferences(true);}
-    if(Tap(EKeys::T)){CycleAim();Notify(FString(TEXT("Focus lock  ·  "))+AimLabel());}
-    if(Tap(EKeys::MouseScrollUp))ScrollFocus=true;
-    if(Tap(EKeys::MouseScrollDown))ScrollFocus=false;
-    const int spinSpell=int(Tap(EKeys::Gamepad_DPad_Down)||Tap(EKeys::PageDown))-int(Tap(EKeys::Gamepad_DPad_Up)||Tap(EKeys::PageUp));
-    const bool summon=Tap(EKeys::Gamepad_FaceButton_Top)||Tap(EKeys::H);
+    if(GameTap(EKeys::V)||GameTap(EKeys::Gamepad_RightThumbstick)){First=!First;Preferences(true);}
+    if(GameTap(Trackpad?EKeys::L:EKeys::T)){CycleAim();Notify(FString(TEXT("Focus lock  ·  "))+AimLabel());}
+    if(!Trackpad&&GameTap(EKeys::MouseScrollUp))ScrollFocus=true;
+    if(GameTap(EKeys::MouseScrollDown))ScrollFocus=false;
+    const int spinSpell=int(GameTap(EKeys::Gamepad_DPad_Down)||GameTap(EKeys::PageDown))-int(GameTap(EKeys::Gamepad_DPad_Up)||GameTap(EKeys::PageUp));
+    const bool summon=GameTap(EKeys::Gamepad_FaceButton_Top)||GameTap(EKeys::H);
     if((spinSpell||summon)&&!Cinema()&&!SuppressSpellInput){
         if(PartyActive())Notify(TEXT("Saved God Mode spells are solo only"));
         else if(!SoloGod)Notify(TEXT("Enable God Mode in Settings to use saved spells"));
@@ -205,25 +207,33 @@ void Input(float dt){
         else if(spinSpell)CycleLocalSpell(spinSpell);
         else CastLocalSpell();
     }
-    if(Tap(EKeys::E)||Tap(EKeys::Gamepad_DPad_Right))Change(1);
-    if(Tap(EKeys::Q)||Tap(EKeys::Gamepad_DPad_Left))Change(-1);
+    if(Trackpad){
+        if(GameTap(EKeys::R)||GameTap(EKeys::Tab))CycleClick(1);
+        if(GameTap(EKeys::T))CycleClick(-1);
+        if(ClickSlot>=2)ClickSlot=Slot;
+    }
+    if((!Trackpad&&GameTap(EKeys::E))||GameTap(EKeys::Gamepad_DPad_Right))Change(1);
+    if((!Trackpad&&GameTap(EKeys::Q))||GameTap(EKeys::Gamepad_DPad_Left))Change(-1);
     float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
-    Focus=LockFixture()||ScrollFocus||Down(EKeys::LeftControl)||Down(EKeys::Gamepad_LeftTrigger)||Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f;
+    Focus=LockFixture()||ScrollFocus||(Trackpad&&(GameHeld(EKeys::RightMouseButton)||GameHeld(EKeys::C)))||GameHeld(EKeys::LeftControl)||GameHeld(EKeys::Gamepad_LeftTrigger);
     if(!Cinema()){
-        Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(Axis(EKeys::Gamepad_RightX),InvertStickX)+int(Down(EKeys::Right))-int(Down(EKeys::Left)))*165*dt);
-        Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(Axis(EKeys::Gamepad_RightY),InvertStickY)+int(Down(EKeys::Up))-int(Down(EKeys::Down)))*95*dt),-59.f,57.f);
+        Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(Axis(EKeys::Gamepad_RightX),InvertStickX)+int(GameHeld(EKeys::Right))-int(GameHeld(EKeys::Left)))*165*dt);
+        Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(Axis(EKeys::Gamepad_RightY),InvertStickY)+int(GameHeld(EKeys::Up))-int(GameHeld(EKeys::Down)))*95*dt),-59.f,57.f);
     }
     V face=Forward(Bearing);
-    const float h=Down(EKeys::D)-Down(EKeys::A)+Axis(EKeys::Gamepad_LeftX);
-    const float v=Down(EKeys::W)-Down(EKeys::S)+Axis(EKeys::Gamepad_LeftY);
+    const float h=GameHeld(EKeys::D)-GameHeld(EKeys::A)+Axis(EKeys::Gamepad_LeftX);
+    const float v=GameHeld(EKeys::W)-GameHeld(EKeys::S)+Axis(EKeys::Gamepad_LeftY);
     V move=face*v+V{-face.z,face.x}*h;
     if(move.length()>1)move=move.unit();
-    bool use=Down(EKeys::F)||Down(EKeys::Gamepad_FaceButton_Left);
-    const bool a=Down(EKeys::LeftMouseButton)||Down(EKeys::Z)||Down(EKeys::Gamepad_RightTrigger)||Axis(EKeys::Gamepad_RightTriggerAxis)>.2f;
-    const bool shield=Down(EKeys::Gamepad_LeftShoulder)||Tap(EKeys::Gamepad_LeftShoulder);
-    const bool b=Down(EKeys::RightMouseButton)||Down(EKeys::X)||shield;
-    const bool special=Down(EKeys::MiddleMouseButton)||Down(EKeys::C)||Down(EKeys::Gamepad_RightShoulder)||Tap(EKeys::Gamepad_RightShoulder);
-    const bool quickTap=Tap(EKeys::LeftMouseButton)||Tap(EKeys::Z)||Tap(EKeys::Gamepad_RightTrigger);
+    bool use=GameHeld(EKeys::F)||GameHeld(EKeys::Gamepad_FaceButton_Left);
+    const bool click=GameHeld(EKeys::LeftMouseButton),pressed=GameTap(EKeys::LeftMouseButton);
+    const bool quickB=Trackpad&&(GameHeld(EKeys::Q)||GameTap(EKeys::Q)||(ClickSlot==1&&(click||pressed)));
+    const bool quickE=Trackpad&&(GameHeld(EKeys::E)||GameTap(EKeys::E)||(ClickSlot>=2&&(click||pressed)));
+    const bool a=(click&&(!Trackpad||ClickSlot==0))||GameHeld(EKeys::Z)||GameHeld(EKeys::Gamepad_RightTrigger);
+    const bool shield=GameHeld(EKeys::Gamepad_LeftShoulder)||GameTap(EKeys::Gamepad_LeftShoulder);
+    const bool b=quickB||(!Trackpad&&GameHeld(EKeys::RightMouseButton))||GameHeld(EKeys::X)||shield;
+    const bool special=quickE||(!Trackpad&&(GameHeld(EKeys::MiddleMouseButton)||GameHeld(EKeys::C)))||GameHeld(EKeys::Gamepad_RightShoulder)||GameTap(EKeys::Gamepad_RightShoulder);
+    const bool quickTap=(pressed&&(!Trackpad||ClickSlot==0))||GameTap(EKeys::Z)||GameTap(EKeys::Gamepad_RightTrigger);
     // A two-button cast owns both buttons until release. Never follow an
     // equipped spell with a stray primary shot when the other button lifts.
     int cast=-1;
@@ -237,7 +247,7 @@ void Input(float dt){
         if(!a&&!b&&!special)SuppressSpellInput=false;
     }else{
         if(!a&&!b&&!special)Chord=false;
-        if(special||(a&&b&&!shield)){cast=Slot;Chord=true;}
+        if(special||(!Trackpad&&click&&GameHeld(EKeys::RightMouseButton)&&!shield)){cast=Slot;Chord=true;}
         else if(shield){cast=1;Chord=true;}
         else if(!Chord&&b)cast=1;
         else if(!Chord&&a)held=true;
@@ -248,8 +258,8 @@ void Input(float dt){
     if(Test>=40&&Test<=47){
         held=Time<5.5f;cast=!held&&G.player(Seat).primaryCharge>0?0:-1;
     }
-    const bool jump=Down(EKeys::SpaceBar)||Down(EKeys::Gamepad_FaceButton_Bottom);
-    const bool sprint=Down(EKeys::LeftShift)||Down(EKeys::Gamepad_LeftThumbstick);
+    const bool jump=GameHeld(EKeys::SpaceBar)||GameHeld(EKeys::Gamepad_FaceButton_Bottom);
+    const bool sprint=GameHeld(EKeys::LeftShift)||GameHeld(EKeys::Gamepad_LeftThumbstick);
     const float slope=FMath::Tan(FMath::DegreesToRadians(Look));
     if(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){cast=int(Time*2)%5==1?2:0;Focus=true;AimMode=1;}
     // Bit 256 reverses the simulation default. A native client has one
@@ -271,7 +281,7 @@ void Input(float dt){
                 if(dist<best&&dist>.0001f){best=dist;face=delta.unit();}
             }
             cast=(PartyFrame+Seat*75)%240<8?1:0;
-            flags=260+int(PartyFrame%121<2);
+            flags=(PartyFrame%240<26?8:260)+int(PartyFrame%121<2);
             const int cycle=(PartyFrame+Seat*75)%240;
             if(cycle>=30&&cycle<100){flags|=16;cast=-1;}
         }

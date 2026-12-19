@@ -1,0 +1,24 @@
+"""Collect the Unreal camera plates for the crossings, entrances and every spell."""
+import os, subprocess, sys, time
+from pathlib import Path
+output=Path(os.environ.get('ASTRA_OUTPUT','.web-build/Astra')).resolve()
+exe=output/'Astral.app/Contents/MacOS/Astral'
+for key in sys.argv[1:] or ['scene','cast']:
+    args,n,success={'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
+                    'scene':(['-Trial=91'],26,'ASTRA REVIEW 26 shots'),
+                    'cast':(['-MenuTrial=weave'],80,'ASTRA WEAVE 80 casts passed')}[key]
+    start=time.time()
+    log=output/(key+'-review.log')
+    with log.open('w') as f:
+        subprocess.run([str(exe),'-windowed','-ForceRes','-ResX=1344','-ResY=776','-nosplash',
+                        '-unattended','-stdout','-FullStdOutLogOutput','-NoSound','-Plates='+str(output),
+                        '-ExecCmds=r.VSync 0,t.MaxFPS 60,t.IdleWhenNotForeground 0',*args],
+                       stdout=f,stderr=subprocess.STDOUT,timeout=300,check=True)
+    result=log.read_text(errors='replace')
+    assert success in result,log
+    for line in result.splitlines():
+        assert not any(x in line for x in ['Error:','Fatal error','Unknown mesh','Ensure condition']),line[:300]
+    for i in range(n):
+        photo=output/f'{key}{i:02}.png'
+        assert photo.is_file() and photo.stat().st_mtime>=start,photo
+    print(f'{key}: {n} views, {time.time()-start:.1f}s',flush=True)

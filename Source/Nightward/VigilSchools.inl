@@ -106,7 +106,13 @@ void PoseSchool(const Night::Simulation& Game,const FSchoolCast& C,float Visibil
     const float Scale=C.bSeed?1.f:Ease(.18f+T*5)*Ease((1-P)*6)*Visibility;
     const bool bFollow=Kind==Night::ward || Kind==Night::haste;
     const FVector Base=bFollow?Position(Game.party[C.Seat].p,.08f+Game.player(C.Seat).jumpHeight):C.Start;
-    const FVector Mid=Base+Up*94, Aim=C.Aim, Hit=Aim+Up*113, F=C.Forward, Side=Up^F;
+    const FVector Mid=Base+Up*94, Aim=C.Aim, F=C.Forward, Side=Up^F;
+#ifdef NIGHTWARD_INSTANCED_SORCERY
+    const FVector Hit=Host->FocusImpact({float(Aim.Y*.01),float(-Aim.X*.01)},1.21f)*100;
+    if(DrawSorcery(Game,C,Base,Hit,Scale,bFlying))return;
+#else
+    const FVector Hit=Aim+Up*113;
+#endif
     constexpr uint32 Ice=Lit|0x278bff,Sun=Lit|0xffb327,Coal=0x522633,Iron=0x343747;
     constexpr uint32 Bark=0x674130,Leaf=Lit|0x49a83b,Petal=Lit|0xff79a3,Ink=0x210f37,Ghost=Lit|0xa796ff;
     auto Gem=[&](FVector A,FVector Axis,float W,float H,uint32 Hue){

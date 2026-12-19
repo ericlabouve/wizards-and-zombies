@@ -79,6 +79,26 @@ void ChargedShot(const FVector& source,const FVector& target,int school,int who,
         FVector head=source+delta*at;
         const float r=width*fly*(.42f+.58f*FMath::Min(at*4.f,1.f));
         Orb(head,r*1.7f,school,dim);
+        // Each school now launches its own sculpted missile rather than
+        // tinting the tip. Emerge just beyond the first-person near plane.
+        const float clear=who==Eyes?FMath::SmoothStep(.24f,1.48f,float(distance*at)):1.f;
+        const float extent=r*clear;
+        if(extent>.001f){
+            FRotator spin=axis.Rotation();
+            spin.Roll=seed*305*u;
+            if(school==0){
+                // Crystalline lance. Local +Z points down the trajectory.
+                Put("FXGlacier",head-axis*extent*1.5,face,FVector(1.62,1.62,3.6)*extent);
+            }else if(school==1){
+                Put("FXBasalt",head,spin,FVector(2.22*extent));
+                Put("FXTorch",head,FRotationMatrix::MakeFromZ(-axis).Rotator(),FVector(2,2,4.7)*extent);
+            }else if(school==2){
+                for(int j=0;j<3;j++){
+                    const FVector side=radial(j*2*PI/3-u*11);
+                    Put("FXFrond",head,(-axis+side*.47).Rotation(),FVector(2.8,1.73,2.15)*extent);
+                }
+            }else Put("FXLuna",head,spin,FVector(2.76*extent));
+        }
         Put(Gems(school),head,face,FVector(r*.61,r*.61,r*2.15));
         const float tail=FMath::Max(0.f,at-distanceFraction*fly);
         Ray(source+delta*tail,head,school,dim*fly*(.55f+strength));
@@ -102,6 +122,22 @@ void ChargedShot(const FVector& source,const FVector& target,int school,int who,
     if(u<.46f)return;
     const float v=(u-.46f)/.54f,fade=1-v;
     const float blast=(1-fade*fade)*(.36f+strength*.62f);
+    // Impact emblems remain slender on taps. Full charges unfold to the
+    // size of an enemy torso. Keep the centre clear for reading the hit.
+    const float pulse=FMath::Sin(v*PI);
+    const float stamp=(.17f+.68f*strength)*dim*pulse;
+    if(stamp>.008f){
+        if(school==0)Put("FXCompass",target-axis*.17,face,FVector(stamp));
+        if(school==1)for(int j=0;j<5;j++){
+            const FVector side=radial(j*2*PI/5+v);
+            Put("FXTorch",target-axis*.15,FRotationMatrix::MakeFromZ(side-axis*.36).Rotator(),FVector(stamp));
+        }
+        if(school==2)Put("FXLotus",target-axis*.19,FRotationMatrix::MakeFromZ(-axis).Rotator(),FVector(stamp));
+        if(school==3){
+            FRotator spin=axis.Rotation();spin.Roll=180*v;
+            Put("FXLuna",target-axis*.18,spin,FVector(stamp*1.31));
+        }
+    }
     Band(target,.06f+blast,school,face,fade*dim);
     for(int i=0;i<(Fast?7:13);i++){
         const FVector kick=radial(i*2.40f+v*seed*.39f)-axis*(.28f+.2f*FMath::Cos(i*4.f));

@@ -29,10 +29,9 @@
         plan.move=court.move;
         if(court.move==Shears){
             // The final two rays from swingShears at t = 1.
-            const V lean=V{court.hand.z,-court.hand.x}*(court.slope*(2-.12f));
-            plan.end[0]=(court.hand+lean).unit();
-            plan.end[1]=(court.hand-lean).unit();
+            for(int k=0;k<2;k++)plan.end[k]=shearLine(k,1);
         }else if(court.move==Midnight||court.move==Meridian){
+            if(nativeShore){plan.end[0]=court.hand;return plan;}
             // A single hand has a safe side for the entire quarter turn.
             // All four together cover the floor. Follow the opening between
             // them when there's no reachable dial during the windup.
@@ -73,7 +72,7 @@
             }
             return risk;
         }
-        if(!clear(dragon.p,p,.02f))return 0;
+        if(!clear(courtOrigin(),p,.02f))return 0;
         if(plan.move==Hammer||plan.move==Starfall){
             float risk=0;
             for(int j=0;j<c.marks;j++)risk+=high(0,c.radius+.55f-(p-c.mark[j]).length());

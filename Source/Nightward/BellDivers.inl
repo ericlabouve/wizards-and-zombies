@@ -38,7 +38,7 @@
     bool bellNearTide(V center)const{
         // Reserve a second jump across the whole footprint of the toll.
         // A distant tide can still leave time to sound a bell on this shore.
-        if(!orrery.serial)return false;
+        if(nativeShore||!orrery.serial)return false;
         const float gap=center.dot(tideHeading())-tideFront();
         return gap>=-BellRadius-orrery.speed*.65f&&
                gap<=BellRadius+orrery.speed*(BellWindup+BellTravel+.65f);
@@ -84,6 +84,9 @@
         for(auto& b:divers)if(b.slot){
             Actor& e=dead[b.slot-1];
             if(e.hp<=0||e.type!=2||e.pact==2){b={};continue;}
+            // Native divers keep their armour, strikes, pursuit and loot.
+            // Only the browser game uses the expanding, jump-timed toll.
+            if(nativeShore){if(b.phase!=BellHunt)restBell(b,0);continue;}
             const V boss=dragon.p-e.p;
             const bool inCourt=dragonTarget()&&boss.dot(boss)<14*14&&clear(e.p,dragon.p);
             if(e.entrySlot||e.pact||hordeFrozen()||hordeFleeing()||inCourt){

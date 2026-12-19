@@ -1,0 +1,141 @@
+// Map physical buttons to local gameplay inputs only. Menus, party frames
+// and commands sent to the simulation stay independent of player preferences.
+struct LayoutSlot {int Row;FKey Key;};
+const TArray<LayoutSlot>& Layout(int Device)const{
+    static const TArray<LayoutSlot> Mouse={
+        {0,EKeys::W},{0,EKeys::A},{0,EKeys::S},{0,EKeys::D},{1,EKeys::SpaceBar},{2,EKeys::LeftShift},
+        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::LeftControl},{5,EKeys::V},
+        {6,EKeys::LeftMouseButton},{6,EKeys::Z},{7,EKeys::RightMouseButton},{7,EKeys::X},
+        {8,EKeys::MiddleMouseButton},{8,EKeys::C},{9,EKeys::Q},{9,EKeys::E},
+        {10,EKeys::F},{11,EKeys::Tab},{12,EKeys::P},{13,EKeys::G},{14,EKeys::T},{15,EKeys::H},{16,EKeys::PageUp},{16,EKeys::PageDown}
+    };
+    static const TArray<LayoutSlot> Laptop={
+        {0,EKeys::W},{0,EKeys::A},{0,EKeys::S},{0,EKeys::D},{1,EKeys::SpaceBar},{2,EKeys::LeftShift},
+        {3,EKeys::Up},{3,EKeys::Left},{3,EKeys::Down},{3,EKeys::Right},{4,EKeys::RightMouseButton},{4,EKeys::C},{4,EKeys::LeftControl},{5,EKeys::V},
+        {6,EKeys::Z},{7,EKeys::Q},{7,EKeys::X},{8,EKeys::E},{9,EKeys::T},{9,EKeys::R},{9,EKeys::Tab},
+        {10,EKeys::F},{11,EKeys::M},{12,EKeys::P},{13,EKeys::G},{14,EKeys::L},{15,EKeys::H},{16,EKeys::PageUp},{16,EKeys::PageDown},{17,EKeys::LeftMouseButton}
+    };
+    static const TArray<LayoutSlot> Pad={
+        {1,EKeys::Gamepad_FaceButton_Bottom},{2,EKeys::Gamepad_LeftThumbstick},{4,EKeys::Gamepad_LeftTrigger},
+        {5,EKeys::Gamepad_RightThumbstick},{6,EKeys::Gamepad_RightTrigger},{7,EKeys::Gamepad_LeftShoulder},
+        {8,EKeys::Gamepad_RightShoulder},{9,EKeys::Gamepad_DPad_Left},{9,EKeys::Gamepad_DPad_Right},
+        {10,EKeys::Gamepad_FaceButton_Left},{11,EKeys::Gamepad_Special_Left},{12,EKeys::Gamepad_Special_Right},
+        {15,EKeys::Gamepad_FaceButton_Top},{16,EKeys::Gamepad_DPad_Up},{16,EKeys::Gamepad_DPad_Down}
+    };
+    return Device==2?Pad:Device==1?Laptop:Mouse;
+}
+const TArray<FKey>& Choices(int Device)const{
+    static const TArray<FKey> Keyboard=[&](){
+        TArray<FKey> Keys{EKeys::Enter,EKeys::BackSpace,EKeys::RightShift,EKeys::RightControl,EKeys::ThumbMouseButton,EKeys::ThumbMouseButton2};
+        for(int D=0;D<2;D++)for(auto& S:Layout(D))Keys.AddUnique(S.Key);
+        for(TCHAR Ch='A';Ch<='Z';Ch++)Keys.AddUnique(FKey(FName(*FString::Chr(Ch))));
+        for(FKey K:{EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine})Keys.Add(K);
+        return Keys;
+    }();
+    static const TArray<FKey> Pad=[&](){TArray<FKey> Keys;for(auto& S:Layout(2))Keys.Add(S.Key);return Keys;}();
+    return Device==2?Pad:Keyboard;
+}
+TMap<FKey,FKey> Overrides[3];
+FKey Bound(int D,FKey K)const{
+    if(const auto* Found=Overrides[D].Find(K))return *Found;
+    return K;
+}
+FKey GameplayKey(FKey K)const{return Bound(K.IsGamepadKey()?2:int(Trackpad),K);}
+bool GameHeld(FKey K)const{
+    FKey Physical=GameplayKey(K);
+    return Down(Physical)||(Physical==EKeys::Gamepad_LeftTrigger&&Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f)
+        ||(Physical==EKeys::Gamepad_RightTrigger&&Axis(EKeys::Gamepad_RightTriggerAxis)>.2f);
+}
+bool GameTap(FKey K)const{return Tap(GameplayKey(K));}
+FString ShortKey(FKey K)const{
+    static const TMap<FKey,FString> Labels={
+        {EKeys::LeftMouseButton,TEXT("LMB")},{EKeys::RightMouseButton,TEXT("RMB")},{EKeys::MiddleMouseButton,TEXT("MMB")},
+        {EKeys::LeftControl,TEXT("Ctrl")},{EKeys::PageUp,TEXT("PgUp")},{EKeys::PageDown,TEXT("PgDn")},
+        {EKeys::Gamepad_FaceButton_Bottom,TEXT("A")},{EKeys::Gamepad_FaceButton_Left,TEXT("X")},{EKeys::Gamepad_FaceButton_Top,TEXT("Y")},
+        {EKeys::Gamepad_LeftTrigger,TEXT("LT")},{EKeys::Gamepad_RightTrigger,TEXT("RT")},{EKeys::Gamepad_LeftShoulder,TEXT("LB")},{EKeys::Gamepad_RightShoulder,TEXT("RB")},
+        {EKeys::Gamepad_Special_Left,TEXT("View")},{EKeys::Gamepad_Special_Right,TEXT("Menu")},{EKeys::Gamepad_LeftThumbstick,TEXT("LS click")},{EKeys::Gamepad_RightThumbstick,TEXT("RS click")},
+        {EKeys::Gamepad_DPad_Up,TEXT("D-up")},{EKeys::Gamepad_DPad_Down,TEXT("D-down")},{EKeys::Gamepad_DPad_Left,TEXT("D-left")},{EKeys::Gamepad_DPad_Right,TEXT("D-right")}
+    };
+    if(auto* Label=Labels.Find(K))return *Label;
+    return K.GetDisplayName().ToString();
+}
+FString KeyPair(FKey A,FKey B)const{return ShortKey(GameplayKey(A))+TEXT(" / ")+ShortKey(GameplayKey(B));}
+void BindPreferences(bool Save,const TCHAR* Section){
+    for(int D=0;D<3;D++){
+        const FString Entry=FString::Printf(TEXT("LayoutV1_%d"),D);
+        FString Value;
+        if(Save){
+            for(auto& S:Layout(D)){
+                if(!Value.IsEmpty())Value+=TEXT("|");
+                Value+=Bound(D,S.Key).ToString();
+            }
+            GConfig->SetString(Section,*Entry,*Value,GGameUserSettingsIni);
+        }else if(GConfig->GetString(Section,*Entry,Value,GGameUserSettingsIni)){
+            TArray<FString> Parts;
+            if(Value.ParseIntoArray(Parts,TEXT("|"),false)!=Layout(D).Num())continue;
+            Overrides[D].Reset();
+            TSet<FKey> Seen;
+            for(int I=0;I<Parts.Num();I++){
+                FKey K{FName(*Parts[I])};
+                if(!Choices(D).Contains(K)||Seen.Contains(K)){Overrides[D].Reset();break;}
+                Seen.Add(K);
+                if(Layout(D)[I].Key!=K)Overrides[D].Add(Layout(D)[I].Key,K);
+            }
+        }
+    }
+}
+int Rebinding=-1,SwapOther=-1;
+bool RestoreLayout=false,ChoosingSlot=false;
+void BeginBinding(int Row){
+    int Count=0;
+    for(int I=0;I<Layout(GuideDevice).Num();I++)if(Layout(GuideDevice)[I].Row==Row){
+        if(!Count)Rebinding=I;
+        ++Count;
+    }
+    ChoosingSlot=Count>1;
+}
+FKey Proposal;
+bool BindingActive()const{return Rebinding>=0||RestoreLayout;}
+void CancelBinding(){RestoreLayout=ChoosingSlot=false;Rebinding=SwapOther=-1;Proposal=FKey();}
+void AcceptBinding(){
+    auto& Map=Overrides[GuideDevice];
+    if(RestoreLayout)Map.Reset();
+    else{
+        FKey K=Layout(GuideDevice)[Rebinding].Key;
+        if(SwapOther>=0)Map.Add(Layout(GuideDevice)[SwapOther].Key,Bound(GuideDevice,K));
+        Map.Add(K,Proposal);
+    }
+    CancelBinding();ResetButtons();Preferences(true);
+}
+void ProposeBinding(FKey K){
+    if(Rebinding<0||!Choices(GuideDevice).Contains(K))return;
+    Proposal=K;
+    SwapOther=Layout(GuideDevice).IndexOfByPredicate([&](const LayoutSlot& S){return Bound(GuideDevice,S.Key)==K;});
+    if(SwapOther==Rebinding)CancelBinding();
+    else if(SwapOther<0)AcceptBinding();
+}
+FVector2D BindOrigin{0,0};
+void CaptureBinding(){
+    float X=0,Y=0;
+    bool Click=Tap(EKeys::LeftMouseButton)&&PC->GetMousePosition(X,Y)&&Ratio>0;
+    X=X/Ratio-BindOrigin.X;Y=Y/Ratio-BindOrigin.Y;
+    if(Tap(EKeys::Escape)||Tap(EKeys::Gamepad_FaceButton_Right)||(Click&&Y>=34&&Y<=86&&X>=86&&X<=264)){CancelBinding();return;}
+    if(RestoreLayout||SwapOther>=0){
+        if(Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom)||(Click&&Y>=34&&Y<=86&&X>=-264&&X<=-86))AcceptBinding();
+        return;
+    }
+    if(ChoosingSlot){
+        const auto& List=Layout(GuideDevice);
+        int FirstSlot=Rebinding,LastSlot=Rebinding;
+        while(FirstSlot>0&&List[FirstSlot-1].Row==List[Rebinding].Row)--FirstSlot;
+        while(LastSlot+1<List.Num()&&List[LastSlot+1].Row==List[Rebinding].Row)++LastSlot;
+        if(Tap(EKeys::Left)||Tap(EKeys::Gamepad_DPad_Left))Rebinding=Rebinding==FirstSlot?LastSlot:Rebinding-1;
+        if(Tap(EKeys::Right)||Tap(EKeys::Gamepad_DPad_Right))Rebinding=Rebinding==LastSlot?FirstSlot:Rebinding+1;
+        if(Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom))ChoosingSlot=false;
+        if(Click&&Y>=-42&&Y<=10&&X>=-332&&X<-332+166*(LastSlot-FirstSlot+1)){
+            Rebinding=FirstSlot+int((X+332)/166);ChoosingSlot=false;
+        }
+        return;
+    }
+    for(auto K:Choices(GuideDevice))if(Tap(K)){ProposeBinding(K);return;}
+}

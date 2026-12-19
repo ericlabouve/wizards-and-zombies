@@ -6,7 +6,8 @@ This inventory follows the browser routes and their selectable items. Checked ro
 
 - [x] Title screen with Endless Survival, Adventure, Online Party, Guides, Settings and Feature Request. The browser shows Online Party only on a hosted build. Unreal connects to the native relay.
 - [x] Best wave, furthest boss reached and most bosses defeated.
-- [ ] Match the browser footer's active control preset, per-ground wave records and boss location. Keep local records separate until save migration has been tested.
+- [x] Show the active control preset, best wave and named furthest boss with crossing number for the native arena.
+- [ ] Add records for the remaining arenas as each comes to Unreal. Keep local records separate until save migration has been tested.
 - [x] Choose Elara, Orren, Ivara or Sable, with no pick confirmed at entry. Show the chosen portrait. Offer Back and Enter the fray. The native setup checks for a wizard on launch.
 - [x] Endless Survival → Astra's World with CPU allies on or off. Native setup also offers View.
 - [ ] Bring Vesper Abbey, Mount Pyre and Cursed Elvin Forest into the same native ground picker, with descriptions. They currently open through Other grounds.
@@ -19,17 +20,19 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Settings → Controls both at home and in a run. Choose Laptop + Trackpad, Keyboard + Mouse or Xbox Controller. Click highlighted inputs or actions. LB and RB switch tabs. Back returns to the originating menu.
 - [x] Xbox movement, look, sprint, jump, focus, basic attack, shield, special, previous and next special, interact and pause. LT focuses, RT attacks, LB shields, RB casts, and D-pad left and right cycle specials. Native View expands the map and clicking the right stick changes view.
 - [x] Native extras include horizontal and vertical stick inversion, independent mouse and right-stick speed sliders, volume slider, graphics, reduced flashes and reduced camera motion.
-- [ ] Support editing a binding by action or diagram, waiting for a new input, Cancel, conflict handling, Restore defaults, device persistence and controls by player. Xbox includes Player 1 and Player 2 tabs locally and a named seat online. Current native diagrams explain fixed inputs.
-- [ ] Distinguish browser laptop bindings from mouse defaults. Laptop uses trackpad cast and focus, Q and E for defense and special, T and R for cycling. Mouse uses left, right, both, wheel, Q and E. Both have WASD, jump, sprint, interaction, book, pause, God Mode and alternate keys. Review direct slots 1–0, Tab book, frame-rate, music and mute shortcuts against native map, view and graphics keys.
+- [x] Bind from the action list or diagram, choose an alternate input, cancel, swap conflicts, reset a device and persist independent layouts for the three presets. Stick axes, menu actions, Escape, Xbox B and the scroll gesture are fixed.
+- [ ] Add named player layouts on shared machines and independent Player 2 tabs once local multiplayer is available.
+- [x] Separate laptop and mouse presets. Laptop uses trackpad cast and focus, Q and E for defense and special, T and R for cycling. Mouse uses left, right, both, wheel, Q and E.
+- [ ] Review direct slots 1–0, Tab book, frame-rate, music and mute shortcuts against native map, view and graphics keys.
 - [ ] First-person hands → Modeled or Illustrated. Native has modeled hands only.
-- [ ] Music → Off, Soft or Full, plus Sound on or off. Keep independent music and master settings. Verify changes during pause.
+- [x] Music → Off, Soft or Full, plus Sound on or off. Keep independent music and master settings. Verify changes during pause.
 - [ ] Online first-person Movement preview on or off. Check local movement prediction before enabling.
 - [ ] Offline title only → Reset Adventure → Cancel or confirm. Preserve endless records and controls. Clear chapter progress, wizard XP and unlocked spells only after native Adventure saves exist.
 
 ## Guides and God Mode
 
 - [x] Guides → Spellbook or Shard guide, with Back. Spellbook has four schools, ten selectable spells each, description, category, mana, cooldown and first or third person preview. Reselect a spell to replay. Practice includes damageable targets.
-- [ ] Add the dedicated Replay button, target hits and kills, damage totals, restored status, remaining seeds and active summons. In the pause spellbook add learned markers and source labels for Starter, Level 2/4/6/8 and Chest only. Native can already equip a learned special without leaving play.
+- [x] Dedicated Replay button, target hits and kills, damage totals, restored status, remaining seeds and active summons. In the pause spellbook add learned markers and source labels for Starter, Level 2/4/6/8 and Chest only. Native can already equip a learned special without leaving play.
 - [x] Native Astra's World shard guide shows common and brute drops, unlock prices from the simulation, chest cost, ivory key and mana pickups.
 - [ ] Add browser map tabs for Vesper Abbey, Mount Pyre, Cursed Elvin Forest and Astra's World. Cover rewards, expiry, mounts, altars, relics and optional objectives for each ground. Use native prices when the versions differ.
 - [x] Settings → God Mode on or off for saved spells in solo play. Use D-pad up and down or Page Up and Page Down to cycle, and tap Y or H to cast. The [local converter](Art/local-spells.mjs) resolves the accepted library by level at launch.
@@ -50,9 +53,10 @@ This inventory follows the browser routes and their selectable items. Checked ro
 
 - [x] Local Vigil paused → location, wave, slain, XP, Resume, Guides, Settings, Main menu with confirmation. Verify Esc, P and Xbox Menu from the field. Guides and Settings must return to the same game. Solo combat freezes.
 - [x] Party menu → Resume, Settings → Controls and Leave party with a warning. Combat continues online. Native also provides Guides.
-- [ ] Add the direct My controls shortcut, live party stats and host-only End game for party to the party pause screen. Separate ending a match from disbanding the group.
-- [ ] Add the Astra's World pause chart and end-of-run chart with landmarks, team positions, collected pearls and final path. Native pearl clues and memories currently live under paused Guides.
-- [ ] Local defeat → Try again, Change wizard, Main menu. Victory → Play again or Main menu. Native currently returns to the title.
+- [x] My controls shortcut and live party health, level and shard counts in the party pause menu.
+- [ ] Add host-only End game for party. Separate ending a match from disbanding the group.
+- [x] Astra's World pause chart and end-of-run chart with landmarks, team positions, collected pearls and final path. Native pearl clues and memories currently live under paused Guides.
+- [x] Local defeat → Try again, Change wizard, Main menu. Victory → Play again or Main menu.
 - [ ] Adventure pause includes location, chapter objective, Resume, Settings, Restart level and Main menu. Story and pursuit include Continue, Skip scene and checkpoint state. Flight loss offers Retry level 2 and Main menu. Show local save status at chapter transitions.
 
 ## Feature Request

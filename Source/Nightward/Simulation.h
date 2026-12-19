@@ -122,7 +122,7 @@ struct PlayerState {
     void cancelCharge(){primaryCharge=bufferedCharge=bufferLeft=0;}
     float handsReady, alertHandsFor;
     float jumpHeight, jumpVelocity;
-    bool jumpHeld,autoLocked;
+    bool jumpHeld,autoLocked,sprinting;
     int wardTarget;
     float wardWork;
 };
@@ -769,11 +769,20 @@ struct Simulation : PlayerState {
         if(count)unlock(pool[roll(count)],who);
         else {ps.powerScale+=0.15f;emit(Purchase,who,arena().chest,{},ps.powerScale);}
     }
-    // The twins share a health pool but either body may be the only one
-    // visible under the reticle. Use the same body for turning and firing.
-    V focusPoint(int who,int id)const{
+    // Both wings share an encounter slot. Track the selected body per
+    // seat so crossing trajectories cannot pull focus onto the other ray.
+    bool trackingMoon(int who)const{
         const auto& a=party[who];
-        if(nativeShore&&id==MaxDead&&moonInSight(a.p,a.dir))return court.twin;
+        const auto& ps=player(who);
+        if(nativeShore&&twinsApart()&&ps.autoLocked&&ps.target==MaxDead){
+            const bool moon=(court.trackMask&(1<<who))!=0;
+            const V p=moon?court.twin:dragon.p;
+            if((p-a.p).length()<=36.f&&clear(a.p,p))return moon;
+        }
+        return moonInSight(a.p,a.dir);
+    }
+    V focusPoint(int who,int id)const{
+        if(nativeShore&&id==MaxDead&&trackingMoon(who))return court.twin;
         return targetPoint(id);
     }
     // Keep a lock through strafing and crossing enemies. Reacquire only
@@ -785,7 +794,11 @@ struct Simulation : PlayerState {
         auto visible=[&](int id){
             return id>=MaxDead?clear(p,focusPoint(who,id)):visibleEnemy(p,dead[id]);
         };
-        if(ps.autoLocked && ps.target>=0 && targetAlive(ps.target) &&
+        // If the tracked wing leaves sight, the other one must pass
+        // the normal acquisition cone. Both share the MaxDead slot.
+        const bool lostWing=nativeShore&&twinsApart()&&ps.autoLocked&&ps.target==MaxDead&&
+            trackingMoon(who)!=bool(court.trackMask&(1<<who));
+        if(ps.autoLocked && !lostWing && ps.target>=0 && targetAlive(ps.target) &&
            (focusPoint(who,ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
         float best=1e6f;
         int chosen=-1;
@@ -799,7 +812,17 @@ struct Simulation : PlayerState {
             // sight line and never spin to a fresh target behind the player.
             // Keep the browser's overhead fallback for threats on all sides.
             if(nativeShore&&alignment<.309f)continue;
-            const float score=distance+(1.f-alignment)*(nativeShore?96.f:8.f);
+            // A giant fills the sight even when a walker crosses its feet.
+            // Keep deliberate off-axis choices and existing locks intact.
+            float priority=0;
+            if(nativeShore&&alignment>.95f){
+                // A centered boss keeps priority across the full 36 m
+                // focus range. Wide near misses retain a smaller bias.
+                if(id==MaxDead)priority=alignment>.99f?40.f:14.f;
+                else if(id<MaxDead&&(regent(dead[id])||glassBody(dead[id]))&&alignment>.995f)
+                    priority=37.f;
+            }
+            const float score=distance+(1.f-alignment)*(nativeShore?96.f:8.f)-priority;
             if(score<best && visible(id)){best=score;chosen=id;}
         }
         return chosen;
@@ -888,10 +911,11 @@ struct Simulation : PlayerState {
         }
         if(!dragonTarget())return;
         auto hits=[&](V body){return (body-point).length()<=s.radius+1.2f*rivalScale()&&clear(point,body);};
-        if(!hits(dragon.p)&&!(twinsApart()&&hits(court.twin)))return;
+        const bool primary=hits(dragon.p),secondary=twinsApart()&&hits(court.twin);
+        if(!primary&&!secondary)return;
         if(reflectSpell(who,slot,amount))return;
         if(s.kind==curse){dragon.hex=s.duration;dragon.amp=s.power;return;}
-        damageDragon(amount,true,who);
+        damageBodies(primary,secondary,amount,who);
         if(!dragonTarget()||dragon.staggerGrace>0)return;
         if(s.kind==freeze||s.kind==repel||s.kind==vortex){
             dragon.poise+=s.kind==vortex?.28f:.75f;
@@ -934,12 +958,19 @@ struct Simulation : PlayerState {
                 nearest=d2;best=i;
             }
         }
+        // The two native wings share an encounter slot, but an autonomous
+        // sentry must still be able to see the nearer wing independently.
+        bool moon=false;
+        if(nativeShore&&twinsApart()&&dragonTarget()){
+            const V gap=court.twin-z.p;
+            moon=(best<0||gap.dot(gap)<nearest)&&clear(z.p,court.twin);
+        }
         // Retry at a bounded rate without accumulating missed volleys.
-        if(best<0){z.tick=.08f;return;}
+        if(best<0&&!moon){z.tick=.08f;return;}
         --z.pods;
         z.flight=high(.001f,SentryFlight+z.tick);
         z.tick+=SentryInterval;
-        z.impact=targetPoint(best);
+        z.impact=moon?court.twin:targetPoint(best);
         emit(SeedShot,z.owner,z.p,z.impact,z.flight,z.slot);
     }
     void aid(V point,const Spell& s){
@@ -984,7 +1015,8 @@ struct Simulation : PlayerState {
         ps.lock=slot==0?.075f:.15f;
         V p=a.p, dir=a.dir;
         V point;
-        if(ps.target==MaxDead&&(nativeShore||!ps.autoLocked)&&moonInSight(p,dir))point=court.twin;
+        const bool hitMoon=ps.target==MaxDead&&(nativeShore||!ps.autoLocked)&&trackingMoon(who);
+        if(hitMoon)point=court.twin;
         else if(ps.target>=0)point=targetPoint(ps.target);
         else if(mounted(who)&&riderSight.dir.dot(riderSight.dir)>.9f){
             // Project the crosshair to the ground, then measure the spell's
@@ -1008,7 +1040,8 @@ struct Simulation : PlayerState {
                 visited[id]=true;
                 const V from=j?targetPoint(id):point;
                 if(id==MaxDead&&reflectSpell(who,slot,hitPower))break;
-                damageTarget(id,hitPower,true,who);
+                if(id==MaxDead&&nativeShore&&hitMoon)damageDragon(hitPower,true,who,-1,true);
+                else damageTarget(id,hitPower,true,who);
                 if(s.kind==drain)a.hp=low(a.maxHp,a.hp+s.power*0.16f);
                 if(s.kind!=chain)break;
                 float best=s.radius; int to=-1;
@@ -1022,21 +1055,26 @@ struct Simulation : PlayerState {
             break;
         }
         case cone: case pierce:{
-            if(ps.target>=0)dir=(point-p).unit();
+            // At contact the two centres can coincide. Keep the prior
+            // heading so a zero vector cannot turn a lance into a miss.
+            if(ps.target>=0&&(!nativeShore||(point-p).length()>.0001f))dir=(point-p).unit();
             // Keep the defensive slot's brief protection on Wraith Claw.
             if(a.type==3&&slot==1)ps.invulnerable=high(ps.invulnerable,.6f);
             bool coneCast=s.kind==cone;
-            float range=coneCast?s.radius:34;
+            const float range=coneCast?s.radius:(nativeShore?36.f:34.f);
+            auto inReach=[&](float along,float radius){
+                return nativeShore?along>=0&&along<=range+radius:along>0&&along<range+radius;
+            };
             for(auto& e:dead)if(e.hp>0){
                 V d=e.p-p;float along=d.dot(dir);
-                if(along>0&&along<range&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who);
+                if(inReach(along,0)&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who);
             }
             if(dragonTarget()){
                 auto hits=[&](V body){
                     V d=body-p;float along=d.dot(dir);
-                    return along>0&&along<range+1.2f*rivalScale()&&absVal(d.x*dir.z-d.z*dir.x)<1.2f*rivalScale()+(coneCast?.8f+along*.65f:s.radius+.32f)&&clear(p,body);
+                    return inReach(along,1.2f*rivalScale())&&absVal(d.x*dir.z-d.z*dir.x)<1.2f*rivalScale()+(coneCast?.8f+along*.65f:s.radius+.32f)&&clear(p,body);
                 };
-                if(hits(dragon.p)||(twinsApart()&&hits(court.twin)))damageDragon(hitPower,true,who,slot);
+                damageBodies(hits(dragon.p),twinsApart()&&hits(court.twin),hitPower,who,slot);
             }
             if(inForest())for(int i=0;i<4;i++){
                 const V delta=trees[i].p-p;const float along=delta.dot(dir);
@@ -1109,7 +1147,7 @@ struct Simulation : PlayerState {
             if(a.hp<=0){
                 a.moving=a.casting=0;
                 auto& ps=player(victim);
-                ps.autoLocked=ps.jumpHeld=false;ps.target=-1;
+                ps.autoLocked=ps.jumpHeld=ps.sprinting=false;ps.target=-1;
                 ps.cancelCharge();ps.shotCharge=0;
                 if(map==4)orrery.surf[victim]=0;
                 ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
@@ -1128,6 +1166,7 @@ struct Simulation : PlayerState {
     }
     void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool focusOverride=false,int expected=-1,bool primaryHeld=false){
         auto& ps=player(who);Actor& hero=party[who];
+        ps.sprinting=false;
         if(hero.hp<=0)return;
         ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
         ps.castMana=low(ps.maxMana,ps.castMana+dt*5);
@@ -1143,6 +1182,10 @@ struct Simulation : PlayerState {
         V previous=hero.p;
         const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);
         hero.p=boundedMove(who,previous,next,radius);
+        // Both clients derive the presentation from the sprint bit and
+        // actual travel, including analog movement and wall collisions.
+        ps.sprinting=sprint&&!focus&&!mounted(who)&&!surfing(who)&&
+            (hero.p-previous).length()>dt*.07f;
         if(map==4&&enterPassage(who,previous,jump)){ps.cancelCharge();ps.shotCharge=0;return;}
         if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
             ps.jumpVelocity=5.9f;
@@ -1182,7 +1225,12 @@ struct Simulation : PlayerState {
         const bool overhead=!online&&localPlayers==2&&sharedCamera;
         const bool autoAim=focus&&(adventure?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
                                              :(overhead!=focusOverride));
-        ps.target=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
+        const int picked=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
+        if(nativeShore&&twinsApart()){
+            if(autoAim&&picked==MaxDead&&trackingMoon(who))court.trackMask|=1<<who;
+            else court.trackMask&=~(1<<who);
+        }
+        ps.target=picked;
         ps.autoLocked=autoAim&&ps.target>=0;
         if(ps.autoLocked){
             const V delta=focusPoint(who,ps.target)-hero.p;
@@ -1261,7 +1309,9 @@ struct Simulation : PlayerState {
             if(facing.dot(facing)>.01f)hero.dir=facing.unit();
             hero.moving=low(1,move.length());
             if(move.length()>1)move=move.unit();
+            const V previous=hero.p;
             hero.p=slide(hero.p,move*(dt*(sprint?7.f:5.1f)),mounted(0)?MountedRadius:.41f);
+            player(0).sprinting=sprint&&!mounted(0)&&(hero.p-previous).length()>dt*.07f;
             calls[0].channel=decay(calls[0].channel,dt);
             return;
         }

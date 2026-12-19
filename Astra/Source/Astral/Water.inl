@@ -154,5 +154,4 @@ void Ocean(){
         Breaker({0,-1},-13.27f+.56f*FMath::Sin(Time*1.63f),true);
         Breaker({0,-1},-18.6f+1.44f*FMath::Sin(Time*1.23f),true);
     }
-    if(G.orrery.serial&&G.orrery.time>0)Breaker(G.tideHeading(),G.tideFront(),false);
 }

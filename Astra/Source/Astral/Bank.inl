@@ -181,7 +181,7 @@ void LoadArt(){
         }
         Portraits[actor]=cloth?static_cast<UMaterialInterface*>(cloth):Fin[0];
     }
-    for(auto label:{TEXT("shore"),TEXT("actors"),TEXT("court"),TEXT("light"),TEXT("grips")})Bank(label);
+    for(auto label:{TEXT("shore"),TEXT("actors"),TEXT("court"),TEXT("light"),TEXT("grips"),TEXT("sorcery"),TEXT("passage")})Bank(label);
     if(!FParse::Param(FCommandLine::Get(),TEXT("FullMeshes")))Bank(TEXT("distance"),true);
     Pet=NewObject<USkeletalMeshComponent>(Root);
     Root->AddInstanceComponent(Pet);

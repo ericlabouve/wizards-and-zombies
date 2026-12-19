@@ -26,6 +26,7 @@ void Tour(){
             if(G.dragonTarget()&&++TourGuard>=156){
                 TourGuard=0;TourKills++;
                 UE_LOG(LogTemp,Display,TEXT("ASTRA TOUR round %d guardian %d depth %d"),G.crossing.revolutions,G.dragon.round,G.crossing.depth);
+                if(G.twinsApart())G.damageDragon(1e7f,true,0,-1,true);
                 G.damageDragon(1e7f,true);
                 TourStep=G.dragon.round<=2?2:G.dragon.round==5?4:G.dragon.round==6?8:1;
             }break;

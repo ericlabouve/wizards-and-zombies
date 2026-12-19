@@ -113,15 +113,21 @@
                               +4.f*e.hp/high(1.f,e.maxHp);
             if(score<best&&visibleEnemy(a.p,e)){best=score;target=j;danger=urgent;}
         }
+        bool moon=false;
         if(dragonTarget()){
             const float d=(a.p-dragon.p).length();
-            if(d<=18&&d<best&&clear(a.p,dragon.p))target=MaxDead;
+            if(d<=18&&d<best&&clear(a.p,dragon.p)){target=MaxDead;best=d;}
+            if(nativeShore&&twinsApart()){
+                const float m=(a.p-court.twin).length();
+                if(m<=18&&m<best&&clear(a.p,court.twin)){target=MaxDead;moon=true;}
+            }
         }
         if(target<0){a.attack=.12f;return;}
-        const V point=targetPoint(target);
+        const V point=moon?court.twin:targetPoint(target);
         if((point-a.p).length()>.01f)a.dir=(point-a.p).unit();
         a.casting=.36f;
         a.attack=(danger?.8f:1.15f)+roll(36)*.01f;
         emit(Beam,i,a.p,point,.7f);
-        damageTarget(target,power,false,i);
+        if(moon)damageDragon(power,false,i,-1,true);
+        else damageTarget(target,power,false,i);
     }

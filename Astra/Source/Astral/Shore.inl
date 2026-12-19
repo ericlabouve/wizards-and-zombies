@@ -83,13 +83,13 @@ void Shore()
             {
                 const bool Outer=k>=3;
                 const int Rank=k%3;
-                const float Trail=Rank==0?0.f:Rank==1?1.f:-1.f;
+                const float FollowWake=Rank==0?0.f:Rank==1?1.f:-1.f;
                 const float Phase=T*(Outer?.089f:.125f)+.82f*k;
                 const float Course=(Outer?2.91f:-.52f)+T*(Outer?.069f:.119f)-Rank*.38f;
-                const float Radius=(Outer?29.f:15.f)+Trail*3.3f;
+                const float Radius=(Outer?29.f:15.f)+FollowWake*3.3f;
                 const float Size=(Rank==0?2.07f:1.09f)*(Outer?.75f:1.f);
                 const FVector Center(Radius*FMath::Cos(Course),Radius*FMath::Sin(Course),
-                    (Outer?13.2f:9.1f)+1.2f*FMath::Sin(Phase*2.6f)+Trail*.74f);
+                    (Outer?13.2f:9.1f)+1.2f*FMath::Sin(Phase*2.6f)+FollowWake*.74f);
                 const FQuat Turn=FRotator(7.f*FMath::Cos(Phase*2.6f),
                     90+FMath::RadiansToDegrees(Course),-11+5*FMath::Sin(Phase*2)).Quaternion();
                 Put("SRay",Center,Turn.Rotator(),FVector(Size));

@@ -84,7 +84,11 @@ struct FSoundStage {
     float ScoreGain=0,EffectsGain=0;
     bool Tried=false,Suspended=false,LastMenu=true,LastTransition=false;
     int LastPearls=0,LastRings=0;
-    float LastTide=-100,Steps=0,GameAge=0;
+    bool WhaleCalling=false;
+    float RevealTime=-1;
+    bool Gliding=false;
+    float LiftTone=0;
+    float Steps=0,GameAge=0;
 
     bool Load(const FString& File){
         if(!FFileHelper::LoadFileToArray(Samples,*File)||Samples.Num()<12)return false;
@@ -237,7 +241,17 @@ void SoundEvents(){
             break;
         case Night::Pulse: case Night::Strike:
             S.Cue(TEXT("sburst"),Gain*.38f);break;
-        case Night::DragonInhale: S.Cue(TEXT("sbreath"),.56f);break;
+        case Night::DragonInhale:
+            // Dawn sweeps, Dusk casts starfall. Their calls also telegraph
+            // who is winding up when just one of them is in the camera.
+            if(G.dragon.round==4){
+                const bool Dusk=G.court.moonOnly||(G.twinsApart()&&G.court.move==Sim::Starfall);
+                S.Cue(Dusk?TEXT("sdusk"):TEXT("sdawn"),.58f);
+                if(G.twinsApart()&&G.court.move==Sim::Shears)S.Cue(TEXT("sdusk"),.41f);
+            }else if(G.dragon.round==2&&G.court.serial%3==2)S.Cue(TEXT("ssirocco"),.47f);
+            else if(G.dragon.round==3&&G.court.serial%3==1)S.Cue(TEXT("sasterion"),.49f);
+            else S.Cue(TEXT("sbreath"),.56f);
+            break;
         case Night::DragonBreath: case Night::DragonClaw:
             S.Cue(TEXT("sburst"),.66f);break;
         case Night::DragonWake: case Night::DragonSlain: case Night::DragonFled:
@@ -286,8 +300,9 @@ void Sound(float dt,const FString& DialogueKey){
     const bool Crossing=!Menu && G.descending();
     if(S.LastMenu!=Menu||G.age<S.GameAge){
         if(S.LastMenu!=Menu)S.ScoreKey.Empty();
-        S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;S.LastTide=-100.f;
-        S.LastTransition=false;S.Steps=0.f;S.Spoken.Empty();
+        S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;
+        S.WhaleCalling=false;S.RevealTime=-1;
+        S.LastTransition=false;S.Gliding=false;S.LiftTone=S.Steps=0.f;S.Spoken.Empty();
         S.Line={};S.ChargeVoice={};
         for(auto& FX:S.Effects)FX={};
     }
@@ -297,17 +312,19 @@ void Sound(float dt,const FString& DialogueKey){
     if(!Menu&&!G.won&&!G.over){
         if(Crossing&&!S.LastTransition)S.Cue(TEXT("srift"),.52f);
         if(!Crossing&&G.orrery.serial){
-            if(G.orrery.time>=-1.35f && S.LastTide< -1.35f)S.Cue(TEXT("stide"),.51f);
-            S.LastTide=G.orrery.time;
             if((G.orrery.fired&~S.LastRings)!=0)S.Cue(TEXT("sheal"),.58f);
             S.LastRings=G.orrery.fired;
         }
         if((G.nacre.mask&~S.LastPearls)!=0)S.Cue(TEXT("spearl"),.54f);
         S.LastPearls=G.nacre.mask;
         if(!Crossing&&!G.courtScene()&&!G.soaring(Seat)&&G.party[Seat].hp>0&&G.player(Seat).jumpHeight<.01f){
+            const bool flying=G.player(Seat).sprinting;
+            S.LiftTone=FMath::Max(0.f,S.LiftTone-dt);
+            if(flying&&!S.Gliding&&S.LiftTone<=0){S.Cue(TEXT("srift"),.13f);S.LiftTone=1.f;}
+            S.Gliding=flying;
             S.Steps-=dt;
-            if(G.party[Seat].moving>.03f&&S.Steps<=0){
-                S.Cue(TEXT("sstep"),.076f);S.Steps=.316f;
+            if(!flying&&G.party[Seat].moving>.03f&&S.Steps<=0){
+                S.Cue(TEXT("sstep"),.076f);S.Steps=G.party[Seat].moving<.64f?.41f:.295f;
             }
         }
     }
@@ -317,7 +334,27 @@ void Sound(float dt,const FString& DialogueKey){
     const int Phase=G.dragon.state;
     const bool InCourt=Stage>=1&&Stage<=6&&Phase>=2&&Phase<=6;
     const bool Release=Stage>=1&&Stage<=6&&(Phase==7||Phase==9);
-    if(Menu)S.StartMusic(TEXT("shore00"),true,TEXT("shore10"));
+    // Let the creature clear the water before the first cry. Other
+    // characters narrate over it with the standard dialogue ducking.
+    const bool WhaleNow=!Menu&&G.whaleScene();
+    if(WhaleNow&&!S.WhaleCalling){
+        // Surf belongs to the cinematic breach. There is no gameplay
+        // countdown to dodge the ocean, even on the return journey.
+        S.Cue(TEXT("stide"),.21f);
+        S.Cue(TEXT("swhale"),.85f);
+    }
+    S.WhaleCalling=WhaleNow;
+    if(!Menu&&!Crossing&&Phase==2){
+        const float TimeInShot=G.dragon.elapsed;
+        if(S.RevealTime<.9f&&TimeInShot>=.9f){
+            if(Stage==2)S.Cue(TEXT("ssirocco"),.99f);
+            if(Stage==3)S.Cue(TEXT("sasterion"),.99f);
+            if(Stage==4)S.Cue(TEXT("sdawn"),.91f);
+        }
+        if(Stage==4&&S.RevealTime<2.3f&&TimeInShot>=2.3f)S.Cue(TEXT("sdusk"),.91f);
+        S.RevealTime=TimeInShot;
+    }else S.RevealTime=-1;
+    if(Menu)S.StartMusic(TEXT("title"),true,TEXT("shore10"));
     else if(G.won)S.StartMusic(TEXT("noon"),true,TEXT("shore00"));
     else if(Crossing)
         S.StartMusic(FString::Printf(TEXT("film%d"),G.crossing.destination),false);
@@ -325,8 +362,13 @@ void Sound(float dt,const FString& DialogueKey){
                                 FString::Printf(TEXT("court%d%d"),1-Echo,Stage));
     else if(Release)S.StartMusic(FString::Printf(TEXT("clear%d%d"),Echo,Stage),false);
     else if(G.soaring(Seat))S.StartMusic(TEXT("flight"),false);
-    else S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,G.crossing.depth),true,
-                      FString::Printf(TEXT("shore%d%d"),1-Echo,G.crossing.depth));
+    else {
+        static constexpr const TCHAR* SecondMovements[]={
+            TEXT("strand"),TEXT("deep"),TEXT("escapement"),TEXT("frost")
+        };
+        const int ZoneId=G.crossing.depth;
+        S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,ZoneId),true,SecondMovements[ZoneId]);
+    }
     S.Speak(Menu?FString():DialogueKey,Echo);
     float Pressure=0.f;
     if(!Menu&&!G.over&&!G.won&&!Crossing&&!Release){
@@ -346,6 +388,7 @@ void Sound(float dt,const FString& DialogueKey){
             }
         }
     }
-    S.Mix(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f,Pressure);
+    const float MusicGain=MusicMode==0?0.f:MusicMode==1?.4f/.78f:1.f;
+    S.Mix(MusicGain*(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f),Pressure);
     if(!S.Player->IsPlaying())S.Player->Play();
 }

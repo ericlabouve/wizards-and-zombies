@@ -169,7 +169,7 @@ bool PartyBoot(bool FromMenu=false){
 bool PartyDial(FString Name,int Wish){
     const FString& URL=PartyURL;
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-6"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-7"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -193,7 +193,7 @@ bool PartyDial(FString Name,int Wish){
             if(PartyFrame>=150)Msg->SetNumberField(TEXT("digest"),PartyCheckpoint);
             Msg->SetNumberField(TEXT("run"),PartyRun);
         }else Msg->SetBoolField(TEXT("canResume"),true);
-        Msg->SetStringField(TEXT("build"),TEXT("astral-6"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-7"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);
@@ -268,6 +268,19 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
             return PartyFail(TEXT("Lost a synchronized game frame"));
         PartyQueue.RemoveAt(0,1,EAllowShrinking::No);
         AfterStep();
+        // Exercise the online panel across a reconnect with the local pair probe.
+        if((PartyFrame==30||PartyFrame==59||PartyFrame==72||PartyFrame==108||PartyFrame==128)&&
+           Preview==TEXT("alice")&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&
+           FParse::Param(FCommandLine::Get(),TEXT("PanelProbe"))){
+            if(PartyFrame==30)OpenPanel();
+            if(PartyFrame==59)Plate(TEXT("party"),0);
+            if(PartyFrame==72)Activate(Controls);
+            if(PartyFrame==108&&Page==Screen::Controls)Activate(Back);
+            if(PartyFrame==128&&Page==Screen::Vigil&&!Paused&&Selected==Controls){
+                Activate(ResumeRun);
+                UE_LOG(LogTemp,Display,TEXT("ASTRA PANEL online return passed"));
+            }
+        }
         if(!(PartyFrame%150)){
             const unsigned Hash=FAstraWire::Check(G);
             PartyCheckpoint=Hash;

@@ -118,8 +118,11 @@
                              ring?120+.4f*e.maxHp:75+.23f*e.maxHp;
             damage(e,harm,true,who);
         }
-        if(dragonTarget()&&reaches(dragon.p,radius+1.2f*rivalScale()))
-            damageDragon(landing?480+820*power:ring?185:109,true,who);
+        if(dragonTarget()){
+            const float reach=radius+1.2f*rivalScale();
+            damageBodies(reaches(dragon.p,reach),nativeShore&&twinsApart()&&reaches(court.twin,reach),
+                         landing?480+820*power:ring?185:109,who);
+        }
     }
 
     // Nine passes of starlight in a full flight. Use remaining time so

@@ -49,6 +49,10 @@ struct FAstraWire {
         count(sim.crossing.depth);count(sim.crossing.destination);sample(sim.crossing.left);
         count(sim.crossing.revolutions);count(sim.dragon.state);count(sim.dragon.round);
         point(sim.dragon.p);sample(sim.dragon.hp);count(sim.orrery.serial);
+        if(sim.nativeShore&&sim.dragon.round==4){
+            point(sim.court.twin);sample(sim.court.moonHp);count(sim.court.moonOnly);count(sim.court.trackMask);
+        }
+
         for(int i=0;i<sim.localPlayers;i++){
             const auto& p=sim.player(i);
             point(sim.party[i].p);sample(sim.party[i].hp);count(p.xp);count(p.mana);

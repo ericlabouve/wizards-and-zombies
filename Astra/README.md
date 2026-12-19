@@ -31,13 +31,29 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Resume | Select Resume, P, or Esc at the pause screen | Select Resume, Menu, or B at the pause screen |
 | End a run | Select Main menu or Leave party, then confirm | Same |
 
-**Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Select an action to highlight the controls or click a key to inspect it. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
+**Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Choose an action or click its diagram to reassign a button. For paired actions select the key to change first. Confirm a swap if the button is already in use. B or Escape cancels. Reset device restores just the current layout. Diagram positions show defaults. Edited assignments appear in gold. Each device type has its own saved layout on this Mac. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
 
 **Settings → Focus lock · Auto aim** defaults to manual aim for individual cameras. Set **Always on** to track a visible enemy while focusing in either view. **Always off** keeps aim manual. The browser default assists a shared overhead camera, which the native client does not yet have.
 
+Hold LT or focus with the mouse to acquire a target. During the twin fight, the reticle follows the selected wing’s eye. Breaking one wing stops their joint strike. Each wing has its own health and can survive the other.
+
+For **Laptop + Trackpad**, click to cast, hold right click or C for focus, use Q for defense and E for the special. T and R cycle the spell on click. M expands the map and L cycles focus lock. Sound and music settings are separate. [Score and voices](Sound.md) covers the stage arrangements, three-minute changes and battle themes.
+
 **Settings → God Mode · Saved spells** is off by default. The Nightward launcher uses Node to cache the local owner's accepted personal spells at launch. Enable the option for solo casting. This library is shared by users of the same macOS account. Geometry and textures are approximated in Unreal. Voice creation, revisions and online casting stay in the browser.
 
-In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.
+In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The pause menu shows current health, level and shards for every player and includes a direct My controls shortcut. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.
+
+In **Guides → Spellbook**, use Replay to reset the practice group. The readout shows targets hit, damage, defeats and spell-specific results. In the field, check which spells you have learned and where to find the others. See the [spell artwork and camera studies](../Docs/Orrery/Spells/README.md).
+
+### Finding the way
+
+Follow the gold lights toward the guardian gate. The route bends around obstacles and appears on the map. Pause to see landmarks and your trail. The results screen keeps the chart and offers a local retry or a change of wizard.
+
+Watch the bell rope after the Prior falls. It takes the party under the waves. Asterion’s defeat releases the tide and the rays carry the party up through the surf. The Glass Newt holds the ship together. Killing it sends the party down to the salt plain.
+
+### Walking, running and gliding
+
+Tilt the left stick lightly for a walk, then push farther to run. Hold the left stick button while moving to glide. On the keyboard, run with WASD and hold Left Shift to glide. Each wizard uses a different posture and wake. Gliding uses the existing sprint speed and collision rules. It does not let you bypass gates. Focus, landing and mounting return you to the appropriate grounded or mounted pose.
 
 ### Charging a primary spell
 
@@ -45,17 +61,17 @@ Tap left click, Z or RT for a regular shot. Hold for at least 0.2 seconds and re
 
 The damage multiplier is `1 + 1.25 × shots per second × charged seconds`. The game measures the wizard’s cooldown in simulation ticks. For example, Orren fires twice a second in solo play, so his one-second blast hits for 3.5 regular shots and his five-second blast hits for 13.5.
 
-Go north toward the eclipse to open the Crown of Noon for 14 shards. [Gate costs and guardian pacing](Economy.md) cover detours, expected drops and return visits. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. The opening beach tide washes harmlessly in from the southern coastline. Catch it on a dial for bonuses, or jump it to ride when eligible. Below the shore, dodge damaging tides. Nacre reveals optional pearls after the second wave. Guides in the pause menu shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
+Go north toward the eclipse to open the Crown of Noon for 14 shards. [Gate costs and guardian pacing](Economy.md) cover detours, expected drops and return visits. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Waves break along the coast. No water sweeps across the arena. Stand on a brass dial for a bonus. Each player and dial can claim once in each 20-second interval. Split up across the dials when playing together. Nacre reveals optional pearls after the second wave. Guides in the pause menu shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
 ### Escaping a pack
 
 Most zombies patrol until they can see you within 6 m, or 5 m on the salt moon. Break sight or gain another 1.5 m to shake pursuit. When one raises its arms you have 0.36 seconds to step out of reach or move behind it. Brutes and guardians have their own attacks. After all reinforcements arrive the last four enemies seek you out.
 
-When a guardian freezes combat for a cutscene, living players have at least 450 ms of protection when control returns. Watch for **Jump now**. A toll can reach each party member at a different point in the sweep.
+When a guardian finishes its entrance, players have three seconds of protection and five seconds before the first warning. Sidestep the aiming lines. The crossing beams and clock hands stay on the warned lanes. Jumping is optional.
 
 In the Inverted Sea, follow the blue streaks and paired shells along the eastern shoal past the Crown of Noon to the Pearl Arcade dial. Circle the outside and return along the Manta Quay seawall. You can run this longer route with the gate still shut.
 
-Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. Jump the tide as it approaches. The Last Hour begins after the landing wave and the following two waves have been cleared.
+Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. The Last Hour begins after the landing wave and the following two waves have been cleared.
 
 ## Menus
 
@@ -89,7 +105,7 @@ The following commands regenerate the authored banks from the repository root wi
 
 ```sh
 node --experimental-default-type=module Astra/Art/court.mjs
-for set in court shore actors light grips
+for set in court shore actors light grips passage sorcery
 do
   "$BLENDER" -b --factory-startup --python-exit-code 1 --python "Astra/Art/$set.py"
 done
@@ -98,8 +114,8 @@ done
 # To refresh the original menu paintings, sigils, logo and type
 npx playwright install chromium
 node Astra/Art/menu.mjs
+# For dialogue changes follow the recording steps in Sound.md first
 node Astra/Art/audio.mjs
-node Astra/Art/lines.mjs
 ```
 
 The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py, Art/squall.py, Art/spray.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
@@ -109,7 +125,11 @@ The native materials and imported textures are checked in. To edit them, use the
 ```sh
 python3 Astra/inventory.py
 node --test Astra/Tests/local-spells.test.mjs
-for name in Focus Charge Economy; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+python3 Astra/Tests/review.py scene cast
+python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
+# Optional 480-frame movement review at 30 fps
+python3 Astra/Tests/review.py stride
+for name in Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test

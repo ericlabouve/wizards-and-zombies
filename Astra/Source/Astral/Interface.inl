@@ -11,7 +11,11 @@ void Story(){
         static constexpr const TCHAR* Wind[]={TEXT("winding"),TEXT("recall"),TEXT("breath"),TEXT("bone"),TEXT("twins"),TEXT("maker"),TEXT("keys"),TEXT("hour"),TEXT("return")};
         if(Reversal())SpeechKey=Wind[FMath::Clamp(int(Transit()*10),0,8)];
         else if(c.destination==Sim::Heal)SpeechKey=c.left>9?TEXT("spring"):c.left>5?TEXT("woods"):TEXT("home");
-        else SpeechKey=Zone[c.destination];
+        else {
+            const int shot=PassageShot();
+            SpeechKey=Zone[c.destination];
+            if(shot)SpeechKey+=FString::FromInt(shot+1);
+        }
     }else if(!G.whaleScene()&&(phase==2||phase==7||phase==9)){
         SpeechKey=FString::FromInt(G.dragon.round)+(phase==2?TEXT("in"):TEXT("out"));
     }
@@ -59,20 +63,13 @@ void Draw(UCanvas* canvas){
     };
     const auto& a=G.party[Seat];const auto& p=G.player(Seat);
     auto fmt=[](const char* s){return FString(UTF8_TO_TCHAR(s));};
-    if(Menu||InGamePanel){DrawFront(canvas,w,h,scale);return;}
-    if(G.over||G.won){
-        float x=w*.06f,y=h*.5f-253;
-        box(0,0,x+492,h,ink);box(x+492,0,1,h,C(1,.6f,.21f,.31f));
-        say(x,y,TEXT("N I G H T W A R D     /     E N D L E S S"),17,gold);
-        say(x,y+36,TEXT("Astra's World"),66,paper,false,450);
-        box(x,y+133,430,1,gold);
-        {
-            say(x,y+164,G.won?TEXT("One minute past noon"):TEXT("The tide took you"),34,ice);
-            say(x,y+226,FString::Printf(TEXT("Wave %d       %d defeated       Level %d"),G.wave,G.kills,p.characterLevel),21,paper);
-            say(x,y+447,TEXT("Enter / A     Return to title"),24,gold);
-        }
+    if(Test==92){
+        static constexpr const TCHAR* Modes[]={TEXT("Walk"),TEXT("Run"),TEXT("Glide"),TEXT("Land")};
+        box(34,h-109,292,68,ink);box(34,h-109,3,68,gold);
+        say(54,h-90,fmt(Night::roster[Hero].name)+TEXT("    /    ")+Modes[TravelMode],29,paper);
         return;
     }
+    if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
     if(Cinema()){box(0,0,w,54,ink);box(0,h-97,w,97,ink);}
     if(!Cinema()){
         // Project at the moving head, including climbs, uneven ground and brute scale.
@@ -91,9 +88,11 @@ void Draw(UCanvas* canvas){
         };
         const auto& boss=G.dragon;
         if(boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
-            if(G.clear(a.p,boss.p))vitality(Crown[boss.round],boss.hp/boss.maxHp,true,boss.hurt>0);
+            const float single=boss.maxHp*.5f;
+            if(G.clear(a.p,boss.p))vitality(Crown[boss.round==4&&G.court.moonOnly?7:boss.round],
+                boss.round==4?(boss.hp-(G.court.moonOnly?0.f:G.court.moonHp))/single:boss.hp/boss.maxHp,true,boss.hurt>0);
             if(boss.round==4&&G.twinsApart()&&G.clear(a.p,G.court.twin))
-                vitality(Crown[7],boss.hp/boss.maxHp,true,boss.hurt>0);
+                vitality(Crown[7],G.court.moonHp/single,true,boss.hurt>0);
         }
         for(int i=0;i<Night::MaxDead;++i){
             const auto& enemy=G.dead[i];
@@ -121,6 +120,19 @@ void Draw(UCanvas* canvas){
         }
     }
     if(Cinema()){
+        if(Passage()){
+            const TCHAR* where[]={TEXT(""),TEXT("THE BELL ROPE    /    THE INVERTED SEA"),TEXT("THE RISING TIDE    /    THE DEAD ENGINE"),TEXT("THE FALL    /    ASTRA'S WORLD")};
+            say(m,17,where[G.crossing.destination],18,gold,true);
+            const float t=Transit();
+            const float seam=G.crossing.destination==2?FMath::Abs(t-1.f/3.f):1.f;
+            const float alpha=FMath::Max(1.f-Ramp(0,.055f,FMath::Min(t,1-t)),1.f-Ramp(0,.033f,seam));
+            if(alpha>0)box(0,54,w,h-151,seam<.04f&&!ReduceFlashes?
+                C(.24,.57,.68,alpha*.64f):C(.01,.034,.059,alpha));
+        }
+        if(G.courtScene()&&!G.descending()&&G.dragon.state==2){
+            const TCHAR* title[]={TEXT(""),TEXT("THE BELL PRIOR"),TEXT("SIROCCO    ·    BREATH THIEF"),TEXT("ASTERION    ·    ANCHOR OF THE SEA"),TEXT("DAWN    /    DUSK"),TEXT("THE LAST ASTRONOMER"),TEXT("THE LAST HOUR")};
+            say(m,17,title[G.dragon.round],18,gold,true);
+        }
         if(G.whaleScene())say(m,h-65,TEXT("Nacre     /     Find seven pearls to open the southern skyway"),24,gold,true);
         return;
     }
@@ -136,16 +148,26 @@ void Draw(UCanvas* canvas){
     if(danger){
         const TCHAR* titles[]={TEXT(""),TEXT("The Bell Prior"),TEXT("Sirocco"),TEXT("Asterion"),TEXT("The Syzygy"),TEXT("The Last Astronomer"),TEXT("The Last Hour")};
         box(m-240,23,480,59,ink);
+        if(d.round==4){
+            const float full=FMath::Max(1.f,d.maxHp*.5f);
+            const float moon=G.court.moonOnly?d.hp:G.court.moonHp;
+            say(m-118,32,TEXT("Dawn"),23,gold,true);
+            say(m+118,32,TEXT("Dusk"),23,C(.72,.55,1),true);
+            meter(m-230,69,222,(d.hp-moon)/full,gold);
+            meter(m+8,69,222,moon/full,C(.64,.34,1));
+        }else{
         say(m,32,titles[FMath::Clamp(d.round,0,6)],24,gold,true);
         meter(m-230,69,460,d.hp/FMath::Max(1.f,d.maxHp),rose);
-        // During release the simulation marks a consumed hit even when
-        // the player jumped it. Do not tell them to dodge it twice.
+        }
+        if(d.round==4&&d.state==3&&G.twinsApart()&&G.court.serial==0){
+            box(m-217,86,434,34,ink);
+            say(m,93,TEXT("Break either wing to stop their crossing strike"),18,gold,true,418);
+        }
         if(a.hp>0&&(d.state==4||(d.state==5&&!(G.court.hits&(1<<Seat))))){
             box(m-146,86,292,39,ink);
-            const TCHAR* warn[]={TEXT(""),TEXT("Watch the toll"),TEXT("Dodge the hammer"),TEXT("Leave the undertow"),TEXT("Stand on a brass dial"),TEXT("Avoid the falling stars"),TEXT("Stand on a brass dial"),TEXT("Sunbreak   /   Move out"),TEXT("Moonfall   /   Move in"),TEXT("Watch the blades")};
-            int footing=G.courtFooting(Seat);
-            const bool Due=G.courtJumpDue(Seat);
-            say(m,94,Due?TEXT("Jump now"):footing>0?TEXT("Clear of the strike"):warn[FMath::Clamp(G.court.move,0,9)],Due?25:22,Due?rose:footing>0?ice:gold,true,276);
+            const TCHAR* warn[]={TEXT(""),TEXT("Move clear"),TEXT("Dodge the hammer"),TEXT("Leave the undertow"),TEXT("Sidestep the line"),TEXT("Avoid the falling stars"),TEXT("Move between the lines"),TEXT("Sunbreak   /   Move out"),TEXT("Moonfall   /   Move in"),TEXT("Sidestep the crossing beams")};
+            const bool clear=G.courtFooting(Seat)>0;
+            say(m,94,clear?TEXT("Clear of the strike"):warn[FMath::Clamp(G.court.move,0,9)],22,clear?ice:gold,true,276);
         }
     }
     const bool RegentAlive=G.ink.slot>0&&G.ink.slot<=Night::MaxDead&&G.dead[G.ink.slot-1].hp>0;
@@ -175,8 +197,12 @@ void Draw(UCanvas* canvas){
             Quest=Need>0?FString::Printf(TEXT("%s   ·   Gather %d more shard%s"),UTF8_TO_TCHAR(Gate.name),Need,Need==1?TEXT(""):TEXT("s"))
                         :FString::Printf(TEXT("Open %s   ·   %d shards"),UTF8_TO_TCHAR(Gate.name),Gate.cost);
             Hue=gold;
-        }else if(d.state==1)Quest=TEXT("Guardian waking   ·   Prepare to fight");
-        else if(G.crossing.depth==2)Quest=TEXT("Survive the Dead Engine");
+        }else if(d.state==1){
+            const TCHAR* waking[]={TEXT(""),TEXT("The bell is rising"),TEXT("Sirocco stirs below"),TEXT("The stag is rising")};
+            Quest=FString::Printf(TEXT("%s    ·    %ds"),waking[FMath::Clamp(d.round,0,3)],FMath::CeilToInt(d.duration-d.elapsed));
+        }
+        else if(d.state==11)Quest=d.round==3?TEXT("Regroup   ·   Watch the two wings"):TEXT("Regroup   ·   The clock is still running");
+        else if(G.crossing.depth==2)Quest=TEXT("Find the Glass Newt beneath the deck");
         if(G.wave==1&&G.orrery.serial==1&&G.orrery.time> -5.f&&!(G.orrery.crossed&(1<<Seat))){
             Quest=TEXT("Stand on a brass dial for shards + mana");
             Hue=ice;
@@ -187,7 +213,7 @@ void Draw(UCanvas* canvas){
         if(!Quest.IsEmpty()){box(24,111,338,33,ink);say(36,118,Quest,17,Hue,false,314);}
     }
     if(ShowFPS)say(w-86,7,FString::Printf(TEXT("%d FPS"),DisplayFPS),15,paper,true);
-    const bool Expanded=Down(EKeys::Tab)||Down(EKeys::Gamepad_Special_Left);
+    const bool Expanded=GameHeld(Trackpad?EKeys::M:EKeys::Tab)||GameHeld(EKeys::Gamepad_Special_Left);
     // Keep the telegraph readable even with a held map on a 4:3 display.
     const float r=Expanded?FMath::Min(248.f,(m-284.f)*.5f):87.f;
     float cx=w-r-30,cy=r+30,unit=r/27.f;
@@ -202,7 +228,7 @@ void Draw(UCanvas* canvas){
     if(!InFlight)for(int i=0;i<7;++i)if(!i||(G.opened&(1<<(i-1)))){
         const V q=Sim::Resonators[i];
         const float size=Expanded?16.f:7.f;
-        dot(q,size,G.orrery.flash[i]>0?(ReduceFlashes?gold:paper):ice);
+        dot(q,size,G.orrery.flash[i]>0?(ReduceFlashes?gold:paper):(G.orrery.fired&(1<<i))?gold:ice);
         dot(q,size-3,ink);
     }
     for(int i=0;i<map.roomCount;i++)for(int j=0;j<map.seals[i].count;j++){
@@ -217,7 +243,27 @@ void Draw(UCanvas* canvas){
         }else dot(q,Expanded?9.f:5.f,C(.64f,.48f,.32f));
     }
     for(auto& e:G.dead)if(e.hp>0)dot(e.p,3,e.pact?ice:rose);
-    if(danger)dot(d.p,9,rose);
+    if(d.state==1)dot(d.p,10,gold);
+    if(danger){
+        dot(d.p,9,rose);
+        if(G.twinsApart())dot(G.court.twin,9,C(.75,.43,1));
+    }
+    if(Trail.Count>1&&!InFlight&&Goal>=0&&!danger){
+        for(int k=1;k<Trail.Count;k++){
+            const auto v=Trail.Point[k]-Trail.Point[k-1];
+            for(float t=0;t<v.length();t+=Expanded?.54f:1.26f)
+                dot(Trail.Point[k-1]+v.unit()*t,Expanded?4:2,gold);
+        }
+        const V goal=(Trail.Point[1]-a.p).length()<.9f?
+            (Trail.Count>2?Trail.Point[2]:Trail.End):Trail.Point[1];
+        const float turn=FMath::FindDeltaAngleDegrees(Bearing,Yaw(goal-a.p));
+        if(FMath::Abs(turn)>38.f&&Trail.Length>1.3f){
+            const float x=turn<0?46.f:w-46.f;
+            const float y=h*.49f;
+            box(x-19,y-23,38,46,ink);
+            say(x,y-20,turn<0?TEXT("‹"):TEXT("›"),36,gold,true);
+        }
+    }
     const auto& ride=G.manta[Seat];
     if(G.soaring(Seat)&&ride.rings<Sim::FlightRings){
         dot(Sim::flightRing(ride,ride.left,false).p,10,ice);
@@ -230,7 +276,7 @@ void Draw(UCanvas* canvas){
     if(Expanded&&!InFlight){
         say(cx-r*.48f,cy+r+4,Goal>=0?TEXT("Gold   /   Goal"):TEXT("Red   /   Foes"),16,Goal>=0?gold:rose,true);
         say(cx+r*.48f,cy+r+4,TEXT("Blue   /   Dials"),16,ice,true);
-    }else say(cx,cy+r+4,TEXT("Tab / View    Map"),15,paper,true,2*r-8);
+    }else say(cx,cy+r+4,KeyPair(Trackpad?EKeys::M:EKeys::Tab,EKeys::Gamepad_Special_Left)+TEXT("    Map"),15,paper,true,2*r-8);
     int openCount=0;
     for(int room=0;room<map.roomCount;room++)if(G.opened&(1<<room))++openCount;
     box(cx-r,cy+r+24,2*r,23,ink);
@@ -242,17 +288,14 @@ void Draw(UCanvas* canvas){
     }
     const bool Crossed=(G.orrery.crossed&(1<<Seat))!=0;
     if(!Crossed)DialSerial=-1;
-    if(a.hp>0&&G.orrery.serial&&G.orrery.speed>0&&!Crossed){
-        const float remaining=(a.p.dot(G.tideHeading())-G.tideFront())/G.orrery.speed;
-        if(remaining>0&&remaining<=2.75f&&!G.soaring(Seat)){
-            box(m-146,131,292,32,ink);
-            say(m,137,G.resonatorAt(a.p)>=0?TEXT("Tide   /   Hold the dial"):!G.crossing.depth?TEXT("Shore wash   ·   No damage"):remaining<=Sim::JumpLead?TEXT("Tide   /   Jump now"):TEXT("Tide   /   Watch the crest"),18,ice,true);
-            meter(m-146,161,292,remaining/2.75f,ice,3);
-        }
+    if(Expanded&&!danger&&!InFlight&&a.hp>0&&G.orrery.serial){
+        const int seconds=FMath::Max(1,FMath::CeilToInt(Sim::DialRecharge-G.orrery.time));
+        box(cx-r,cy-r-31,2*r,29,ink);
+        say(cx,cy-r-27,Crossed?FString::Printf(TEXT("Dials recharge in %ds"),seconds):
+            FString(TEXT("Stand on a blue dial to charge it")),17,ice,true,2*r-12);
     }
     if(!InFlight&&a.hp>0&&Crossed&&G.orrery.outcome[Seat]>0&&G.orrery.outcome[Seat]<=5){
-        // Measure from the catch. Running or surfing with the crest should
-        // never extend a reward or make the same one reappear.
+        // Time a dial reward from its activation, even if the player stays on it.
         if(DialSerial!=G.orrery.serial){DialSerial=G.orrery.serial;DialAt=Time;}
         if(Time>=DialAt&&Time-DialAt<1.7f){
             const int Gain=G.orrery.outcome[Seat];
@@ -263,9 +306,13 @@ void Draw(UCanvas* canvas){
     }
     if(!InFlight){
         const bool locked=Focus&&AimMode==1&&p.autoLocked&&G.targetAlive(p.target);
+        // Preserve the aiming point even against Dawn's white-hot eye.
+        box(m-3,h*.5-3,6,6,ink);
         box(m-2,h*.5-2,4,4,locked?gold:paper);
         if(locked){
             for(int s:{-1,1}){
+                box(m+s*13-2,h*.5-7,4,14,ink);
+                box(m-7,h*.5+s*13-2,14,4,ink);
                 box(m+s*13-1,h*.5-6,2,12,gold);
                 box(m-6,h*.5+s*13-1,12,2,gold);
             }
@@ -307,35 +354,38 @@ void Draw(UCanvas* canvas){
         else say(150,y,i<G.localPlayers?FString::Printf(TEXT("Down  ·  %d m"),FMath::CeilToInt((a.p-friendActor.p).length())):
             FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
     }
-    say(m,h-124,TEXT("Q / E    ·    D-pad left / right     Change spell"),16,paper,true,460);
+    if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT(" or ")+ShortKey(GameplayKey(EKeys::Tab))+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
+    else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+KeyPair(EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right)+TEXT("     Change spell"),16,paper,true,460);
     for(int j=0;j<3;j++){
         int k=j<2?j:Slot;
         float x=m-267+j*180;
         box(x,h-100,174,78,ink);
-        const TCHAR* keys[]={TEXT("Left  /  RT"),TEXT("Right  /  LB"),TEXT("Both  /  RB")};
+        const FKey keyboard[]={Trackpad?EKeys::Z:EKeys::LeftMouseButton,Trackpad?EKeys::Q:EKeys::RightMouseButton,Trackpad?EKeys::E:EKeys::MiddleMouseButton};
+        const FKey pad[]={EKeys::Gamepad_RightTrigger,EKeys::Gamepad_LeftShoulder,EKeys::Gamepad_RightShoulder};
+        if(Trackpad&&ClickSlot==k)box(x,h-100,174,2,gold);
         const auto& spell=G.spell(k,Seat);
         const int seeds=spell.kind==Night::sentry?G.sentryAmmo(Seat):0;
         say(x+87,h-91,fmt(spell.name),19,paper,true,162);
         const int cost=Night::spellManaCost(k);
         if(seeds>0)say(x+87,h-60,FString::Printf(TEXT("%d seeds left"),seeds),16,ice,true);
         else{
-            say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):FString(keys[j]),16,p.cooldown[k]>0?rose:gold,true,80);
+            say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):KeyPair(keyboard[j],pad[j]),16,p.cooldown[k]>0?rose:gold,true,80);
             say(x+131,h-60,FString::Printf(TEXT("%d mana"),cost),16,p.castMana<cost?rose:ice,true,76);
         }
         meter(x,h-25,174,seeds>0?seeds/100.f:1-p.cooldown[k]/spell.cooldown,palette[a.type&3],3);
     }
     if(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()){
         box(w-305,h-142,281,39,ink);
-        say(w-294,h-133,TEXT("Y / H   ")+LocalSpellLabel(),17,teal,false,260);
+        say(w-294,h-133,KeyPair(EKeys::H,EKeys::Gamepad_FaceButton_Top)+TEXT("   ")+LocalSpellLabel(),17,teal,false,260);
     }
     box(w-267,h-100,243,78,ink);
-    say(w-252,h-94,TEXT("Space / A    Jump"),16,paper);
-    say(w-252,h-71,Focus&&AimMode==1?(p.autoLocked?TEXT("Focus locked"):TEXT("Seeking target")):TEXT("Ctrl / LT    Focus"),16,Focus?gold:paper);
-    say(w-252,h-48,PartyActive()?TEXT("Esc / Menu    Party menu"):TEXT("Esc / Menu    Pause"),16,paper,false,216);
+    say(w-252,h-94,KeyPair(EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom)+TEXT("    Jump"),16,paper,false,216);
+    say(w-252,h-71,Focus&&AimMode==1?(p.autoLocked?TEXT("Focus locked"):TEXT("Seeking target")):KeyPair(Trackpad?EKeys::C:EKeys::LeftControl,EKeys::Gamepad_LeftTrigger)+TEXT("    Focus"),16,Focus?gold:paper,false,216);
+    say(w-252,h-48,KeyPair(EKeys::Escape,EKeys::Gamepad_Special_Right)+(PartyActive()?TEXT("    Party menu"):TEXT("    Pause")),16,paper,false,216);
     int id=G.nearby(Seat);
     FString hint;
     if(a.hp<=0)hint=TEXT("Waiting for a rescue");
-    else if(G.soaring(Seat))hint=FString::Printf(TEXT("%d / 7 rings   %.1fs   Space / A   Dive"),ride.rings,ride.left);
+    else if(G.soaring(Seat))hint=FString::Printf(TEXT("%d / 7 rings   %.1fs   %s   Dive"),ride.rings,ride.left,*KeyPair(EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom));
     else if(id==0)hint=G.ivoryKeys[Seat]?TEXT("Use ivory key"):TEXT("Spell chest   /   400 shards");
     else if((id>=1&&id<=5)||id==13){
         const auto& gate=map.seals[id==13?5:id-1];
@@ -347,8 +397,8 @@ void Draw(UCanvas* canvas){
     else if(G.aimedEntry(Seat)>=0&&G.entryWards[G.aimedEntry(Seat)].hp>0)
         hint=FString::Printf(TEXT("Ward integrity   %d%%"),FMath::CeilToInt(G.entryWards[G.aimedEntry(Seat)].hp*100));
     else if(G.wardSite(Seat)>=0)hint=TEXT("Hold to seal breach");
-    if(!hint.IsEmpty()&&id>=0)hint=TEXT("F  /  X     ")+hint;
-    else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold F / X to seal breach");
+    if(!hint.IsEmpty()&&id>=0)hint=KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("     ")+hint;
+    else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold ")+KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT(" to seal breach");
     if(!PartyNotice.IsEmpty())hint=PartyNotice;
     if(!hint.IsEmpty()||Time<HideAt){
         float y=h-269;

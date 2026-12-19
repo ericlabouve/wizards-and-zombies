@@ -39,7 +39,7 @@ static int run(int seats,int who,int hz,int kind,bool cut,bool sprint){
             assert(applied);
         }else g.step(dt,move,{1,0},0,-1,false,false,false,flee);
     };
-    // The ordinary 3-second wake delay ends one tick before the swipe.
+    // The native wake delay ends one tick before the swipe.
     const int ticks=int(std::ceil(Simulation::SwipeWindup*hz));
     if(cut)g.advanceDragon(g.dragon.duration-(ticks-.5f)*dt);
     tick(false);
@@ -52,7 +52,8 @@ static int run(int seats,int who,int hz,int kind,bool cut,bool sprint){
         assert(!g.courtScene()&&g.dragon.state==3&&a.hp==a.maxHp);
         assert(a.p.x==0);
     }
-    for(int i=1;i<=hz*2;++i){
+    const int duration=cut&&!sprint?5:2;
+    for(int i=1;i<=hz*duration;++i){
         tick(sprint);
         if(a.hp<a.maxHp)return i;
     }
@@ -87,7 +88,7 @@ int main(){
         const int idle=run(seats,who,hz,type,false,false);
         const int evade=run(seats,who,hz,type,false,true);
         const int still=run(seats,who,hz,type,true,false);
-        assert(still>=.45f*hz); // Grace expires before the next swing.
+        assert(still>=3*hz); // A fresh reveal grants three seconds to find an exit.
         const int resume=run(seats,who,hz,type,true,true);
         assert(idle>=Simulation::SwipeWindup*hz&&evade==0);
         std::printf("%dHz P%d/%d type %d | normal hit %.0f ms | sprint safe | after intro %s (hit tick %d)\n",

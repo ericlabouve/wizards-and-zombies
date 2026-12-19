@@ -7,7 +7,12 @@
     } crossing;
     static constexpr int Eclipse=4,Heal=5;
     static constexpr float RewindDuration=20.f,HealDuration=14.f;
-    float crossingDuration()const{return crossing.destination==Eclipse?RewindDuration:crossing.destination==Heal?HealDuration:FallDuration;}
+    float crossingDuration()const{
+        if(crossing.destination==Eclipse)return RewindDuration;
+        if(crossing.destination==Heal)return HealDuration;
+        if(nativeShore)return crossing.destination==2?14.f:10.5f;
+        return FallDuration;
+    }
     bool lastSaltWave()const{
         return onStrand()&&crossing.landingWave>0&&wave>=crossing.landingWave+2;
     }
@@ -132,18 +137,28 @@
         // The last shell shatters, removing any seals the party left intact.
         if(crossing.depth>=2)opened=63;
         rebuildMap();
-        // The spiral fall already supplies the pause before the twins.
-        // Cut straight to their arrival while preserving the landing event.
-        if(nextTwinReveal())advanceDragon(dragon.duration);
+        // Give native riders a clear landing strip and time to orient. The
+        // browser keeps its original cut and recovery at the transit point.
+        if(!nativeShore&&nextTwinReveal())advanceDragon(dragon.duration);
         // A new bank can rise under a player, a monster or uncollected loot.
         // Leave the rest where they were. Never split an airborne rider from
         // the manta or dislodge a monster partway through a breach.
         for(int i=0;i<partySize();i++){
-            if(!soaring(i))party[i].p=mantaLanding(party[i].p);
+            if(nativeShore&&crossing.depth==2){
+                constexpr V docks[]={{0,12},{-2.7f,11},{2.7f,11},{0,14}};
+                party[i].p=mantaLanding(docks[i]);
+                party[i].dir={0,-1};
+                if(i<localPlayers){
+                    manta[i].left=orrery.surf[i]=0;
+                    auto& ps=player(i);
+                    ps.jumpVelocity=ps.jumpHeight=ps.windup=ps.recovery=0;
+                    ps.target=-1;ps.autoLocked=false;
+                }
+            }else if(!soaring(i))party[i].p=mantaLanding(party[i].p);
             else manta[i].landing=mantaLanding(manta[i].landing);
             if(i<localPlayers){
                 auto& ps=player(i);
-                ps.invulnerable=high(ps.invulnerable,1.6f);
+                ps.invulnerable=high(ps.invulnerable,nativeShore?5.f:1.6f);
                 ps.wardWork=0;ps.wardTarget=0;
             }
         }
@@ -157,9 +172,11 @@
         for(auto& ally:lostGuardians)if(ally.call.code)ally.call.position=mantaLanding(ally.call.position);
         for(int i=0;i<shardPileCount;i++)shardPiles[i].p=mantaLanding(shardPiles[i].p);
         for(int i=0;i<shardPileCount;i+=ShardPageSize)markShardPage(i);
-        // Delay the next crest so nobody lands with a wave underfoot.
+        // Native dial cooldowns carry across a crossing. In the browser
+        // delay the next crest so nobody lands with a wave underfoot.
+        if(nativeShore)return;
         auto& t=orrery;
-        ++t.serial;t.time=-4;t.speed=low(13,8+.45f*(wave-1));
+        ++t.serial;t.time=-4.f;t.speed=low(13,8+.45f*(wave-1));
         // Preserve any earned chord. The interrupted crest counts as the
         // previous one only if somebody actually caught it.
         if(t.fired)t.lastPads=t.fired;

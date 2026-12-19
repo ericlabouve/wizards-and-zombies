@@ -89,6 +89,7 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
         Put(Piece.Mesh,Origin,Turn.Rotator(),Scaled);
         if(Id==10&&Piece.Joint==0&&FCStringAnsi::Strcmp(Piece.Mesh,"C100B0")==0)NacreEyes(Origin,Turn,Scaled);
         if(hostile){
+            TraceAnatomy(Id,Piece.Joint,Origin,Turn,Scaled);
             if(const auto* batch=Batches.Find(FName(Piece.Mesh))){
                 const auto bounds=batch->Component->GetStaticMesh()->GetBoundingBox();
                 const auto top=bounds.TransformBy(FTransform(Turn,Origin*100.,Scaled)).Max.Z;
@@ -234,15 +235,61 @@ void Court() {
     if(D.state<2)T=0;
     const float Pull=Clip==1?T:Clip==2?1.f-T:0.f;
     const auto Dir=Clip==1 || Clip==2?D.aim:D.dir;
-    const bool Split=D.round==4 && G.twinsApart();
-    const float Heading=Yaw(Split?G.court.blade[0]:Dir);
+    Herald();
+    const bool Pair=D.round==4&&G.twinsApart();
+    const bool Moon=D.round==4&&G.court.moonOnly;
+    const bool Scissors=Pair&&(D.state==4||D.state==5)&&G.court.move==Sim::Shears;
+    const float Heading=Yaw(Scissors?G.court.blade[0]:Dir);
     const float Vanish=D.state==7?FMath::Clamp((T-.66f)/.34f,0.f,1.f):0.f;
     const float Size=(D.round==6?1.f:D.scale)*(1.f-Vanish);
-    CourtBody(D.round,Pos(D.p,D.height),Heading,Returned,Size,Clip,T,Pull);
-    if(D.round==4){
-        const float Beat=Time*1.6f;
-        const auto At=Split?G.court.twin:D.p+Night::V{FMath::Cos(Beat),FMath::Sin(Beat)}*(Size*1.75f);
-        CourtBody(7,Pos(At,D.height+(Split?0:Size*1.87f)),Split?Yaw(G.court.blade[1]):Heading+39.f*FMath::Cos(Beat),
-                  Returned,Size*(Split?.81f:.72f),Clip,T,Pull);
+    const FVector anchor=ArrivalRoot();
+    const bool MoonCasts=Pair&&G.court.move==Sim::Starfall&&(D.state==4||D.state==5);
+    CourtBody(Moon?7:D.round,anchor,Heading,Returned,Size*(Moon?.81f:1.f),
+              MoonCasts?0:Clip,MoonCasts?FMath::Frac(Time*.78f):T,MoonCasts?0:Pull);
+    if(Pair){
+        const bool Attacking=MoonCasts||Scissors||D.state<3;
+        CourtBody(7,ArrivalRoot(true),Yaw(Scissors?G.court.blade[1]:G.court.twinDir),
+                  Returned,Size*.81f,Attacking?Clip:0,Attacking?T:FMath::Frac(Time*.93f+.22f),Attacking?Pull:0);
     }
+    if(D.round==4&&G.court.fallenLeft>0&&D.state!=7){
+        const float broken=1.f-G.court.fallenLeft/1.5f;
+        CourtBody(Moon?4:7,Pos(G.court.fallen,-4*broken*broken),Yaw(G.court.fallenDir),
+                  Returned,D.scale*(Moon?1.f:.81f)*(1-Ramp(.7f,1,broken)),4,broken,0);
+    }
+}
+void CourtSignals(){
+    const auto& c=G.court;const auto& d=G.dragon;
+    auto strip=[&](V p,V f,float width,float dist,bool hit){
+        V s={-f.z*width,f.x*width};
+        for(int n=-1;n<2;n++){
+            V start=p+s*float(n);
+            Path(start,start+f*dist,n==0&&hit?6:4,hit?3.f:1.f,hit?.41f:.16f);
+        }
+    };
+    if(d.state==4||d.state==5){
+        const bool hit=d.state==5; const int color=hit?6:4;
+        if(c.marks){
+            for(int j=0;j<c.marks;j++){Circle(c.mark[j],c.radius,4);Band(Pos(c.mark[j],.22),c.radius*(1-d.phase),color);
+                if(hit)Ray(Pos(c.mark[j]),Pos(c.mark[j],15),4,7);
+                else if(d.round==4)Ray(BossContact(G.courtOrigin()),Pos(c.mark[j],.19),3,.56f);}
+        }else if(c.move==Sim::Sunbreak||c.move==Sim::Moonfall){
+            Circle(d.p,c.radius,4,2);
+            if(c.move==Sim::Moonfall)Circle(d.p,c.reach,4);
+            for(int i=0;i<32;i++)Path(d.p+Forward(i*11.25f)*(c.move==Sim::Moonfall?c.radius:0),d.p+Forward(i*11.25f)*(c.move==Sim::Moonfall?c.reach:c.radius),4,.62f);
+        }else if(c.move==Sim::Shears){
+            for(int i=0;i<2;i++){
+                const V source=i?c.twin:d.p;
+                strip(source,c.blade[i],c.width,c.reach,hit);
+                const int dye=i?3:5;
+                const FVector mouth=BossContact(source);
+                const FVector foot=Pos(source,.32f);
+                Ray(mouth,foot,dye,hit?3.f:1.1f);
+                if(hit)Ray(foot,Pos(source+c.blade[i]*c.reach,.32f),dye,2.2f);
+                else Band(mouth,.78f*(1-d.phase),dye,FRotator(0,Yaw(c.blade[i]),90));
+            }
+        }
+        else for(int j=0;j<(c.move==Sim::Midnight?4:1);j++)strip(d.p,Forward(Yaw(c.hand)+j*90),c.width,c.reach,hit);
+    }
+    if(G.ink.slot&&(G.ink.phase==Sim::Inscribe||G.ink.phase==Sim::Sever))strip(G.ink.origin,G.ink.line,Sim::InkWidth,G.ink.length,G.ink.phase==Sim::Sever);
+    if(G.belowGlass())Circle(G.newt.point,Sim::NewtRadius,G.resonatorAt(G.newt.point)>=0?2:4);
 }
