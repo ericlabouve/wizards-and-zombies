@@ -11,7 +11,7 @@ void DirectorEvent(int Index){
     if(Menu||Cinema()||InGamePanel||ReduceMotion)return;
     auto& rig=RigView;
     if(e.who==Seat){
-        if(!PartyActive()&&!Test&&(e.type==Night::Parry||e.type==Night::PerfectDodge))
+        if(!PartyActive()&&!Test&&!G.counterActive()&&(e.type==Night::Parry||e.type==Night::PerfectDodge))
             rig.ImpactTime=e.type==Night::Parry?.061f:.17f;
         if(e.type==Night::Hit){
             const V forward=Forward(Bearing);

@@ -48,6 +48,7 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 - Hold LT to track a visible enemy. Target an eye to give yourself more warning or break a limb to reduce incoming damage. When a guardian staggers, hit its exposed core for 2.4× damage. The twins have separate health but share posture. Defeating either stops their joint strike.
 - Move and dodge just before impact. A perfect dodge within 200 ms restores 12 mana and boosts your next primary attack by 65% for four seconds. You have two charges and recover one every two seconds.
 - Tap defense within 250 ms before a hit to parry. This timing works even while the regular defensive spell is cooling down. Dodge red attacks. Hold RT to charge a primary for up to five seconds. In third person the camera eases forward up to 6 cm and settles back on release. First person, target lock and reduced motion keep the camera steady during the charge.
+- **Arcane Counter** opens when you parry a brute or a surviving guardian's blockable strike. Everyone enters quarter speed for up to 2.4 real seconds. Only the defender follows the three arrows. Flick the right stick from center each time, or tap the arrow keys. The gold arrow is next. A wrong direction or timeout keeps the parry and hits already earned. The three hits deal 0.6×, 0.9× and 3× primary damage to the attacker before modifiers. Attacking, dodging or executing exits the sequence.
 - Approach a staggered regular enemy and press X or F within 2.75 m for a wizard-specific execution. It returns 15% health and 20 mana. Reviving a teammate takes priority.
 - Hold the wheel open, point at a spell and release to equip it. Return to center to cancel. LB and RB change pages. Blue wedges equip regular spells on RB. Amber wedges marked GOD equip saved spells on Y. Each wedge shows the role and current strength. Regular spells show the relevant unit, such as damage per pulse, shield capacity or freeze time. God Mode uses the current power budget from tier 1 to 10. A plus sign means the spell has multiple roles. Highlight it to see all of them. Solo play slows to 15% while choosing. Online play continues at full speed.
 
@@ -157,7 +158,7 @@ python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 python3 Astra/Tests/review.py stride
-for name in HordeMoves Duels Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in HordeMoves Duels Counter Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
@@ -167,7 +168,7 @@ c++ -std=c++17 -O2 Tools/verify-orrery-escape.cpp -o .web-build/escape
 .web-build/escape --native-all
 python3 Astra/verify.py weave book9 book28 book38 hands12
 python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
-python3 Astra/verify.py 23 24 25 26 96 97 98 99 wheel wheel_god charge_camera
+python3 Astra/verify.py 23 24 25 26 96 97 98 99 100 101 102 103 wheel wheel_god charge_camera
 node Astra/Relay/menu-probe.mjs
 python3 Astra/verify.py beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour

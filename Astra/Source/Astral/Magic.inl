@@ -77,7 +77,7 @@ void TraceCrystal(int who){
 }
 #include "DuelArt.inl"
 void ResetFX(){
-    ResetHordeArt();DuelVFX.Reset();LastWarning=0;
+    ResetHordeArt();DuelVFX.Reset();LastWarning=CounterResultUntil=0;
     LastCastTime=-1.f;
     for(auto& movement:WizardMotion)movement={};
     for(auto& stroke:Strokes)stroke.Count=0;
@@ -88,7 +88,7 @@ void Notify(FString text){Message=text;HideAt=Time+3.2f;}
 void AfterStep(){
     // A frame can receive zero, one or several canonical simulation ticks.
     // Advance only pre-existing casts, before accepting the new releases.
-    const float interval=PartyPlaying?1.f/30:1.f/60;
+    const float interval=(PartyPlaying?1.f/30:1.f/60)*(G.counterActive()?Sim::CounterSpeed:1.f);
     for(auto& effect:Weave.SchoolCasts)effect.Time+=interval;
     PlantStep+=interval;
     SoundEvents();
@@ -205,7 +205,6 @@ void WizardWake(int who){
 }
 
 void Magic(float dt){
-    if(!Menu&&!Cinema())DuelArt();
     if(Menu&&!Reading())return;
     const float t=Time;
     const auto& arena=G.arena();
@@ -316,6 +315,7 @@ void Magic(float dt){
             if(pull>0||thrust>0)Put(Gems(caster.type),crystal,spin,FVector((pull+thrust)*.034*framing));
         }
     }
+    if(!Menu&&!Cinema())DuelArt();
     for(int i=0;i<G.localPlayers;i++){TraceCrystal(i);GatherLight(i);}
     if(!Menu&&!PartyActive()&&!G.descending())DrawLocalSpells();
     Warnings();

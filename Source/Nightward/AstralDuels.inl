@@ -21,6 +21,7 @@
         auto& a=party[who]; auto& e=dead[victim];
         const V toward=e.p-a.p;
         if(toward.length()>.001f)a.dir=toward.unit();
+        ps.counterChain={};
         ps.executeLeft=1.15f;ps.executionPoint=e.p;ps.invulnerable=high(ps.invulnerable,1.24f);
         ps.cancelCharge();ps.parryLeft=0;
         a.moving=0;
@@ -75,6 +76,58 @@
         e.mind.followup=false;
         emit(Stagger,who,party[who].p,e.p,1,-1);
     }
+    static constexpr float CounterWindow=2.4f, CounterSpeed=.25f;
+    // Prompt bits carry a direction only on ticks without Use. Left,
+    // right, up and down are physical directions, independent of look inversion.
+    static constexpr int CounterMask=0x3c00;
+    static constexpr int counterEdge(int direction){return direction<<10;}
+    bool counterActive()const{
+        for(int i=0;i<localPlayers;++i)if(player(i).counterChain.left>0)return true;
+        return false;
+    }
+    void startCounter(int who,int id){
+        auto& ps=player(who);
+        if(ps.counterChain.left>0||!targetAlive(id)||party[who].hp<=0)return;
+        if(id!=MaxDead&&dead[id].type!=2)return;
+        auto& c=ps.counterChain;
+        c={};c.left=CounterWindow;c.source=id;c.round=dragon.round;
+        c.moon=id==MaxDead&&court.moonOnly;
+        // Do not advance the random stream used for enemy attacks and drops.
+        const unsigned key=++ps.counterSerial*2654435761u+unsigned(id*17+who*71+wave);
+        c.pattern[0]=1+int((key>>16)%4);
+        for(int i=1;i<3;++i)c.pattern[i]=1+(c.pattern[i-1]+int((key>>(i*5))%3))%4;
+        ps.invulnerable=high(ps.invulnerable,CounterWindow*CounterSpeed+.08f);
+    }
+    void advanceCounter(int who,float dt,int flags,int slot){
+        auto& ps=player(who);
+        auto& c=ps.counterChain;
+        if(c.left<=0)return;
+        const bool boss=c.source==MaxDead;
+        const V from=party[who].p;
+        if(party[who].hp<=0||!targetAlive(c.source)||soaring(who)||
+           (boss&&(c.round!=dragon.round||c.moon!=court.moonOnly))||
+           (flags&(2|32))||slot==0||slot>1){c={};return;}
+        const V at=targetPoint(c.source);
+        if((at-from).length()>36.f||!clear(from,at)){c={};return;}
+        const int dir=(flags&CounterMask)>>10;
+        c.left=decay(c.left,dt);
+        if(!c.left||(dir&&dir!=c.pattern[c.done])){
+            emit(CounterMiss,who,from,at,0,c.done);
+            c={};return;
+        }
+        if(!dir)return;
+        const int beat=++c.done;
+        const int id=c.source;
+        if(beat==3)c={};
+        // Damage is committed one beat at a time. Never retarget if an
+        // earlier hit (or a teammate) kills the original attacker.
+        const float base=spell(0,who).power*primaryAttackAtLevel(ps.characterLevel);
+        const float amount=base*(beat==1?.6f:beat==2?.9f:3.f);
+        emit(CounterHit,who,from,at,float(beat),id);
+        party[who].casting=.23f;
+        if(boss)damageDragon(amount,true,who);
+        else damage(dead[id],amount,true,who,at-from,.71f,0);
+    }
     bool courtUnblockable()const{
         return court.move==Midnight||court.move==Starfall||court.move==Moonfall;
     }
@@ -89,11 +142,14 @@
         emit(Parry,who,party[who].p,origin,1,-1);
         if(source==MaxDead){
             strainCourt(who,origin,.5f);
+            const bool moon=court.moonOnly;
             damageDragon(2*amount,true,who);
+            if(court.moonOnly==moon)startCounter(who,source);
         }else{
             auto& e=dead[source];
             if(e.hp>0&&!e.pact){
                 strain(e,who,1);
+                startCounter(who,source);
                 if(e.type<2){
                     e.mind.shove=(e.p-party[who].p).unit()*1.15f;
                     e.mind.shoveLeft=ShoveTime;

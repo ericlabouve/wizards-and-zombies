@@ -28,6 +28,28 @@ void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
+    if(idx>=100&&idx<=103){
+        Hero=idx-100;Friends=false;Start();First=idx==102;
+        if(idx==103){
+            G.pending=1;G.spawn=600;G.living=0;G.opened=63;G.rebuildMap();
+            for(auto& e:G.dead)e={};
+            G.party[0].p={0,9};G.party[0].dir={0,-1};
+            G.placeDragon(1,5);G.dragonPhase(4,.1f);
+            G.dragon.p=G.dragon.lair={0,1};G.dragon.dir={0,1};
+            G.court.move=Sim::Hammer;G.court.mark[0]=G.party[0].p;
+            G.court.marks=1;G.court.radius=3;
+            Bearing=0;Look=4;
+            return;
+        }
+        G.pending=1;G.spawn=600;G.living=0;
+        for(auto& e:G.dead)e={};
+        G.party[0].p={-1.7f,9};G.party[0].dir={0,-1};
+        auto& foe=*G.addDead({-1.7f,7.26f},2);
+        foe.dir={0,1};foe.hp=foe.maxHp=1000;
+        foe.mind.victim=0;foe.mind.swipeLeft=.09f;
+        Bearing=0;Look=-7;
+        return;
+    }
     if(idx==98||idx==99){
         Hero=0;Friends=true;Start();G.training=true;
         G.party[1].p={4,8};G.party[2].p={-6,6};G.party[3].p={2,3};
@@ -180,7 +202,34 @@ void TrackFocus(float dt){
 }
 bool PrimaryWasDown=false,Chord=false,BufferedPrimary=false;
 int DuelEdges=0;
+bool CounterReady=false,CounterReading=false;
+int ReadCounterFlick(float sx,float sy){
+    const float x=FMath::Abs(sx),y=FMath::Abs(sy);
+    if(FMath::Max(x,y)<.27f)CounterReady=true;
+    if(!CounterReady||FMath::Max(x,y)<.64f)return 0;
+    CounterReady=false;
+    return x>y?(sx<0?1:2):(sy>0?3:4);
+}
+int CounterFrame=0,CounterProof=0;
+void CounterReview(){
+    const int frame=CounterFrame++;
+    auto& c=G.player(0).counterChain;
+    const bool pulse=Test==100?(frame==36||frame==80||frame==110):(frame==24||frame==38||frame==56);
+    int dir=pulse&&c.left>0?c.pattern[c.done]:0;
+    if(frame==0)ensureAlways(ReadCounterFlick(1,0)==0);
+    const int flick=ReadCounterFlick((dir==2)-(dir==1),(dir==3)-(dir==4));
+    if(dir)ensureAlways(flick==dir&&ReadCounterFlick((dir==2)-(dir==1),(dir==3)-(dir==4))==0);
+    G.step(1.f/60,{},{0,-1},0,frame?-1:1,false,false,false,false,{},false,false,false,frame?Sim::counterEdge(flick):64);
+    for(int i=0;i<G.eventCount;i++)if(G.events[i].type==Night::CounterHit)++CounterProof;
+    AfterStep();
+    if(frame==135){
+        if(CounterProof==3&&(Test==103?G.dragon.hp<G.dragon.maxHp:G.dead[0].hp<1000)&&!c.left){UE_LOG(LogTemp,Display,TEXT("ASTRA COUNTER passed"));}
+        else {UE_LOG(LogTemp,Error,TEXT("ASTRA COUNTER failed, hits %d"),CounterProof);}
+    }
+}
 void ResetButtons(){
+    if(CounterReading)WheelBlockStick=true;
+    CounterReady=CounterReading=false;
     CloseWheel();DuelEdges=0;SweepLeft=0;
     ScrollFocus=Focus=false;
     PrimaryWasDown=Chord=BufferedPrimary=false;
@@ -193,6 +242,7 @@ void Input(float dt){
     if(Test==93){DuelReview();return;}
     if(Test==94){HordeReview();return;}
     if(Test==95){ChargeCameraInput();return;}
+    if(Test>=100&&Test<=103){CounterReview();return;}
     if(Test==99&&++SoulTrial==12)FinishAction(ContinueSoul);
     if(Soul.Host>0){TickSoulFlight(Test==99?1.f/50:dt);return;}
     if(Menu){MenuInput(dt);return;}
@@ -218,7 +268,14 @@ void Input(float dt){
         return;
     }
     if(back){OpenPanel();return;}
-    if(WheelInput(dt)){DuelEdges=0;return;}
+    const bool counter=G.player(Seat).counterChain.left>0;
+    if(counter){
+        if(WheelOpen)CloseWheel();
+        CounterReading=true;
+    }else{
+        if(CounterReading){WheelBlockStick=true;CounterReady=CounterReading=false;}
+        if(WheelInput(dt)){DuelEdges=0;return;}
+    }
     if(GameTap(EKeys::G)){Picture();Preferences(true);}
     if(GameTap(EKeys::LeftBracket)||GameTap(EKeys::RightBracket)){
         AdjustScale(MouseScale,ScaleValue(MouseScale)+(GameTap(EKeys::RightBracket)?1:-1));
@@ -251,32 +308,42 @@ void Input(float dt){
         const bool captured=WheelStickHeld();
         const float sx=captured?0.f:Axis(EKeys::Gamepad_RightX);
         const float sy=captured?0.f:Axis(EKeys::Gamepad_RightY);
-        // Give the player the lens while sweeping a held shot. Delay follow
-        // through a brief pause so the first mark cannot tug the view back.
-        const bool painting=Focus&&AimMode!=2&&G.player(Seat).primaryCharge>0;
-        const bool horizontal=GameHeld(EKeys::Left)||GameHeld(EKeys::Right);
-        if(!painting)SweepLeft=0;
-        else if(dx||dy||horizontal||FMath::Abs(sx)>.19f||FMath::Abs(sy)>.19f)SweepLeft=.18f;
-        else SweepLeft=FMath::Max(0.f,SweepLeft-dt);
-        FVector lock;
-        if(FocusContact(lock)){
-            // Raw axes here select the visible side even if look is inverted.
-            // Re-arm at centre so that holding the stick only switches once.
-            const float strength=FMath::Max(FMath::Abs(sx),FMath::Abs(sy));
-            int action=0;
-            if(strength<.27f)StickReady=true;
-            else if(strength>.64f&&StickReady){
-                action=FMath::Abs(sy)>FMath::Abs(sx)?3:sx<0?1:2;
-                StickReady=false;
-            }
-            if(GameTap(EKeys::Left))action=1;
-            if(GameTap(EKeys::Right))action=2;
-            if(GameTap(EKeys::Up)||GameTap(EKeys::Down))action=3;
-            SwitchLockInput=action<<14;
+        if(counter){
+            SweepLeft=0;StickReady=false;
+            int flick=ReadCounterFlick(sx,sy);
+            if(GameTap(EKeys::Left))flick=1;
+            if(GameTap(EKeys::Right))flick=2;
+            if(GameTap(EKeys::Up))flick=3;
+            if(GameTap(EKeys::Down))flick=4;
+            if(flick)DuelEdges=(DuelEdges&~Sim::CounterMask)|Sim::counterEdge(flick);
         }else{
-            StickReady=FMath::Max(FMath::Abs(sx),FMath::Abs(sy))<.27f;
-            Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(sx,InvertStickX)+int(GameHeld(EKeys::Right))-int(GameHeld(EKeys::Left)))*165*dt);
-            Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(sy,InvertStickY)+int(GameHeld(EKeys::Up))-int(GameHeld(EKeys::Down)))*95*dt),-59.f,57.f);
+            // Give the player the lens while sweeping a held shot. Delay follow
+            // through a brief pause so the first mark cannot tug the view back.
+            const bool painting=Focus&&AimMode!=2&&G.player(Seat).primaryCharge>0;
+            const bool horizontal=GameHeld(EKeys::Left)||GameHeld(EKeys::Right);
+            if(!painting)SweepLeft=0;
+            else if(dx||dy||horizontal||FMath::Abs(sx)>.19f||FMath::Abs(sy)>.19f)SweepLeft=.18f;
+            else SweepLeft=FMath::Max(0.f,SweepLeft-dt);
+            FVector lock;
+            if(FocusContact(lock)){
+                // Raw axes here select the visible side even if look is inverted.
+                // Re-arm at centre so that holding the stick only switches once.
+                const float strength=FMath::Max(FMath::Abs(sx),FMath::Abs(sy));
+                int action=0;
+                if(strength<.27f)StickReady=true;
+                else if(strength>.64f&&StickReady){
+                    action=FMath::Abs(sy)>FMath::Abs(sx)?3:sx<0?1:2;
+                    StickReady=false;
+                }
+                if(GameTap(EKeys::Left))action=1;
+                if(GameTap(EKeys::Right))action=2;
+                if(GameTap(EKeys::Up)||GameTap(EKeys::Down))action=3;
+                SwitchLockInput=action<<14;
+            }else{
+                StickReady=FMath::Max(FMath::Abs(sx),FMath::Abs(sy))<.27f;
+                Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(sx,InvertStickX)+int(GameHeld(EKeys::Right))-int(GameHeld(EKeys::Left)))*165*dt);
+                Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(sy,InvertStickY)+int(GameHeld(EKeys::Up))-int(GameHeld(EKeys::Down)))*95*dt),-59.f,57.f);
+            }
         }
     }
     V face=Forward(Bearing);

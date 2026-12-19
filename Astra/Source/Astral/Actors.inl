@@ -21,6 +21,14 @@ FCastingBeat CastingBeat(int who) const
         const float strike=FMath::SmoothStep(.32f,.57f,u);
         return {FMath::SmoothStep(.01f,.27f,u)*(1-strike),strike*(1-FMath::SmoothStep(.63f,1.f,u)),0.f};
     }
+    for(int j=DuelVFX.Num()-1;j>=0;--j){
+        const auto& beat=DuelVFX[j];
+        if(beat.Hit.who!=who||beat.Hit.type!=Night::CounterHit)continue;
+        const float phase=(Time-beat.Begin)/beat.Span;
+        if(phase<0||phase>=1)continue;
+        const float fire=FMath::SmoothStep(0.f,.19f,phase);
+        return {1-fire,fire*(1-FMath::SmoothStep(.31f,1.f,phase))*(ReduceMotion?.65f:1.f),0.f};
+    }
     const float u=ps.castPhase();
     const float force=ps.gestureSlot==0?.86f+.14f*ChargeForce(ps.shotCharge):1.f;
     const float gain=force*(ReduceMotion?.68f:1.f);

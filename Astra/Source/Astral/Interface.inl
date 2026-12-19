@@ -474,6 +474,48 @@ void Draw(UCanvas* canvas){
     else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold ")+KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT(" to seal breach");
     if(a.hp>0&&G.executionTarget(Seat)>=0)
         hint=KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("    Execute");
+    if(p.counterChain.left>0&&a.hp>0&&!Cinema()&&!PartyReplay){
+        const auto& chain=p.counterChain;
+        const float y=h-284;
+        const C mint(.2f,1.f,.81f),dim(.56f,.67f,.79f);
+        box(m-202,y,404,140,C(.005f,.011f,.03f,.94f));
+        box(m-202,y,404,1,gold);
+        say(m,y+8,TEXT("PARRY    /    ARCANE COUNTER"),19,gold,true);
+        auto stroke=[&](FVector2D start,FVector2D end,C color,float width){
+            FCanvasLineItem line(start*scale,end*scale);
+            line.LineThickness=width*scale;line.SetColor(color);canvas->DrawItem(line);
+        };
+        const FVector2D directions[]={{0,0},{-1,0},{1,0},{0,-1},{0,1}};
+        for(int k=0;k<3;++k){
+            const bool done=k<chain.done,now=k==chain.done;
+            const C color=now?gold:done?mint:dim;
+            const float x=m+90*(k-1);
+            const FVector2D mid(x,y+61);
+            box(x-37,y+35,74,52,now?C(.26f,.12f,.022f):done?C(.01f,.1f,.1f):C(.03f,.047f,.075f));
+            box(x-37,y+85,74,2,color);
+            if(now)box(x-37,y+35,74,2,color);
+            if(done){
+                stroke(mid+FVector2D(-13,0),mid+FVector2D(-4,9),color,4);
+                stroke(mid+FVector2D(-4,9),mid+FVector2D(13,-10),color,4);
+            }else{
+                const auto arrow=directions[chain.pattern[k]];
+                const FVector2D normal(-arrow.Y,arrow.X),tip=mid+arrow*15;
+                stroke(mid-arrow*15,tip,color,now?5:3);
+                for(int sign:{-1,1})stroke(tip,tip-arrow*12+normal*(12*sign),color,now?5:3);
+            }
+        }
+        say(m,y+93,TEXT("Flick right stick   /   Arrow keys"),19,paper,true);
+        if(G.executionTarget(Seat)>=0)say(m,y+114,hint,15,dim,true);
+        meter(m-202,y+136,404,chain.left/Sim::CounterWindow,chain.left<.6f?rose:gold,4);
+        return;
+    }
+    if(Time<CounterResultUntil&&a.hp>0&&!Cinema()&&PartyNotice.IsEmpty()){
+        const bool execute=G.executionTarget(Seat)>=0;
+        box(m-162,h-225,324,execute?57:36,ink);
+        say(m,h-219,CounterResult,21,gold,true,306);
+        if(execute)say(m,h-194,hint,16,paper,true);
+        return;
+    }
     if(!PartyNotice.IsEmpty())hint=PartyNotice;
     if(!hint.IsEmpty()||Time<HideAt){
         float y=h-269;

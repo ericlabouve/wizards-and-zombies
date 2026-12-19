@@ -60,6 +60,9 @@ struct FAstraWire {
             count(p.learned);sample(p.castMana);sample(p.jumpHeight);
             sample(p.parryRecovery);count(p.useHeld);count(p.evaded);point(p.dodgeFrom);count(p.dodges);sample(p.dodgeRecovery);sample(p.dodgeLeft);point(p.dodgeDir);
             sample(p.executeLeft);sample(p.riposte);sample(p.parryLeft);count(p.weakPoint);count(p.target);
+            const auto& chain=p.counterChain;
+            count(p.counterSerial);sample(chain.left);count(chain.source);count(chain.round);count(chain.moon);count(chain.done);
+            for(int direction:chain.pattern)count(direction);
             auto marks=[&](unsigned long long bits){count(unsigned(bits));count(unsigned(bits>>32));};
             marks(p.marks);marks(p.bufferedMarks);marks(p.shotMarks);count(p.autoLocked);
             sample(p.primaryCharge);sample(p.shotCharge);sample(p.bufferedCharge);sample(p.bufferLeft);

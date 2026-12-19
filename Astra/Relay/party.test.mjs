@@ -9,7 +9,7 @@ import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 const frames=150
-const build='astral-10'
+const build='astral-11'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending){
@@ -300,4 +300,13 @@ test('a dodge, parry and target switch survive packet coalescing exactly once',t
   input(0xc000|16)
   assert.equal(next(),0xc000|16|2|(15<<10))
   assert.equal(next(),16)
+  input(3<<10)
+  input(0)
+  assert.equal(next(),3<<10)
+  assert.equal(next(),0)
+  for(const pair of [[1<<10,2|(4<<10)],[2|(4<<10),1<<10]]){
+    pair.forEach(input)
+    assert.equal(next(),2|(4<<10))
+    assert.equal(next(),0)
+  }
 })

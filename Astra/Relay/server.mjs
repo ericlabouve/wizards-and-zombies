@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 
-const build='astral-10'
+const build='astral-11'
 class Expedition extends Room {
   constructor(options){
     super(options)
@@ -118,6 +118,15 @@ class Expedition extends Room {
   input(peer,data){
     if(peer.player?.finished)return
     if(!peer.player||data.length!==10||data.readInt8(7)<-1||data.readInt8(7)>9)return peer.reject('Invalid Astra controls.')
+    // A counter flick shares the Use prompt field. Retain it through
+    // neutral samples until broadcast, but never mix it with a Use prompt.
+    if(this.phase==='play'){
+      const flags=data.readUInt16LE(8), prior=peer.player.input.readUInt16LE(8)
+      if(!(flags&2)){
+        if(prior&2)data.writeUInt16LE(flags&~0x3c00,8)
+        else if(!(flags&0x3c00))data.writeUInt16LE(flags|(prior&0x3c00),8)
+      }
+    }
     super.input(peer,data)
   }
   disconnect(peer,leave=false){

@@ -103,7 +103,7 @@ ASTRA_TEST_RECONNECT=1 ASTRA_TEST_STALL=1 node --test Astra/Relay/menu-probe.mjs
 ## Two-Mac exercise
 
 Use the same locally built app and this relay checkout on two trusted Macs.
-The current native protocol is `astral-10`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The 10-byte seat input uses flag 32 for dodge and 64 for a fresh parry attempt. Bits 14–15 select the previous target, next target or next weak point. The server needs the shared
+The current native protocol is `astral-11`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The 10-byte seat input uses flag 32 for dodge and 64 for a fresh parry attempt. Bits 10–13 carry the Use prompt when Use is pressed. Otherwise they carry a single counter flick (1 left, 2 right, 3 up, 4 down). All seats simulate the same quarter-speed interval at the usual relay tick rate. Bits 14–15 select the previous target, next target or next weak point. The server needs the shared
 `Server` modules and the installed `ws` dependency. This test runs an
 isolated listener. Pick unused loopback ports and a writable working directory.
 Forward the guest port to the host over an existing trusted SSH connection.

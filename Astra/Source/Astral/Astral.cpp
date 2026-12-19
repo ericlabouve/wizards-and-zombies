@@ -146,7 +146,10 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
+        if(Test>=100&&Test<=103)dt=1.f/60;
+        const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
+        if(counterTime)dt*=Sim::CounterSpeed;
         if(WheelOpen&&!PartyActive())dt*=.15f;
         if(Preview==TEXT("weave"))dt=Spell==0?1.f/30:.075f;
         if(wasCrossing&&!Passage()&&!Menu&&!Reading()){

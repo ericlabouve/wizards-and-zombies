@@ -44,7 +44,7 @@ constexpr float primaryAttackAtLevel(int level){return 1.f+.5f*((level-1)/2);}
 constexpr int spellManaCost(int slot){return slot==0?3:slot<3?10:slot<7?15:22;}
 enum Kind { bolt, burst, chain, cone, drain, pierce, nova, freeze, ward, heal,
             storm, repel, sentry, haste, vortex, meteor, curse, sanctuary };
-enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact, SaltBreak, Evade, PerfectDodge, Parry, Stagger, Execute, BreakPoint, SplitBeam };
+enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact, SaltBreak, Evade, PerfectDodge, Parry, Stagger, Execute, BreakPoint, SplitBeam, CounterHit, CounterMiss };
 inline float squareRoot(float value){
 #if defined(_MSC_VER)
     return std::sqrt(value);
@@ -125,6 +125,12 @@ struct PlayerState {
     float castMana,maxMana;
     // Releases are explicit. A neutral network frame cancels a held shot.
     float primaryCharge, shotCharge, bufferedCharge, bufferLeft;
+    struct Counter {
+        float left;
+        int source,round,done,pattern[3];
+        bool moon;
+    } counterChain;
+    unsigned counterSerial;
     unsigned long long marks,bufferedMarks,shotMarks;
     void forgetMarks(unsigned long long bits){marks&=~bits;bufferedMarks&=~bits;shotMarks&=~bits;}
     void cancelCharge(){primaryCharge=bufferedCharge=bufferLeft=0;marks=bufferedMarks=0;}
@@ -555,7 +561,10 @@ struct Simulation : PlayerState {
     }
     Actor* addDead(V p,int type){
         for(auto& e:dead)if(e.hp<=0){
-            if(nativeShore)for(int i=0;i<localPlayers;++i)player(i).forgetMarks(1ULL<<int(&e-dead));
+            if(nativeShore)for(int i=0;i<localPlayers;++i){
+                player(i).forgetMarks(1ULL<<int(&e-dead));
+                if(player(i).counterChain.source==int(&e-dead))player(i).counterChain={};
+            }
             e={}; e.p=p; e.type=type; e.dir={0,1};
             e.maxHp=e.hp=(65+10*wave+1.15f*wave*wave)*(type==2?3.8f:type==1?0.74f:1);
             e.speed=hordePace(wave,type);
@@ -667,8 +676,8 @@ struct Simulation : PlayerState {
         // execute a staggered target in range, never spend shards.
         const int prompt=(input.flags>>10)&15;
         if((input.flags&2)&&prompt){
-            if(prompt==15){if(executionTarget(who)<0)input.flags&=~2;}
-            else if(nearby(who)!=prompt-1)input.flags&=~2;
+            if(prompt==15){if(executionTarget(who)<0)input.flags&=~(2|0x3c00);}
+            else if(nearby(who)!=prompt-1)input.flags&=~(2|0x3c00);
         }
         queuedInput[who]=input;
         thirdPerson[who]=third;
@@ -774,7 +783,10 @@ struct Simulation : PlayerState {
         // A freshly spawned zombie can reuse this slot on the same tick.
         for(int i=0;i<localPlayers;++i){
             auto& state=player(i);
-            if(nativeShore)state.forgetMarks(1ULL<<int(&e-dead));
+            if(nativeShore){
+                state.forgetMarks(1ULL<<int(&e-dead));
+                if(state.counterChain.source==int(&e-dead))state.counterChain={};
+            }
             if(state.autoLocked && state.target>=0 && state.target<MaxDead && &dead[state.target]==&e)
                 state.autoLocked=false;
         }
@@ -1235,6 +1247,7 @@ struct Simulation : PlayerState {
             if(a.hp<=0){
                 a.moving=a.casting=0;
                 auto& ps=player(victim);
+                ps.counterChain={};
                 ps.autoLocked=ps.jumpHeld=ps.sprinting=false;ps.target=-1;
                 ps.cancelCharge();ps.shotCharge=0;ps.shotMarks=0;
                 ps.parryLeft=ps.riposte=ps.dodgeLeft=ps.executeLeft=0;
@@ -1410,7 +1423,10 @@ struct Simulation : PlayerState {
     void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false,bool primaryHeld=false,int duelFlags=0){
         contactMask=0;eventCount=0;
         if(nativeShore&&(over||won||courtScene()||descending()||whaleScene())){
-            for(int i=0;i<localPlayers;i++)player(i).cancelCharge();
+            for(int i=0;i<localPlayers;i++){
+                player(i).cancelCharge();
+                player(i).counterChain={};
+            }
         }
         if(over||won)return;
         // The final shot lives on the guardian clock. Preserve every
@@ -1449,6 +1465,16 @@ struct Simulation : PlayerState {
             crossing.left=decay(crossing.left,dt);
             if(!crossing.left)arriveBelow();
             return;
+        }
+        // The input clock stays at 60/30 Hz, including in a party. Every
+        // peer derives the same world speed from the same parry state.
+        if(nativeShore&&counterActive()){
+            for(int i=0;i<localPlayers;++i){
+                const auto& in=queuedInput[i];
+                advanceCounter(i,dt,i?in.flags:duelFlags,i?in.slot:active);
+                if(courtScene()||descending()||won||over)return;
+            }
+            dt*=CounterSpeed;
         }
         age+=dt;
         if(whaleScene()){
