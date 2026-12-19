@@ -89,6 +89,7 @@ struct FExpedition {
     #include "ControlGuide.inl"
     #include "MenuArt.inl"
     #include "Interface.inl"
+    #include "Wheel.inl"
     FExpedition(AExpeditionMode* Mode):Root(Mode),World(Mode->GetWorld()),PC(World->GetFirstPlayerController()){
         Lens=World->SpawnActor<ACameraActor>();
         PC->bAutoManageActiveCameraTarget=false;
@@ -131,8 +132,19 @@ struct FExpedition {
         if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
         dt=FMath::Min(dt,.10f);
         const bool wasCrossing=Passage();
-        if(Test==92)dt=1.f/30;
+        if(Test==92||Test==93)dt=1.f/30;
+        // Keep the input sampler live during the short solo impact beat.
+        // A private party always receives unscaled real time.
+        if(RigView.ImpactTime>0){
+            if(PartyActive()||Menu||Paused||Cinema()||ReduceMotion)RigView.ImpactTime=0;
+            else{
+                const float elapsed=FMath::Min(dt,RigView.ImpactTime);
+                RigView.ImpactTime-=elapsed;
+                dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
+            }
+        }
         Input(dt);
+        if(WheelOpen&&!PartyActive())dt*=.15f;
         if(Preview==TEXT("weave"))dt=Spell==0?1.f/30:.075f;
         if(wasCrossing&&!Passage()&&!Menu&&!Reading()){
             Bearing=G.crossing.depth==2?0.f:Yaw(G.party[Seat].dir);Look=-5;ResetButtons();

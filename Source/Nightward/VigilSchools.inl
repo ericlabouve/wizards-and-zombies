@@ -532,7 +532,9 @@ void AdvanceSchools(const Night::Simulation& Game,float Dt,float PlantDt=-1.f)
     {
         auto& C=SchoolCasts[I];
         if(C.Time>=C.Life || (Game.spell(C.Slot,C.Seat).kind==Night::ward && Game.party[C.Seat].shield<=0)){SchoolCasts.RemoveAt(I,1,EAllowShrinking::No);continue;}
-        PoseSchool(Game,C);
+        // Keep the cinematic impact clear without cancelling the ward.
+        if(!Game.nativeShore||C.Slot!=1||C.Seat<0||C.Seat>=Game.localPlayers||Game.player(C.Seat).executeLeft<=0)
+            PoseSchool(Game,C);
         C.Time+=Dt;
     }
     TrimSchools();

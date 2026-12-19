@@ -169,7 +169,7 @@ bool PartyBoot(bool FromMenu=false){
 bool PartyDial(FString Name,int Wish){
     const FString& URL=PartyURL;
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-7"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-8"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -193,7 +193,7 @@ bool PartyDial(FString Name,int Wish){
             if(PartyFrame>=150)Msg->SetNumberField(TEXT("digest"),PartyCheckpoint);
             Msg->SetNumberField(TEXT("run"),PartyRun);
         }else Msg->SetBoolField(TEXT("canResume"),true);
-        Msg->SetStringField(TEXT("build"),TEXT("astral-7"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-8"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);
@@ -246,7 +246,8 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         PartyEdges=0;PartyCast=-1;PartyElapsed=0;
     }else{
         PartyNotice=PartyMissing?TEXT("Teammate reconnecting"):TEXT("");
-        PartyEdges|=In.flags&3;
+        if(In.flags&0xc000)PartyEdges&=~0xc000;
+        PartyEdges|=In.flags&0xc063;
         if(In.slot>=0)PartyCast=In.slot;
         PartyElapsed+=Dt;
         if(PartyElapsed>=1.f/30){
@@ -255,7 +256,7 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
             if(PartyCast>=0)In.flags&=~16;
             if(In.flags&2){
                 const int Prompt=G.nearby(Seat);
-                In.flags|=(Prompt>=0&&Prompt<14?Prompt+1:15)<<10;
+                In.flags|=(G.executionTarget(Seat)>=0?15:Prompt>=0&&Prompt<14?Prompt+1:15)<<10;
             }
             uint8 Bytes[10];
             FAstraWire::Write(Bytes,++PartySequence,In,Third);

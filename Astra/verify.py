@@ -16,7 +16,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
     device=re.fullmatch(r'controls([012])',key)
-    menu = menu or device or spell or key=='weave'
+    menu = menu or device or spell or key in ('weave','camera')
     if menu:stage=0
     log=out/(label+'.log')
     shot=out/(label+'.png')
@@ -27,6 +27,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if key not in ('tour','weave'):commands.append('DEFER ' * (370 if charge else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
     if label.endswith('-near'):args.append('-FullMeshes')
+    if key=='wheel':args+=['-WheelTrial']
     if device:args+=['-MenuTrial=controls','-Sample='+device[1]]
     elif spell:args+=['-MenuTrial='+spell[1],'-Sample='+spell[2]]
     elif menu:args+=['-MenuTrial='+key]
@@ -37,6 +38,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     lines=log.read_text(errors='replace')
     if 70<=stage<=79:
         assert 'ASTRA LOCAL cast slot ' in lines and 'ASTRA LOCAL spells loaded ' in lines,key
+    if key=='wheel':assert 'ASTRA WHEEL sectors' in lines
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines

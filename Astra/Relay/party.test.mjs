@@ -9,7 +9,7 @@ import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 const frames=150
-const build='astral-7'
+const build='astral-8'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending){
@@ -274,4 +274,30 @@ test('loading timeout releases the entire roster before delayed close callbacks'
   room.disconnect(b)
   assert.equal(room.phase,'loading')
   assert.deepEqual(room.players.map(p=>p.peer),fresh)
+})
+
+test('a dodge, parry and target switch survive packet coalescing exactly once',t=>{
+  const {room,a,b}=seats(t)
+  let seq=0
+  function input(flags){
+    const data=Buffer.alloc(10)
+    data.writeUInt16LE(++seq)
+    data.writeInt8(-1,7)
+    data.writeUInt16LE(flags,8)
+    room.input(a,data)
+    assert.equal(a.rejected,undefined)
+  }
+  function next(){
+    room.broadcast(performance.now())
+    return b.messages.at(-1).readUInt16LE(12)
+  }
+  input(32|0x4000)
+  input(64|0x8000)
+  input(4)
+  assert.equal(next(),4|32|64|0x8000)
+  assert.equal(next(),4)
+  input(2|(15<<10))
+  input(0xc000|16)
+  assert.equal(next(),0xc000|16|2|(15<<10))
+  assert.equal(next(),16)
 })

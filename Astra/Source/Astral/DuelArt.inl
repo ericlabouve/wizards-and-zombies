@@ -1,0 +1,208 @@
+// Short-lived presentation sampled from canonical events. Keep a separate
+// bounded list so a busy horde cannot consume a wizard's final gesture.
+struct FDuelBeat {Night::Event Hit;float Begin,Span;int School;bool Struck;};
+TArray<FDuelBeat> DuelVFX;
+float LastWarning=0;
+void CombatRumble(float strength,float duration){
+    if(!ReduceMotion&&!Paused&&!Menu&&PC&&PC->IsLocalController()&&!Test)
+        PC->PlayDynamicForceFeedback(strength,duration,true,true,true,true);
+}
+bool RecordDuel(const Night::Event& e){
+    if(e.type<Night::Evade||e.type>Night::BreakPoint)return false;
+    if(Menu||Cinema()||e.who<0||e.who>=G.localPlayers)return true;
+    const bool local=e.who==Seat;
+    const int school=G.party[e.who].type&3;
+    if(DuelVFX.Num()>=40)DuelVFX.RemoveAt(0,1,EAllowShrinking::No);
+    DuelVFX.Add({e,Time,e.type==Night::Execute?1.15f:e.type==Night::Evade?.49f:.58f,school,false});
+    auto& s=SoundStage;
+    const float volume=local?.6f:.34f/(1.f+(e.a-G.party[Seat].p).length()*.16f);
+    switch(e.type){
+        case Night::Evade:s.Cue(TEXT("srift"),volume*.59f);break;
+        case Night::Parry:s.Cue(TEXT("stoll"),volume);s.Cue(TEXT("scrack"),volume*.82f);
+            if(local){Notify(TEXT("Parried"));CombatRumble(.56f,.115f);} break;
+        case Night::PerfectDodge:s.Cue(TEXT("spearl"),volume);
+            if(local){Notify(TEXT("Perfect dodge   ·   +12 mana"));CombatRumble(.23f,.08f);}break;
+        case Night::Stagger:s.Cue(TEXT("scrack"),volume*.64f);break;
+        case Night::BreakPoint:s.Cue(TEXT("sburst"),volume);
+            if(local){Notify(e.slot==1?TEXT("Eye shattered"):TEXT("Limb broken"));CombatRumble(.66f,.17f);}break;
+        case Night::Execute:s.Cue(TEXT("srift"),volume);
+            if(local)Notify(TEXT("Execution   ·   Health and mana restored"));
+            break;
+    }
+    return true;
+}
+void DuelArt(){
+    const FVector up=FVector::UpVector;
+    const float glare=ReduceFlashes?.33f:.82f;
+    const auto& local=G.party[Seat];
+    // Draw the committed arc on the walkable surface, ending exactly at
+    // the range and angle of the simulation's swipe. Shrink the inner line.
+    for(const auto& enemy:G.dead){
+        const float left=enemy.mind.swipeLeft;
+        if(left<=0||enemy.hp<=0||enemy.pact||(enemy.p-local.p).length()>10.f)continue;
+        const bool urgent=enemy.mind.victim==Seat;
+        const float t=1-left/Sim::SwipeWindup;
+        const float reach=enemy.type==2?1.95f:1.34f;
+        if(urgent&&left>Sim::SwipeWindup-.09f&&Time>LastWarning){
+            LastWarning=Time+.18f;
+            SoundStage.Cue(TEXT("shit"),.20f);
+        }
+        const float turn=Yaw(enemy.dir);
+        FVector prev;
+        for(int k=0;k<=16;k++){
+            const auto delta=Forward(turn-63.25f+126.5f*k/16);
+            FVector edge=Pos(enemy.p+delta*reach,.086f);
+            if(k)Ray(prev,edge,urgent?5:1,urgent?1.25f:.67f);
+            prev=edge;
+            if(!k||k==16)Ray(Pos(enemy.p,.086f),edge,5,.6f);
+            Plasma.Vertex(edge,FLinearColor(1,.42,.05,urgent?.46f:.1f));
+            Plasma.Vertex(Pos(enemy.p+delta*(reach*t),.09f),FLinearColor(1,.19,.02,.02));
+            if(k)Plasma.Row(2);
+        }
+    }
+    if(G.dragonTarget()&&G.dragon.round>=1&&G.dragon.round<=6){
+        // A scar on each broken socket and a living light in the exposed
+        // core make target state legible even when the player is unlocked.
+        for(int body=0;body<1+int(G.twinsApart());++body){
+            const V at=body?G.court.twin:G.dragon.p;
+            for(int mark=1;mark<=3;++mark){
+                if(mark==3?G.court.staggerLeft<=0:!(G.court.brokenMask&(1<<mark)))continue;
+                const FVector center=BossContact(at,mark);
+                if(mark==3){
+                    Orb(center,.45f+.046f*FMath::Sin(Time*10),0,glare);
+                    Band(center,.6f,6,FRotator(90,Yaw(at-local.p),0),1.6f);
+                }else for(int i=0;i<5;++i){
+                    const float angle=i*2.4f;
+                    const float age=FMath::Frac(Time*.86f+i*.2f);
+                    const FVector spot=center+FVector(.14*FMath::Sin(angle),.14*FMath::Cos(angle),age*.69);
+                    Put(Gems(1),spot,FRotator(0,angle*57,35),FVector(.032,.032,.115)*(1-age));
+                }
+            }
+        }
+    }
+    for(int who=0;who<G.localPlayers;++who){
+        const auto& p=G.player(who);
+        if(p.parryLeft<=0||G.party[who].hp<=0)continue;
+        const auto& a=G.party[who];
+        const FVector centre=Pos(a.p+a.dir*.76f,1.27f+p.jumpHeight);
+        const float radius=.55f+.38f*FMath::Sin(PI*p.parryLeft/.25f);
+        const FRotator facing(90,Yaw(a.dir),0);
+        Band(centre,radius,5,facing,1.6f);
+        Band(centre,radius*.83f,a.type,facing,.88f);
+        const FVector across(a.dir.x,a.dir.z,0);
+        for(int i=0;i<8;++i){
+            const float angle=i*PI/4+Time*2.f;
+            Put(Gems(5),centre+(up*FMath::Cos(angle)+across*FMath::Sin(angle))*radius,
+                FRotator(0,Yaw(a.dir),-angle*57.296f),FVector(.033,.045,.105));
+        }
+    }
+    for(int idx=DuelVFX.Num()-1;idx>=0;--idx){
+        auto& fx=DuelVFX[idx];
+        const auto& e=fx.Hit;
+        const int s=fx.School;
+        const float t=(Time-fx.Begin)/fx.Span;
+        if(t>=1||t<0){DuelVFX.RemoveAtSwap(idx,1,EAllowShrinking::No);continue;}
+        const float fade=1-t;
+        const FVector foot=Pos(e.b,.10f),source=Pos(e.a,1.18f);
+        FVector target=foot+up*(e.slot==2?1.47:1.04);
+        const auto radial=[](float angle){return FVector(FMath::Cos(angle),FMath::Sin(angle),0.);};
+        if(e.type==Night::Evade){
+            // Follow the actual slide, including walls. Crystals fan out,
+            // embers rise, leaves spiral, and the veil draws a ghost mask.
+            const FVector end=Pos(G.party[e.who].p,.04f);
+            const FVector origin=Pos(e.a,.04f);
+            const int pieces=Fast?13:24;
+            for(int j=0;j<pieces;j++){
+                const float f=(j+.5f)/pieces;
+                const float spin=2.4f*j+t*(s==2?9:3);
+                const float r=(.055f+.132f*FMath::Sin(f*PI))*fade;
+                const FVector at=FMath::Lerp(origin,end,f)+radial(spin)*(.27+t*.29)+
+                    up*(.22+.99*FMath::Abs(FMath::Sin(j*7.f))+t*(s==1?1.5:.43));
+                if(s==2)Put("FXFrond",at,FRotator(t*180,spin*57,j*77),FVector(r*1.67f));
+                else Put(ChargePetal(s),at,FRotator(s==0?spin*16:0,spin*57,t*130),FVector(r*.56,r*.67,r*(s==0?2.3:1.1)));
+            }
+            if(s==3){
+                Put("FXMask",origin+up*(1.52+t*.45),FRotator(0,Yaw(e.b-e.a),-t*17),FVector(.87f*fade));
+                for(int j=0;j<5;++j)Orb(origin+up*(.37+j*.207)+radial(j)*.14,.38f*fade,3,glare*.42f);
+            }
+            if(s==1)for(int j=1;j<=5;++j)Put("FXTorch",FMath::Lerp(origin,end,j*.17f),FRotator(0,j*73,0),FVector(.56f*fade));
+            if(s==0)Band(origin,.35f+t*.74f,0,FRotator::ZeroRotator,fade*2);
+            continue;
+        }
+        if(e.type==Night::Execute){
+            const float impact=FMath::SmoothStep(.38f,.68f,t);
+            const float draw=FMath::SmoothStep(0.f,.42f,t);
+            const float close=1-FMath::SmoothStep(.71f,1.f,t);
+            const float envelope=draw*close;
+            const FVector tip=WandPoint[e.who];
+            if(!fx.Struck&&t>=.54f){
+                fx.Struck=true;
+                const TCHAR* sounds[]={TEXT("scrack"),TEXT("sburst"),TEXT("sdoor"),TEXT("sheal")};
+                SoundStage.Cue(sounds[s],e.who==Seat?.81f:.29f);
+                if(e.who==Seat)CombatRumble(.67f,.17f);
+            }
+            Band(foot,.35f+.6f*draw,s,FRotator::ZeroRotator,1.8f*close);
+            if(s!=3&&t<.62f)Ray(tip,target,s,draw*1.55f);
+            switch(s){
+                case 0:
+                    for(int j=0;j<9;j++){
+                        const FVector dir=radial(j*2.4f);
+                        const float z=FMath::SmoothStep(j*.021f,.38f+j*.021f,t);
+                        Put("FXGlacier",foot+dir*(.42+impact*.9)+up*(impact*.54),
+                            FRotator(13+impact*45,j*137,0),FVector(.48,.43,(1.35+.52*FMath::Sin(float(j)))*z)*close);
+                    }
+                    Orb(target,.84f*envelope,0,glare*.51f);break;
+                case 1:
+                    for(int j=0;j<8;j++){
+                        const FVector pos=foot+radial(j*PI/4+t*4)*(.59-impact*.37);
+                        Put("FXTorch",pos,FRotator(0,j*45,0),FVector(.78,.78,(1.+2.4*impact))*envelope);
+                    }
+                    Orb(target,(.45f+impact)*envelope,1,glare);
+                    Band(foot,.44f+impact*1.63f,5,FRotator::ZeroRotator,close*2);break;
+                case 2:
+                    for(int j=0;j<5;j++){
+                        FVector prev=foot+radial(j*2*PI/5)*1.13;
+                        for(int n=1;n<=7;n++){
+                            const float f=n*draw/7;
+                            const FVector next=foot+radial(j*2*PI/5+f*3.9f)*(1.1-.92*f)+up*(f*2.46);
+                            const FVector axis=next-prev;
+                            if(axis.SizeSquared()>.0001)Put("FXVine",prev,FRotationMatrix::MakeFromZ(axis).Rotator(),FVector(.32*close,.32*close,axis.Size()*.61));
+                            prev=next;
+                        }
+                        Put("FXFrond",prev,FRotator(47,j*63,t*260),FVector(.43f*envelope));
+                    }break;
+                default:{
+                    const float pull=FMath::SmoothStep(.29f,.94f,t);
+                    const FVector soul=FMath::Lerp(target,tip,pull)+up*(1.07*FMath::Sin(pull*PI));
+                    const FRotator look=(tip-soul).Rotation();
+                    Put("FXMask",soul,look,FVector(.68*envelope));
+                    Put("FXOmen",soul,look,FVector(.68*envelope));
+                    Orb(soul,.55f*envelope,3,glare*.73f);
+                    for(int j=0;j<3;j++){
+                        FVector knot=soul;
+                        for(int n=1;n<10;++n){
+                            const float f=n/9.f;
+                            const FVector next=FMath::Lerp(soul,tip,f)+radial(t*8+j*2.1f+f*5)*(.18*f*(1-f)*4);
+                            Ray(knot,next,3,1.25f*close);knot=next;
+                        }
+                    }break;
+                }
+            }
+            if(t<.49f)continue;
+        }
+        const bool struck=e.type==Night::Execute;
+        const float u=struck?(t-.49f)/.51f:t;
+        const bool counter=e.type==Night::Parry||e.type==Night::PerfectDodge;
+        const FVector centre=counter?source:e.type==Night::BreakPoint?BossContact(e.b,e.slot):target;
+        const int dye=counter?5:struck?s:6;
+        if(e.type==Night::Parry)Ray(source,FMath::Lerp(source,target,FMath::Min(1.f,t*4)),5,2.8f*fade);
+        Band(centre,(.19f+1.45f*u),dye,FRotator(14,0,0),1.7f*(1-u));
+        const int count=Fast?16:29;
+        for(int j=0;j<count;++j){
+            const FVector v=radial(j*2.39996f)*(.91+.46*FMath::Sin(float(j)))+up*(.53+FMath::Cos(float(j)*.8f));
+            const FVector spark=centre+v*(.12f+u*1.8f)-up*(u*u*1.18);
+            const float size=(1-u)*(struck?.094f:.037f)*glare;
+            Put(Gems(j%3?dye:5),spark,FRotationMatrix::MakeFromZ(v).Rotator(),FVector(size,size,size*3.16));
+        }
+    }
+}

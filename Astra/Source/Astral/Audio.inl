@@ -187,7 +187,8 @@ struct FSoundStage {
             if(!Line.Count)Line=Clips.FindRef(TEXT("v0")+Key);
         }
     }
-    void Mix(float Level,float Pressure){
+    float PulsePhase=0, PulseLevel=0;
+    void Mix(float Level,float Pressure,float Peril){
         constexpr int SamplesQueued=3072;
         const int Count=SamplesQueued-Stream->GetAvailableAudioByteCount()/2;
         if(Count<=0)return;
@@ -198,6 +199,15 @@ struct FSoundStage {
             ScoreGain+=.00094f*(Level*(Speaking?.39f:1.f)-ScoreGain);
             EffectsGain+=.0012f*((Speaking?.43f:1.f)-EffectsGain);
             float Total=ChargeVoice.Read();
+            PulseLevel+=(Peril-PulseLevel)*.00061f;
+            if(PulseLevel>.001f){
+                // Two damped low notes per beat. Keep the pulse on the same
+                // volume and dialogue ducking path as the other effects.
+                PulsePhase+=1.f/24000;
+                if(PulsePhase>.68f)PulsePhase-=.68f;
+                const float beat=PulsePhase>.155f?PulsePhase-.155f:PulsePhase;
+                Total+=PulseLevel*(PulsePhase>.155f?1970.f:3540.f)*FMath::Exp(-32*beat)*FMath::Sin(420*beat);
+            }
             for(auto& Voice:Effects)if(Voice.Live())Total+=Voice.Read();
             Total=Music*ScoreGain+Line.Read()*.96f+Total*EffectsGain;
             // Soft knee on simultaneous spell, boss and horde transients.
@@ -389,6 +399,9 @@ void Sound(float dt,const FString& DialogueKey){
         }
     }
     const float MusicGain=MusicMode==0?0.f:MusicMode==1?.4f/.78f:1.f;
-    S.Mix(MusicGain*(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f),Pressure);
+    const auto& hero=G.party[Seat];
+    const float peril=Menu||Paused||Cinema()||hero.hp<=0||G.won||G.over?0.f:
+        1-FMath::SmoothStep(.055f,.23f,hero.hp/FMath::Max(1.f,hero.maxHp));
+    S.Mix(MusicGain*(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f),Pressure,peril);
     if(!S.Player->IsPlaying())S.Player->Play();
 }

@@ -17,7 +17,7 @@ bool GuideAction(int Id){
         return true;
     }
     if(Id==RestoreKeys){RestoreLayout=true;return true;}
-    if(Id<GuideRow||Id>=GuideRow+18)return false;
+    if(Id<GuideRow||Id>=GuideRow+20)return false;
     Selected=Id;
     BeginBinding(Id-GuideRow);
     return true;
@@ -96,25 +96,27 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
         {0,TEXT("Jump"),{TEXT("Space"),TEXT("Space"),TEXT("A")},TEXT("Jump freely. On salt, tap again at the peak to slam.")},
         {0,TEXT("Sprint"),{TEXT("Left Shift"),TEXT("Left Shift"),TEXT("Hold LS click")},TEXT("Hold while moving to glide. Release to land and run.")},
         {1,TEXT("Look"),{TEXT("Mouse or arrows"),TEXT("Trackpad or arrows"),TEXT("Right stick")},TEXT("Adjust sensitivity and invert the stick axes in Settings.")},
-        {1,TEXT("Focus"),{TEXT("Wheel or Ctrl"),TEXT("RMB, C or Ctrl"),TEXT("Hold LT")},TEXT("Choose Always on in Settings to track enemies while focusing.")},
+        {1,TEXT("Focus"),{TEXT("Wheel or Ctrl"),TEXT("RMB, C or Ctrl"),TEXT("Hold LT")},TEXT("Lock onto a foe. Flick the right stick to switch targets or weak points.")},
         {1,TEXT("Switch view"),{TEXT("V"),TEXT("V"),TEXT("RS click")},TEXT("Switch between first-person and third-person view.")},
         {2,TEXT("Attack"),{TEXT("Left click or Z"),TEXT("Z"),TEXT("RT")},TEXT("Tap to cast. Hold up to 5 seconds and release for a stronger blast.")},
-        {2,TEXT("Shield"),{TEXT("Right click or X"),TEXT("Q or X"),TEXT("LB")},TEXT("Cast your wizard's defensive spell.")},
+        {2,TEXT("Shield / parry"),{TEXT("Right click or X"),TEXT("Q or X"),TEXT("LB")},TEXT("Shield just before impact to parry. Dodge red attacks.")},
         {2,TEXT("Equipped spell"),{TEXT("L + R, MMB or C"),TEXT("E"),TEXT("RB")},TEXT("Cast the equipped spell shown on the right of your spell bar.")},
-        {2,TEXT("Previous / next"),{TEXT("Q / E"),TEXT("T / R or Tab"),TEXT("D-pad left / right")},TEXT("Cycle through the spells you have learned.")},
-        {3,TEXT("Interact"),{TEXT("F"),TEXT("F"),TEXT("X")},TEXT("Use a gate or chest. Hold to seal a breach or revive an ally.")},
+        {2,TEXT("Cycle spell"),{TEXT("Q / E"),TEXT("T / R or Tab"),TEXT("D-pad right")},TEXT("Cycle through the spells you have learned.")},
+        {3,TEXT("Use / execute"),{TEXT("F"),TEXT("F"),TEXT("X")},TEXT("Finish a staggered foe or interact. Hold to seal or revive.")},
         {3,TEXT("Expand map"),{TEXT("Hold Tab"),TEXT("Hold M"),TEXT("Hold View")},TEXT("Hold for a wider map and release to return to the minimap.")},
         {3,TEXT("Pause"),{TEXT("Esc or P"),TEXT("Esc or P"),TEXT("Menu")},TEXT("Pause a local expedition. Online play continues for everyone.")},
         {3,TEXT("Graphics"),{TEXT("G"),TEXT("G"),TEXT("")},TEXT("Switch between full resolution and performance mode.")},
-        {1,TEXT("Focus lock"),{TEXT("T"),TEXT("L"),TEXT("")},TEXT("Cycle focus lock modes. Choose Always on to track while focusing.")},
+        {1,TEXT("Focus lock"),{TEXT("T"),TEXT("L"),TEXT("")},TEXT("Cycle automatic lock modes. Choose Always off for manual aim.")},
         {2,TEXT("God Mode"),{TEXT("H"),TEXT("H"),TEXT("Tap Y")},TEXT("Cast a saved spell in solo play. Enable God Mode in Settings.")},
         {2,TEXT("God spells"),{TEXT("PgUp / PgDn"),TEXT("PgUp / PgDn"),TEXT("D-pad up / down")},TEXT("Cycle your saved God Mode spells in solo play.")},
         {2,TEXT("Cast selection"),{TEXT(""),TEXT("Click"),TEXT("")},TEXT("Click the trackpad to cast the highlighted spell. Use Z for a quick basic shot.")},
+        {0,TEXT("Dodge"),{TEXT("Left Alt"),TEXT("Left Alt"),TEXT("B")},TEXT("Move and tap just before impact for a perfect dodge.")},
+        {2,TEXT("Spell wheel"),{TEXT("Hold B"),TEXT("Hold B"),TEXT("Hold D-pad left")},TEXT("Hold and point with the right stick. Release to equip. Center to cancel.")},
     };
     // Slots match the baked diagram. Keep the Aim and Spells groups together.
-    static constexpr int KeyboardOrder[]={0,1,2,3,4,5,14,6,7,8,9,15,16,10,11,12,13};
-    static constexpr int TrackpadOrder[]={0,1,2,3,4,5,14,17,6,7,8,9,15,16,10,11,12,13};
-    static constexpr int XboxOrder[]={0,1,2,3,4,5,6,7,8,9,15,16,10,11,12};
+    static constexpr int KeyboardOrder[]={0,1,2,18,3,4,5,14,6,7,8,19,9,15,16,10,11,12,13};
+    static constexpr int TrackpadOrder[]={0,1,2,18,3,4,5,14,17,6,7,8,19,9,15,16,10,11,12,13};
+    static constexpr int XboxOrder[]={0,1,2,18,3,4,5,6,7,8,19,9,15,16,10,11,12};
     const int Count=GuideDevice==2?UE_ARRAY_COUNT(XboxOrder):
                     GuideDevice==1?UE_ARRAY_COUNT(TrackpadOrder):UE_ARRAY_COUNT(KeyboardOrder);
     const float RowX=X+810,Pitch=523.f/Count;
@@ -153,6 +155,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
     if(Active==3&&GuideDevice==1)Tip=TEXT("Slide one finger to look around, or use the arrow keys.");
     if(Active==8&&GuideDevice==0)Tip=TEXT("Click both buttons together, press the wheel, or press C.");
     if(Active==9&&GuideDevice==1)Tip=TEXT("T goes back. R or Tab goes forward. Include basic and defensive spells.");
+    if(Active==19&&GuideDevice!=2)Tip=TEXT("Point with the mouse or arrow keys. Scroll for pages. Release to equip.");
     if(Active==16&&GuideDevice!=2)Tip=TEXT("Use Page Up or Page Down. On a Mac, hold Fn and press Up or Down.");
     if(!Overrides[GuideDevice].IsEmpty())Tip=TEXT("Diagram shows defaults. Your custom bindings are gold.");
     Text(Left+377,Y+660,Tip,21,Ivory,false,true,700);
@@ -165,7 +168,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
         Frame(L,Y0,Width,52,Lit?Gold:Line,2);
         Text(L+Width/2,Y0+26,Caption,21,Lit?Gold:Ivory,false,true,Width-12);
     };
-    Box(Mid+86,Top+34,178,TEXT("Cancel   Esc / B"),false);
+    Box(Mid+86,Top+34,178,GuideDevice==2&&!RestoreLayout&&SwapOther<0&&!ChoosingSlot?TEXT("Cancel   Esc"):TEXT("Cancel   Esc / B"),false);
     const auto& SlotsList=Layout(GuideDevice);
     if(RestoreLayout||SwapOther>=0){
         Text(Mid,Top-70,RestoreLayout?TEXT("Restore defaults?"):TEXT("Swap controls?"),36,Gold,true,true);

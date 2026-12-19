@@ -16,9 +16,9 @@ This inventory follows the browser routes and their selectable items. Checked ro
 
 ## Settings and input
 
-- [x] First person or Third person. Focus lock / Auto aim cycles Default, Always on, Always off. Default is for shared overhead only, so single-seat native play uses manual aim by default. Use Always on for lock while focusing in first or third person.
+- [x] First or third person. Native focus lock tracks while focusing by default in both views. Always off keeps aim manual. Camera settings include combat framing and reduced motion.
 - [x] Settings → Controls both at home and in a run. Choose Laptop + Trackpad, Keyboard + Mouse or Xbox Controller. Click highlighted inputs or actions. LB and RB switch tabs. Back returns to the originating menu.
-- [x] Xbox movement, look, sprint, jump, focus, basic attack, shield, special, previous and next special, interact and pause. LT focuses, RT attacks, LB shields, RB casts, and D-pad left and right cycle specials. Native View expands the map and clicking the right stick changes view.
+- [x] Xbox movement, look, sprint, jump, interact and pause. LT focuses, RT attacks or charges, LB defends or parries, RB casts, B dodges, X executes. Hold D-pad left for the wheel or tap right to cycle specials. View expands the map and clicking the right stick changes view.
 - [x] Native extras include horizontal and vertical stick inversion, independent mouse and right-stick speed sliders, volume slider, graphics, reduced flashes and reduced camera motion.
 - [x] Bind from the action list or diagram, choose an alternate input, cancel, swap conflicts, reset a device and persist independent layouts for the three presets. Stick axes, menu actions, Escape, Xbox B and the scroll gesture are fixed.
 - [ ] Add named player layouts on shared machines and independent Player 2 tabs once local multiplayer is available.

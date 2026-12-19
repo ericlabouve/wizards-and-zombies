@@ -163,9 +163,11 @@
     }
     void damageDragon(float base,bool personal,int owner=0,int slot=-1,bool moon=false){
         if(!dragonTarget()||reflectSpell(owner,slot,base))return;
-        const float amount=base*(personal?player(owner).powerScale:1)*(dragon.hex>0?dragon.amp:1);
+        float amount=base*(personal?player(owner).powerScale:1)*(dragon.hex>0?dragon.amp:1);
         const bool paired=nativeShore&&twinsApart();
         const V struck=paired&&moon?court.twin:dragon.p;
+        if(nativeShore&&personal&&amount>0&&owner>=0&&owner<localPlayers)
+            amount=guardianStrike(owner,struck,amount,moon);
         if(paired)strikeRay(amount,moon);
         else{
             dragon.hp=high(0,dragon.hp-amount);
@@ -379,6 +381,10 @@
         if(dragon.state==0||dragon.state==8||dragon.state==10)return;
         dragon.hurt=decay(dragon.hurt,dt);dragon.hex=decay(dragon.hex,dt);
         dragon.staggerGrace=decay(dragon.staggerGrace,dt);
+        if(nativeShore&&dragonTarget()&&court.staggerLeft>0){
+            court.staggerLeft=decay(court.staggerLeft,dt);
+            return;
+        }
         const float remaining=dragon.duration-dragon.elapsed;
         dragon.elapsed+=dt;dragon.phase=clamp(dragon.elapsed/dragon.duration,0,1);
         if(dragon.state==1){if(dragon.phase>=1)wakeDragon();return;}

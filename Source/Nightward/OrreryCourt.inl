@@ -14,6 +14,8 @@
         float moonHp,fallenLeft;
         int trackMask;
         bool moonOnly;
+        float posture,staggerLeft,strain[2];
+        int brokenMask;
     } court;
     static constexpr float DaybreakSeconds=6.8f;
     bool daybreakScene()const{return map==4&&dragon.round==5&&dragon.state==7;}
@@ -275,12 +277,20 @@
             }
         }
         if(c.move==Undertow)c.reach=fireLength(dragon.p,dragon.aim);
+        // A shattered eye narrows the lanes and slows subsequent targeting.
+        if(nativeShore&&(c.brokenMask&2)){
+            c.width*=.7f;
+            if(c.move==Starfall||c.move==Hammer)c.radius*=.7f;
+        }
         dragonPhase(4,nativeShore&&stage==4?2.1f:c.move==Shears?1.94f:c.move==Sunbreak||c.move==Moonfall?2.2f:stage==5&&c.move!=Hammer?1.12f:1.52f);
+        if(nativeShore&&(c.brokenMask&2))dragon.duration*=1.35f;
         emit(DragonInhale,0,courtOrigin(),dragon.aim,dragon.duration,map);
     }
     bool courtContact(int who,float before)const{
+        return courtContactAt(party[who].p,before);
+    }
+    bool courtContactAt(V p,float before)const{
         const auto& c=court;
-        const V p=party[who].p;
         if(c.move==Shears)return shearsContact(p);
         const V delta=p-dragon.p;
         const float dist=delta.length();
@@ -411,11 +421,18 @@
             }
             for(int i=0;i<partySize();i++){
                 if(party[i].hp<=0||(c.hits&(1<<i)))continue;
-                if(!courtContact(i,high(0,t-dt/dragon.duration)))continue;
+                const float before=high(0,t-dt/dragon.duration);
+                if(!courtContact(i,before)){
+                    // An early sidestep earns no bonus. A last-moment dodge
+                    // counts even if the wizard has cleared the footprint.
+                    if(nativeShore&&i<localPlayers&&player(i).dodgeLeft>0&&courtContactAt(player(i).dodgeFrom,before))
+                        perfectEscape(i,courtOrigin());
+                    continue;
+                }
                 c.hits|=1<<i;
                 if((c.move==Toll||c.move==Shears)&&i<localPlayers&&(soaring(i)||(!nativeShore&&player(i).jumpHeight>=.2f)))continue;
                 const float amount=stage==1?24.f:stage==2?36.f:stage==3?54.f:stage==4?76.f:stage==6?124.f:112.f;
-                wound(i,courtOrigin(),amount);
+                wound(i,courtOrigin(),nativeShore&&(c.brokenMask&4)?amount*.65f:amount,false,MaxDead);
                 // Reflect can start a departure or death even on the last
                 // frame of a sweep. Preserve that transition and its XP.
                 if(dragon.state!=5)return;

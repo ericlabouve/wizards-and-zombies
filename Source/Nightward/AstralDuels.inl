@@ -1,0 +1,131 @@
+// Native combat. All reactions run on the same fixed tick as movement;
+// rendering never decides a hit, chooses a victim or consumes a charge.
+    static constexpr float DodgeDuration=.28f, DodgeSpeed=3.5f/DodgeDuration;
+    int directCaster=-1;
+    bool directCharge=false;
+    int executionTarget(int who=0)const{
+        if(!nativeShore||who<0||who>=localPlayers||party[who].hp<=0||soaring(who)||
+           player(who).executeLeft>0||player(who).dodgeLeft>0||reviveTarget(who)>=0)return -1;
+        int best=-1;
+        float range=2.75f;
+        for(int i=0;i<MaxDead;i++){
+            const auto& e=dead[i];
+            if(e.hp<=0||e.staggerLeft<=0||e.entrySlot||e.pact||glassBody(e)||regent(e))continue;
+            const float d=(party[who].p-e.p).length();
+            if(d<range&&clear(party[who].p,e.p)){best=i;range=d;}
+        }
+        return best;
+    }
+    void finishDuel(int who,int victim){
+        auto& ps=player(who);
+        auto& a=party[who]; auto& e=dead[victim];
+        const V toward=e.p-a.p;
+        if(toward.length()>.001f)a.dir=toward.unit();
+        ps.executeLeft=1.15f;ps.executionPoint=e.p;ps.invulnerable=high(ps.invulnerable,1.24f);
+        ps.cancelCharge();ps.parryLeft=0;
+        a.moving=0;
+        ps.castMana=low(ps.maxMana,ps.castMana+20);
+        a.hp=low(a.maxHp,a.hp+.15f*a.maxHp);
+        emit(Execute,who,a.p,e.p,1,e.type);
+        damage(e,e.hp+e.maxHp,true,who);
+    }
+    void tickDuel(int who,float dt,V move,int flags){
+        auto& ps=player(who);
+        ps.riposte=decay(ps.riposte,dt);
+        ps.parryLeft=decay(ps.parryLeft,dt);
+        if(ps.parryLeft<.00001f)ps.parryLeft=0;
+        ps.parryRecovery=decay(ps.parryRecovery,dt);
+        ps.dodgeLeft=decay(ps.dodgeLeft,dt);
+        ps.executeLeft=decay(ps.executeLeft,dt);
+        if(ps.dodges<2){
+            ps.dodgeRecovery=decay(ps.dodgeRecovery,dt);
+            if(!ps.dodgeRecovery&&++ps.dodges<2)ps.dodgeRecovery=2;
+        }
+        if(soaring(who)||ps.executeLeft>0)return;
+        if((flags&32)&&ps.dodges&&!ps.dodgeLeft){
+            ps.dodgeFrom=party[who].p;
+            ps.dodgeDir=move.length()>.1f?move.unit():party[who].dir*(-1.f);
+            ps.evaded=false;
+            ps.parryLeft=0;
+            ps.dodgeLeft=DodgeDuration;
+            if(ps.dodges--==2)ps.dodgeRecovery=2;
+            ps.cancelCharge();
+            emit(Evade,who,ps.dodgeFrom,ps.dodgeFrom+ps.dodgeDir*3.5f,1,-1);
+        }else if((flags&64)&&!ps.parryRecovery&&!ps.dodgeLeft){
+            // One parry window per press. Defense spells retain their own
+            // cooldown, and a held bumper cannot reopen the parry window.
+            ps.parryLeft=.25f;
+            ps.parryRecovery=1;
+        }
+    }
+    void perfectEscape(int who,V origin){
+        auto& ps=player(who);
+        if(ps.evaded||ps.dodgeLeft<DodgeDuration-.201f)return;
+        ps.evaded=true;ps.riposte=4;
+        ps.castMana=low(ps.maxMana,ps.castMana+12);
+        emit(PerfectDodge,who,party[who].p,origin,1,-1);
+    }
+    void strain(Actor& e,int who,float amount){
+        if(e.staggerLeft>0||e.entrySlot||glassBody(e)||regent(e))return;
+        e.posture=low(1,e.posture+amount);
+        if(e.posture<1)return;
+        e.posture=0;
+        e.staggerLeft=2.6f;e.stun=high(e.stun,e.staggerLeft);
+        e.casting=e.moving=e.mind.swipeLeft=0;
+        emit(Stagger,who,party[who].p,e.p,1,-1);
+    }
+    bool courtUnblockable()const{
+        return court.move==Midnight||court.move==Starfall||court.move==Moonfall;
+    }
+    // Source indices identify real attackers. Environmental hazards are
+    // evadeable but cannot generate a parry or reflect damage to a bystander.
+    bool counterThreat(int who,V origin,float amount,int source){
+        auto& ps=player(who);
+        if(ps.dodgeLeft>0){perfectEscape(who,origin);return true;}
+        if(source<0||!ps.parryLeft||ps.executeLeft>0||(source==MaxDead&&courtUnblockable()))return false;
+        ps.parryLeft=0;
+        ps.invulnerable=high(ps.invulnerable,.24f);
+        emit(Parry,who,party[who].p,origin,1,-1);
+        if(source==MaxDead){
+            strainCourt(who,origin,.5f);
+            damageDragon(2*amount,true,who);
+        }else{
+            auto& e=dead[source];
+            if(e.hp>0&&!e.pact){
+                strain(e,who,1);
+                if(e.type<2){
+                    e.mind.shove=(e.p-party[who].p).unit()*1.15f;
+                    e.mind.shoveLeft=ShoveTime;
+                }
+            }
+        }
+        return true;
+    }
+    void strainCourt(int who,V at,float amount){
+        if(court.staggerLeft>0)return;
+        court.posture=low(1,court.posture+amount);
+        if(court.posture<1)return;
+        court.posture=0;
+        court.staggerLeft=2.6f;
+        court.move=Still;court.marks=court.hits=0;
+        dragonPhase(3,1.f);
+        emit(Stagger,who,party[who].p,at,1,-1);
+    }
+    float guardianStrike(int who,V at,float amount,bool moon){
+        const auto& ps=player(who);
+        const bool direct=who==directCaster&&ps.autoLocked&&ps.target==MaxDead&&
+                          (!twinsApart()||trackingMoon(who)==moon);
+        const int part=direct?ps.weakPoint:0;
+        const float fraction=amount/high(1,dragon.maxHp);
+        if(part==3&&court.staggerLeft>0)return 2.4f*amount;
+        if((part==1||part==2)&&!(court.brokenMask&(1<<part))){
+            court.strain[part-1]+=fraction;
+            if(court.strain[part-1]>=.09f){
+                court.brokenMask|=1<<part;
+                emit(BreakPoint,who,party[who].p,at,1,part);
+            }
+            amount*=1.25f;
+        }
+        strainCourt(who,at,fraction*(direct&&directCharge?5.f:part?3.6f:2.5f));
+        return amount;
+    }

@@ -230,8 +230,10 @@ void Court() {
     }
     const auto& D=G.dragon;
     if(D.round<1 || D.round>6 || D.state==8 || D.state==10 || D.state==11)return;
-    const int Clip=D.state<=2?5:D.state==4?1:D.state==5?2:D.state==6?3:D.state==7?4:0;
+    const bool stunned=G.court.staggerLeft>0&&D.state==3;
+    const int Clip=stunned?3:D.state<=2?5:D.state==4?1:D.state==5?2:D.state==6?3:D.state==7?4:0;
     float T=Clip?D.phase:FMath::Frac(Time*.78f+.12f*D.walked);
+    if(stunned)T=1-G.court.staggerLeft/2.6f;
     if(D.state<2)T=0;
     const float Pull=Clip==1?T:Clip==2?1.f-T:0.f;
     const auto Dir=Clip==1 || Clip==2?D.aim:D.dir;
@@ -247,7 +249,7 @@ void Court() {
     CourtBody(Moon?7:D.round,anchor,Heading,Returned,Size*(Moon?.81f:1.f),
               MoonCasts?0:Clip,MoonCasts?FMath::Frac(Time*.78f):T,MoonCasts?0:Pull);
     if(Pair){
-        const bool Attacking=MoonCasts||Scissors||D.state<3;
+        const bool Attacking=stunned||MoonCasts||Scissors||D.state<3;
         CourtBody(7,ArrivalRoot(true),Yaw(Scissors?G.court.blade[1]:G.court.twinDir),
                   Returned,Size*.81f,Attacking?Clip:0,Attacking?T:FMath::Frac(Time*.93f+.22f),Attacking?Pull:0);
     }

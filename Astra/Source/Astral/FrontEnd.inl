@@ -1,11 +1,12 @@
 // Each visible control contributes its rectangle to the same hit map used by
 // the mouse, D-pad, left stick and arrow keys. No second navigation layout.
-enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic, Vigil, ExitCheck };
+enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic, Vigil, ExitCheck, LensOptions };
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
+    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -24,7 +25,7 @@ FIntPoint LastStep{0,0};
 #include "PlayMenu.inl"
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
 bool LiveFirst()const{return Reading()?BookFirst:First;}
-// Keep browser order. Default locks only for shared overhead play.
+// Native Astra defaults to assisted focus. Manual aim remains an explicit choice.
 bool Trackpad=false,PadMenu=false;
 int ClickSlot=0;
 const TCHAR* KeyboardName()const{
@@ -68,6 +69,12 @@ void Preferences(bool Save){
     if(Save)num(TEXT("AimMode"),AimMode);
     flag(TEXT("ReduceFlashes"),ReduceFlashes);
     flag(TEXT("ReduceMotion"),ReduceMotion);
+    flag(TEXT("DynamicField"),DynamicField);flag(TEXT("ExecutionView"),ExecutionView);
+    flag(TEXT("LeftRig"),LeftRig);flag(TEXT("Framing"),Framing);
+    num(TEXT("Boom"),Boom);Boom=FMath::Clamp(Boom,6,15);
+    num(TEXT("Rumble"),Rumble);Rumble=FMath::Clamp(Rumble,0,10);
+    num(TEXT("Damping"),Damping);Damping=FMath::Clamp(Damping,0,10);
+    num(TEXT("Blur"),Blur);Blur=FMath::Clamp(Blur,0,10);
     bool Perf=Fast;flag(TEXT("Performance"),Perf);
     if(Perf!=Fast)Picture();
     int Gain=FMath::RoundToInt(MouseGain/.065f);num(TEXT("Look"),Gain);MouseGain=FMath::Clamp(Gain,1,24)*.065f;
@@ -193,6 +200,7 @@ void Activate(int Id){
     switch(Id){
     case Back:
         if(Editing){Editing=0;break;}
+        if(Page==Screen::LensOptions){Go(Screen::Settings,OpenLens);return;}
         if(SetupLink&&((Page==Screen::Controls&&SetupLink==Controls)||Page==Screen::Settings)){
             Go(Screen::Choose,SetupLink);SetupLink=0;
         }else if(Page==Screen::Classic)Go(Screen::Choose,Classic);
@@ -209,6 +217,11 @@ void Activate(int Id){
     case Classic: Go(Screen::Classic,Destination+ClassicMap);break;
     case Web: OpenWeb();break;
     case Guides: Go(Screen::Guides,Book);break;
+    case OpenLens:Go(Screen::LensOptions,DistanceScale);return;
+    case AutoFOV:DynamicField=!DynamicField;Preferences(true);return;
+    case CineFinish:ExecutionView=!ExecutionView;Preferences(true);return;
+    case LeftSide:LeftRig=!LeftRig;Preferences(true);return;
+    case HelpFrame:Framing=!Framing;Preferences(true);return;
     case Settings: Go(Screen::Settings,View);break;
     case Request: Go(Screen::Request,IdeaField);break;
     case Controls:
@@ -264,6 +277,7 @@ void OpenFront(){
         Alias=Preview;Activate(Launch);
     }
     if(Preview==TEXT("settings"))Activate(Settings);
+    if(Preview==TEXT("camera")){Activate(Settings);Activate(OpenLens);}
     if(Preview==TEXT("controls")){
         FParse::Value(FCommandLine::Get(),TEXT("Sample="),GuideDevice);
         GuideDevice=FMath::Clamp(GuideDevice,0,2);Activate(Settings);Activate(Controls);
@@ -453,6 +467,7 @@ void NavigationProbe(){
         Activate(Selected);Verify(MusicMode==2);
         Downward();Verify(Selected==SoundSwitch&&SoundEnabled);Activate(Selected);
         Verify(!SoundEnabled&&MusicMode==2&&Volume==8);Activate(Selected);
+        Downward();Verify(Selected==OpenLens);
         Downward();Verify(Selected==MouseScale);Right();Verify(ScaleValue(MouseScale)==9);
         Downward();Verify(Selected==PadScale);Right();Verify(StickSpeed==5);
         Downward();Verify(Selected==VolumeScale);Navigate({-1,0});Verify(Volume==7);

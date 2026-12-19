@@ -75,7 +75,9 @@ void TraceCrystal(int who){
         if(j)Plasma.Row(3);
     }
 }
+#include "DuelArt.inl"
 void ResetFX(){
+    DuelVFX.Reset();LastWarning=0;
     LastCastTime=-1.f;
     for(auto& movement:WizardMotion)movement={};
     for(auto& stroke:Strokes)stroke.Count=0;
@@ -94,6 +96,8 @@ void AfterStep(){
         Notify(OldMask==127?TEXT("Passage open  /  Cross the southern arch"):TEXT("Pearl found  /  A memory returns"));}
     for(int i=0;i<G.eventCount;i++){
         const auto& e=G.events[i];
+        DirectorEvent(i);
+        if(RecordDuel(e))continue;
         if(e.type==Night::Learned&&e.who==Seat){Slot=e.slot;Notify(UTF8_TO_TCHAR(G.spell(Slot,Seat).name));}
         if(e.type==Night::LevelUp&&e.who==Seat)Notify(FString::Printf(TEXT("Level %d    →    %d"),e.slot-1,e.slot));
         if(e.type==Night::Release||e.type==Night::SeedShot){
@@ -117,7 +121,7 @@ void AfterStep(){
                 if(before.type!=Night::Release||before.who!=e.who)continue;
                 const float along=(before.b-e.a).length();
                 if(before.slot==0&&along>0&&along<(e.b-e.a).length())
-                    thorn=FocusImpact(before.b,1.24f);
+                    thorn=FocusImpact(before.b,1.24f,e.who);
                 break;
             }
         }
@@ -190,6 +194,7 @@ void WizardWake(int who){
 }
 
 void Magic(float dt){
+    if(!Menu&&!Cinema())DuelArt();
     if(Menu&&!Reading())return;
     const float t=Time;
     const auto& arena=G.arena();
@@ -311,7 +316,7 @@ void Magic(float dt){
         const FVector p=Pos(e.a,.2f);
         if(e.type==Night::Beam||e.type==Night::SeedShot){
             FVector a=actor&&e.type==Night::Beam?WandPoint[e.who]:Pos(e.a,1.26f);
-            FVector b=FocusImpact(e.b,1.24f);
+            FVector b=FocusImpact(e.b,1.24f,e.who);
             if(actor&&e.who<G.localPlayers&&e.type==Night::Beam&&e.slot==0){
                 // AfterStep runs before the current frame's armature. Latch the
                 // release socket here, once both camera poses are available.
@@ -338,7 +343,7 @@ void Magic(float dt){
             Band(p,e.size*u,dye);
             for(int k=0;k<14;k++)Put(Gems(dye),p+FRotator(0,k*26+u*39,0).Vector()*e.size*u+FVector(0,0,FMath::Sin(u*PI)*.56),spin,FVector(.09,.09,.45*(1-u)));
         }else if(e.type==Night::Impact||e.type==Night::Fall){
-            const FVector contact=e.type==Night::Impact?FocusImpact(e.a,1.2f)-FVector(0,0,1):p;
+            const FVector contact=e.type==Night::Impact?FocusImpact(e.a,1.2f,e.who)-FVector(0,0,1):p;
             for(int k=0;k<5;k++)Put(Gems(e.type==Night::Fall?3:5),contact+FRotator(0,k*72,0).Vector()*u+FVector(0,0,1+u-u*u*2),spin,FVector(.066*(1-u)));
         }
     }

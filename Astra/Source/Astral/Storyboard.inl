@@ -77,3 +77,48 @@ void TravelReview(){
     if(TravelFrame>=0)Plate(TEXT("stride"),TravelFrame);
     ++TravelFrame;
 }
+
+// Reproducible two-attacker exercise. Only the starting positions and
+// windups are staged. All four reactions must come from the actual game.
+int DuelFrame=-8, DuelProof=0;
+void DuelReview(){
+    if(DuelFrame>=360){
+        UE_LOG(LogTemp,Display,TEXT("ASTRA DUELS four schools passed"));
+        FPlatformMisc::RequestExit(false);return;
+    }
+    const int frame=FMath::Max(0,DuelFrame)%90;
+    if(DuelFrame==-8||(!frame&&DuelFrame>0)){
+        Hero=FMath::Max(0,DuelFrame)/90;
+        Friends=First=false;Start();RigView={};
+        DuelProof=0;
+        G.pending=1;G.spawn=600;G.living=0;
+        for(auto& e:G.dead)e={};
+        G.party[0].p={-1.7f,9};G.party[0].dir={0,-1};
+        G.castMana=47;G.party[0].hp=75;
+        G.addDead({-1.7f,7.87f},0);
+        G.addDead({1.8f,7.19f},2);
+        for(auto& e:G.dead)if(e.hp>0){e.dir={0,1};e.stun=2.f;e.attack=1.75f;}
+        Bearing=0;Look=-7;
+    }
+    if(DuelFrame>=0){
+        if(frame==0||frame==25){
+            auto& foe=G.dead[frame?1:0];
+            foe.stun=0;foe.mind.victim=0;foe.mind.swipeLeft=Sim::SwipeWindup;
+        }
+        for(int step=0;step<2;step++){
+            const int flags=step?0:frame==7?32:frame==32?64:frame==47?2:0;
+            G.step(1.f/60,flags==32?V{1,0}:V{},{0,-1},0,flags==64?1:-1,false,flags==2,false,false,{},false,false,false,flags);
+            for(int i=0;i<G.eventCount;++i){
+                const auto kind=G.events[i].type;
+                DuelProof|=kind==Night::PerfectDodge?1:kind==Night::Parry?2:kind==Night::Stagger?4:kind==Night::Execute?8:0;
+            }
+            AfterStep();
+        }
+        if(frame==89){
+            UE_LOG(LogTemp,Display,TEXT("ASTRA DUEL hero %d reactions %d"),Hero,DuelProof);
+            if(DuelProof!=15){UE_LOG(LogTemp,Error,TEXT("Missing duel reaction"));FPlatformMisc::RequestExit(false);return;}
+        }
+        Plate(TEXT("duel"),DuelFrame);
+    }
+    ++DuelFrame;
+}

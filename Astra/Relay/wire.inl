@@ -14,7 +14,7 @@ struct FAstraWire {
     static void Write(unsigned char* dst,unsigned sequence,Night::Simulation::PlayerInput input,bool third){
         const float r=std::atan2(input.facing.x,-input.facing.z);
         const unsigned angle=unsigned(int(r*(32768.f/3.14159265358979323846f)))&65535;
-        const int flags=(input.flags&0x3d9f)|(third?512:0);
+        const int flags=(input.flags&0xfdff)|(third?512:0);
         dst[0]=sequence&255; dst[1]=(sequence>>8)&255;
         dst[2]=AxisByte(input.move.x);dst[3]=AxisByte(input.move.z);
         dst[4]=angle&255;dst[5]=(angle>>8)&255;
@@ -26,7 +26,7 @@ struct FAstraWire {
         if(!sim.online||sim.localPlayers<2||sim.localPlayers>4||size!=4+10*sim.localPlayers||Read32(bytes)!=expected)return false;
         for(int i=0;i<sim.localPlayers;i++){
             const unsigned char* p=bytes+4+i*10;
-            if(Signed(p[7])< -1||Signed(p[7])>9||(Read16(p+8)&~0x3f9fu))return false;
+            if(Signed(p[7])< -1||Signed(p[7])>9)return false;
         }
         for(int i=0;i<sim.localPlayers;i++){
             const unsigned char* p=bytes+4+i*10;
@@ -34,7 +34,7 @@ struct FAstraWire {
             const int angle=int(Read16(p+4));
             const float yaw=(angle>=32768?angle-65536:angle)*(3.14159265358979323846f/32768.f);
             sim.queueOnline(i,{{Signed(p[2])/127.f,Signed(p[3])/127.f},
-                        {std::sin(yaw),-std::cos(yaw)},Signed(p[6])/127.f,Signed(p[7]),flags&0x3d9f},(flags&512)!=0);
+                        {std::sin(yaw),-std::cos(yaw)},Signed(p[6])/127.f,Signed(p[7]),flags&0xfdff},(flags&512)!=0);
         }
         sim.stepOnline(1.f/30.f);
         return true;
@@ -49,6 +49,7 @@ struct FAstraWire {
         count(sim.crossing.depth);count(sim.crossing.destination);sample(sim.crossing.left);
         count(sim.crossing.revolutions);count(sim.dragon.state);count(sim.dragon.round);
         point(sim.dragon.p);sample(sim.dragon.hp);count(sim.orrery.serial);
+        sample(sim.court.strain[0]);sample(sim.court.strain[1]);count(sim.court.brokenMask);sample(sim.court.posture);sample(sim.court.staggerLeft);
         if(sim.nativeShore&&sim.dragon.round==4){
             point(sim.court.twin);sample(sim.court.moonHp);count(sim.court.moonOnly);count(sim.court.trackMask);
         }
@@ -57,11 +58,13 @@ struct FAstraWire {
             const auto& p=sim.player(i);
             point(sim.party[i].p);sample(sim.party[i].hp);count(p.xp);count(p.mana);
             count(p.learned);sample(p.castMana);sample(p.jumpHeight);
+            sample(p.parryRecovery);count(p.useHeld);count(p.evaded);point(p.dodgeFrom);count(p.dodges);sample(p.dodgeRecovery);sample(p.dodgeLeft);point(p.dodgeDir);
+            sample(p.executeLeft);sample(p.riposte);sample(p.parryLeft);count(p.weakPoint);count(p.target);
             sample(p.primaryCharge);sample(p.shotCharge);sample(p.bufferedCharge);sample(p.bufferLeft);
         }
         for(const auto& enemy:sim.dead){
             sample(enemy.hp);
-            if(enemy.hp>0){point(enemy.p);count(enemy.type);count(enemy.entryPhase);}
+            if(enemy.hp>0){point(enemy.p);sample(enemy.posture);sample(enemy.staggerLeft);count(enemy.type);count(enemy.entryPhase);}
         }
         return h;
     }

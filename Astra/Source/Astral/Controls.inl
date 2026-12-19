@@ -27,7 +27,7 @@ void OnPartyStart(){StepsTaken={};ResetButtons();Bearing=Yaw(G.party[Seat].dir);
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
-    if(idx==1||idx==90||idx==91||idx==92)return;
+    if(idx==1||idx==90||idx==91||idx==92||idx==93)return;
     if(LockFixture()){
         Friends=false;Start();
         First=idx==49||idx==61;AimMode=1;
@@ -142,6 +142,7 @@ bool LockFixture()const{return Test==48||Test==49||Test==60||Test==61;}
 // through the camera. Track after ticking so the crosshair, wand and camera
 // agree even when strafing, jumping, or changing perspective. No extra wire
 // fields are needed. Only the local viewer eases toward their own target.
+bool StickReady=true;
 void TrackFocus(float dt){
     FVector contact;
     if(!FocusContact(contact))return;
@@ -157,7 +158,9 @@ void TrackFocus(float dt){
     Look+=FMath::Clamp((pitch-Look)*follow,-limit,limit);
 }
 bool PrimaryWasDown=false,Chord=false,BufferedPrimary=false;
+int DuelEdges=0;
 void ResetButtons(){
+    CloseWheel();DuelEdges=0;
     ScrollFocus=Focus=false;
     PrimaryWasDown=Chord=BufferedPrimary=false;
     SuppressSpellInput=true;
@@ -166,6 +169,7 @@ void Input(float dt){
     if(Test==90){Tour();return;}
     if(Test==91){Storyboard();return;}
     if(Test==92){TravelReview();return;}
+    if(Test==93){DuelReview();return;}
     if(Menu){MenuInput(dt);return;}
     StepsTaken.Track(G,Seat);
     if(InGamePanel){
@@ -189,6 +193,7 @@ void Input(float dt){
         return;
     }
     if(back){OpenPanel();return;}
+    if(WheelInput(dt)){DuelEdges=0;return;}
     if(GameTap(EKeys::G)){Picture();Preferences(true);}
     if(GameTap(EKeys::LeftBracket)||GameTap(EKeys::RightBracket)){
         AdjustScale(MouseScale,ScaleValue(MouseScale)+(GameTap(EKeys::RightBracket)?1:-1));
@@ -213,25 +218,50 @@ void Input(float dt){
         if(ClickSlot>=2)ClickSlot=Slot;
     }
     if((!Trackpad&&GameTap(EKeys::E))||GameTap(EKeys::Gamepad_DPad_Right))Change(1);
-    if((!Trackpad&&GameTap(EKeys::Q))||GameTap(EKeys::Gamepad_DPad_Left))Change(-1);
+    if(!Trackpad&&GameTap(EKeys::Q))Change(-1);
     float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
     Focus=LockFixture()||ScrollFocus||(Trackpad&&(GameHeld(EKeys::RightMouseButton)||GameHeld(EKeys::C)))||GameHeld(EKeys::LeftControl)||GameHeld(EKeys::Gamepad_LeftTrigger);
+    int SwitchLockInput=0;
     if(!Cinema()){
-        Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(Axis(EKeys::Gamepad_RightX),InvertStickX)+int(GameHeld(EKeys::Right))-int(GameHeld(EKeys::Left)))*165*dt);
-        Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(Axis(EKeys::Gamepad_RightY),InvertStickY)+int(GameHeld(EKeys::Up))-int(GameHeld(EKeys::Down)))*95*dt),-59.f,57.f);
+        const bool captured=WheelStickHeld();
+        const float sx=captured?0.f:Axis(EKeys::Gamepad_RightX);
+        const float sy=captured?0.f:Axis(EKeys::Gamepad_RightY);
+        FVector lock;
+        if(FocusContact(lock)){
+            // Raw axes here select the visible side even if look is inverted.
+            // Re-arm at centre so that holding the stick only switches once.
+            const float strength=FMath::Max(FMath::Abs(sx),FMath::Abs(sy));
+            int action=0;
+            if(strength<.27f)StickReady=true;
+            else if(strength>.64f&&StickReady){
+                action=FMath::Abs(sy)>FMath::Abs(sx)?3:sx<0?1:2;
+                StickReady=false;
+            }
+            if(GameTap(EKeys::Left))action=1;
+            if(GameTap(EKeys::Right))action=2;
+            if(GameTap(EKeys::Up)||GameTap(EKeys::Down))action=3;
+            SwitchLockInput=action<<14;
+        }else{
+            StickReady=FMath::Max(FMath::Abs(sx),FMath::Abs(sy))<.27f;
+            Bearing+=(Focus?.6f:1.f)*(MouseGain*dx+(StickLook(sx,InvertStickX)+int(GameHeld(EKeys::Right))-int(GameHeld(EKeys::Left)))*165*dt);
+            Look=FMath::Clamp(Look+(Focus?.6f:1.f)*(MouseGain*dy+(StickLook(sy,InvertStickY)+int(GameHeld(EKeys::Up))-int(GameHeld(EKeys::Down)))*95*dt),-59.f,57.f);
+        }
     }
     V face=Forward(Bearing);
     const float h=GameHeld(EKeys::D)-GameHeld(EKeys::A)+Axis(EKeys::Gamepad_LeftX);
     const float v=GameHeld(EKeys::W)-GameHeld(EKeys::S)+Axis(EKeys::Gamepad_LeftY);
     V move=face*v+V{-face.z,face.x}*h;
     if(move.length()>1)move=move.unit();
-    bool use=GameHeld(EKeys::F)||GameHeld(EKeys::Gamepad_FaceButton_Left);
+    const bool wardHeld=GameHeld(EKeys::F)||GameHeld(EKeys::Gamepad_FaceButton_Left);
+    const bool use=GameTap(EKeys::F)||GameTap(EKeys::Gamepad_FaceButton_Left);
     const bool click=GameHeld(EKeys::LeftMouseButton),pressed=GameTap(EKeys::LeftMouseButton);
     const bool quickB=Trackpad&&(GameHeld(EKeys::Q)||GameTap(EKeys::Q)||(ClickSlot==1&&(click||pressed)));
     const bool quickE=Trackpad&&(GameHeld(EKeys::E)||GameTap(EKeys::E)||(ClickSlot>=2&&(click||pressed)));
     const bool a=(click&&(!Trackpad||ClickSlot==0))||GameHeld(EKeys::Z)||GameHeld(EKeys::Gamepad_RightTrigger);
     const bool shield=GameHeld(EKeys::Gamepad_LeftShoulder)||GameTap(EKeys::Gamepad_LeftShoulder);
-    const bool b=quickB||(!Trackpad&&GameHeld(EKeys::RightMouseButton))||GameHeld(EKeys::X)||shield;
+    const bool guardTap=GameTap(EKeys::Gamepad_LeftShoulder)||GameTap(EKeys::X)||
+        (Trackpad?(GameTap(EKeys::Q)||(ClickSlot==1&&pressed)):GameTap(EKeys::RightMouseButton));
+    const bool b=guardTap||quickB||(!Trackpad&&GameHeld(EKeys::RightMouseButton))||GameHeld(EKeys::X)||shield;
     const bool special=quickE||(!Trackpad&&(GameHeld(EKeys::MiddleMouseButton)||GameHeld(EKeys::C)))||GameHeld(EKeys::Gamepad_RightShoulder)||GameTap(EKeys::Gamepad_RightShoulder);
     const bool quickTap=(pressed&&(!Trackpad||ClickSlot==0))||GameTap(EKeys::Z)||GameTap(EKeys::Gamepad_RightTrigger);
     // A two-button cast owns both buttons until release. Never follow an
@@ -264,9 +294,16 @@ void Input(float dt){
     if(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){cast=int(Time*2)%5==1?2:0;Focus=true;AimMode=1;}
     // Bit 256 reverses the simulation default. A native client has one
     // local seat and never uses the shared overhead camera.
-    const bool autoLock=AimMode==1;
+    const bool autoLock=AimMode!=2;
+    if(!SuppressSpellInput&&!Cinema()&&G.party[Seat].hp>0){
+        if(GameTap(EKeys::LeftAlt)||GameTap(EKeys::Gamepad_FaceButton_Right))DuelEdges|=32;
+        if(guardTap&&cast==1)DuelEdges|=64;
+        if(SwitchLockInput)DuelEdges=(DuelEdges&~0xc000)|SwitchLockInput;
+        if(use)DuelEdges|=2;
+    }
     if(PartyActive()){
-        int flags=(held?16:0)|(jump?1:0)|(use?130:0)|(Focus?4:0)|(sprint?8:0)|(autoLock?256:0);
+        int flags=DuelEdges|(held?16:0)|(jump?1:0)|(wardHeld?128:0)|(Focus?4:0)|(sprint?8:0)|(autoLock?256:0);
+        DuelEdges=0;
         // Explicit loopback QA only. Exercise the same input, mana and
         // cooldown path as players without writing to the simulation.
         if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&
@@ -283,6 +320,9 @@ void Input(float dt){
             cast=(PartyFrame+Seat*75)%240<8?1:0;
             flags=(PartyFrame%240<26?8:260)+int(PartyFrame%121<2);
             const int cycle=(PartyFrame+Seat*75)%240;
+            if(cycle==4)flags|=64;
+            if(cycle==112)flags|=32;
+            if(cycle==119)flags|=0x4000;
             if(cycle>=30&&cycle<100){flags|=16;cast=-1;}
         }
         PartyTick(dt,{move,face,slope,cast,flags},!First);
@@ -294,7 +334,9 @@ void Input(float dt){
     if(cast>0)BufferedPrimary=false;
     Acc=FMath::Min(Acc+dt,.17f);
     while(Acc>=1.f/60){
-        G.step(1.f/60,move,face,slope,BufferedPrimary?0:cast,jump,use,Focus,sprint,{},use,autoLock,held&&!BufferedPrimary);
+        const int action=(DuelEdges&64)?1:BufferedPrimary?0:cast;
+        G.step(1.f/60,move,face,slope,action,jump,(DuelEdges&2)!=0,Focus,sprint,{},wardHeld,autoLock,held&&!BufferedPrimary,DuelEdges);
+        DuelEdges=0;
         BufferedPrimary=false;
         if(cast==0&&!(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))))cast=-1;
         AfterStep(); Acc-=1.f/60;

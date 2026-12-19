@@ -512,7 +512,7 @@ export class Room {
     const flags = bytes.readUInt16LE(8), previous = p.input.readUInt16LE(8)
     // Compare accepted controls before merging held casts and one-shot flags.
     // Ignore packet sequence, camera mode, auto-throttle and idle retransmits.
-    const airborne = flags & FLIGHT
+    const airborne = this.nativeCombat ? 0 : flags & FLIGHT
     const move = airborne ? bytes.readUInt16LE(2) : bytes.readUInt32LE(2)
     const controls = airborne ? flags & ~68 : flags & ~512
     const buttons = (controls << 16) | ((bytes.readInt8(7) + 1) << 8) | (airborne ? 0 : bytes[6])
@@ -527,9 +527,12 @@ export class Room {
     if (bytes.readInt8(7) === -1 || (p.heldCast >= 0 && p.input.readInt8(7) >= 0)) bytes[7] = p.input[7]
     // During flight the high bits are held buttons. On the ground they
     // identify the prompt for Use or the dialogue line for Continue/Skip.
-    const flight = flags & FLIGHT
-    let edges = (previous & FLIGHT) === flight ? previous & ~this.heldFlags : 0
-    if (!flight && !(flags & 50) && (edges & 50)) edges |= previous & PROMPT
+    const flight = airborne
+    let edges = (this.nativeCombat || (previous & FLIGHT) === flight) ? previous & ~this.heldFlags : 0
+    // Native bit 6 is a parry edge, bits 14–15 are a single lock-switch
+    // command. Keep the latest flick if two updates arrive in one tick.
+    if (this.nativeCombat && (flags & 0xc000)) edges &= ~0xc000
+    if (this.nativeCombat ? !(flags & 2) && (edges & 2) : !flight && !(flags & 50) && (edges & 50)) edges |= previous & PROMPT
     // Preserve a tap until the next tick without turning release into a held cast.
     if (flight && (flags & 8192)) p.pendingSpecial = true
     // Flight reuses yaw for three independent 4-bit tap counters.
@@ -542,7 +545,7 @@ export class Room {
       }
       bytes.writeUInt16LE(taps, 4)
     }
-    bytes.writeUInt16LE((flags & 16383) | edges, 8)
+    bytes.writeUInt16LE((this.nativeCombat ? flags : flags & 16383) | edges, 8)
     p.input = bytes
     p.received = performance.now()
   }
@@ -552,7 +555,7 @@ export class Room {
     frame.writeUInt32LE(++this.tick, 0)
     this.players.forEach((p, i) => {
       const bytes = p.input
-      const flight = bytes.readUInt16LE(8) & FLIGHT
+      const flight = this.nativeCombat ? 0 : bytes.readUInt16LE(8) & FLIGHT
       if (now - p.received > 250) {
         if (flight) bytes.writeUInt16LE(0, 4)
         bytes[2] = bytes[3] = 0

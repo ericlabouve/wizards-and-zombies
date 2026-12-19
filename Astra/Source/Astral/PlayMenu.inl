@@ -36,6 +36,7 @@ bool PanelAction(int Id){
     }
     if(Id!=Back)return false;
     if(Page==Screen::Vigil)ClosePanel();
+    else if(Page==Screen::LensOptions)Go(Screen::Settings,OpenLens);
     else if(Page==Screen::ExitCheck)Go(Screen::Vigil,QuitRun);
     else if(Page==Screen::Settings||Page==Screen::Guides)
         Go(Screen::Vigil,Page==Screen::Settings?Settings:Guides);
@@ -43,18 +44,28 @@ bool PanelAction(int Id){
     else Go(Screen::Guides,Page==Screen::Book?Book:Shards);
     return true;
 }
-bool IsScale(int Id)const{return Id==MouseScale||Id==PadScale||Id==VolumeScale;}
+int Boom=10,Rumble=5,Damping=5,Blur=2;
+bool DynamicField=true,ExecutionView=true,LeftRig=false,Framing=true;
+bool IsScale(int Id)const{return (Id>=DistanceScale&&Id<=BlurScale)||Id==MouseScale||Id==PadScale||Id==VolumeScale;}
 int ScaleValue(int Id)const{
+    if(Id==DistanceScale)return Boom;
+    if(Id==ShakeScale)return Rumble;
+    if(Id==SmoothingScale)return Damping;
+    if(Id==BlurScale)return Blur;
     if(Id==MouseScale)return FMath::RoundToInt(MouseGain/.065f);
     return Id==PadScale?StickSpeed:Volume;
 }
-int ScaleMin(int Id)const{return Id==VolumeScale?0:1;}
-int ScaleMax(int Id)const{return Id==MouseScale?24:Id==PadScale?12:10;}
+int ScaleMin(int Id)const{return Id==DistanceScale?6:(Id==MouseScale||Id==PadScale)?1:0;}
+int ScaleMax(int Id)const{return Id==DistanceScale?15:Id==MouseScale?24:Id==PadScale?12:10;}
 void AdjustScale(int Id,int Value){
     Value=FMath::Clamp(Value,ScaleMin(Id),ScaleMax(Id));
     if(Value==ScaleValue(Id))return;
     if(Id==MouseScale)MouseGain=.065f*Value;
     else if(Id==PadScale)StickSpeed=Value;
+    else if(Id==DistanceScale)Boom=Value;
+    else if(Id==ShakeScale)Rumble=Value;
+    else if(Id==SmoothingScale)Damping=Value;
+    else if(Id==BlurScale)Blur=Value;
     else Volume=Value;
     Preferences(true);
 }

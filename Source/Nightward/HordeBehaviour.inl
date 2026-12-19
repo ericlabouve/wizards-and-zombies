@@ -163,8 +163,17 @@
                 const V target=party[m.victim].p;
                 const V delta=target-e.p;
                 const float distance=delta.length();
-                if(distance<1.34f&&delta.dot(e.dir)>=.45f*distance&&clear(e.p,target))
-                    wound(m.victim,e.p,14+low(10,wave*.7f));
+                const float reach=e.type==2?1.95f:1.34f;
+                if(distance<reach&&delta.dot(e.dir)>=.45f*distance&&clear(e.p,target))
+                    wound(m.victim,e.p,e.type==2?35:14+low(10,wave*.7f),false,int(&e-dead));
+                else if(nativeShore&&m.victim<localPlayers&&player(m.victim).dodgeLeft>0){
+                    // Still reward a precisely timed sidestep that has
+                    // already carried the player clear of the swing.
+                    const V from=player(m.victim).dodgeFrom;
+                    const V start=from-e.p;
+                    if(start.length()<reach&&start.dot(e.dir)>=.45f*start.length()&&clear(e.p,from))
+                        perfectEscape(m.victim,e.p);
+                }
             }
             return;
         }
@@ -194,7 +203,7 @@
                 }
                 if(e.attack<=0){
                     e.attack=(e.type==1?.85f:1.17f)/(m.gait*.7f+.3f);
-                    if(nativeShore&&e.type<2){m.swipeLeft=SwipeWindup;return;}
+                    if(nativeShore){m.swipeLeft=SwipeWindup;return;}
                     e.casting=.38f;
                     wound(m.victim,e.p,e.type==2?35:e.type==4?26:e.type==3?12:14+low(10,wave*.7f));
                 }

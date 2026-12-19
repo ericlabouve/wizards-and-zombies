@@ -88,7 +88,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     if(InGamePanel){
         Rect(0,0,W,H,C(.001,.004,.009,Page==Screen::Vigil?.45f:.66f));
     }else if(!Reading()){
-        Art(Home||Page==Screen::Request||Page==Screen::Settings||Page==Screen::Guides?TEXT("title.jpg"):Page==Screen::Adventure?TEXT("level3.jpg"):TEXT("level4.jpg"),0,0,W,H,C::White,true);
+        Art(Home||Page==Screen::Request||Page==Screen::Settings||Page==Screen::LensOptions||Page==Screen::Guides?TEXT("title.jpg"):Page==Screen::Adventure?TEXT("level3.jpg"):TEXT("level4.jpg"),0,0,W,H,C::White,true);
         for(int I=0;I<160;I++)Rect(W*I/220,0,W/220,H,C(.001,.004,.012,.78f*(1-I/160.f)));
     }
     if(Page==Screen::Controls&&(!PartyActive()||InGamePanel)){
@@ -239,25 +239,14 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Text(X,Y+528,TEXT("Continue with these choices in the offline browser edition."),21,Fog,false,false,Width);
         Footer(Web,TEXT("Open in browser"));return;
     }
-    if(Page==Screen::Settings){
-        Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
+    if(Page==Screen::Settings||Page==Screen::LensOptions){
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
-            const float Top=Y+120+Index*29.5f;
-            Key(Id,X,Top,Width,28);
-            Text(X+16,Top+15,Label,20,White);
-            Text(X+Width-117,Top+15,Value,20,Selected==Id?Ivory:Blue,false,true,208);
+            const bool CameraPage=Page==Screen::LensOptions;
+            const float Top=Y+(CameraPage?322+Index*46.f:120+Index*27.f);
+            Key(Id,X,Top,Width,CameraPage?38:25);
+            Text(X+16,Top+(CameraPage?19:13),Label,20,White);
+            Text(X+Width-117,Top+(CameraPage?19:13),Value,20,Selected==Id?Ivory:Blue,false,true,208);
         };
-        Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
-        Setting(InputPreset,1,TEXT("Input style"),KeyboardName());
-        Setting(Lock,2,TEXT("Focus lock  ·  Auto aim"),AimLabel());
-        Setting(Quality,3,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
-        Setting(DimFlashes,4,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
-        Setting(SteadyCamera,5,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
-        Setting(FlipY,6,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
-        Setting(FlipX,7,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
-        Setting(LocalGod,8,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
-        Setting(MusicSwitch,9,TEXT("Music"),MusicMode==0?TEXT("Off"):MusicMode==1?TEXT("Soft"):TEXT("Full"));
-        Setting(SoundSwitch,10,TEXT("Sound"),SoundEnabled?TEXT("On"):TEXT("Off"));
         auto Slider=[&](int Id,float Top,const TCHAR* Name,const FString& Value){
             const float L=X+TrackLeft,Len=Width-TrackLeft-TrackRight,Mid=Top+21;
             const float U=float(ScaleValue(Id)-ScaleMin(Id))/(ScaleMax(Id)-ScaleMin(Id)),Knob=L+U*Len;
@@ -269,17 +258,46 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(Knob-6,Mid-11,12,22,Accent);Rect(Knob-1,Mid-7,2,14,C(.01,.035,.065));
             Text(X+Width-46,Mid,Value,21,Accent,false,true,70);
         };
+        if(Page==Screen::LensOptions){
+            Heading(TEXT("Camera"),TEXT("SETTINGS    /    THIS DEVICE"));
+            Slider(DistanceScale,Y+126,TEXT("Follow distance"),FString::Printf(TEXT("%d%%"),10*Boom));
+            Slider(ShakeScale,Y+172,TEXT("Camera shake"),FString::Printf(TEXT("%d%%"),10*Rumble));
+            Slider(SmoothingScale,Y+218,TEXT("Smoothing"),FString::Printf(TEXT("%d%%"),10*Damping));
+            Slider(BlurScale,Y+264,TEXT("Motion blur"),FString::Printf(TEXT("%d%%"),10*Blur));
+            Setting(AutoFOV,0,TEXT("Dynamic field of view"),DynamicField?TEXT("On"):TEXT("Off"));
+            Setting(CineFinish,1,TEXT("Cinematic executions"),ExecutionView?TEXT("On"):TEXT("Off"));
+            Setting(LeftSide,2,TEXT("Casting shoulder"),LeftRig?TEXT("Left"):TEXT("Right"));
+            Setting(HelpFrame,3,TEXT("Combat framing"),Framing?TEXT("On"):TEXT("Off"));
+            Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
+            Text(X,Y+587,ReduceMotion?TEXT("Reduced motion overrides shake, blur, dynamic zoom and execution cuts."):
+                TEXT("Follow distance, shoulder and combat framing affect third person."),19,Fog,false,false,Width);
+            Footer();return;
+        }
+        Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
+        Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
+        Setting(InputPreset,1,TEXT("Input style"),KeyboardName());
+        Setting(Lock,2,TEXT("Focus lock  ·  Auto aim"),AimLabel());
+        Setting(Quality,3,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
+        Setting(DimFlashes,4,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
+        Setting(SteadyCamera,5,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
+        Setting(FlipY,6,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
+        Setting(FlipX,7,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
+        Setting(LocalGod,8,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
+        Setting(MusicSwitch,9,TEXT("Music"),MusicMode==0?TEXT("Off"):MusicMode==1?TEXT("Soft"):TEXT("Full"));
+        Setting(SoundSwitch,10,TEXT("Sound"),SoundEnabled?TEXT("On"):TEXT("Off"));
+        Setting(OpenLens,11,TEXT("Camera"),TEXT("Adjust  ›"));
         Slider(MouseScale,Y+448,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
         Slider(PadScale,Y+492,TEXT("Right stick speed"),FString::Printf(TEXT("%.2f×"),StickSpeed*.25f));
         Slider(VolumeScale,Y+536,TEXT("Master volume"),FString::Printf(TEXT("%d%%"),Volume*10));
         const TCHAR* Hint=Selected==Lock?
-            (AimMode==0?TEXT("Default locks only in shared overhead view. Use Always on for solo or online."):
+            (AimMode==0?TEXT("Hold focus to lock. Flick sideways for targets or vertically for weak points."):
              AimMode==1?TEXT("Focus with LT or the mouse wheel to lock on in first or third person."):
              TEXT("Focus narrows your view while you aim manually.")):
             Selected==InputPreset?TEXT("Select mouse or trackpad shortcuts. Xbox controls are always available."):
             Selected==MusicSwitch?TEXT("Change the score without affecting dialogue or combat sounds."):
             Selected==SoundSwitch?TEXT("Mute all sound without changing your volume or music preferences."):
             Selected==LocalGod?(SoloGod&&LocalSpells.IsEmpty()?TEXT("No saved spells found. Create one in the personal launcher."):TEXT("Solo only. Switch with D-pad up or down and tap Y to cast.")):
+            Selected==OpenLens?TEXT("Adjust framing, shoulder, shake, zoom, smoothing and execution shots."):
             Selected==Controls?TEXT("See bindings for keyboard, mouse, trackpad and Xbox."):
             Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
             Selected==SteadyCamera?TEXT("Steadier cutscenes, less zoom and no motion blur."):

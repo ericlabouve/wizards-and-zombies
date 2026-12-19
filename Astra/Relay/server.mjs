@@ -8,11 +8,12 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 
-const build='astral-7'
+const build='astral-8'
 class Expedition extends Room {
   constructor(options){
     super(options)
-    this.heldFlags |= 16 // held primary, release is an explicit slot 0 cast
+    this.nativeCombat=true
+    this.heldFlags = (this.heldFlags & ~64) | 16 // held primary, release is an explicit slot 0 cast
   }
   lobby(reason){
     // Native runs end at the title, including a loading/grace timeout.
@@ -116,7 +117,7 @@ class Expedition extends Room {
   }
   input(peer,data){
     if(peer.player?.finished)return
-    if(!peer.player||data.length!==10||data.readInt8(7)<-1||data.readInt8(7)>9||(data.readUInt16LE(8)&~0x3f9f))return peer.reject('Invalid Astra controls.')
+    if(!peer.player||data.length!==10||data.readInt8(7)<-1||data.readInt8(7)>9)return peer.reject('Invalid Astra controls.')
     super.input(peer,data)
   }
   disconnect(peer,leave=false){

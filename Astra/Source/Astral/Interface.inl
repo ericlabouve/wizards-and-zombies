@@ -70,10 +70,16 @@ void Draw(UCanvas* canvas){
         return;
     }
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
+    if(WheelOpen&&!Cinema()){DrawWheel(canvas,w,h,scale,box,say);return;}
+    if(!Cinema()&&p.executeLeft>0&&!First&&ExecutionView&&!ReduceMotion){
+        const float pad=FMath::Min(1.f,FMath::Min(p.executeLeft,1.15f-p.executeLeft)*7);
+        box(0,0,w,pad*34,ink);box(0,h-pad*34,w,pad*34,ink);
+        return;
+    }
     if(Cinema()){box(0,0,w,54,ink);box(0,h-97,w,97,ink);}
     if(!Cinema()){
         // Project at the moving head, including climbs, uneven ground and brute scale.
-        auto vitality=[&](FVector top,float fraction,bool strong,bool hit){
+        auto vitality=[&](FVector top,float fraction,bool strong,bool hit,float posture=0.f,float stagger=0.f){
             FVector2D pixel;
             if(!PC->ProjectWorldLocationToScreen(top*100.,pixel,true))return;
             float x=pixel.X/scale,y=pixel.Y/scale;
@@ -85,6 +91,10 @@ void Draw(UCanvas* canvas){
             box(left-1.5f,y-1.5f,span+3,thick+3,C(.006,.003,.011,.89f));
             box(left,y,span,thick,C(.18,.038,.04,.85));
             box(left,y,span*FMath::Clamp(fraction,0.f,1.f),thick,hit&&!ReduceFlashes?paper:strong?gold:rose);
+            if(stagger>0||posture>.001f){
+                meter(left,y+thick+2,span,stagger>0?stagger/2.6f:posture,stagger>0?ice:gold,3);
+                if(stagger>0&&distance<9.f)say(x,y-21,TEXT("Staggered"),16,ice,true,98);
+            }
         };
         const auto& boss=G.dragon;
         if(boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
@@ -97,13 +107,23 @@ void Draw(UCanvas* canvas){
         for(int i=0;i<Night::MaxDead;++i){
             const auto& enemy=G.dead[i];
             if(enemy.hp<=0||enemy.maxHp<=0||!G.visibleEnemy(a.p,enemy))continue;
+            if(enemy.mind.victim==Seat&&enemy.mind.swipeLeft>0){
+                FVector2D px;
+                if(PC->ProjectWorldLocationToScreen(EnemyCrown[i]*100.,px,true)){
+                    const float x=px.X/scale,y=px.Y/scale-42.f;
+                    const float gap=enemy.mind.swipeLeft/Sim::SwipeWindup;
+                    const C col=enemy.mind.swipeLeft<=.25f?gold:paper;
+                    box(x-3,y-2,6,23,ink);box(x-2,y,4,12,col);box(x-2,y+16,4,4,col);
+                    for(float dir:{-1.f,1.f})box(x-2+dir*(9+18*gap),y+4,4,12,col);
+                }
+            }
             if(G.newt.slot==i+1){
                 if(G.newt.phase>=Sim::Breach&&G.newt.phase<Sim::Shatter)
                     vitality(Crown[9],G.newt.life/FMath::Max(1.f,G.newt.capacity),true,enemy.hurt>0);
             }else{
                 const bool crab=G.ink.slot==i+1;
                 vitality(crab?Crown[8]:EnemyCrown[i],
-                         enemy.hp/enemy.maxHp,crab||enemy.type==2,enemy.hurt>0);
+                         enemy.hp/enemy.maxHp,crab||enemy.type==2,enemy.hurt>0,enemy.posture,enemy.staggerLeft);
             }
         }
     }
@@ -159,15 +179,23 @@ void Draw(UCanvas* canvas){
         say(m,32,titles[FMath::Clamp(d.round,0,6)],24,gold,true);
         meter(m-230,69,460,d.hp/FMath::Max(1.f,d.maxHp),rose);
         }
-        if(d.round==4&&d.state==3&&G.twinsApart()&&G.court.serial==0){
+        const bool exposed=G.court.staggerLeft>0;
+        meter(m-230,77,460,exposed?G.court.staggerLeft/2.6f:G.court.posture,exposed?ice:gold,4);
+        if(exposed){
+            box(m-158,86,316,32,ink);
+            say(m,92,TEXT("Staggered   /   Core exposed"),20,ice,true,310);
+        }
+        if(!exposed&&d.round==4&&d.state==3&&G.twinsApart()&&G.court.serial==0){
             box(m-217,86,434,34,ink);
             say(m,93,TEXT("Break either wing to stop their crossing strike"),18,gold,true,418);
         }
-        if(a.hp>0&&(d.state==4||(d.state==5&&!(G.court.hits&(1<<Seat))))){
+        if(!exposed&&a.hp>0&&(d.state==4||(d.state==5&&!(G.court.hits&(1<<Seat))))){
             box(m-146,86,292,39,ink);
             const TCHAR* warn[]={TEXT(""),TEXT("Move clear"),TEXT("Dodge the hammer"),TEXT("Leave the undertow"),TEXT("Sidestep the line"),TEXT("Avoid the falling stars"),TEXT("Move between the lines"),TEXT("Sunbreak   /   Move out"),TEXT("Moonfall   /   Move in"),TEXT("Sidestep the crossing beams")};
             const bool clear=G.courtFooting(Seat)>0;
-            say(m,94,clear?TEXT("Clear of the strike"):warn[FMath::Clamp(G.court.move,0,9)],22,clear?ice:gold,true,276);
+            const bool lethal=G.court.move==Sim::Midnight||G.court.move==Sim::Starfall||G.court.move==Sim::Moonfall;
+            const FString instruction=FString(lethal?TEXT("No parry   /   "):TEXT(""))+warn[FMath::Clamp(G.court.move,0,9)];
+            say(m,94,clear?FString(TEXT("Clear of the strike")):instruction,22,clear?ice:lethal?rose:gold,true,276);
         }
     }
     const bool RegentAlive=G.ink.slot>0&&G.ink.slot<=Night::MaxDead&&G.dead[G.ink.slot-1].hp>0;
@@ -305,11 +333,17 @@ void Draw(UCanvas* canvas){
         }
     }
     if(!InFlight){
-        const bool locked=Focus&&AimMode==1&&p.autoLocked&&G.targetAlive(p.target);
+        const bool locked=Focus&&AimMode!=2&&p.autoLocked&&G.targetAlive(p.target);
         // Preserve the aiming point even against Dawn's white-hot eye.
         box(m-3,h*.5-3,6,6,ink);
         box(m-2,h*.5-2,4,4,locked?gold:paper);
         if(locked){
+            if(p.target==Night::MaxDead&&danger){
+                const TCHAR* zone[]={TEXT("Body"),TEXT("Eye"),d.round==4?TEXT("Wing"):TEXT("Limb"),TEXT("Core")};
+                const int k=FMath::Clamp(p.weakPoint,0,3);
+                box(m-63,h*.5+22,126,26,ink);
+                say(m,h*.5+26,zone[k],17,k==3?ice:gold,true,118);
+            }
             for(int s:{-1,1}){
                 box(m+s*13-2,h*.5-7,4,14,ink);
                 box(m-7,h*.5+s*13-2,14,4,ink);
@@ -355,7 +389,7 @@ void Draw(UCanvas* canvas){
             FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
     }
     if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT(" or ")+ShortKey(GameplayKey(EKeys::Tab))+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
-    else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+KeyPair(EKeys::Gamepad_DPad_Left,EKeys::Gamepad_DPad_Right)+TEXT("     Change spell"),16,paper,true,460);
+    else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+ShortKey(GameplayKey(EKeys::Gamepad_DPad_Right))+TEXT("   Cycle       Hold  ")+KeyPair(EKeys::B,EKeys::Gamepad_DPad_Left)+TEXT("   Spell wheel"),16,paper,true,460);
     for(int j=0;j<3;j++){
         int k=j<2?j:Slot;
         float x=m-267+j*180;
@@ -366,6 +400,11 @@ void Draw(UCanvas* canvas){
         const auto& spell=G.spell(k,Seat);
         const int seeds=spell.kind==Night::sentry?G.sentryAmmo(Seat):0;
         say(x+87,h-91,fmt(spell.name),19,paper,true,162);
+        // Parry re-arms separately from the wizard's defensive spell.
+        if(k==1&&p.cooldown[1]>.01f){
+            if(p.parryRecovery>0)meter(x+4,h-99,166,1.f-p.parryRecovery,gold,3);
+            else say(x+87,h-43,KeyPair(keyboard[1],pad[1])+TEXT("   Parry"),14,gold,true,165);
+        }
         const int cost=Night::spellManaCost(k);
         if(seeds>0)say(x+87,h-60,FString::Printf(TEXT("%d seeds left"),seeds),16,ice,true);
         else{
@@ -378,9 +417,16 @@ void Draw(UCanvas* canvas){
         box(w-305,h-142,281,39,ink);
         say(w-294,h-133,KeyPair(EKeys::H,EKeys::Gamepad_FaceButton_Top)+TEXT("   ")+LocalSpellLabel(),17,teal,false,260);
     }
+    if(!G.soaring(Seat)&&a.hp>0){
+        const float y=h-(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()?185:142);
+        box(w-267,y,243,39,ink);
+        say(w-252,y+8,KeyPair(EKeys::LeftAlt,EKeys::Gamepad_FaceButton_Right)+TEXT("    Dodge"),18,paper,false,128);
+        for(int j=0;j<2;j++)meter(w-114+j*41,y+17,36,j<p.dodges?1.f:j==p.dodges?1.f-p.dodgeRecovery/2.f:0.f,ice,6);
+        if(p.riposte>0)say(m,h-154,TEXT("Next attack empowered"),19,ice,true,310);
+    }
     box(w-267,h-100,243,78,ink);
     say(w-252,h-94,KeyPair(EKeys::SpaceBar,EKeys::Gamepad_FaceButton_Bottom)+TEXT("    Jump"),16,paper,false,216);
-    say(w-252,h-71,Focus&&AimMode==1?(p.autoLocked?TEXT("Focus locked"):TEXT("Seeking target")):KeyPair(Trackpad?EKeys::C:EKeys::LeftControl,EKeys::Gamepad_LeftTrigger)+TEXT("    Focus"),16,Focus?gold:paper,false,216);
+    say(w-252,h-71,Focus&&AimMode!=2?(p.autoLocked?TEXT("Focus locked"):TEXT("Seeking target")):KeyPair(Trackpad?EKeys::C:EKeys::LeftControl,EKeys::Gamepad_LeftTrigger)+TEXT("    Focus"),16,Focus?gold:paper,false,216);
     say(w-252,h-48,KeyPair(EKeys::Escape,EKeys::Gamepad_Special_Right)+(PartyActive()?TEXT("    Party menu"):TEXT("    Pause")),16,paper,false,216);
     int id=G.nearby(Seat);
     FString hint;
@@ -399,6 +445,8 @@ void Draw(UCanvas* canvas){
     else if(G.wardSite(Seat)>=0)hint=TEXT("Hold to seal breach");
     if(!hint.IsEmpty()&&id>=0)hint=KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("     ")+hint;
     else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold ")+KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT(" to seal breach");
+    if(a.hp>0&&G.executionTarget(Seat)>=0)
+        hint=KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("    Execute");
     if(!PartyNotice.IsEmpty())hint=PartyNotice;
     if(!hint.IsEmpty()||Time<HideAt){
         float y=h-269;

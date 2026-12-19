@@ -37,6 +37,7 @@ void SetLights(){
     post.bOverride_AutoExposureMethod=post.bOverride_AutoExposureBias=post.bOverride_BloomIntensity=post.bOverride_VignetteIntensity=true;
     post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.68f;post.VignetteIntensity=.38f;
 }
+#include "Director.inl"
 void Camera(float dt){
     // Device-local rendering controls only. Keep the warning geometry,
     // simulation and dialogue clocks identical across network seats.
@@ -46,7 +47,11 @@ void Camera(float dt){
     Post.ColorGainHighlights=FVector4(.69,.69,.69,1.);
     // Keep the silhouette of the moving robe and feet legible at speed.
     Post.bOverride_MotionBlurAmount=true;
-    Post.MotionBlurAmount=ReduceMotion?0.f:.12f;
+    Post.MotionBlurAmount=ReduceMotion?0.f:Blur*.06f;
+    Post.bOverride_ColorSaturation=true;
+    Post.ColorSaturation=FVector4(1.,1.,1.,1.);
+    Post.VignetteIntensity=.38f;
+    if(Cinema()||Reading()||G.soaring(Seat)||G.won)RigView={};
     const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);
     const int region=life?4:Passage()?(G.crossing.destination==2&&PassageShot()==0?1:G.crossing.destination):G.crossing.depth;
     const FLinearColor sun[]={{1,.56f,.33f},{.34f,.87f,1},{.91f,.39f,.21f},{.83f,.84f,1},{1,.91f,.66f}};
@@ -122,27 +127,9 @@ void Camera(float dt){
         }
         eye=target+FRotator(crossing&&!Reversal()?12+42*FMath::Sin(PI*t):d.state==12?4:d.round==4?16:10,yaw,0).Vector()*distance;
         rot=(target-eye).Rotation();fov=Reversal()?67:60;
-    }else if(LiveFirst()){
+    }else if(Reading()){
         eye=target-FVector(0,0,.28);
-    }else{
-        float distance=Focus&&!ReduceMotion?3.4f:4.75f;
-        const V back=Forward(Bearing)*-1;
-        while(distance>.36f&&!G.clear(a.p,a.p+back*distance,.13f))distance-=.14f;
-        eye=target-rot.Vector()*distance+FVector(0,0,.62);
-        eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
-    }
-    FVector lockAt;
-    if(!Reading()&&FocusContact(lockAt)){
-        // The boom can be shortened and raised by a bank. Resolve parallax
-        // from that final eye, including the current animation sample.
-        const auto sight=(lockAt-eye).Rotation();
-        const float err=FMath::Abs(FMath::FindDeltaAngleDegrees(float(rot.Yaw),float(sight.Yaw)));
-        if(err<18.f)rot=sight;
-        if(G.player(Seat).target==Night::MaxDead){
-            const float near=FMath::Clamp((12.f-float((lockAt-eye).Size()))/8.f,0.f,1.f);
-            fov+=near*(ReduceMotion?9.f:21.f);
-        }
-    }
+    }else DirectFollow(dt,target,eye,rot,fov);
     if(Reading()){
         // Compose around the centre of the uncovered half. Pull back
         // for wide spells so the book can't hide one of the two summons.

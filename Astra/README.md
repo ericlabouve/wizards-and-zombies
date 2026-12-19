@@ -18,7 +18,12 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Adjust look sensitivity | Settings or [ / ] | Settings → Right stick speed |
 | Sprint, jump | Left Shift, Space | Press left stick, A |
 | Attack, defense, selected spell | Left, right, both or middle click. Keyboard alternatives Z, X, C | RT, LB, RB |
-| Change equipped spell | Q / E | D-pad left / right |
+| Dodge | Left Alt | B |
+| Open spell wheel | Hold B and aim with mouse or arrows | Hold D-pad left and aim with right stick |
+| Cycle equipped spell | Q / E | D-pad right |
+| Switch focused target | Left / Right arrows | Flick right stick sideways |
+| Cycle guardian weak point | Up / Down arrows | Flick right stick vertically |
+| Execute staggered enemy | F | X |
 | Focus | Wheel forward / back or hold left Ctrl | LT |
 | Cycle focus lock | T | Settings → Focus lock |
 | Gate, revive, chest, mount, hold to seal a breach | F | X |
@@ -31,11 +36,17 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Resume | Select Resume, P, or Esc at the pause screen | Select Resume, Menu, or B at the pause screen |
 | End a run | Select Main menu or Leave party, then confirm | Same |
 
-**Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Choose an action or click its diagram to reassign a button. For paired actions select the key to change first. Confirm a swap if the button is already in use. B or Escape cancels. Reset device restores just the current layout. Diagram positions show defaults. Edited assignments appear in gold. Each device type has its own saved layout on this Mac. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
+**Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Choose an action or click its diagram to reassign a button. For paired actions select the key to change first. Confirm a swap if the button is already in use. Escape cancels. B is a combat binding and still backs out of menus. Reset device restores just the current layout. Diagram positions show defaults. Edited assignments appear in gold. Each device type has its own saved layout on this Mac. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
 
-**Settings → Focus lock · Auto aim** defaults to manual aim for individual cameras. Set **Always on** to track a visible enemy while focusing in either view. **Always off** keeps aim manual. The browser default assists a shared overhead camera, which the native client does not yet have.
+**Settings → Focus lock · Auto aim** enables tracking while focused by default in both native views. Choose **Always off** for manual aim. Under **Settings → Camera** adjust combat framing, follow distance, smoothing, field of view changes and execution shots. Reduced motion is available.
 
-Hold LT or focus with the mouse to acquire a target. During the twin fight, the reticle follows the selected wing’s eye. Breaking one wing stops their joint strike. Each wing has its own health and can survive the other.
+**During combat**
+
+- Hold LT to track a visible enemy. Target an eye to give yourself more warning or break a limb to reduce incoming damage. When a guardian staggers, hit its exposed core for 2.4× damage. The twins have separate health but share posture. Defeating either stops their joint strike.
+- Move and dodge just before impact. A perfect dodge within 200 ms restores 12 mana and boosts your next primary attack by 65% for four seconds. You have two charges and recover one every two seconds.
+- Tap defense within 250 ms before a hit to parry. This timing works even while the regular defensive spell is cooling down. Dodge red attacks. Hold RT to charge a primary for up to five seconds.
+- Approach a staggered regular enemy and press X or F within 2.75 m for a wizard-specific execution. It returns 15% health and 20 mana. Reviving a teammate takes priority.
+- Hold the wheel open, point at a spell and release to equip it. Return to center to cancel. LB and RB change pages. Regular spells equip on RB and gold saved spells equip on Y. Solo play slows to 15% while choosing. Online play continues at full speed.
 
 For **Laptop + Trackpad**, click to cast, hold right click or C for focus, use Q for defense and E for the special. T and R cycle the spell on click. M expands the map and L cycles focus lock. Sound and music settings are separate. [Score and voices](Sound.md) covers the stage arrangements, three-minute changes and battle themes.
 
@@ -129,7 +140,7 @@ python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 python3 Astra/Tests/review.py stride
-for name in Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in Duels Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test

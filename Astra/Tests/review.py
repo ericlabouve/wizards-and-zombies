@@ -4,7 +4,8 @@ from pathlib import Path
 output=Path(os.environ.get('ASTRA_OUTPUT','.web-build/Astra')).resolve()
 exe=output/'Astral.app/Contents/MacOS/Astral'
 for key in sys.argv[1:] or ['scene','cast']:
-    args,n,success={'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
+    args,n,success={'duel':(['-Trial=93'],360,'ASTRA DUELS four schools passed'),
+                    'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
                     'scene':(['-Trial=91'],26,'ASTRA REVIEW 26 shots'),
                     'cast':(['-MenuTrial=weave'],80,'ASTRA WEAVE 80 casts passed')}[key]
     start=time.time()

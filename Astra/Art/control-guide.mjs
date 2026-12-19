@@ -13,7 +13,7 @@ const css=readFileSync(root+'Web/controls.css','utf8')
 const font=readFileSync(dir+'Barlow.ttf').toString('base64')
 const view=await build({entryPoints:[root+'Web/controlsView.js'],bundle:true,write:false,format:'iife',globalName:'Guide'})
 // Native actions in ControlGuide.inl order. Do not label unbound browser keys.
-const keyboard=['KeyW KeyA KeyS KeyD','Space','ShiftLeft','ArrowUp ArrowRight ArrowDown ArrowLeft','WheelFocus ControlLeft','KeyV','Mouse0 KeyZ','Mouse2 KeyX','MouseBoth Mouse1 KeyC','KeyQ KeyE','KeyF','Tab','Escape KeyP','KeyG','KeyT','KeyH','ArrowUp ArrowDown']
+const keyboard=['KeyW KeyA KeyS KeyD','Space','ShiftLeft','ArrowUp ArrowRight ArrowDown ArrowLeft','WheelFocus ControlLeft','KeyV','Mouse0 KeyZ','Mouse2 KeyX','MouseBoth Mouse1 KeyC','KeyQ KeyE','KeyF','Tab','Escape KeyP','KeyG','KeyT','KeyH','ArrowUp ArrowDown','','AltLeft','KeyB']
 const laptop=[...keyboard]
 laptop[4]='ControlLeft Mouse2 KeyC'
 laptop[6]='KeyZ'
@@ -23,8 +23,8 @@ laptop[9]='KeyT KeyR Tab'
 laptop[11]='KeyM'
 laptop[14]='KeyL'
 laptop[17]='Mouse0'
-const gamepad=['Pad10','Pad0','Pad10','Pad11','Pad6','Pad11','Pad7','Pad4','Pad5','Pad14 Pad15','Pad2','Pad8','Pad9','','','Pad3','Pad12 Pad13']
-const groups=['motion','motion','motion','aim','aim','aim','magic','magic','magic','magic','utility','utility','utility','utility','aim','magic','magic','magic']
+const gamepad=['Pad10','Pad0','Pad10','Pad11','Pad6','Pad11','Pad7','Pad4','Pad5','Pad15','Pad2','Pad8','Pad9','','','Pad3','Pad12 Pad13','','Pad1','Pad14']
+const groups=['motion','motion','motion','aim','aim','aim','magic','magic','magic','magic','utility','utility','utility','utility','aim','magic','magic','magic','motion','magic']
 const browser=await chromium.launch()
 try{
   const page=await browser.newPage({viewport:{width:720,height:360},deviceScaleFactor:2})

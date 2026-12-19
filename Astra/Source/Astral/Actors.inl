@@ -16,6 +16,11 @@ struct FCastingBeat { float Gather=0, Fire=0, Echo=0; };
 FCastingBeat CastingBeat(int who) const
 {
     const auto& ps=G.player(who);
+    if(ps.executeLeft>0){
+        const float u=1-ps.executeLeft/1.15f;
+        const float strike=FMath::SmoothStep(.32f,.57f,u);
+        return {FMath::SmoothStep(.01f,.27f,u)*(1-strike),strike*(1-FMath::SmoothStep(.63f,1.f,u)),0.f};
+    }
     const float u=ps.castPhase();
     const float force=ps.gestureSlot==0?.86f+.14f*ChargeForce(ps.shotCharge):1.f;
     const float gain=force*(ReduceMotion?.68f:1.f);
@@ -211,6 +216,23 @@ void Actors()
         }
     }
 
+    // Keep the defeated figure in the finisher until the impact beat.
+    // It is already dead in simulation and its slot may have been reused.
+    for(const auto& fx:DuelVFX)if(fx.Hit.type==Night::Execute&&Time-fx.Begin<.76f){
+        const int model=4+FMath::Clamp(fx.Hit.slot,0,2);
+        const float u=(Time-fx.Begin)/.76f;
+        const float fall=FMath::SmoothStep(.7f,1.f,u);
+        const float size=(model==6?1.48f:1.f)*(1-fall);
+        const FVector feet=Pos(fx.Hit.b,.04f);
+        const FQuat turn=Rotary(0,Yaw(fx.Hit.a-fx.Hit.b));
+        const auto* b=Bind[model];
+        const FQuat bow=Rotary(-44+68*FMath::SmoothStep(.21f,.83f,u));
+        for(int j=0;j<10;++j){
+            const bool upper=j<6;
+            const FVector anchor=upper?b[0]+bow.RotateVector(b[j]-b[0]):b[j];
+            Emit(Part[model][j],feet+turn.RotateVector(anchor*size),upper?turn*bow:turn,size);
+        }
+    }
     for(int index=0;index<4+Night::MaxDead;index++){
         const bool walker=index>=4;
         if(passage&&walker)break;
@@ -264,6 +286,9 @@ void Actors()
         const float breath=FMath::Sin(anim*(brute?2.7f:2.1f));
         const float effortHit=FMath::Clamp(a.hurt*7.4f,0.f,1.f);
         const float release=fallen?0.f:FMath::Clamp(a.casting/(walker?.38f:.31f),0.f,1.f);
+        const float stagger=walker?FMath::SmoothStep(0.f,.24f,a.staggerLeft):0.f;
+        const float dodge=human?FMath::Sin(PI*G.player(index).dodgeLeft/Sim::DodgeDuration):0.f;
+        const float guard=human?FMath::SmoothStep(0.f,.13f,G.player(index).parryLeft):0.f;
         const float windup=walker&&a.mind.swipeLeft>0?1.f-a.mind.swipeLeft/Sim::SwipeWindup:0.f;
         const FCastingBeat beat=walker||fallen||passage?FCastingBeat{}:
             human?CastingBeat(index):FCastingBeat{0.f,release,0.f};
@@ -344,11 +369,11 @@ void Actors()
             lift+(jump>.005f||climb>.05f?0.:FMath::Clamp(-sole,-.27,.14)*(1-air))+.004*breath;
         const FVector base=passage?PassageRider(index):Pos(a.p,float(rise)-(walker?Weave.WhirlpoolDepth(G,a):0.f)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
-        const float lean=walker?-(runner?17.f:6.f)*pace+windup*9.f-release*11.f-7.f*toll-24.f*climb:
-            -motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
+        const float lean=walker?-stagger*48.f+-(runner?17.f:6.f)*pace+windup*9.f-release*11.f-7.f*toll-24.f*climb:
+            -dodge*29.f+guard*10.f-motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
             +(model==2?-5.f:8.f)*charge-(model==1?14.f:7.f)*beat.Fire+4.f*beat.Echo-(riding?6.f:passage&&soaring?14.f+3.f*breath:0.f);
         const float twist=riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
-        const float castTurn=walker?release*variation*14.f:(model==3?27.f:13.f)*charge-(model==3?28.f:model==2?5.f:14.f)*beat.Fire;
+        const float castTurn=walker?release*variation*14.f:guard*27.f-dodge*23.f+(model==3?27.f:13.f)*charge-(model==3?28.f:model==2?5.f:14.f)*beat.Fire;
         const FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
             walker?pass*3.8+variation*3.:pass*(1.6+1.5*run)+motion.Lateral*style.Roll*(pace+air*1.7f)+
             air*1.8*FMath::Sin(anim*3.1)+(model==3?9.:3.)*(charge-beat.Fire));
@@ -402,7 +427,8 @@ void Actors()
             const float spread=walker?11.f+5.f*variation+windup*18.f:
                 rest*(4.2f+wing+pace*run*6.f)+charge*pre.Out+beat.Fire*hit.Out+(soaring?22.f:0.f);
             const float sweep=walker?-side*release*10.f:charge*pre.Sweep+beat.Fire*hit.Sweep+rest*(side*wing*.4f-9.f*motion.Lateral*swing);
-            const FQuat arm=chest*Rotary(shoulder,sweep,-side*spread);
+            const float liftArm=(k?guard*68.f:0.f)+(k?-12.f:26.f)*dodge;
+            const FQuat arm=chest*Rotary(shoulder+liftArm-stagger*42.f,sweep+guard*22.f,-side*(spread+26.f*dodge));
             const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);
