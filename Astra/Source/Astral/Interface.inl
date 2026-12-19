@@ -72,7 +72,7 @@ void Draw(UCanvas* canvas){
     if(Test==92){
         static constexpr const TCHAR* Modes[]={TEXT("Walk"),TEXT("Run"),TEXT("Glide"),TEXT("Land")};
         box(34,h-109,292,68,ink);box(34,h-109,3,68,gold);
-        say(54,h-90,fmt(Night::roster[Hero].name)+TEXT("    /    ")+Modes[TravelMode],29,paper);
+        say(54,h-90,fmt(Night::roster[Hero].name)+TEXT("    /    ")+(TurnReview?TEXT("Turn"):Modes[TravelMode]),29,paper);
         return;
     }
     if(Soul.Host>0){

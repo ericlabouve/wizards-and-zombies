@@ -6,6 +6,7 @@ exe=output/'Astral.app/Contents/MacOS/Astral'
 for key in sys.argv[1:] or ['scene','cast']:
     args,n,success={'horde':(['-Trial=94'],504,'ASTRA HORDE three styles passed'),
                     'duel':(['-Trial=93'],360,'ASTRA DUELS four schools passed'),
+                    'turn':(['-Trial=92','-TurnReview'],480,'ASTRA TRAVEL four wizards passed'),
                     'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
                     'scene':(['-Trial=91'],26,'ASTRA REVIEW 26 shots'),
                     'cast':(['-MenuTrial=weave'],80,'ASTRA WEAVE 80 casts passed')}[key]
@@ -18,6 +19,10 @@ for key in sys.argv[1:] or ['scene','cast']:
                        stdout=f,stderr=subprocess.STDOUT,timeout=300,check=True)
     result=log.read_text(errors='replace')
     assert success in result,log
+    if key=='turn':
+        for hero in range(4):
+            for frame in (24,119):
+                assert f'ASTRA FABRIC hero={hero} frame={frame} lag=' in result,log
     for line in result.splitlines():
         assert not any(x in line for x in ['Error:','Fatal error','Unknown mesh','Ensure condition']),line[:300]
     for i in range(n):

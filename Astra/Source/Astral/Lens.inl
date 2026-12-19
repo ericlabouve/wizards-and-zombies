@@ -78,7 +78,7 @@ void Camera(float dt){
         rot=(target-eye).Rotation();fov=58;
     }else if(Test==92){
         const float phase=FMath::Clamp((TravelFrame-1)%120/119.f,0.f,1.f);
-        const float angle=Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;
+        const float angle=TurnReview?160.f:Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;
         target.Z-=.88f;
         eye=target-FRotator(-8.f,angle,0).Vector()*5.16f;
         rot=(target-eye).Rotation();fov=66;

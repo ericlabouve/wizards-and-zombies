@@ -46,6 +46,7 @@ void Storyboard(){
 // Replay a short analogue-stick ramp and a left-stick press. Rendering and
 // movement both use fixed time so the clip remains comparable across GPUs.
 int TravelFrame=-12,TravelMode=0;
+const bool TurnReview=FParse::Param(FCommandLine::Get(),TEXT("TurnReview"));
 void TravelReview(){
     if(TravelFrame>=480){
         UE_LOG(LogTemp,Display,TEXT("ASTRA TRAVEL four wizards passed"));
@@ -61,12 +62,25 @@ void TravelReview(){
     }
     TravelMode=frame<32?0:frame<63?1:frame<107?2:3;
     const float push=TravelFrame<0?0.f:TravelMode==0?.42f:TravelMode==3?.28f:1.f;
-    const V dir{0,-1};
+    // An alternate front-quarter view exercises momentum on reversal, a
+    // stationary turn and the final settling pose without changing trial 92.
+    const float turn=TurnReview?98.f*FMath::SmoothStep(10.f,29.f,float(frame))
+            -156.f*FMath::SmoothStep(40.f,67.f,float(frame))
+            +58.f*FMath::SmoothStep(74.f,90.f,float(frame)):0.f;
+    const V dir=Forward(turn);
     for(int i=0;i<2;i++){
-        G.step(1.f/60,dir*push,dir,0,-1,false,false,false,TravelMode==2);
+        G.step(1.f/60,dir*(TurnReview?(frame>=27&&frame<70?.83f:0.f):push),dir,
+            0,-1,false,false,false,!TurnReview&&TravelMode==2);
         AfterStep();
     }
-    if(frame==94||frame==119){
+    if(TurnReview&&(frame==24||frame==119)){
+        const auto& d=Drapes[0];
+        const float turnLag=FMath::Abs(d.Coat.Twist.Value);
+        if(!(frame==24?turnLag>.07f:turnLag<.025f&&FMath::Abs(d.Hair.Twist.Value)<.02f)){
+            UE_LOG(LogTemp,Error,TEXT("ASTRA FABRIC unexpected turn response %f"),turnLag);
+        }else UE_LOG(LogTemp,Display,TEXT("ASTRA FABRIC hero=%d frame=%d lag=%.3f"),Hero,frame,turnLag);
+    }
+    if(!TurnReview&&(frame==94||frame==119)){
         const float lift=WizardLift(0);
         UE_LOG(LogTemp,Display,TEXT("ASTRA GAIT hero=%d frame=%d lift=%.3f"),Hero,frame,lift);
         if(frame==94?lift<.22f:lift>.08f){
@@ -74,7 +88,7 @@ void TravelReview(){
             FPlatformMisc::RequestExit(false);return;
         }
     }
-    if(TravelFrame>=0)Plate(TEXT("stride"),TravelFrame);
+    if(TravelFrame>=0)Plate(TurnReview?TEXT("turn"):TEXT("stride"),TravelFrame);
     ++TravelFrame;
 }
 

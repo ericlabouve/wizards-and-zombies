@@ -115,47 +115,79 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
     }else m.Sample=0;
 }
 
-// Two pleated overskirt panels emerge from the wizard's belt. The rear of
-// the rigid Blender robe hides the roots. Each pleat catches the wind a
-// little later than its neighbour, with a weighted embroidered edge.
-void WindSilks(int model,FVector hip,FQuat chest,const FWizardMotion& m,float clock,float pace){
-    const float speed=FMath::Clamp(pace*.30f+m.Run*.27f+m.Air*.43f,0.f,1.f);
-    if(speed<.04f||FVector::DistSquared(Lens->GetActorLocation()*.01,hip)>(Fast?100:400))return;
-    static const FLinearColor cloth[]={{.068,.093,.31},{.31,.061,.023},{.026,.19,.102},{.13,.039,.27}};
-    const FLinearColor trim=model==3?FLinearColor(.64,.48,.87):FLinearColor(.86,.54,.18);
-    // Keep cloth behind the chest while strafing or reversing.
-    const FVector rear=chest.RotateVector(-FVector::ForwardVector);
-    const FVector right=chest.RotateVector(FVector::RightVector);
-    const FVector up=FVector::UpVector;
-    const float billow=speed*(ReduceMotion?.25f:1.f);
-    const int steps=Fast?7:12;
-    for(float side:{-1.f,1.f}){
-        const FVector anchor=hip+rear*.11+right*(side*.164)+up*.245;
-        const float initial=clock*(model==1?7.5f:10.6f)+1.85f*side;
-        for(int row=0;row<=steps;row++){
-            const float u=float(row)/steps;
-            const float ripple=FMath::Sin(initial-7*u);
-            const float sway=FMath::Sin(initial*.63f-5*u);
-            const FVector seam=anchor+
-                rear*(u*(.19+.88*speed+.073*billow*ripple))+
-                right*(u*side*(.10+.14*m.Air)+u*u*billow*(.14*sway-.31*m.Lateral))-
-                up*(u*(.91-.48*speed)+.138*u*u*billow*ripple);
-            const float width=(.082f+u*.067f)*(model==1?1.18f:1.f);
-            for(int j=0;j<=6;j++){
-                static constexpr float edge[]={-1.f,-.90f,-.46f,0.f,.46f,.90f,1.f};
-                const float v=edge[j];
-                const float pleat=FMath::Cos(6*v+.85*side+u*3);
-                const float notch=(model==3?.185f:.091f)*u*u*u*FMath::Abs(v);
-                const FVector p=seam+right*(width*v)+(rear+up*speed)*(.024*pleat)-
-                    rear*notch+up*(notch+.041*v*u*ripple);
-                const FVector n=(rear+up*speed+right*(.4*pleat)).GetSafeNormal();
-                const bool thread=j==0||j==6||row==steps||((row+j+model)%8==0&&j==3);
-                FLinearColor tint=thread?trim:cloth[model]*(.77f+.22f*pleat);
-                tint.A=1;
-                Irises.Vertex(p,tint,n);
-            }
-            if(row)Irises.Row(7);
+// Shoulder and belt stay attached to the animated skeleton. Separate spring
+// chains carry their motion down the garment and out through the hair tips.
+// Everything here uses the presentation clock, never simulation or net state.
+struct FFollowSpring {
+    float Value=0,Velocity=0;
+    void Step(float goal,float rate,float damping,float dt){
+        Velocity+=(rate*rate*(goal-Value)-2*damping*rate*Velocity)*dt;
+        Value+=Velocity*dt;
+    }
+};
+struct FTrailingLayer {
+    FFollowSpring Stream,Side,Lift,Twist,Air,Stride;
+    void Follow(float dt,float rate,float drag,float speed,float side,float rise,float turn,float lift,float swing){
+        // Substep the heavily damped end of each chain even on slow frames.
+        int steps=FMath::Max(1,FMath::CeilToInt(dt*120));
+        float h=dt/steps;
+        for(int i=0;i<steps;i++){
+            Stream.Step(speed,rate,drag,h);
+            Side.Step(side,rate,drag,h);
+            Lift.Step(rise,rate*1.25f,drag,h);
+            Twist.Step(turn,rate*1.15f,drag,h);
+            Air.Step(lift,rate*.91f,drag,h);
+            Stride.Step(swing,rate*1.35f,drag,h);
         }
+    }
+};
+struct FDrapeMotion {
+    FTrailingLayer Coat,Hair;
+    V Previous{};
+    float Yaw=0,Rise=0;
+};
+FDrapeMotion Drapes[4]{};
+void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float lift,
+           const FVector& hip,const FQuat& chest,const FVector& neck,const FQuat& head,
+           float clock,float phase,float swing,float cast){
+    auto& state=Drapes[who];
+    const auto& travel=WizardMotion[who];
+    const V pos=G.party[who].p;
+    const float yaw=chest.Rotator().Yaw;
+    const V step=pos-state.Previous;
+    if(reset||fallen||step.dot(step)>2.25f){
+        state={};
+    }else if(dt>0){
+        const float velocity=FMath::Clamp(travel.Speed/5.2f,0.f,1.f);
+        const float forward=velocity*FMath::Clamp(travel.Ahead,-.42f,1.f);
+        const float side=-velocity*travel.Lateral;
+        const float spin=FMath::Clamp(FMath::FindDeltaAngleDegrees(state.Yaw,yaw)/dt,-420.f,420.f);
+        const float rise=FMath::Clamp((state.Rise-lift)/dt*.24f,-1.f,1.f);
+        const float stream=mounted?.55f:forward+.20f*cast;
+        const float air=mounted?.25f:travel.Air;
+        static constexpr float rate[]={11.5f,8.7f,10.6f,13.4f};
+        state.Coat.Follow(dt,rate[model],.68f,stream,side,rise,spin*.00135f,air,swing);
+        state.Hair.Follow(dt,rate[model]*1.48f,.54f,stream,side,rise,spin*.00105f,air,swing);
+    }
+    state.Previous=pos;state.Yaw=yaw;state.Rise=lift;
+    for(int part=0;part<2;part++){
+        const auto& layer=part?state.Hair:state.Coat;
+        const FQuat& rotation=part?head:chest;
+        const FVector& pivot=part?neck:hip;
+        const char* name=Part[model][part];
+        Emit(name,pivot,rotation);
+        if(!Drape[model])continue;
+        auto& batch=Batches.FindChecked(FName(name));
+        const float heading=FMath::DegreesToRadians(float(rotation.Rotator().Yaw));
+        static constexpr float weight[]={1.f,.78f,.94f,1.07f};
+        const float gain=fallen?0.f:weight[model]*(ReduceMotion?.34f:1.f);
+        const float values[]={
+            layer.Stream.Value,layer.Side.Value,layer.Lift.Value,
+            layer.Twist.Value,layer.Air.Value,layer.Stride.Value,
+            clock*(.88f+.057f*model)+(part?1.63f:0.f),phase,gain,
+            FMath::Cos(heading),FMath::Sin(heading),FMath::Min(travel.Speed/5.2f,1.f)};
+        static_assert(UE_ARRAY_COUNT(values)==FBatch::MotionWidth);
+        batch.Motion.Append(values,FBatch::MotionWidth);
     }
 }
 
@@ -383,17 +415,22 @@ void Actors(){
             air*1.8*FMath::Sin(anim*3.1)+(model==3?9.:3.)*(charge-beat.Fire));
         const FQuat chest=facing*torso;
         auto upper=[&](int j){return at(b[0]+torso.RotateVector(b[j]-b[0]));};
-        Emit(Part[model][0],at(b[0]),chest,scale);
-        if(!walker&&!fallen&&!riding&&!surf&&!soaring&&!Cinema()&&jump<.02f)
-            WindSilks(model,at(b[0]),chest,motion,anim,pace);
         const FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f,
             breath*.8);
         const FVector headPoint=upper(1);
-        Emit(Part[model][1],headPoint,head,scale);
+        Dress(index,model,dt,switched,fallen,riding||surf||soaring,lift,at(b[0]),chest,
+            headPoint,head,anim,phase,swing,beat.Fire);
         for(int k=0;k<2;k++){
             const int leg=6+2*k;
             Emit(Part[model][leg],at(b[leg]),facing*thigh[k],scale);
-            Emit(Part[model][leg+1],at(knee[k]),facing*shin[k],scale);
+            const FVector joint=at(knee[k]);
+            const FQuat calf=facing*shin[k];
+            Emit(Part[model][leg+1],joint,calf,scale);
+            // The boots end 12–21 cm below the knee. Reuse the tapered
+            // trouser mesh inside each boot so a lifted skirt never exposes
+            // the space between the knee cap and the leather cuff.
+            static constexpr float inseam[]={.51f,.48f,.58f,.48f};
+            Put(Part[model][leg],joint,calf.Rotator(),FVector(.68,.64,inseam[model]));
             const int j=2+2*k;
             const float side=k?-1.f:1.f;
             // Shoulder elevation, elbow bend, outward roll and sweep (degrees).

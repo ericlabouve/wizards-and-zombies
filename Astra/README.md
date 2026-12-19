@@ -154,6 +154,12 @@ node Astra/Art/audio.mjs
 
 The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py, Art/squall.py, Art/spray.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
 
+### Wizard hair and clothing
+
+The Blender head and body meshes retain their original atlases. `Bank.inl` assigns movement weights from the head and belt pivots on both detail levels. `Actors.inl` follows each wizard’s speed, heading, stride and elevation with damped springs. `M_Drape` applies the movement to the existing vertices on the GPU. The animation uses the presentation clock and respects Reduce Motion. No extra data crosses the network.
+
+Run `Astra/Art/drape.py` in Unreal Editor to rebuild the movement graph. For a fresh material, create `M_Portrait` first with `Astra/Art/portrait.py`. After a material change, run `bash Astra/build.sh full` to cook and package it.
+
 ## Verification
 
 ```sh
@@ -162,7 +168,8 @@ node --test Astra/Tests/local-spells.test.mjs
 python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
-python3 Astra/Tests/review.py stride
+# The front camera checks turn response and recovery for each wizard.
+python3 Astra/Tests/review.py stride turn
 for name in HordeMoves Duels Counter Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test

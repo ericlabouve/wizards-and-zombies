@@ -4,6 +4,15 @@ struct FBatch {
     UInstancedStaticMeshComponent *Distant=nullptr;
     TArray<FTransform> Next,FarTransforms;
     TArray<uint8> FarLast;
+    static constexpr int MotionWidth=12;
+    TArray<float> Motion,FarMotion;
+    static void SendMotion(UInstancedStaticMeshComponent* mesh,TArray<float>& values){
+        if(values.IsEmpty())return;
+        const int count=mesh->GetInstanceCount();
+        if(ensure(values.Num()==count*MotionWidth))
+            mesh->SetCustomData(0,count-1,values,true);
+        values.Reset();
+    }
     static void Upload(UInstancedStaticMeshComponent* C,TArray<FTransform>& Next){
         int n=C->GetInstanceCount();
         if(!n && Next.IsEmpty())return;
@@ -33,13 +42,21 @@ struct FBatch {
                 const double Cut=Limit*(FarLast[i]?.925:1.075)*
                     FMath::Clamp(Pose.GetScale3D().GetAbsMax(),.9,1.6);
                 FarLast[i]=FVector::DistSquared(Eye,Pose.GetLocation())>Cut*Cut;
+                if(!Motion.IsEmpty()){
+                    float* sample=Motion.GetData()+MotionWidth*i;
+                    if(FarLast[i])FarMotion.Append(sample,MotionWidth);
+                    else if(i!=NearCount)FMemory::Memcpy(Motion.GetData()+MotionWidth*NearCount,sample,MotionWidth*sizeof(float));
+                }
                 if(FarLast[i]) FarTransforms.Add(Pose);
                 else {if(i!=NearCount)Next[NearCount]=Pose; ++NearCount;}
             }
             Next.SetNum(NearCount,EAllowShrinking::No);
+            if(!Motion.IsEmpty())Motion.SetNum(NearCount*MotionWidth,EAllowShrinking::No);
             Upload(Distant,FarTransforms);
+            SendMotion(Distant,FarMotion);
         }
         Upload(Component,Next);
+        SendMotion(Component,Motion);
     }
 };
 TMap<FName,FBatch> Batches;
@@ -47,6 +64,28 @@ TSet<FName> Absent;
 UMaterialInterface* Fin[12]{};
 UMaterialInterface* Squall=nullptr;
 UMaterialInterface* Portraits[7]{};
+UMaterialInterface* Drape[4]{};
+// Local positions are in centimetres relative to the head or belt pivot.
+// The same continuous field binds coincident trim, lining and cloth across
+// UV seams and both Blender detail meshes. A negative weight selects hair.
+static float FabricWeight(int model,bool head,const FVector& point){
+    const float x=point.X,y=FMath::Abs(point.Y),z=point.Z;
+    auto ramp=[](float lo,float hi,float v){return FMath::SmoothStep(lo,hi,v);};
+    if(!head){
+        const float cloak=ramp(8,28,-x)*ramp(0,54,54-z);
+        const float skirt=ramp(-8,78,-z);
+        return FMath::Max(skirt,cloak*(.4f+.6f*skirt));
+    }
+    const float tips=ramp(0,32,5-z);
+    const float outside=FMath::Max(ramp(9,23,y),ramp(8,24,-x));
+    switch(model){
+        case 0: return -tips*outside; // Elara, under the brim
+        case 1: // Orren, short swept hair and the end of the beard
+            return -.43f*ramp(0,17,9-z)*FMath::Max(ramp(9,18,-x),ramp(7,14,x)*ramp(2,10,-z));
+        case 2: return -.68f*ramp(2,47,-z)*ramp(10,20,x); // front braids
+        default: return -.86f*tips*ramp(11,34,y); // Sable, outside the hood
+    }
+}
 void Bank(const FString& Label,bool Reduced=false) {
     TArray<uint8> bytes;
     if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+(Reduced?TEXT(".lod"):TEXT(".bank")))))){
@@ -66,6 +105,8 @@ void Bank(const FString& Label,bool Reduced=false) {
         }
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
+        const bool fabric=portrait&&kind<9&&part.Len()==4&&part[0]=='A'&&
+            part[2]=='_'&&(part[3]=='0'||part[3]=='1')&&Drape[kind-5];
         const bool vault=part.StartsWith(TEXT("SVault"));
         const bool inverted=part==TEXT("SVault1");
         int finish=kind;
@@ -76,10 +117,10 @@ void Bank(const FString& Label,bool Reduced=false) {
         else if(kind==1)finish=9;
         else if(kind==0&&Label==TEXT("actors")&&part.EndsWith(TEXT("_0")))finish=10;
         UStaticMesh* m=NewObject<UStaticMesh>(GetTransientPackage(),NAME_None,RF_Transient);
-        m->GetStaticMaterials().Add(FStaticMaterial(vault&&Squall?Squall:portrait?Portraits[kind-5]:Fin[finish],TEXT("Body")));
+        m->GetStaticMaterials().Add(FStaticMaterial(fabric?Drape[kind-5]:vault&&Squall?Squall:portrait?Portraits[kind-5]:Fin[finish],TEXT("Body")));
         m->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(333.33f);
         FMeshDescription desc; FStaticMeshAttributes attr(desc);attr.Register();
-        FMeshDescriptionBuilder b;b.SetMeshDescription(&desc); b.SetNumUVLayers(1);
+        FMeshDescriptionBuilder b;b.SetMeshDescription(&desc); b.SetNumUVLayers(fabric?3:1);
         b.ReserveNewVertices(n);
         auto group=b.AppendPolygonGroup(TEXT("Body"));
         desc.ReserveNewVertexInstances(n);desc.ReserveNewTriangles(ni/3);
@@ -96,6 +137,10 @@ void Bank(const FString& Label,bool Reduced=false) {
                 if(tangent.Normalize())T=tangent;
                 b.SetInstanceTangentSpace(id,N,T,uv[5]<0?-1:1);
                 b.SetInstanceUV(id,{uv[0],uv[1]});
+                if(fabric){
+                    b.SetInstanceUV(id,{pt.X,pt.Y},1);
+                    b.SetInstanceUV(id,{pt.Z,FabricWeight(kind-5,part[3]=='1',pt)},2);
+                }
             }else{
                 b.SetInstanceTangentSpace(id,N,T,1);
                 if(inverted&&pt.SizeSquared()<FMath::Square(17900.)){
@@ -131,6 +176,12 @@ void Bank(const FString& Label,bool Reduced=false) {
         auto* C=NewObject<UInstancedStaticMeshComponent>(Root);
         C->SetMobility(EComponentMobility::Movable);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCanEverAffectNavigation(false);
+        if(fabric){
+            m->SetPositiveBoundsExtension(FVector(92));
+            m->SetNegativeBoundsExtension(FVector(92));
+            C->SetNumCustomDataFloats(FBatch::MotionWidth);
+            C->SetEvaluateWorldPositionOffset(true);
+        }
         C->SetStaticMesh(m);// Distant skydomes, horizon geometry and view-mounted hands cannot
         // throw shadows onto the playable ground.
         C->SetCastShadow(kind!=3&&kind!=2&&Label!=TEXT("grips")&&!part.StartsWith(TEXT("SSurf"))&&!part.StartsWith(TEXT("SFloor"))&&part!=TEXT("SWheel")&&part!=TEXT("SHull"));
@@ -171,13 +222,21 @@ void LoadArt(){
         Squall=cloud;
     }else UE_LOG(LogTemp,Error,TEXT("Missing storm layer"));
     auto* parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Portrait.M_Portrait"));
+    auto* weave=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Drape.M_Drape"));
+    if(!weave)UE_LOG(LogTemp,Error,TEXT("Missing fabric material"));
     for(int actor=0;actor<7;actor++){
         auto* cloth=UMaterialInstanceDynamic::Create(parent,Root);
+        auto* animated=actor<4&&weave?UMaterialInstanceDynamic::Create(weave,Root):nullptr;
+        if(actor<4)Drape[actor]=animated;
         for(const auto* suffix:{TEXT(""),TEXT("_normal")}){
             const auto path=FString::Printf(TEXT("/Game/AstralArt/actor%d%s.actor%d%s"),actor,suffix,actor,suffix);
             auto* atlas=LoadObject<UTexture2D>(nullptr,*path);
             if(!atlas||!cloth){UE_LOG(LogTemp,Error,TEXT("Missing character finish %s"),*path);}
-            else cloth->SetTextureParameterValue(*suffix?TEXT("Grain"):TEXT("Dye"),atlas);
+            else{
+                const FName parameter(*suffix?TEXT("Grain"):TEXT("Dye"));
+                cloth->SetTextureParameterValue(parameter,atlas);
+                if(animated)animated->SetTextureParameterValue(parameter,atlas);
+            }
         }
         Portraits[actor]=cloth?static_cast<UMaterialInterface*>(cloth):Fin[0];
     }
