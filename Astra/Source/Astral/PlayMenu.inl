@@ -1,0 +1,64 @@
+// Local overlay on a live world. Never call Demonstrate or Start when
+// navigating the field guide, since both replace the active simulation.
+bool InGamePanel=false,InvertStickY=false,InvertStickX=false,SuppressSpellInput=false;
+int StickSpeed=4,Dragging=0;
+void ClosePanel(){
+    InGamePanel=Paused=false;
+    SuppressSpellInput=true;
+    Go(Screen::Home,Endless);
+}
+void OpenPanel(){
+    ResetButtons();
+    if(!PartyPlaying)G.player(Seat).cancelCharge();
+    InGamePanel=true;Paused=!PartyPlaying;
+    PartyEdges=0;PartyCast=-1;
+    Go(Screen::Vigil,ResumeRun);
+}
+bool PanelAction(int Id){
+    if(!InGamePanel)return false;
+    if(Id==ResumeRun){ClosePanel();return true;}
+    if(Id==QuitRun){Go(Screen::ExitCheck,Back);return true;}
+    if(Id==EndRun){Test=0;ClosePanel();ReturnHome();return true;}
+    if(Id==Book){
+        PreviewHero=G.party[Seat].type;Spell=Slot;
+        Go(Screen::Book,ChooseSpell+Spell);return true;
+    }
+    if(Id>=ChooseHero&&Id<ChooseHero+4){
+        PreviewHero=Id-ChooseHero;Spell=0;return true;
+    }
+    if(Id>=ChooseSpell&&Id<ChooseSpell+10){Spell=Id-ChooseSpell;return true;}
+    if(Id==EquipSpell){
+        if(PreviewHero==G.party[Seat].type&&Spell>=2&&(G.player(Seat).learned&(1<<Spell)))Slot=Spell;
+        Go(Screen::Vigil,ResumeRun);return true;
+    }
+    if(Id!=Back)return false;
+    if(Page==Screen::Vigil)ClosePanel();
+    else if(Page==Screen::ExitCheck)Go(Screen::Vigil,QuitRun);
+    else if(Page==Screen::Settings||Page==Screen::Guides)
+        Go(Screen::Vigil,Page==Screen::Settings?Settings:Guides);
+    else Go(Screen::Guides,Page==Screen::Book?Book:Page==Screen::Controls?Controls:Shards);
+    return true;
+}
+bool IsScale(int Id)const{return Id==MouseScale||Id==PadScale||Id==VolumeScale;}
+int ScaleValue(int Id)const{
+    if(Id==MouseScale)return FMath::RoundToInt(MouseGain/.065f);
+    return Id==PadScale?StickSpeed:Volume;
+}
+int ScaleMin(int Id)const{return Id==VolumeScale?0:1;}
+int ScaleMax(int Id)const{return Id==MouseScale?24:Id==PadScale?12:10;}
+void AdjustScale(int Id,int Value){
+    Value=FMath::Clamp(Value,ScaleMin(Id),ScaleMax(Id));
+    if(Value==ScaleValue(Id))return;
+    if(Id==MouseScale)MouseGain=.065f*Value;
+    else if(Id==PadScale)StickSpeed=Value;
+    else Volume=Value;
+    Preferences(true);
+}
+static constexpr float TrackLeft=234,TrackRight=98;
+void DragScale(const Hit& B,float MouseX){
+    const float U=FMath::Clamp((MouseX-B.X-TrackLeft)/(B.W-TrackLeft-TrackRight),0.f,1.f);
+    AdjustScale(B.Id,ScaleMin(B.Id)+FMath::RoundToInt(U*(ScaleMax(B.Id)-ScaleMin(B.Id))));
+}
+float StickLook(float AxisValue,bool Inverted)const{
+    return AxisValue*StickSpeed*.25f*(Inverted?-1.f:1.f);
+}

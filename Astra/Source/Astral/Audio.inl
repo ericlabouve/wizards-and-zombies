@@ -30,6 +30,46 @@ struct FScorePair {
 };
 struct FSoundStage {
     static constexpr int32 Rate=24000;
+    // One continuously phased instrument for the local wizard. Smooth both
+    // level and pitch across simulation ticks and irregular network batches.
+    // Drawing winds up a chord. The final fifth locks at the cap and a
+    // descending resonant thump follows the actual release event.
+    struct FChargeVoice {
+        float Pitch=0,Chord=0,Tremolo=0,Thump=0;
+        float Tone=147,Level=0,TargetTone=147,TargetLevel=0,Overtone=1.5f;
+        float Boom=0,Chime=0;
+        bool Full=false;
+        void Draw(int wizard,float fraction,float strength){
+            static constexpr float roots[]={220.f,110.f,164.81f,130.81f};
+            static constexpr float ratios[]={2.5f,1.5f,2.f,1.2f};
+            Overtone=ratios[wizard&3];
+            if(strength>0)TargetTone=roots[wizard&3]*(1.f+fraction);
+            const bool cap=fraction>=.9999f;
+            if(cap&&!Full)Chime=1;
+            Full=cap;
+            TargetLevel=(cap?960.f:1500.f)*strength;
+        }
+        float Read(){
+            if(TargetLevel==0&&Level<.01f&&Boom<.0001f&&Chime<.0001f)return 0;
+            constexpr float step=2.f*PI/Rate;
+            const auto advance=[](float& phase,float amount){
+                phase+=amount;
+                if(phase>2.f*PI)phase-=2.f*PI;
+            };
+            Level+=(TargetLevel-Level)*.002f;
+            Tone+=(TargetTone-Tone)*.0014f;
+            advance(Pitch,Tone*step);
+            advance(Chord,Tone*Overtone*step);
+            advance(Tremolo,step*(Full?1.4f:Tone*.013f));
+            advance(Thump,step*(58.f+149.f*Boom*Boom));
+            const float bed=FMath::Sin(Pitch)+.42f*FMath::Sin(Chord)+.21f*FMath::Sin(Pitch*3);
+            const float ping=1650.f*FMath::Sin(Pitch*4)*(1-Chime)*Chime*4;
+            const float value=bed*Level*(.81f+.19f*FMath::Sin(Tremolo))+ping+4600.f*Boom*FMath::Sin(Thump);
+            Boom*=.99955f;
+            Chime*=.99938f;
+            return value;
+        }
+    } ChargeVoice;
     UAudioComponent* Player=nullptr;
     USoundWaveProcedural* Stream=nullptr;
     TArray<uint8> Samples;
@@ -121,7 +161,7 @@ struct FSoundStage {
             const bool Speaking=Line.Live();
             ScoreGain+=.00094f*(Level*(Speaking?.39f:1.f)-ScoreGain);
             EffectsGain+=.0012f*((Speaking?.43f:1.f)-EffectsGain);
-            float Total=0;
+            float Total=ChargeVoice.Read();
             for(auto& Voice:Effects)if(Voice.Live())Total+=Voice.Read();
             Total=Music*ScoreGain+Line.Read()*.96f+Total*EffectsGain;
             // Soft knee on simultaneous spell, boss and horde transients.
@@ -152,6 +192,16 @@ void SoundEvents(){
         switch(E.type){
         case Night::Release:
             if(E.who>=0&&E.who<4)S.Cue(Cast[G.party[E.who].type&3],Local?.57f:.36f*Gain);
+            if(E.slot==0&&E.who>=0&&E.who<G.localPlayers){
+                const float strength=ChargeForce(G.player(E.who).shotCharge);
+                if(strength>0){
+                    S.Cue(TEXT("sburst"),strength*(Local?.59f:.31f*Gain));
+                    if(Local){
+                        S.ChargeVoice.Thump=0;
+                        S.ChargeVoice.Boom=strength;
+                    }
+                }
+            }
             break;
         case Night::Pulse: case Night::Strike:
             S.Cue(TEXT("sburst"),Gain*.38f);break;
@@ -205,9 +255,11 @@ void Sound(float dt,const FString& DialogueKey){
     if(S.LastMenu!=Menu||G.age<S.GameAge){
         S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;S.LastTide=-100.f;
         S.LastTransition=false;S.Steps=0.f;S.Spoken.Empty();
-        S.Line={};
+        S.Line={};S.ChargeVoice={};
         for(auto& FX:S.Effects)FX={};
     }
+    const float DrawTime=Menu?0.f:ChargeHeld(Seat);
+    S.ChargeVoice.Draw(G.party[Seat].type,DrawTime/Sim::MaxCharge,ChargePose(DrawTime));
     S.GameAge=G.age;
     if(!Menu&&!G.won&&!G.over){
         if(Crossing&&!S.LastTransition)S.Cue(TEXT("srift"),.52f);

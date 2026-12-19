@@ -16,7 +16,8 @@ int main(int argc,char** argv){
         unsigned char b[44]={};
         Night::V move={seat%2?.66f:-.66f,seat<2?.45f:-.45f};
         if(n>47)move=move*(-1);
-        FAstraWire::Write(b,n,{move,{0,-1},0,n%2?0:-1,n==15?1:0},seat%2);
+        const bool holding=n>=10&&n<75;
+        FAstraWire::Write(b,n,{move,{0,-1},0,holding?-1:n%2?0:-1,(n==15?1:0)|(holding?16:0)},seat%2);
         if(std::fwrite(b,1,10,stdout)!=10)return 2;
         std::fflush(stdout);
         const int size=4+count*10;

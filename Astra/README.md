@@ -15,21 +15,30 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Enter | Enter or click | A |
 | Change rendering preset | G | D-pad up |
 | Move, look | WASD, mouse | Left stick, right stick |
-| Adjust look sensitivity | [ / ] | Stick speed unchanged |
+| Adjust look sensitivity | Settings or [ / ] | Settings → Right stick speed |
 | Sprint, jump | Left Shift, Space | Press left stick, A |
-| Attack, defense, selected spell | Left, right, both | RT, B, Y |
+| Attack, defense, selected spell | Left, right, both or middle click. Keyboard alternatives Z, X, C | RT, B, Y |
 | Change equipped spell | Q / E | LB / RB |
-| Focus | Wheel forward / back | LT |
+| Focus | Wheel forward / back or hold left Ctrl | LT |
 | Toggle lock when focusing | T | Use keyboard |
 | Gate, revive, chest, mount, hold to seal a breach | F | X |
 | Change view during combat | V | Press right stick |
 | Hold for map | Tab | D-pad down |
-| Pause or resume locally | Esc | Menu |
-| Resume from pause | Enter | A |
-| Quit from pause | R twice | B twice |
-| Leave an active party and end the run for everyone | Esc twice in three seconds | Menu twice in three seconds |
+| Open the in-game menu | Esc or P | Menu |
+| Resume | Select Resume, P, or Esc at the pause screen | Select Resume, Menu, or B at the pause screen |
+| End a run | Select Main menu or Leave party, then confirm | Same |
 
-Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. The pause screen shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
+**Guides → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Select an action to highlight the controls or click a key to inspect it. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
+
+In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.
+
+### Charging a primary spell
+
+Tap left click, Z or RT for a regular shot. Hold for at least 0.2 seconds and release to fire one stronger shot. The meter shows the current damage multiplier and mana cost. A chime signals full charge at five seconds. The cost starts at 3 mana and rises by 3 per second, rounded to whole mana, up to 18. Charge is limited by available mana.
+
+The damage multiplier is `1 + 1.25 × shots per second × charged seconds`. The game measures the wizard’s cooldown in simulation ticks. For example, Orren fires twice a second in solo play, so his one-second blast hits for 3.5 regular shots and his five-second blast hits for 13.5.
+
+Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. Guides in the pause menu shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
 ### Escaping a pack
 
@@ -116,3 +125,7 @@ c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
 ```
 
 Use `weave` for 40 spell releases in each perspective. Numbered book and hands trials use ten slots per wizard, starting at zero. The `-long` suffix on a benchmark requests 3,600 frames. For a comparison with full-detail meshes at every distance, append `-near` to a test key, for example `python3 Astra/verify.py salt salt-near`. The sea profiles capture Sirocco with the stress crowd in the Inverted Sea. The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The hour profiles show the boss after the wave clears. The salt profiles stage a late salt wave with 12 active enemies. The native and fast profiles deliberately surround the wizard with 44 enemies during the boss fight for a stress test that exceeds the gameplay cap. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.
+
+### Checking the controls port
+
+Regenerate the diagrams and hit regions together with `node Astra/Art/control-guide.mjs` after changing the browser artwork. Re-stage the client for new artwork. Run `python3 Astra/verify.py navigation settings controls0 controls1 controls2 pause pause_settings fieldbook 40 41 42 43 44 45 46 47` for packaged menu and charge captures. Set `ASTRA_OUTPUT` to a directory containing a different Astral.app to test that package. Use `Astra/Tests/Charge.cpp` for the headless damage, mana and interruption checks.

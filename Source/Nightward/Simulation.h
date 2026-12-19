@@ -117,6 +117,9 @@ struct PlayerState {
     float invulnerable, cooldown[10], lock, buyDelay, powerScale;
     int characterLevel,levelXP,nextLevelXP;
     float castMana,maxMana;
+    // Releases are explicit. A neutral network frame cancels a held shot.
+    float primaryCharge, shotCharge, bufferedCharge, bufferLeft;
+    void cancelCharge(){primaryCharge=bufferedCharge=bufferLeft=0;}
     float handsReady, alertHandsFor;
     float jumpHeight, jumpVelocity;
     bool jumpHeld,autoLocked;
@@ -391,6 +394,32 @@ struct Simulation : PlayerState {
         ps.buyDelay=0.5f;
     }
     const Spell& spell(int slot,int who=0)const{return roster[party[who].type].spells[slot];}
+    static constexpr float MaxCharge=5.f, ChargeStart=.20f;
+    static int primaryCost(float seconds){
+        return spellManaCost(0)+(seconds<ChargeStart?0:int(3.f*low(seconds,MaxCharge)+.5f));
+    }
+    float affordableCharge(int who,float seconds)const{
+        const int manaUnits=int(player(who).castMana);
+        if(manaUnits<spellManaCost(0))return 0;
+        return low(seconds,manaUnits>=primaryCost(seconds)?MaxCharge:
+                           float(manaUnits-spellManaCost(0))/3.f);
+    }
+    // Repeat the same cooldown decay as movePlayer. Fractional cooldowns
+    // round to simulation ticks, so solo and online rates differ slightly.
+    float primaryRate(int who)const{
+        const float hz=online?30.f:60.f;
+        const float dt=1.f/hz;
+        float remaining=spell(0,who).cooldown;
+        int frames=0;
+        do{
+            remaining-=dt;
+            ++frames;
+        }while(remaining>0);
+        return hz/frames;
+    }
+    float primaryMultiplier(int who,float seconds)const{
+        return seconds<ChargeStart?1.f:1.f+1.25f*primaryRate(who)*low(MaxCharge,seconds);
+    }
     unsigned roll(unsigned n){
         seed=seed*1664525u+1013904223u;
         return (seed>>8)%n;
@@ -619,7 +648,7 @@ struct Simulation : PlayerState {
         }else{
             const auto input=queuedInput[0];
             const int f=input.flags;
-            step(dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256);
+            step(dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256,f&16);
         }
         // Discard one-shot commands even if a cutscene interrupted this tick.
         for(int i=0;i<localPlayers;i++)queuedInput[i]={{},party[i].dir,0,-1,0};
@@ -899,17 +928,18 @@ struct Simulation : PlayerState {
             else a.hp=low(a.maxHp,a.hp+s.power);
         }
     }
-    void cast(int slot,float pitch,int who=0){
+    void cast(int slot,float pitch,int who=0,float chargeSeconds=0){
         auto& ps=player(who);
         if(slot<0||slot>=10||!(ps.learned&(1<<slot))||ps.cooldown[slot]>0||ps.lock>0||ps.windup>0)return;
         constexpr float preparations[]={.10f,.19f,.22f,.29f,.11f,.14f,.34f,.31f,.27f,.37f,.48f,.23f,.17f,.32f,.49f,.64f,.36f,.51f};
         if(spell(slot,who).kind==sentry&&activeSentry(who))return;
-        const int cost=spellManaCost(slot);
+        const float charge=nativeShore&&slot==0&&chargeSeconds>=ChargeStart?low(MaxCharge,chargeSeconds):0;
+        const int cost=charge>0?primaryCost(charge):spellManaCost(slot);
         if(ps.castMana<cost)return;
         participate(who);
         ps.castMana-=cost;
         const Spell& s=spell(slot,who);
-        ps.gestureSlot=slot;
+        ps.gestureSlot=slot;ps.shotCharge=charge;
         ps.windupTotal=preparations[s.kind]+(slot>=7?.13f:0);
         if(party[who].type==1&&slot==6)ps.windupTotal=.58f;
         // Primary casts keep their repeat interval even with a short wind-up.
@@ -926,7 +956,7 @@ struct Simulation : PlayerState {
         const Spell& s=spell(slot,who);
         // Snapshot once so leveling up mid-burst or mid-pierce never splits
         // damage across victims. Healing and other spell effects stay at base.
-        const float hitPower=s.power*(slot==0?primaryAttackAtLevel(ps.characterLevel):1);
+        const float hitPower=s.power*(slot==0?primaryAttackAtLevel(ps.characterLevel)*primaryMultiplier(who,ps.shotCharge):1);
         ps.windup=0;
         ps.recoveryTotal=slot==0?.24f:slot>=7?.64f:.43f;
         ps.recovery=ps.recoveryTotal;
@@ -1060,6 +1090,7 @@ struct Simulation : PlayerState {
                 a.moving=a.casting=0;
                 auto& ps=player(victim);
                 ps.autoLocked=ps.jumpHeld=false;ps.target=-1;
+                ps.cancelCharge();ps.shotCharge=0;
                 if(map==4)orrery.surf[victim]=0;
                 ps.windup=ps.recovery=ps.jumpHeight=ps.jumpVelocity=0;
                 ps.wardTarget=0;ps.wardWork=0;
@@ -1075,7 +1106,7 @@ struct Simulation : PlayerState {
         const V bounded=other+gap.unit()*limit;
         return clear(before,bounded,radius)?bounded:before;
     }
-    void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool focusOverride=false,int expected=-1){
+    void movePlayer(int who,float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray,bool wardHeld,bool focusOverride=false,int expected=-1,bool primaryHeld=false){
         auto& ps=player(who);Actor& hero=party[who];
         if(hero.hp<=0)return;
         ps.invulnerable=decay(ps.invulnerable,dt);ps.lock=decay(ps.lock,dt);ps.buyDelay=decay(ps.buyDelay,dt);
@@ -1084,7 +1115,7 @@ struct Simulation : PlayerState {
         if(facing.dot(facing)>.01f)hero.dir=facing.unit();
         hero.moving=low(1,move.length());
         if(move.length()>1)move=move.unit();
-        if(map==4&&flyPassage(who,dt,move,facing,jump))return;
+        if(map==4&&flyPassage(who,dt,move,facing,jump)){ps.cancelCharge();ps.shotCharge=0;return;}
         if(map==4)orrery.surf[who]=decay(orrery.surf[who],dt);
         const float speed=surfing(who)?(focus?4.5f:10.5f):
                           mounted(who)?(focus?5.4f:ridingCrest(who)?12.2f:9.f):(focus?3.3f:sprint?7.f:5.1f);
@@ -1092,7 +1123,7 @@ struct Simulation : PlayerState {
         V previous=hero.p;
         const V next=slide(hero.p,move*(dt*speed*hero.boost),radius);
         hero.p=boundedMove(who,previous,next,radius);
-        if(map==4&&enterPassage(who,previous,jump))return;
+        if(map==4&&enterPassage(who,previous,jump)){ps.cancelCharge();ps.shotCharge=0;return;}
         if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
             ps.jumpVelocity=5.9f;
             emit(JumpTakeoff,who,hero.p,hero.p);
@@ -1147,16 +1178,42 @@ struct Simulation : PlayerState {
             interact(who,expected);
             if(dialogue||meadowActive!=outside)return;
         }
+        if(nativeShore){
+            // Keep a near-ready tap for at most 120 ms. A secondary or
+            // combined-button action must never leave a surprise shot behind.
+            ps.bufferLeft=decay(ps.bufferLeft,dt);
+            if(active>0)ps.cancelCharge();
+            else if(active==0){
+                if(!ps.bufferLeft||ps.primaryCharge>ps.bufferedCharge){
+                    ps.bufferLeft=.12f;
+                    ps.bufferedCharge=ps.primaryCharge;
+                }
+                ps.primaryCharge=0;
+            }else if(primaryHeld){
+                ps.primaryCharge=low(MaxCharge,ps.primaryCharge+dt);
+            }else ps.primaryCharge=0;
+        }
         if(ps.windup>0){
             ps.windup-=dt*hero.boost;
             if(ps.windup<=0)releaseCast(pitch,who);
         }else{
             ps.recovery=decay(ps.recovery,dt);
-            cast(active,pitch,who);
+            if(!ps.recovery)ps.shotCharge=0;
+            if(nativeShore&&ps.bufferLeft>0){
+                if(!ps.cooldown[0]&&!ps.lock&&ps.castMana>=spellManaCost(0)){
+                    // Spend only on commitment. Low mana still buys the
+                    // strongest affordable shot, down to a regular tap.
+                    cast(0,pitch,who,affordableCharge(who,ps.bufferedCharge));
+                    ps.bufferedCharge=ps.bufferLeft=0;
+                }
+            }else cast(active,pitch,who);
         }
     }
-    void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false){
+    void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false,bool primaryHeld=false){
         eventCount=0;
+        if(nativeShore&&(over||won||courtScene()||descending()||whaleScene())){
+            for(int i=0;i<localPlayers;i++)player(i).cancelCharge();
+        }
         if(over||won)return;
         // The final shot lives on the guardian clock. Preserve every
         // pending wave, attack and collection timer across the cut.
@@ -1235,14 +1292,14 @@ struct Simulation : PlayerState {
             }
         }
         if(!dialogue&&outside==meadowActive)
-            movePlayer(0,dt,move,facing,pitch,active,jump,use,focus,sprint,ray,wardHeld,focusOverride,expected[0]);
+            movePlayer(0,dt,move,facing,pitch,active,jump,use,focus,sprint,ray,wardHeld,focusOverride,expected[0],primaryHeld);
         for(int who=1;who<localPlayers;who++){
             const auto input=queuedInput[who];
             queuedInput[who]={{},{},0,-1,0};
             if(!(activeSeats&(1u<<who))||dialogue||storyMoving()||meadowActive!=outside)continue;
             const int f=input.flags;
             focusing[who]=(f&4)!=0;
-            movePlayer(who,dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256,expected[who]);
+            movePlayer(who,dt,input.move,input.facing,input.pitch,input.slot,f&1,f&2,f&4,f&8,{},f&128,f&256,expected[who],f&16);
         }
         if(meadowActive!=outside)return;
         if(daybreakScene())return;
@@ -1274,7 +1331,7 @@ struct Simulation : PlayerState {
         V neighbours[MaxDead];
         const int count=crowdPositions(neighbours);
         int index=0;
-        bool raiseHands=focus || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state>=13);
+        bool raiseHands=focus || primaryCharge>0 || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state>=13);
         for(auto& e:dead)if(e.hp>0&&!e.pact){
             const V reach=e.p-hero.p;
             if(reach.dot(reach)<49.f) raiseHands=true;
@@ -1287,7 +1344,7 @@ struct Simulation : PlayerState {
         alertHandsFor=raiseHands?1.4f:decay(alertHandsFor,dt);
         for(int who=1;who<localPlayers;who++){
             auto& ps=player(who);
-            bool alerted=focusing[who]||ps.castStage()!=0||party[who].hurt>0||dragonTarget();
+            bool alerted=focusing[who]||ps.primaryCharge>0||ps.castStage()!=0||party[who].hurt>0||dragonTarget();
             for(int i=0;i<count&&!alerted;i++){const V reach=neighbours[i]-party[who].p;alerted=reach.dot(reach)<49;}
             ps.alertHandsFor=alerted?1.4f:decay(ps.alertHandsFor,dt);
             ps.handsReady+=((ps.alertHandsFor>0?1.f:0.f)-ps.handsReady)*clamp(dt*(ps.alertHandsFor>0?12.f:1.65f),0.f,1.f);

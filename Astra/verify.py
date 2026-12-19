@@ -1,8 +1,8 @@
 """Isolated packaged-client checks. No server, saved games, or account required."""
-import json,sys,csv,statistics,subprocess,re,time
+import os,json,sys,csv,statistics,subprocess,re,time
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-out=root/'.web-build/Astra'
+out=Path(os.environ.get('ASTRA_OUTPUT',root/'.web-build/Astra'))
 exe=out/'Astral.app/Contents/MacOS/Astral'
 profiles={'native':'r.ScreenPercentage 100','fast':'r.ScreenPercentage 80,r.SSR.Quality 0,r.Shadow.MaxResolution 768,r.Shadow.CSM.MaxCascades 2,r.AmbientOcclusionLevels 1,r.BloomQuality 3',
           'cinema':'r.ScreenPercentage 100,r.DynamicGlobalIlluminationMethod 1,r.ReflectionMethod 1,r.AntiAliasingMethod 4,r.Shadow.MaxResolution 2048'}
@@ -13,19 +13,22 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     frames=3600 if key.endswith('-long') else 480
     key=key.removesuffix('-near').removesuffix('-long')
     stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
-    menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards')
+    menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
-    menu = menu or spell or key=='weave'
+    device=re.fullmatch(r'controls([012])',key)
+    menu = menu or device or spell or key=='weave'
     if menu:stage=0
     log=out/(label+'.log')
     shot=out/(label+'.png')
     profile=key in profiles
+    charge=40<=stage<=47
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
-              'DEFER '*69+'Shot showui filename='+str(shot)+' -nosuffix']
-    if key not in ('tour','weave'):commands.append('DEFER ' * 100+(f'csvprofile frames={frames}' if profile else 'Quit'))
+              'DEFER '*(205 if charge else 69)+'Shot showui filename='+str(shot)+' -nosuffix']
+    if key not in ('tour','weave'):commands.append('DEFER ' * (370 if charge else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
     if label.endswith('-near'):args.append('-FullMeshes')
-    if spell:args+=['-MenuTrial='+spell[1],'-Sample='+spell[2]]
+    if device:args+=['-MenuTrial=controls','-Sample='+device[1]]
+    elif spell:args+=['-MenuTrial='+spell[1],'-Sample='+spell[2]]
     elif menu:args+=['-MenuTrial='+key]
     if profile:args+=['-ExitAfterCsvProfiling','-Crowd']
     start=time.time()

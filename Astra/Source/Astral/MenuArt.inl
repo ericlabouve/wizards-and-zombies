@@ -9,6 +9,7 @@ void LoadGallery(){
         if(Image)Gallery.Add(Name,TStrongObjectPtr<UTexture2D>(Image));
         else UE_LOG(LogTemp,Error,TEXT("Missing menu image %s"),*Name);
     };
+    for(int I=0;I<3;++I)Add(FString::Printf(TEXT("device%d.png"),I));
     Add(TEXT("logo.png"));Add(TEXT("title.jpg"));Add(TEXT("level4.jpg"));Add(TEXT("level3.jpg"));
     for(int I=0;I<4;I++){Add(FString::Printf(TEXT("hero%d.png"),I));Add(FString::Printf(TEXT("sigil%d.png"),I));}
 }
@@ -83,9 +84,44 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     };
     auto Utf=[](const char* S){return FString(UTF8_TO_TCHAR(S));};
     bool Home=Page==Screen::Home&&!PartyActive(),Choose=Page==Screen::Choose&&!PartyActive();
-    if(!Reading()){
+    if(InGamePanel){
+        Rect(0,0,W,H,C(.001,.004,.009,Page==Screen::Vigil?.45f:.66f));
+    }else if(!Reading()){
         Art(Home||Page==Screen::Request||Page==Screen::Settings||Page==Screen::Guides?TEXT("title.jpg"):Page==Screen::Adventure?TEXT("level3.jpg"):TEXT("level4.jpg"),0,0,W,H,C::White,true);
         for(int I=0;I<160;I++)Rect(W*I/220,0,W/220,H,C(.001,.004,.012,.78f*(1-I/160.f)));
+    }
+    if(Page==Screen::Controls&&(!PartyActive()||InGamePanel)){
+        DrawControls(W,H,Rect,Frame,Art,Text,Key,Button);return;
+    }
+    if(InGamePanel&&(Page==Screen::Vigil||Page==Screen::ExitCheck)){
+        const bool Exit=Page==Screen::ExitCheck,OnlineNow=PartyPlaying;
+        const float PanelW=538,PanelH=Exit?368:556;
+        const float L=W*.5f-PanelW*.5f,T=(H-PanelH)*.5f,M=W*.5f;
+        const auto& Player=G.player(Seat);
+        Rect(L,T,PanelW,PanelH,C(.002,.008,.016,.95f));
+        Frame(L,T,PanelW,PanelH,C(.63,.43,.2,.72),1.4f);
+        for(float D:{T,T+PanelH-2}){
+            Rect(M-102,D,204,2,Gold);
+            Rect(M-4,D-3,8,8,Gold);
+        }
+        const TCHAR* Regions[]={TEXT("THE SALT WAKE"),TEXT("THE INVERTED SEA"),TEXT("THE DEAD ENGINE"),TEXT("ASTRA'S WORLD")};
+        Text(M,T+43,FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
+        Text(M,T+99,Exit?(OnlineNow?TEXT("End the party?"):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
+        Text(M,T+151,FString::Printf(TEXT("Wave %02d      ·      %d slain      ·      %d XP"),G.wave,G.kills,Player.xp),24,White,false,true);
+        Rect(L+45,T+187,PanelW-90,1,C(.9,.68,.36,.4));
+        if(Exit){
+            Text(M,T+221,OnlineNow?TEXT("Leaving ends the run for everyone."):TEXT("Your current run will end."),22,Fog,false,true);
+            Button(Back,L+42,T+264,215,59,TEXT("Cancel"),true);
+            Button(EndRun,L+281,T+264,215,59,OnlineNow?TEXT("End party"):TEXT("Main menu"));return;
+        }
+        const float A=L+45,B=PanelW-90;
+        Button(ResumeRun,A,T+216,B,65,TEXT("Resume"),true);
+        Button(Guides,A,T+297,B,53,TEXT("Guides"));
+        Button(Settings,A,T+361,B,53,TEXT("Settings"));
+        Button(QuitRun,A,T+425,B,53,OnlineNow?TEXT("Leave party"):TEXT("Main menu"));
+        Text(M,T+514,OnlineNow?TEXT("The fight continues. Leaving ends the run for everyone."):
+            FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),Player.characterLevel,Player.mana),19,OnlineNow?Gold:Fog,false,true,PanelW-46);
+        return;
     }
     if(Home){
         float Width=FMath::Min(W*.421f,641.f),X=W*.255f-Width/2,Y=H*.5f-318;
@@ -133,7 +169,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Text(X0+CW*.5,Top+(Small?26:86),Utf(Night::roster[I].name),21,On?Tint[I]:White,true,true,CW-10);
         }
     };
-    if(PartyActive()){
+    if(PartyActive()&&!InGamePanel){
         Heading(TEXT("Online Party"),TEXT("ASTRA'S WORLD    /    PRIVATE RELAY"));
         Text(X,Y+215,PartyStatus,25,PartyFailed?Gold:Blue,false,false,Width);Footer();return;
     }
@@ -176,21 +212,39 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     }
     if(Page==Screen::Settings){
         Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
-        Button(View,X,Y+133,Width,51,First?TEXT("View   ·   First person"):TEXT("View   ·   Third person"));
-        Button(Lock,X,Y+195,Width,51,Auto?TEXT("Focus lock   ·   On"):TEXT("Focus lock   ·   Off"));
-        Button(Quality,X,Y+257,Width,51,Fast?TEXT("Graphics   ·   Performance"):TEXT("Graphics   ·   Full resolution"));
-        Button(DimFlashes,X,Y+319,Width,51,ReduceFlashes?TEXT("Reduce flashes   ·   On"):TEXT("Reduce flashes   ·   Off"));
-        Button(SteadyCamera,X,Y+381,Width,51,ReduceMotion?TEXT("Reduce camera motion   ·   On"):TEXT("Reduce camera motion   ·   Off"));
-        if(Selected==DimFlashes)
-            Text(X,Y+590,TEXT("Softens bright effects and removes health bar flashes."),19,Fog,false,false,Width);
-        if(Selected==SteadyCamera)
-            Text(X,Y+590,TEXT("Steadier cutscenes, less zoom and no motion blur."),19,Fog,false,false,Width);
-        auto Stepper=[&](float Top,int Id,const FString& Value){
-            Button(Id,X,Top,80,51,TEXT("–"));Button(Id+1,X+Width-80,Top,80,51,TEXT("+"));
-            Text(X+Width/2,Top+25,Value,23,White,false,true,Width-184);
+        auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
+            const float Top=Y+128+Index*43;
+            Key(Id,X,Top,Width,38);
+            Text(X+16,Top+19,Label,21,White);
+            Text(X+Width-117,Top+19,Value,20,Selected==Id?Ivory:Blue,false,true,208);
         };
-        Stepper(Y+451,Slower,FString::Printf(TEXT("Look sensitivity    %.1fx"),MouseGain/.13f));
-        Stepper(Y+513,Quieter,FString::Printf(TEXT("Volume    %d%%"),Volume*10));
+        Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
+        Setting(Lock,1,TEXT("Focus lock"),Auto?TEXT("On"):TEXT("Off"));
+        Setting(Quality,2,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
+        Setting(DimFlashes,3,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
+        Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
+        Setting(FlipY,5,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
+        Setting(FlipX,6,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
+        auto Slider=[&](int Id,float Top,const TCHAR* Name,const FString& Value){
+            const float L=X+TrackLeft,Len=Width-TrackLeft-TrackRight,Mid=Top+21;
+            const float U=float(ScaleValue(Id)-ScaleMin(Id))/(ScaleMax(Id)-ScaleMin(Id)),Knob=L+U*Len;
+            const C Accent=Id==Selected?Gold:Blue;
+            Key(Id,X,Top,Width,42);
+            Text(X+16,Mid,Name,21,White,false,false,TrackLeft-32);
+            Rect(L,Mid-3,Len,6,C(.09,.14,.18));
+            if(U>0)Rect(L,Mid-3,U*Len,6,Accent);
+            Rect(Knob-6,Mid-11,12,22,Accent);Rect(Knob-1,Mid-7,2,14,C(.01,.035,.065));
+            Text(X+Width-46,Mid,Value,21,Accent,false,true,70);
+        };
+        Slider(MouseScale,Y+435,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
+        Slider(PadScale,Y+484,TEXT("Right stick speed"),FString::Printf(TEXT("%.2f×"),StickSpeed*.25f));
+        Slider(VolumeScale,Y+533,TEXT("Volume"),FString::Printf(TEXT("%d%%"),Volume*10));
+        const TCHAR* Hint=Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
+            Selected==SteadyCamera?TEXT("Steadier cutscenes, less zoom and no motion blur."):
+            Selected==FlipY?TEXT("Normal looks up when you push the right stick up."):
+            Selected==FlipX?TEXT("Normal looks right when you push the right stick right."):
+            TEXT("Drag a slider or use left and right to adjust.");
+        Text(X+166,Y+646,Hint,19,Fog,false,false,Width-166);
         Footer();return;
     }
     if(Page==Screen::Request){
@@ -207,14 +261,33 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Footer(SaveIdea,TEXT("Save request"));return;
     }
     if(Page==Screen::Guides){
+        if(InGamePanel&&G.nacre.serial){
+            struct FWitness {const TCHAR *Name,*Clue,*Story;};
+            static const FWitness Journal[]={
+#include "Memories.inl"
+            };
+            float Left=X+Width+80,Span=W-Left-62;
+            Rect(Left-24,Y-12,Span+48,730,C(.002,.008,.015,.9));
+            Text(Left,Y+54,TEXT("Pearl voices"),32,Ivory,true);
+            for(int I=0;I<7;I++){
+                const bool Found=(G.nacre.mask&(1<<I))!=0;
+                float Top=Y+118+I*82;
+                Text(Left,Top,Journal[I].Name,21,Found?Blue:Gold);
+                FString Line=Found?Journal[I].Story:Journal[I].Clue;
+                int Cut=Line.Len();
+                if(Cut>59){Cut=59;while(Cut>0&&Line[Cut]!=TCHAR(' '))--Cut;}
+                Text(Left,Top+24,Line.Left(Cut),18,White,false,false,Span);
+                if(Cut<Line.Len())Text(Left,Top+45,Line.Mid(Cut+1),18,White,false,false,Span);
+            }
+        }
         Heading(TEXT("Guides"),TEXT("NIGHTWARD    /    ASTRA'S WORLD"));
         Button(Book,X,Y+195,Width,78,TEXT("Spellbook"),true);
         Button(Controls,X,Y+291,Width,69,TEXT("Controls"));
         Button(Shards,X,Y+376,Width,69,TEXT("Shard guide"));
         Footer();return;
     }
-    if(Reading()){
-        for(int I=0;I<Night::MaxDead;I++){
+    if(Page==Screen::Book){
+        if(Reading())for(int I=0;I<Night::MaxDead;I++){
             const auto& Target=G.dead[I];
             FVector2D Pixel;
             if(Target.hp<=0||!PC->ProjectWorldLocationToScreen(EnemyCrown[I]*100.,Pixel,true))continue;
@@ -225,7 +298,8 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         }
         const auto& Mage=Night::roster[PreviewHero];
         Text(X,Y+36,TEXT("Spellbook"),36,Ivory,true);
-        Button(View,X+Width-218,Y+12,218,47,BookFirst?TEXT("Third person"):TEXT("First person"));
+        if(InGamePanel)Text(X+Width-105,Y+34,TEXT("FIELD GUIDE"),17,Gold,false,true);
+        else Button(View,X+Width-218,Y+12,218,47,BookFirst?TEXT("Third person"):TEXT("First person"));
         Cards(Y+83,true);
         Text(X+9,Y+166,TEXT("SPELL"),16,Gold);Text(X+261,Y+166,TEXT("CATEGORY"),16,Gold);
         Text(X+430,Y+166,TEXT("MANA"),16,Gold);Text(X+507,Y+166,TEXT("COOLDOWN"),16,Gold);
@@ -245,28 +319,20 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Type==TEXT("Healing")?TEXT("Restores lost health."):
             Type==TEXT("Control")?TEXT("Disrupts enemy movement."):
             Type==TEXT("Summon")?TEXT("Calls an ally to fight for you."):TEXT("Strengthens your party.");
-        Text(X+171,Y+645,Type+TEXT("   /   ")+Meaning,19,Fog,false,false,Width-173);
-        Footer();return;
+        if(InGamePanel&&PreviewHero==G.party[Seat].type&&Spell>=2&&(G.player(Seat).learned&(1<<Spell))){
+            Footer(EquipSpell,Slot==Spell?TEXT("Equipped"):TEXT("Equip spell"));
+        }else{
+            Text(X+171,Y+645,Type+TEXT("   /   ")+Meaning,19,Fog,false,false,Width-173);Footer();
+        }
+        return;
     }
-    bool Keys=Page==Screen::Controls;
-    Heading(Keys?TEXT("Controls"):TEXT("Shard guide"),TEXT("GUIDES    /    ASTRA'S WORLD"));
+    Heading(TEXT("Shard guide"),TEXT("GUIDES    /    ASTRA'S WORLD"));
     int RowIndex=0;
     auto Row=[&](const TCHAR* Label,const TCHAR* Value){
         float Top=Y+156+RowIndex++*44;
         Text(X,Top,Label,21,Blue);Text(X+219,Top,Value,21,White,false,false,Width-220);
     };
-    if(Keys){
-        Row(TEXT("Move / look"),TEXT("WASD + mouse   /   Left + right sticks"));
-        Row(TEXT("Attack"),TEXT("Left click   /   RT"));
-        Row(TEXT("Defend"),TEXT("Right click   /   B"));
-        Row(TEXT("Equipped spell"),TEXT("Both clicks   /   Y"));
-        Row(TEXT("Change spell"),TEXT("Q and E   /   LB and RB"));
-        Row(TEXT("Focus"),TEXT("Wheel up or down   /   Hold LT"));
-        Row(TEXT("Interact"),TEXT("Hold F   /   Hold X"));
-        Row(TEXT("Jump / sprint"),TEXT("Space + Shift   /   A + left stick click"));
-        Row(TEXT("Camera"),TEXT("V   /   Right stick click"));
-        Row(TEXT("Pause / leave party"),TEXT("Escape   /   Menu"));
-    }else{
+    {
         Row(TEXT("Common drowned"),TEXT("0 or 1 shard"));
         Row(TEXT("Brute"),TEXT("4 or 5 shards"));
         Row(TEXT("Manta Quay"),TEXT("25 shards"));

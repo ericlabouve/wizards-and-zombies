@@ -1,10 +1,11 @@
 // Each visible control contributes its rectangle to the same hit map used by
 // the mouse, D-pad, left stick and arrow keys. No second navigation layout.
-enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic };
+enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic, Vigil, ExitCheck };
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
-    FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,Slower,Faster,Quieter,Louder,PartySize,
+    FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
+    ResumeRun,QuitRun,EndRun,EquipSpell,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -19,6 +20,7 @@ int SubjectIndex=0,GroupIndex=0,GroundIndex=0,Spell=0,PreviewHero=0;
 float Ratio=1,Repeat=0,DemoTime=0;
 FVector2D PreviousMouse{-1,-1};
 FIntPoint LastStep{0,0};
+#include "PlayMenu.inl"
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
 bool LiveFirst()const{return Reading()?BookFirst:First;}
 bool QA()const{return Test||!Preview.IsEmpty();}
@@ -34,6 +36,8 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
+    flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
+    num(TEXT("StickSpeed"),StickSpeed);StickSpeed=FMath::Clamp(StickSpeed,1,12);
     num(TEXT("Volume"),Volume);Volume=FMath::Clamp(Volume,0,10);
     flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);flag(TEXT("AutoAim"),Auto);
     flag(TEXT("ReduceFlashes"),ReduceFlashes);
@@ -53,13 +57,13 @@ void RecordRun(){
     }
 }
 void SyncPointer(){
-    if(Pointer==Menu)return;
-    Pointer=Menu;PC->bShowMouseCursor=Pointer;
+    if(Pointer==(Menu||InGamePanel))return;
+    Pointer=Menu||InGamePanel;PC->bShowMouseCursor=Pointer;
     if(Pointer)PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
     else PC->SetInputMode(FInputModeGameOnly());
 }
 void Go(Screen Target,int Id){
-    Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
+    Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
     PartyStop();Start();Menu=true;Joining=Picked=false;Go(Screen::Home,Endless);
@@ -119,7 +123,9 @@ void OpenWeb(){
     Note=Error.IsEmpty()?TEXT("Opened in your browser."):TEXT("Could not open the browser.");
 }
 void Activate(int Id){
-    if(PartyActive()){
+    if(PanelAction(Id))return;
+    if(Page==Screen::Controls&&GuideAction(Id))return;
+    if(PartyActive()&&!InGamePanel){
         if(Id==Back)ReturnHome();
         return;
     }
@@ -153,7 +159,7 @@ void Activate(int Id){
     case Guides: Go(Screen::Guides,Book);break;
     case Settings: Go(Screen::Settings,View);break;
     case Request: Go(Screen::Request,IdeaField);break;
-    case Controls: Go(Screen::Controls,Back);break;
+    case Controls: Go(Screen::Controls,GuideTab+GuideDevice);break;
     case Shards: Go(Screen::Shards,Back);break;
     case Book: PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
     case NameField:case IdeaField:Editing=Id;Note.Reset();break;
@@ -173,11 +179,11 @@ void Activate(int Id){
     case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
     case SteadyCamera:ReduceMotion=!ReduceMotion;break;
     case Lock:Auto=!Auto;break;
-    case Slower:case Faster:MouseGain=FMath::Clamp(MouseGain+(Id==Faster?.065f:-.065f),.065f,1.56f);break;
-    case Quieter:case Louder:Volume=FMath::Clamp(Volume+(Id==Louder?1:-1),0,10);break;
+    case FlipX:InvertStickX=!InvertStickX;break;
+    case FlipY:InvertStickY=!InvertStickY;break;
     default:return;
     }
-    if(Id>=FriendsToggle&&Id<=Louder)Preferences(true);
+    if(Id>=FriendsToggle&&Id<=FlipY)Preferences(true);
 }
 void OpenFront(){
     FParse::Value(FCommandLine::Get(),TEXT("MenuTrial="),Preview);
@@ -193,6 +199,15 @@ void OpenFront(){
         Alias=Preview;Activate(Launch);
     }
     if(Preview==TEXT("settings"))Activate(Settings);
+    if(Preview==TEXT("controls")){
+        FParse::Value(FCommandLine::Get(),TEXT("Sample="),GuideDevice);
+        GuideDevice=FMath::Clamp(GuideDevice,0,2);Activate(Controls);
+    }
+    if(Preview==TEXT("pause")||Preview==TEXT("fieldbook")||Preview==TEXT("pause_settings")){
+        Start();OpenPanel();
+        if(Preview==TEXT("fieldbook"))Activate(Book);
+        if(Preview==TEXT("pause_settings"))Activate(Settings);
+    }
     if(Preview==TEXT("request"))Activate(Request);
     if(Preview==TEXT("book")||Preview==TEXT("hands")){
         int Sample=2;
@@ -203,6 +218,7 @@ void OpenFront(){
     }
 }
 void Navigate(FIntPoint Dir){
+    if(Dir.X&&IsScale(Selected)){AdjustScale(Selected,ScaleValue(Selected)+Dir.X);return;}
     const Hit* Current=Buttons.FindByPredicate([&](const Hit& B){return B.Id==Selected;});
     if(!Current){if(Buttons.Num())Selected=Buttons[0].Id;return;}
     float Cost=MAX_flt;
@@ -239,22 +255,41 @@ void MenuInput(float DT){
     }
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
+    if(InGamePanel&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right))){ClosePanel();return;}
+    if(Page==Screen::Controls){
+        if(Tap(EKeys::Gamepad_LeftShoulder))GuideAction(Selected=GuideTab+(GuideDevice+2)%3);
+        if(Tap(EKeys::Gamepad_RightShoulder))GuideAction(Selected=GuideTab+(GuideDevice+1)%3);
+    }
     if(Tap(EKeys::Escape)||Tap(EKeys::Gamepad_FaceButton_Right)){Activate(Back);return;}
+    if(Page==Screen::Controls&&GuideInput())return;
     bool Confirm=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
     if(Editing){
         if(Confirm){Editing=0;return;}
         if(!Tap(EKeys::LeftMouseButton))return;
         Editing=0;
     }
+    if(!Down(EKeys::LeftMouseButton))Dragging=0;
     float X=0,Y=0;
     if(PC->GetMousePosition(X,Y)){
         FVector2D Mouse(X,Y);
         bool Click=Tap(EKeys::LeftMouseButton);
+        if(Dragging){
+            for(const auto& B:Buttons)if(B.Id==Dragging){DragScale(B,X/Ratio);break;}
+            PreviousMouse=Mouse;return;
+        }
         if(Click||!Mouse.Equals(PreviousMouse,.5f)){
             if(Click||PreviousMouse.X>=0){
                 for(auto& B:Buttons)if(X>=B.X*Ratio&&X<(B.X+B.W)*Ratio&&Y>=B.Y*Ratio&&Y<(B.Y+B.H)*Ratio){
                     Selected=B.Id;
-                    if(Click){Activate(Selected);return;}
+                    if(Click){
+                        PreviousMouse=Mouse;
+                        if(IsScale(Selected)){
+                            if(X/Ratio>=B.X+TrackLeft-12&&X/Ratio<=B.X+B.W-TrackRight+12){
+                                Dragging=Selected;DragScale(B,X/Ratio);
+                            }
+                        }else Activate(Selected);
+                        return;
+                    }
                     break;
                 }
             }
@@ -312,14 +347,35 @@ void NavigationProbe(){
         Downward();Verify(Selected==SteadyCamera);Activate(Selected);Verify(ReduceMotion);
         Navigate({0,-1});Activate(Selected);Downward();Activate(Selected);
         Verify(!ReduceFlashes&&!ReduceMotion);
-        Downward();Verify(Selected==Slower);Right();Verify(Selected==Faster);
-        Downward();Verify(Selected==Louder);Navigate({-1,0});Verify(Selected==Quieter);
+        Downward();Verify(Selected==FlipY);Activate(Selected);
+        Verify(StickLook(1,InvertStickY)==-1&&StickLook(1,InvertStickX)==1);
+        Activate(Selected);Downward();Verify(Selected==FlipX);
+        Downward();Verify(Selected==MouseScale);Right();Verify(ScaleValue(MouseScale)==9);
+        Downward();Verify(Selected==PadScale);Right();Verify(StickSpeed==5);
+        Downward();Verify(Selected==VolumeScale);Navigate({-1,0});Verify(Volume==7);
+        for(const auto& B:Buttons)if(B.Id==VolumeScale){
+            DragScale(B,B.X+TrackLeft);Verify(Volume==0);
+            DragScale(B,B.X+B.W-TrackRight);Verify(Volume==10);
+        }
         Downward();Verify(Selected==Back);Activate(Selected);break;
     case 8: Navigate({0,-1});Verify(Selected==Online);Navigate({0,-1});Verify(Selected==Endless);Activate(Selected);break;
     case 9: Activate(Launch);Verify(Menu&&!Picked);Right();Activate(Selected);Verify(Hero==1&&Picked);
         Downward();Downward();Downward();if(Selected==Back)Right();
         Verify(Selected==Launch);Activate(Selected);
         Verify(!Menu&&!G.training&&G.party[0].type==1&&G.learned==7&&G.wave==1);
+        G.player(0).mana=57;OpenPanel();break;
+    case 10:
+        Verify(Paused&&InGamePanel&&Selected==ResumeRun);Downward();Verify(Selected==Guides);
+        Activate(Selected);break;
+    case 11:
+        Activate(Book);Activate(ChooseHero+3);Activate(ChooseSpell+8);Activate(Back);
+        Verify(!Reading()&&!G.training&&G.party[0].type==1&&G.player(0).mana==57);
+        Activate(Controls);break;
+    case 12:
+        Verify(Page==Screen::Controls&&Buttons.Num()>3);
+        Activate(Back);Activate(Back);Activate(Settings);Activate(FlipY);Activate(Back);
+        Activate(QuitRun);Verify(Selected==Back);Activate(Back);Activate(ResumeRun);
+        Verify(!Paused&&!InGamePanel&&!Menu&&G.player(0).mana==57&&InvertStickY);
         UE_LOG(LogTemp,Display,TEXT("ASTRA FRONT navigation passed with 40 spells"));break;
     }
 }

@@ -41,7 +41,7 @@ Names can contain 1–20 letters, numbers, spaces, periods, hyphens and
 underscores. The first to request a wizard gets that wizard. Hero numbers
 are 0 Elara, 1 Orren, 2 Ivara, 3 Sable. Omit `-PartyHero` for automatic
 assignment. The game starts once all named players join and acknowledge
-loading. Esc during active play leaves the group and ends the run for everyone.
+loading. Esc during active play opens the party menu while combat continues. Confirming **Leave party** ends the run for everyone.
 Once your client reports victory or defeat, you can return home while the
 remaining clients finish. The relay keeps your seat neutral until everyone
 finishes or ten seconds have passed since the first completion. Launch again
@@ -101,7 +101,7 @@ ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
 ## Two-Mac exercise
 
 Use the same locally built app and this relay checkout on two trusted Macs.
-The current native protocol is `astral-4`. The server needs the shared
+The current native protocol is `astral-5`. Update clients and relay together. Input flag 16 holds a charge and slot 0 releases it. Neutral input cancels the charge. The server needs the shared
 `Server` modules and the installed `ws` dependency. This test runs an
 isolated listener. Pick unused loopback ports and a writable working directory.
 Forward the guest port to the host over an existing trusted SSH connection.

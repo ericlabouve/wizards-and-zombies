@@ -1,4 +1,4 @@
-struct FFlare {Night::Event E; float StartAt,Span;};
+struct FFlare {Night::Event E; float StartAt,Span,Force;};
 TArray<FFlare> Flares;
 FString Message;float HideAt=0;
 int OldMask=0;
@@ -23,6 +23,7 @@ void Circle(V a,float r,int dye,float thickness=1){
     const int n=FMath::Clamp(int(r*6),20,72);
     for(int i=0;i<n;i++)Ray(Pos(a+Forward(360.f*i/n)*r,.13f),Pos(a+Forward(360.f*(i+1)/n)*r,.13f),dye,thickness);
 }
+#include "ChargeArt.inl"
 using FWeave=TWeave<FExpedition>;
 FWeave Weave{this};
 float PlantStep=0.f;
@@ -51,7 +52,9 @@ void AfterStep(){
         const bool counter=e.type==Night::Beam&&e.who<0&&e.size>1.f;
         const bool pod=e.type==Night::Pulse&&e.who>=0&&e.who<G.partySize()&&e.slot==8&&G.spell(8,e.who).kind==Night::sentry;
         if(e.slot>0&&!counter&&!pod&&(e.type==Night::Beam||e.type==Night::Mark||e.type==Night::Pulse||e.type==Night::Strike))continue;
-        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.24f:.57f});
+        const bool primary=e.type==Night::Beam&&e.slot==0&&e.who>=0&&e.who<G.localPlayers;
+        const float force=primary?ChargeForce(G.player(e.who).shotCharge):0.f;
+        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.24f+.18f*force:.57f,force});
     }
 }
 void Magic(float dt){
@@ -127,17 +130,20 @@ void Magic(float dt){
         const auto& state=G.player(Seat);
         const FQuat view=FRotator(Look,Bearing,0).Quaternion();
         const FVector origin=Pos(caster.p,1.67f+state.jumpHeight+G.riderLift(Seat));
-        const float pull=state.windup>0?state.castPhase():0.f;
+        const float draw=ChargePose(ChargeHeld(Seat));
+        const float pull=state.windup>0?state.castPhase()*(1.f-draw):0.f;
         const float thrust=state.recovery>0?1-state.castPhase():0.f;
+        const float recoil=thrust*(state.gestureSlot==0?ChargeForce(state.shotCharge):0.f);
         const float framing=Reading()?.445f:Focus?.705f:1.f;
         for(int side=0;side<2;side++){
             const float dir=side?1.f:-1.f;
             const float breath=.004f*FMath::Sin(t*1.7f)+.009f*caster.moving*FMath::Sin(t*10)*dir;
             const int hand=caster.type*2+side;
-            const FVector wrist=origin+view.RotateVector(FVector((side?.417:.424)+.078*thrust-.034*pull,
-                dir*((side?.269:.242)-.054*pull-.073*thrust)*framing,
-                ((Reading()?-.26:-.118)-.049*(1-state.handsReady)+breath+.062*pull+.03*thrust)*framing));
-            const FQuat turn=view*FRotator(14*pull-24*thrust,dir*(-9*thrust+5*pull),dir*(5*pull+.6*breath)).Quaternion();
+            const FVector wrist=origin+view.RotateVector(FVector((side?.417:.424)+.078*thrust-.034*pull-.049*draw+.042*recoil,
+                dir*((side?.269:.242)-.054*pull-.073*thrust+(side?.044:-.067)*draw)*framing,
+                ((Reading()?-.26:-.118)-.049*(1-state.handsReady)+breath+.062*pull+.03*thrust+(side?-.106:.046)*draw-.027*recoil)*framing));
+            const FQuat turn=view*FRotator(14*pull-24*thrust+(side?6.f:13.f)*draw-5*recoil,
+                dir*(-9*thrust+5*pull+8*draw),dir*(5*pull+.6*breath-9*draw)).Quaternion();
             for(int k=0;k<2;k++){
                 char key[]="Grip00";key[4]+=(char)hand;key[5]+=(char)k;
                 Put(key,wrist,turn.Rotator(),FVector(framing));
@@ -147,6 +153,7 @@ void Magic(float dt){
             if(pull>0||thrust>0)Put(Gems(caster.type),crystal,spin,FVector((pull+thrust)*.034*framing));
         }
     }
+    for(int i=0;i<G.localPlayers;i++)GatherLight(i);
     Warnings();
     for(int i=Flares.Num()-1;i>=0;--i){
         const auto& fx=Flares[i];const auto& e=fx.E;float u=(t-fx.StartAt)/fx.Span;
@@ -157,6 +164,10 @@ void Magic(float dt){
         if(e.type==Night::Beam||e.type==Night::SeedShot){
             FVector a=actor&&e.type==Night::Beam?WandPoint[e.who]:Pos(e.a,1.26f);
             FVector b=Pos(e.b,1.24f);
+            if(fx.Force>0){
+                ChargedShot(a,b,dye,e.who,fx.Force,u);
+                continue;
+            }
             Ray(a,b,dye,(1-u)*FMath::Min(4.f,e.size*1.58f));
             Put(Gems(dye),FMath::Lerp(a,b,u),spin,FVector(.17));
         }else if(e.type==Night::LevelUp){

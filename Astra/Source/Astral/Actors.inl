@@ -117,8 +117,12 @@ void Actors()
         const float effortHit=FMath::Clamp(a.hurt*7.4f,0.f,1.f);
         const float release=fallen?0.f:FMath::Clamp(a.casting/(walker?.38f:.31f),0.f,1.f);
         const float windup=walker&&a.mind.swipeLeft>0?1.f-a.mind.swipeLeft/Sim::SwipeWindup:0.f;
-        const float charge=human&&G.player(index).windup>0.f?G.player(index).castPhase():0.f;
-        const float spell=human&&G.player(index).gestureSlot>2?1.25f:1.f;
+        // Brace the torso and bring the free hand forward. Wind-up continues
+        // from the held pose, then the upper body follows the shot outward.
+        const float draw=human?ChargePose(ChargeHeld(index)):0.f;
+        const float drive=human&&G.player(index).gestureSlot==0?ChargeForce(G.player(index).shotCharge)*release:0.f;
+        const float charge=FMath::Max(draw,human&&G.player(index).windup>0.f?G.player(index).castPhase():0.f);
+        const float spell=human&&draw==0.f&&G.player(index).gestureSlot>2?1.25f:1.f;
         const float climb=walker&&a.entryPhase==3?FMath::Sin(PI*a.entryT):0.f;
         const float jumpKnee=FMath::Clamp(jump*1.45f,0.f,1.f);
         const float strideYaw=riding?Yaw(G.centaur.dir):CastHeading[index];
@@ -188,9 +192,9 @@ void Actors()
         const FVector base=Pos(a.p,float(rise)-(walker?Weave.WhirlpoolDepth(G,a):0.f)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
         const float lean=walker?-(runner?17.f:6.f)*pace+windup*9.f-release*11.f-7.f*toll-24.f*climb:
-            -3.9f*pace+5.8f*charge-4.2f*release-(riding?6.f:0.f);
+            -3.9f*pace+5.8f*charge+3.f*draw-4.2f*release-7.f*drive-(riding?6.f:0.f);
         const float twist=riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
-        const float castTurn=walker?release*variation*14.f:(release*12.f-charge*9.f)*spell;
+        const float castTurn=walker?release*variation*14.f:(release*12.f-charge*9.f)*spell-10.f*draw+13.f*drive;
         const FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-swing*5.f,
             walker?pass*3.8+variation*3.:pass*1.6);
         const FQuat chest=facing*torso;
@@ -218,7 +222,8 @@ void Actors()
             const float snap=FMath::Sin(release*PI);
             const float pull=charge*(k?12.f:22.f)*spell;
             const float shoulder=walker?(runner?28.f:49.f)+swing*side*13.f+side*variation*11.f+
-                release*47.f+windup*27.f+14.f*climb+37.f*toll:16.f+side*swing*10.f+flick*32.f-pull+breath*1.8f;
+                release*47.f+windup*27.f+14.f*climb+37.f*toll:16.f+side*swing*10.f+flick*32.f-pull+breath*1.8f+
+                (k?35.f:4.f)*draw+(k?-10.f:14.f)*drive;
             const float elbow=walker?29.f+side*variation*8.f+12.f*snap+windup*38.f-24.f*release:
                 44.f+pull*1.86f-flick*11.f+6.f*snap+breath*3.f;
             const float gesture=human?(release+.7f*charge)*spell:0.f;
@@ -226,9 +231,9 @@ void Actors()
             // of Ivara's palms and sweep Sable's leading wrist across.
             const float arc=gesture*(model==0?(k?19.f:6.f):model==1?-3.f:model==2?14.f:9.f);
             const float liftArm=gesture*(model==2?16.f:model==1?(k?-9.f:8.f):0.f);
-            const float spread=walker?11.f+5.f*variation+windup*18.f:4.2f+arc+charge*(k?28.f:16.f)+(soaring?22.f:0.f);
+            const float spread=walker?11.f+5.f*variation+windup*18.f:4.2f+arc+charge*(k?28.f:16.f)-draw*(k?23.f:0.f)+(soaring?22.f:0.f);
             const FQuat arm=chest*Rotary(shoulder+liftArm,-side*release*10.f+(model==3?gesture*23.f:0.f),-side*spread);
-            const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
+            const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f)+draw*(k?28.f:0.f),side*spread*.31f);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);
             Emit(Part[model][j],armTop,arm,scale);

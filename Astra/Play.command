@@ -1,16 +1,30 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")/.."
-app="$PWD/.web-build/Astra/Astral.app"
-# A local playtest update can be staged beside a running game. Prefer the
-# newer binary until a subsequent build has refreshed the standard bundle.
-for variant in Update FrontEnd Survival Candidate; do
-    update="$PWD/.web-build/Astra/$variant/Astral.app"
-    if [[ -x "$update/Contents/MacOS/Astral" && "$update/Contents/MacOS/Astral" -nt "$app/Contents/MacOS/Astral" ]]; then
-        app="$update"
+root="$PWD/.web-build/Astra"
+# New playtest builds may be staged in a named folder while a previous
+# version is running. The signature covers both the binary and its assets.
+latest_build() {
+    local bundle candidate="" stamp
+    for bundle in "$root/Astral.app" "$root"/*/Astral.app; do
+        stamp="$bundle/Contents/_CodeSignature/CodeResources"
+        [[ -x "$bundle/Contents/MacOS/Astral" && -s "$stamp" ]] || continue
+        [[ -s "$bundle/Contents/UE/Astral/Content/Paks/Astral-Mac.pak" ]] || continue
+        [[ -z "$candidate" || "$stamp" -nt "$candidate/Contents/_CodeSignature/CodeResources" ]] || continue
+        [[ $(/usr/bin/plutil -extract CFBundleIdentifier raw "$bundle/Contents/Info.plist" 2>/dev/null) == local.nightward.Astral ]] || continue
+        /usr/bin/codesign --verify --strict "$bundle" 2>/dev/null || continue
+        candidate="$bundle"
+    done
+    [[ -n "$candidate" ]] || return 1
+    printf '%s\n' "$candidate"
+}
+if ! app=$(latest_build); then
+    if [[ $# -gt 0 ]]; then
+        echo "No complete local build was found. Run Astra/Play.command from the Nightward project to build the game." >&2
+        exit 1
     fi
-done
-if [[ ! -x "$app/Contents/MacOS/Astral" ]]; then
     bash Astra/build.sh full
+    app=$(latest_build)
 fi
-open "$app" --args -windowed -ResX=1440 -ResY=830 -nosplash
+if [[ ${1:-} == --print-app ]]; then printf '%s\n' "$app"; exit 0; fi
+/usr/bin/open "$app" --args -windowed -ResX=1440 -ResY=830 -nosplash

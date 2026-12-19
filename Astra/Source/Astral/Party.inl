@@ -18,6 +18,7 @@ bool PartyActive() const{return PartyOn;}
 
 void PartyFail(FString Reason){
     if(PartyFailed||!PartyOn)return;
+    if(InGamePanel)ClosePanel();
     PartyStatus=Reason.Left(110);
     UE_LOG(LogTemp,Warning,TEXT("ASTRA PARTY | %s"),*PartyStatus);
     if(PartyPlaying&&PartySocket.IsValid()&&PartySocket->IsConnected())PartySocket->Send(TEXT("{\"t\":\"leave\"}"));
@@ -168,7 +169,7 @@ bool PartyBoot(bool FromMenu=false){
 bool PartyDial(FString Name,int Wish){
     const FString& URL=PartyURL;
     TMap<FString,FString> Headers;
-    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-4"));
+    Headers.Add(TEXT("X-Astra-Client"),TEXT("astral-5"));
     if(PartyCount<2||PartyCount>4){PartyFail(TEXT("PartySize must be 2, 3 or 4"));return true;}
     if(URL.StartsWith(TEXT("wss://"))){
         FString Key=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_KEY"));
@@ -192,7 +193,7 @@ bool PartyDial(FString Name,int Wish){
             if(PartyFrame>=150)Msg->SetNumberField(TEXT("digest"),PartyCheckpoint);
             Msg->SetNumberField(TEXT("run"),PartyRun);
         }else Msg->SetBoolField(TEXT("canResume"),true);
-        Msg->SetStringField(TEXT("build"),TEXT("astral-4"));
+        Msg->SetStringField(TEXT("build"),TEXT("astral-5"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
         Msg->SetNumberField(TEXT("size"),PartyCount);
@@ -249,6 +250,7 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         if(PartyElapsed>=1.f/30){
             PartyElapsed=FMath::Fmod(PartyElapsed,1.f/30);
             In.flags|=PartyEdges;In.slot=PartyCast;
+            if(PartyCast>=0)In.flags&=~16;
             if(In.flags&2){
                 const int Prompt=G.nearby(Seat);
                 In.flags|=(Prompt>=0&&Prompt<14?Prompt+1:15)<<10;

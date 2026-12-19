@@ -20,13 +20,19 @@ void Start(){
     for(auto& name:PartyNames)name.Reset();
     G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;Time=Acc=0;
-    Menu=false;Paused=Focus=false;LeaveUntil=-1.f;ResetFX();
+    Menu=false;Paused=Focus=false;ResetButtons();ResetFX();
 }
-void OnPartyStart(){LeaveUntil=-1.f;Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
+void OnPartyStart(){ResetButtons();Bearing=Yaw(G.party[Seat].dir);Look=-6;Slot=2;Time=Acc=0;ResetFX();}
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90)return;
+    if(idx>=40&&idx<=47){
+        Hero=(idx-40)%4;Friends=false;Start();
+        First=idx>=44;G.spawn=999;G.invulnerable=60;G.training=true;
+        G.addDead(G.party[0].p+G.party[0].dir*6.f,2);
+        return;
+    }
     if(idx==18){G.opened=63;G.rebuildMap();G.nacre.chorus=1;G.manta[0].left=Sim::SkyTime;G.party[0].p={0,-21};Bearing=180;return;}
     if(idx>=23&&idx<=26){
         // Deterministic close encounters for checking equipment, loot and
@@ -103,51 +109,51 @@ void Change(int dir){
     }
 }
 #include "Tour.inl"
-float LeaveUntil=-1.f;
+bool PrimaryWasDown=false,Chord=false,BufferedPrimary=false;
+void ResetButtons(){
+    PrimaryWasDown=Chord=BufferedPrimary=false;
+    SuppressSpellInput=true;
+}
 void Input(float dt){
     if(Test==90){Tour();return;}
     if(Menu){MenuInput(dt);return;}
-    if(Tap(EKeys::G)||Tap(EKeys::Gamepad_DPad_Up))Picture();
-    const bool accept=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
-    const bool back=Tap(EKeys::Escape)||Tap(EKeys::Gamepad_Special_Right);
-    if(PartyActive()&&!PartyPlaying){
-        if(back){PartyStop();Start();Menu=true;}
-        return;
-    }
-    if(Tap(EKeys::LeftBracket)||Tap(EKeys::RightBracket)){
-        MouseGain=FMath::Clamp(MouseGain+(Tap(EKeys::RightBracket)?.065f:-.065f),.065f,1.56f);
-        Notify(FString::Printf(TEXT("Look sensitivity   %.1fx"),MouseGain/.13f));
-    }
-    if(back&&PartyActive()){
-        if(LeaveUntil>Time){ReturnHome();return;}
-        LeaveUntil=Time+3.f;
-    }
-    if(back&&!G.over&&!G.won&&!PartyActive()){
-        Paused=!Paused;LeaveUntil=-1.f;return;
-    }
-    if(Paused){
-        if(accept){Paused=false;LeaveUntil=-1.f;}
-        else if(Tap(EKeys::R)||Tap(EKeys::Gamepad_FaceButton_Right)){
-            if(LeaveUntil>0){Test=0;ReturnHome();}
-            else LeaveUntil=1.f;
+    if(InGamePanel){
+        MenuInput(dt);
+        // Private parties stay in lockstep. A local menu must not pause
+        // simulation for other seats or leave any held buttons active.
+        if(PartyPlaying){
+            PartyTick(dt,{{},G.party[Seat].dir,0,-1,0},!First);
+            if(!PartyPlaying&&InGamePanel)ClosePanel();
         }
         return;
     }
-    if(Paused||G.over||G.won){
+    const bool accept=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
+    const bool back=Tap(EKeys::Escape)||Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right);
+    if(PartyActive()&&!PartyPlaying){
+        if(back)ReturnHome();
+        return;
+    }
+    if(G.over||G.won){
         if(accept||Tap(EKeys::R)){Test=0;ReturnHome();}
         return;
     }
-    if(Tap(EKeys::V)||Tap(EKeys::Gamepad_RightThumbstick))First=!First;
-    if(Tap(EKeys::T)){Auto=!Auto;Notify(Auto?TEXT("Focus lock on"):TEXT("Focus lock off"));}
+    if(back){OpenPanel();return;}
+    if(Tap(EKeys::G)||Tap(EKeys::Gamepad_DPad_Up)){Picture();Preferences(true);}
+    if(Tap(EKeys::LeftBracket)||Tap(EKeys::RightBracket)){
+        AdjustScale(MouseScale,ScaleValue(MouseScale)+(Tap(EKeys::RightBracket)?1:-1));
+        Notify(FString::Printf(TEXT("Mouse / trackpad    %.1fx"),MouseGain/.13f));
+    }
+    if(Tap(EKeys::V)||Tap(EKeys::Gamepad_RightThumbstick)){First=!First;Preferences(true);}
+    if(Tap(EKeys::T)){Auto=!Auto;Preferences(true);Notify(Auto?TEXT("Focus lock on"):TEXT("Focus lock off"));}
     if(Tap(EKeys::MouseScrollUp))Focus=true;
     if(Tap(EKeys::MouseScrollDown))Focus=false;
     if(Tap(EKeys::E)||Tap(EKeys::Gamepad_RightShoulder))Change(1);
     if(Tap(EKeys::Q)||Tap(EKeys::Gamepad_LeftShoulder))Change(-1);
     float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
-    bool aim=Focus||Down(EKeys::Gamepad_LeftTrigger)||Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f;
+    bool aim=Focus||Down(EKeys::LeftControl)||Down(EKeys::Gamepad_LeftTrigger)||Axis(EKeys::Gamepad_LeftTriggerAxis)>.2f;
     if(!Cinema()){
-        Bearing+=(aim?.6f:1.f)*(MouseGain*dx+Axis(EKeys::Gamepad_RightX)*165*dt);
-        Look=FMath::Clamp(Look+MouseGain*(aim?.6f:1.f)*dy+Axis(EKeys::Gamepad_RightY)*95*dt,-59.f,57.f);
+        Bearing+=(aim?.6f:1.f)*(MouseGain*dx+(StickLook(Axis(EKeys::Gamepad_RightX),InvertStickX)+int(Down(EKeys::Right))-int(Down(EKeys::Left)))*165*dt);
+        Look=FMath::Clamp(Look+(aim?.6f:1.f)*(MouseGain*dy+(StickLook(Axis(EKeys::Gamepad_RightY),InvertStickY)+int(Down(EKeys::Up))-int(Down(EKeys::Down)))*95*dt),-59.f,57.f);
     }
     V face=Forward(Bearing);
     const float h=Down(EKeys::D)-Down(EKeys::A)+Axis(EKeys::Gamepad_LeftX);
@@ -155,15 +161,38 @@ void Input(float dt){
     V move=face*v+V{-face.z,face.x}*h;
     if(move.length()>1)move=move.unit();
     bool use=Down(EKeys::F)||Down(EKeys::Gamepad_FaceButton_Left);
-    bool a=Down(EKeys::LeftMouseButton)||Down(EKeys::Gamepad_RightTrigger)||Axis(EKeys::Gamepad_RightTriggerAxis)>.2f;
-    bool b=Down(EKeys::RightMouseButton)||Down(EKeys::Gamepad_FaceButton_Right);
-    int cast=((a&&b)||Down(EKeys::MiddleMouseButton)||Down(EKeys::Gamepad_FaceButton_Top))?Slot:b?1:a?0:-1;
+    const bool a=Down(EKeys::LeftMouseButton)||Down(EKeys::Z)||Down(EKeys::Gamepad_RightTrigger)||Axis(EKeys::Gamepad_RightTriggerAxis)>.2f;
+    const bool b=Down(EKeys::RightMouseButton)||Down(EKeys::X)||Down(EKeys::Gamepad_FaceButton_Right);
+    const bool special=Down(EKeys::MiddleMouseButton)||Down(EKeys::C)||Down(EKeys::Gamepad_FaceButton_Top);
+    const bool quickTap=Tap(EKeys::LeftMouseButton)||Tap(EKeys::Z)||Tap(EKeys::Gamepad_RightTrigger);
+    // A two-button cast owns both buttons until release. Never follow an
+    // equipped spell with a stray primary shot when the other button lifts.
+    int cast=-1;
+    bool held=false;
+    const bool hasFocus=PC->GetLocalPlayer()&&PC->GetLocalPlayer()->ViewportClient&&
+        PC->GetLocalPlayer()->ViewportClient->Viewport&&PC->GetLocalPlayer()->ViewportClient->Viewport->HasFocus();
+    if((!hasFocus&&!Test)||Cinema()||G.party[Seat].hp<=0){
+        ResetButtons();
+        if(!PartyActive())G.player(Seat).cancelCharge();
+    }else if(SuppressSpellInput){
+        if(!a&&!b&&!special)SuppressSpellInput=false;
+    }else{
+        if(!a&&!b&&!special)Chord=false;
+        if(special||(a&&b)){cast=Slot;Chord=true;}
+        else if(!Chord&&b)cast=1;
+        else if(!Chord&&a)held=true;
+        else if(!Chord&&(PrimaryWasDown||quickTap))cast=0;
+        PrimaryWasDown=held;
+    }
+    if(Test>=40&&Test<=47){
+        held=Time<5.5f;cast=!held&&G.player(Seat).primaryCharge>0?0:-1;
+    }
     const bool jump=Down(EKeys::SpaceBar)||Down(EKeys::Gamepad_FaceButton_Bottom);
     const bool sprint=Down(EKeys::LeftShift)||Down(EKeys::Gamepad_LeftThumbstick);
     const float slope=FMath::Tan(FMath::DegreesToRadians(Look));
     if(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))){cast=int(Time*2)%5==1?2:0;aim=true;Auto=true;}
     if(PartyActive()){
-        int flags=(jump?1:0)|(use?130:0)|(aim?4:0)|(sprint?8:0)|(Auto?256:0);
+        int flags=(held?16:0)|(jump?1:0)|(use?130:0)|(aim?4:0)|(sprint?8:0)|(Auto?256:0);
         // Explicit loopback QA only. Exercise the same input, mana and
         // cooldown path as players without writing to the simulation.
         if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&
@@ -179,13 +208,20 @@ void Input(float dt){
             }
             cast=(PartyFrame+Seat*75)%240<8?1:0;
             flags=260+int(PartyFrame%121<2);
+            const int cycle=(PartyFrame+Seat*75)%240;
+            if(cycle>=30&&cycle<100){flags|=16;cast=-1;}
         }
         PartyTick(dt,{move,face,slope,cast,flags},!First);
         return;
     }
+    // A release can fall between two fixed simulation steps on fast displays.
+    if(cast==0)BufferedPrimary=true;
+    if(cast>0)BufferedPrimary=false;
     Acc=FMath::Min(Acc+dt,.17f);
     while(Acc>=1.f/60){
-        G.step(1.f/60,move,face,slope,cast,jump,use,aim,sprint,{},use,Auto);
+        G.step(1.f/60,move,face,slope,BufferedPrimary?0:cast,jump,use,aim,sprint,{},use,Auto,held&&!BufferedPrimary);
+        BufferedPrimary=false;
+        if(cast==0&&!(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))))cast=-1;
         AfterStep(); Acc-=1.f/60;
     }
 }

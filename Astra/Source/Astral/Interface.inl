@@ -59,37 +59,17 @@ void Draw(UCanvas* canvas){
     };
     const auto& a=G.party[Seat];const auto& p=G.player(Seat);
     auto fmt=[](const char* s){return FString(UTF8_TO_TCHAR(s));};
-    if(Menu){DrawFront(canvas,w,h,scale);return;}
-    if(Paused||G.over||G.won){
+    if(Menu||InGamePanel){DrawFront(canvas,w,h,scale);return;}
+    if(G.over||G.won){
         float x=w*.06f,y=h*.5f-253;
         box(0,0,x+492,h,ink);box(x+492,0,1,h,C(1,.6f,.21f,.31f));
         say(x,y,TEXT("N I G H T W A R D     /     E N D L E S S"),17,gold);
         say(x,y+36,TEXT("Astra's World"),66,paper,false,450);
         box(x,y+133,430,1,gold);
         {
-            say(x,y+164,G.won?TEXT("One minute past noon"):G.over?TEXT("The tide took you"):TEXT("Paused"),34,ice);
-            if(Paused){
-                if(G.nacre.serial){
-                    struct FWitness {const TCHAR *Name,*Clue,*Story;};
-                    static const FWitness journal[]={
-#include "Memories.inl"
-                    };
-                    const float left=x+544,length=w-left-38;
-                    box(left-22,y+10,length+36,516,ink);say(left,y+30,TEXT("Pearl voices"),28,gold);
-                    for(int i=0;i<7;i++){
-                        const bool found=(G.nacre.mask&(1<<i))!=0;
-                        const auto& entry=journal[i];
-                        float line=y+78+61*i;
-                        say(left,line,entry.Name,17,found?ice:gold);
-                        say(left,line+22,found?entry.Story:entry.Clue,17,paper,false,length);
-                    }
-                }
-                const TCHAR* keys[]={TEXT("WASD   Move      Shift   Sprint      Space / A   Jump"),TEXT("Left / RT   Attack          Right / B   Defense"),TEXT("Both / Y   Special         Q E / LB RB   Cycle"),TEXT("F / X   Interact    or hold at a breach to seal"),TEXT("Wheel / LT   Focus       T   Toggle auto aim"),TEXT("V / R3   Camera           Esc / Menu   Resume")};
-                say(x,y+424,FString::Printf(TEXT("[   ]    Mouse / trackpad sensitivity    %.1fx"),MouseGain/.13f),18,ice,false,440);
-                for(int i=0;i<6;i++)say(x,y+221+34*i,keys[i],19,paper,false,440);
-            }else say(x,y+226,FString::Printf(TEXT("Wave %d       %d defeated       Level %d"),G.wave,G.kills,p.characterLevel),21,paper);
-            if(Paused)say(x,y+457,LeaveUntil>0?TEXT("R / B again to quit    ·    A to resume"):TEXT("Enter / A   Resume       R / B   Quit"),20,gold,false,446);
-            else say(x,y+447,TEXT("Enter / A     Return to title"),24,gold);
+            say(x,y+164,G.won?TEXT("One minute past noon"):TEXT("The tide took you"),34,ice);
+            say(x,y+226,FString::Printf(TEXT("Wave %d       %d defeated       Level %d"),G.wave,G.kills,p.characterLevel),21,paper);
+            say(x,y+447,TEXT("Enter / A     Return to title"),24,gold);
         }
         return;
     }
@@ -274,6 +254,19 @@ void Draw(UCanvas* canvas){
         }
     }
     if(!G.soaring(Seat))box(m-2,h*.5-2,4,4,p.target>=0?gold:paper);
+    if(!InFlight&&!Cinema()&&a.hp>0&&p.primaryCharge>=Sim::ChargeStart){
+        const float Seconds=G.affordableCharge(Seat,p.primaryCharge);
+        const bool Limited=Seconds+.001f<p.primaryCharge;
+        const bool Full=Seconds>=Sim::MaxCharge-.001f;
+        const C Hue=Limited?rose:Full?gold:ice;
+        const float Y=h*.5f+45;
+        box(m-140,Y,280,50,ink);
+        say(m,Y+8,p.castMana<G.primaryCost(0)?FString(TEXT("Not enough mana")):FString::Printf(TEXT("%s    ·    %.1f×    ·    %d mana"),
+            Full?TEXT("Full charge"):Limited?TEXT("Mana limit"):*FString::Printf(TEXT("%.1f s"),Seconds),
+            G.primaryMultiplier(Seat,Seconds),G.primaryCost(Seconds)),19,Hue,true,256);
+        meter(m-126,Y+35,252,Seconds/Sim::MaxCharge,Hue,5);
+        for(int i=1;i<5;i++)box(m-126+252*i/5.f,Y+35,2,5,ink);
+    }
     box(24,h-126,305,104,ink);
     say(39,h-117,FString::Printf(TEXT("%s    /    Lv %d    /    %d shards"),UTF8_TO_TCHAR(Night::roster[a.type].name),p.characterLevel,p.mana),19,gold,false,275);
     meter(39,h-82,209,a.hp/a.maxHp,rose,9);meter(39,h-60,209,p.castMana/p.maxMana,ice,9);
@@ -301,7 +294,7 @@ void Draw(UCanvas* canvas){
     box(w-267,h-100,243,78,ink);
     say(w-252,h-94,TEXT("Q E / LB RB    Cycle"),16,paper);
     say(w-252,h-71,TEXT("G / D-pad up    Graphics"),16,paper);
-    say(w-252,h-48,PartyActive()?TEXT("Esc / Menu    Leave party"):TEXT("Esc / Menu    Pause"),16,paper,false,216);
+    say(w-252,h-48,PartyActive()?TEXT("Esc / Menu    Party menu"):TEXT("Esc / Menu    Pause"),16,paper,false,216);
     int id=G.nearby(Seat);
     FString hint;
     if(a.hp<=0)hint=TEXT("Waiting for a rescue");
@@ -318,7 +311,6 @@ void Draw(UCanvas* canvas){
     if(!hint.IsEmpty()&&id>=0)hint=TEXT("F  /  X     ")+hint;
     else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold F / X to seal breach");
     if(!PartyNotice.IsEmpty())hint=PartyNotice;
-    if(PartyActive()&&Time<LeaveUntil)hint=TEXT("Esc / Menu again ends the party");
     if(!hint.IsEmpty()||Time<HideAt){
         float y=h-269;
         box(m-196,y,392,39,ink);say(m,y+7,hint.IsEmpty()?Message:hint,21,gold,true,378);

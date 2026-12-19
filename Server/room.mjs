@@ -26,6 +26,9 @@ const between = (n, min, max) => Number.isInteger(n) && n >= min && n <= max
 // The server assigns inputs to ticks. Every client (including the sender)
 // consumes the same bytes, in the same fixed seat order, from the same seed.
 export class Room {
+  // Native parties reserve an extra held control. Browser dialogue
+  // continues to use the same bit as a one-shot action.
+  heldFlags = HELD
   players = []
   // The one synchronized party and two browser-local games have independent
   // capacity. Local sockets never enter the roster, tick stream or idle timer.
@@ -525,7 +528,7 @@ export class Room {
     // During flight the high bits are held buttons. On the ground they
     // identify the prompt for Use or the dialogue line for Continue/Skip.
     const flight = flags & FLIGHT
-    let edges = (previous & FLIGHT) === flight ? previous & ~HELD : 0
+    let edges = (previous & FLIGHT) === flight ? previous & ~this.heldFlags : 0
     if (!flight && !(flags & 50) && (edges & 50)) edges |= previous & PROMPT
     // Preserve a tap until the next tick without turning release into a held cast.
     if (flight && (flags & 8192)) p.pendingSpecial = true
@@ -574,7 +577,7 @@ export class Room {
         bytes.writeUInt16LE(0, 4)
         bytes[6] = 0
       }
-      bytes.writeUInt16LE(bytes.readUInt16LE(8) & (flight ? HELD : HELD & ~PROMPT), 8)
+      bytes.writeUInt16LE(bytes.readUInt16LE(8) & (flight ? this.heldFlags : this.heldFlags & ~PROMPT), 8)
       bytes.writeInt8(-1, 7)
     })
     const previous = this.history[(this.tick - 1) % HISTORY]

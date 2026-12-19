@@ -9,7 +9,7 @@ import {once} from 'node:events'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 const frames=150
-const build='astral-4'
+const build='astral-5'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
 async function exercise(size,binary,ending){
@@ -176,6 +176,41 @@ function seats(t,loading=false){
   }
   return {room,a,b,resume,start}
 }
+
+test('held charge survives empty ticks, only explicit release casts, stale input cancels',t=>{
+  const {room,a,b}=seats(t)
+  let seq=0
+  function sendInput(slot,flags){
+    const b=Buffer.alloc(10)
+    b.writeUInt16LE(++seq,0)
+    b.writeInt8(slot,7)
+    b.writeUInt16LE(flags,8)
+    room.input(a,b)
+    assert.equal(a.rejected,undefined)
+  }
+  function expectInput(slot,flags,later=0){
+    room.broadcast(performance.now()+later)
+    const frame=b.messages.at(-1)
+    assert.equal(frame.readInt8(11),slot)
+    assert.equal(frame.readUInt16LE(12),flags)
+  }
+  sendInput(-1,16)
+  expectInput(-1,16)
+  expectInput(-1,16)
+  sendInput(-1,16)
+  sendInput(0,0)
+  sendInput(-1,0)
+  expectInput(0,0)
+  expectInput(-1,0)
+  sendInput(-1,16)
+  expectInput(-1,16)
+  expectInput(-1,0,300)
+  sendInput(-1,16)
+  room.disconnect(a)
+  room.broadcast(performance.now())
+  assert.equal(b.messages.at(-1).readInt8(11),-1)
+  assert.equal(b.messages.at(-1).readUInt16LE(12),0)
+})
 
 test('stale clients cannot steal a seat and a half-open transport cannot evict its replacement',t=>{
   const {room,a,b,resume}=seats(t)

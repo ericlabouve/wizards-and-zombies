@@ -6,6 +6,8 @@
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
+#include "UnrealClient.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "InputCoreTypes.h"
@@ -76,6 +78,7 @@ struct FExpedition {
     #include "Controls.inl"
     #include "Lens.inl"
     #include "FrontEnd.inl"
+    #include "ControlGuide.inl"
     #include "MenuArt.inl"
     #include "Interface.inl"
     FExpedition(AExpeditionMode* Mode):Root(Mode),World(Mode->GetWorld()),PC(World->GetFirstPlayerController()){
@@ -115,7 +118,7 @@ struct FExpedition {
         // No chest, sleeping guardian or dial can linger in the closing shot.
         if(Reversal())Echoes();
         else if(!G.won&&!(G.descending()&&G.crossing.destination==Sim::Heal)){
-            Actors();Court();Magic(dt);
+            Actors();Court();Magic(Paused?0.f:dt);
         }
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;
