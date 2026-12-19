@@ -4,6 +4,8 @@
 // with a terrain fallback while decoding this bank only. Actual albedos are
 // loaded on first visit to each map and kept alive by their mesh components.
 #include "Glade.inl"
+#include "Abbey.inl"
+#include "PyreSurface.inl"
 uint8 SurvivalPainted=0;
 void LoadSurvivalArt(){
     UMaterialInterface* saved[]={Portraits[4],Portraits[5],Portraits[6]};
@@ -14,24 +16,35 @@ void LoadSurvivalArt(){
         Bank(TEXT("survival"),true);
     for(int i=0;i<3;i++)Portraits[i+4]=saved[i];
 }
-void SurvivalPaint(){
-    if(SurvivalPainted&(1<<G.map))return;
-    SurvivalPainted|=1<<G.map;
+// The relay preloads an arena before ground switches, so the caller's
+// explicit destination owns these resources. Never retarget live actors.
+void SurvivalPaint(int ground){
+    if(ground<0||ground>2)return;
+    if(SurvivalPainted&(1<<ground))return;
+    SurvivalPainted|=1<<ground;
+    if(ground==0){
+        LoadAbbey();
+        if(AbbeyPaint.Setts)return;
+    }
+    if(ground==1){
+        LoadPyre();
+        if(PyrePaint.Land)return;
+    }
     const TCHAR* dyes[]={TEXT("abbey-floor.jpg"),TEXT("forest-schist.jpg"),TEXT("forest-floor.jpg")};
     const TCHAR* mesh[]={TEXT("SBankEWPaving"),TEXT("SFloorEWBasalt"),TEXT("SFloorEWGlade")};
     auto* parent=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Portrait.M_Portrait"));
-    auto* dye=FImageUtils::ImportFileAsTexture2D(DataDir()/dyes[G.map]);
+    auto* dye=FImageUtils::ImportFileAsTexture2D(DataDir()/dyes[ground]);
     if(!parent||!dye){
-        UE_LOG(LogTemp,Warning,TEXT("Missing world paint for %s"),dyes[G.map]);
+        UE_LOG(LogTemp,Warning,TEXT("Missing world paint for %s"),dyes[ground]);
         return;
     }
     auto* ink=UMaterialInstanceDynamic::Create(parent,Root);
     ink->SetTextureParameterValue(TEXT("Dye"),dye);
     if(auto* normal=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Rime/Sleet.Sleet")))
         ink->SetTextureParameterValue(TEXT("Grain"),normal);
-    if(auto* batch=Batches.Find(FName(mesh[G.map])))batch->Component->SetMaterial(0,ink);
-    if(G.map==1)if(auto* plug=Batches.Find(TEXT("SFloorEWPlug")))plug->Component->SetMaterial(0,ink);
-    if(G.map==2){
+    if(auto* batch=Batches.Find(FName(mesh[ground])))batch->Component->SetMaterial(0,ink);
+    if(ground==1)if(auto* plug=Batches.Find(TEXT("SFloorEWPlug")))plug->Component->SetMaterial(0,ink);
+    if(ground==2){
         LoadGlade();
         // The nearby trunks carry UVs and a per-vertex dye mask, so pure
         // foliage never inherits the grain. Distant geometry retains
@@ -92,7 +105,8 @@ void SurvivalVolcano(){
     // level even as the plug disappears and the lava well opens beneath it.
     const FVector base(-Sim::ventCenter.z,Sim::ventCenter.x,0);
     Put("SFloorEWBasalt",base);
-    Put("EWLava",base);
+    if(PyrePaint.Land)PyreSurfaces();
+    else Put("EWLava",base);
     if(!G.craterOpen){
         Put("SFloorEWPlug",base);
         return;
@@ -100,7 +114,10 @@ void SurvivalVolcano(){
     const FVector top=Pos(Sim::ventCenter);
     Put("SBankEWCrater",top-FVector(0,0,1.5));
     Put("EWRim",top);
-    Put("EWPool",top-FVector(0,0,1.23+.09*FMath::Sin(Time*1.3)),FRotator(0,Time*9,0));
+    if(PyrePaint.Pool){
+        const float lift=ReduceMotion?0.f:.071f*FMath::Sin(Time*1.28f);
+        Put("EWBoil",top-FVector(0,0,1.23-lift));
+    }else Put("EWPool",top-FVector(0,0,1.23+.09*FMath::Sin(Time*1.3)),FRotator(0,Time*9,0));
     const bool surge=G.dragon.state==12;
     const int streams=surge?11:8;
     for(int i=0;i<streams;i++){
@@ -143,7 +160,7 @@ void SurvivalVolcano(){
 #include "SurvivalSky.inl"
 
 void SurvivalWorld(){
-    SurvivalPaint();
+    SurvivalPaint(G.map);
     const auto& layout=Night::arenas[G.map]; // Excludes temporary blockers and galleries.
     // Fixed cutaway heights in shared play. No flickering per-player
     // occlusion or changes to the sealed footprint as the party spreads.
@@ -167,7 +184,11 @@ void SurvivalWorld(){
         return secondary.dot(secondary)<=radius*radius;
     };
     Put(abbey?"EWVault0":pyre?"EWVault1":"EWVault2",zero);
-    Put(abbey?"EWHorizon0":pyre?"EWHorizon1":"EWHorizon2",zero);
+    // Keep the water skirt around the playable floor. The photographic
+    // valley replaces the old high, snow-bright ridge behind the towers.
+    // Its highest point is 60.19 m. Lower it below the 3.2 m parapet.
+    if(abbey&&AbbeyPaint.Horizon)Put("EWHorizon0",FVector(0,0,-.84),FRotator::ZeroRotator,FVector(1,1,.047));
+    else Put(abbey?"EWHorizon0":pyre?"EWHorizon1":"EWHorizon2",zero);
     if(!pyre){
         Put("EWStars",zero,FRotator(0,ReduceMotion?0.f:t*.15f,0));
         const FVector moon=abbey?FVector(160,-65,56):FVector(120,123,87);
@@ -175,9 +196,10 @@ void SurvivalWorld(){
         if(abbey&&!overhead)EWAbbeyFlight(moon);
     }
     if(abbey){
-        Put("SFloorEWGrout",zero);
+        AbbeyCourts();
+        if(!AbbeyPaint.Setts)Put("SFloorEWGrout",zero);
         for(int i=-6;i<=6;i++)for(int j=-6;j<=6;j++){
-            Put("SBankEWPaving",FVector(i*4,j*4,0),FRotator(0,180*((i+j)&1),0));
+            Put(AbbeyPaint.Setts?"SBankEWSett":"SBankEWPaving",FVector(i*4,j*4,0),FRotator(0,180*((i+j)&1),0));
         }
         for(int i=0;i<19;i++){
             V d=Forward(i*360.f/19);
@@ -245,6 +267,8 @@ void SurvivalWorld(){
             const bool far=wood&&!within(p,Fast?13.f:23.f);
             Put(wood&&far?"EWBriarFar":barrier,pt,yaw,size);
             if(pyre&&style==0)Put("EWFissures",pt,yaw,size);
+            if(abbey&&!overhead&&AbbeyPaint.Ivy&&style!=1&&within(p,Fast?11.f:20.f))
+                Put("EWParapet",pt,yaw,size);
             if(abbey&&!overhead&&(j==0||j%3==2)){
                 Put("SBankEWPier",pt,yaw,FVector(.89,.71,tall?5.81:3.63));
                 const auto lamp=pt+FVector(0,0,tall?5.78:3.59);
@@ -280,6 +304,8 @@ void SurvivalWorld(){
         const auto at=Pos(p);
         if(abbey){
             Put(b.h>3?"SBankEWPier":"SBankEWSarc",at,FRotator::ZeroRotator,s);
+            if(!overhead&&AbbeyPaint.Ivy&&b.h>3&&within(p,Fast?13.f:24.f))
+                Put("EWPall",at,FRotator(0,i*90.f,0),s);
             if(b.h<3&&!overhead){
                 for(int j=-1;j<=1;j++){
                     const auto wick=at+FVector(.19*j,.37*j,b.h+.03);

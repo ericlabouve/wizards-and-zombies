@@ -41,13 +41,13 @@ struct Surface {
         LastN=Points.Num();LastI=Indices.Num();LastShape=Shape;Shape=0;
         Points.Reset();Normals.Reset();Indices.Reset();Tints.Reset();
     }
-} SeaSurface,Plasma,Irises;
+} SeaSurface,Plasma,Irises,HairArt;
 void LoadSurfaces(){
     auto* material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Spray.M_Spray"));
     if(!material)UE_LOG(LogTemp,Error,TEXT("Missing water material"));
     SeaSurface.Init(Root,material);Plasma.Init(Root,material);
     Plasma.Mesh->SetTranslucentSortPriority(1);
-    Irises.Init(Root,Fin[0]);DivineArt.Init(Root,Fin[0]);
+    HairArt.Init(Root,Fin[0]);Irises.Init(Root,Fin[0]);DivineArt.Init(Root,Fin[0]);
 }
 void NacreEyes(FVector origin,FQuat turn,FVector size){
     // Attach to the actual head joint. Web/whale.js's pupil and iris were

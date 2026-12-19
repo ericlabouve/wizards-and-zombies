@@ -6,7 +6,10 @@ exe=output/'Astral.app/Contents/MacOS/Astral'
 for key in sys.argv[1:] or ['scene','cast']:
     args,n,success={'horde':(['-Trial=94'],504,'ASTRA HORDE three styles passed'),
                     'duel':(['-Trial=93'],360,'ASTRA DUELS four schools passed'),
+                    'expression':(['-Trial=92','-PortraitReview','-ExpressionReview'],12,'ASTRA PORTRAIT 12 views passed'),
                     'portrait':(['-Trial=92','-PortraitReview'],12,'ASTRA PORTRAIT 12 views passed'),
+                    'groom':(['-Trial=92','-GroomReview'],480,'ASTRA TRAVEL four wizards passed'),
+                    'bound':(['-Trial=92','-GroomReview','-BaselineHair'],480,'ASTRA TRAVEL four wizards passed'),
                     'turn':(['-Trial=92','-TurnReview'],480,'ASTRA TRAVEL four wizards passed'),
                     'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
                     'scene':(['-Trial=91'],26,'ASTRA REVIEW 26 shots'),
@@ -20,7 +23,10 @@ for key in sys.argv[1:] or ['scene','cast']:
                        stdout=f,stderr=subprocess.STDOUT,timeout=300,check=True)
     result=log.read_text(errors='replace')
     assert success in result,log
-    if key=='turn':
+    if key=='groom':
+        for path in range(15):
+            assert result.count(f'ASTRA GROOM guide={path} ')==2,log
+    if key in ('turn','bound','groom'):
         for hero in range(4):
             for frame in (24,119):
                 assert f'ASTRA FABRIC hero={hero} frame={frame} lag=' in result,log

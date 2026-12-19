@@ -2,7 +2,7 @@
 // response with gameplay lighting. No studio-only material or key light.
 // -Trial=92 -PortraitReview -Plates=<folder>  (Tests/review.py portrait)
 struct FHeroPortraitStudy {
-    bool Active=false;
+    bool Active=false,Reactions=false;
     int Frame=0, Shot=0, Captured=0;
     FVector Pivot=FVector::ZeroVector;
     FQuat Facing=FQuat::Identity;
@@ -10,9 +10,9 @@ struct FHeroPortraitStudy {
     void Compose(FVector& eye,FRotator& rot,float& fov)const{
         // Front, three-quarter, then nape. Keep the projected face size
         // similar across all four despite the unique head joint heights.
-        const bool rear=Shot==2;
+        const bool rear=Shot==2&&!Reactions;
         const FVector focus=Pivot+Facing.RotateVector(rear?FVector(-.08,0,.065):FVector(.084,0,.10));
-        const float angle=rear?162.f:Shot==0?3.f:-42.f;
+        const float angle=Reactions?(Shot==2?-25.f:3.f):rear?162.f:Shot==0?3.f:-42.f;
         const FVector offset=FRotator(rear?12.f:2.f,angle,0).Vector();
         eye=focus+Facing.RotateVector(offset)*(rear?1.62f:1.30f);
         rot=(focus-eye).Rotation();
@@ -23,6 +23,7 @@ struct FHeroPortraitStudy {
 void HeroPortraitReview(){
     auto& study=PortraitStudy;
     study.Active=true;
+    study.Reactions=FParse::Param(FCommandLine::Get(),TEXT("ExpressionReview"));
     constexpr int hold=15;
     const int shot=study.Frame/hold, frame=study.Frame%hold;
     if(shot>=12){
@@ -47,7 +48,7 @@ void HeroPortraitReview(){
             UE_LOG(LogTemp,Error,TEXT("ASTRA PORTRAIT pose invalid for plate %d"),shot);
         }
         else{
-            Plate(TEXT("portrait"),shot);
+            Plate(study.Reactions?TEXT("expression"):TEXT("portrait"),shot);
             ++study.Captured;
         }
     }

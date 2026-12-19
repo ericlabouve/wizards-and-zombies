@@ -6,7 +6,7 @@ struct FRealmAudioState{
     float OtherCast[4]{};
     double SentryShot[4]={-1,-1,-1,-1};
     float TimeInSky=-1,Boost=0,NextFlap=0;
-    float TreeTime=-1,NextTread=0;
+    float TreeTime=-1,NextTread=0,ArrivalTime=-1;
     int DragonState=-1,Footfall=-1;
     bool Wall[3]{};
 } RealmAudio;
@@ -166,6 +166,37 @@ float RealmScore(){
             mix.CueLocked(TEXT("xtread"),((step&1)?.19f:.31f)*nearGain);
             st.NextTread=G.age+.16f;
         }
+        // These are captions in sound for the sawtooth crack, panicked
+        // witnesses, blast and the high wing beat. The opening thunder
+        // and final land/roar are already timed by simulation events.
+        if(d.state==11||d.state==12){
+            const float before=st.DragonState==d.state?st.ArrivalTime:-1;
+            auto cue=[&](float at,const TCHAR* name,float volume){
+                if(before<at&&d.elapsed>=at&&d.elapsed-at<.19f)mix.CueLocked(name,volume);
+            };
+            if(d.state==11){
+                if(G.map==1){
+                    cue(.26f,TEXT("xstone"),.22f);
+                    cue(.68f,TEXT("scrack"),.43f);
+                    cue(1.12f,TEXT("xthunder"),.38f);
+                    if(d.round==4){
+                        cue(.51f,TEXT("xhiss"),.23f);
+                        for(int i=0;i<7;i++)
+                            cue(1.29f+.112f*i,i%3?TEXT("sstep"):TEXT("xtread"),.23f-.022f*i);
+                    }
+                }else cue(1.37f,TEXT("xwind"),.28f);
+            }else if(G.map==1){
+                cue(.33f,TEXT("xflame"),.54f);
+                cue(.84f,TEXT("xstone"),.27f);
+                cue(1.49f,TEXT("xwing"),.48f);
+                cue(2.13f,TEXT("xstone"),.23f);
+                cue(2.63f,TEXT("xwing"),.31f);
+            }else{
+                cue(1.11f,TEXT("xwing"),.42f);
+                cue(2.29f,TEXT("xwing"),.6f);
+            }
+        }
+        st.ArrivalTime=d.elapsed;
         st.DragonState=d.state;
         st.Footfall=step;
     }

@@ -38,6 +38,23 @@ def check_bank(stem, suffix="bank"):
             dye = 0
             for p in rec.iter_unpack(raw):
                 assert all(map(isfinite,p)), name
+                if name=="EWBoil":
+                    assert abs((p[0]*p[0]+p[1]*p[1])**.5-498)<.01
+                    assert p[2]==0
+                if name=="EWCascade":
+                    # Every spillway is at the edge of the 70 m square.
+                    assert max(abs(p[0]),abs(p[1]))>3360,p[:3]
+                    assert 0<=p[10]<=1 and 0<=p[11]<=1
+                if name=="SBankEWSett":
+                    # Repeated four metre cells abut exactly at the edge.
+                    assert max(abs(p[0]),abs(p[1]))<=200 and -.01<p[5]-1<.01
+                    if max(abs(p[0]),abs(p[1]))==200:assert p[2]==0
+                if name in ("EWGothic","EWGilt") and 0<p[2]<291:
+                    # Leave the full walkable part of the five metre hole.
+                    assert abs(p[1])>=250,(name,p[:3])
+                if name in ("EWParapet","EWPall","EWSwag"):
+                    # Painted ivy occupies the lower-right atlas quadrant.
+                    assert .5<p[10]<1 and .5<p[11]<1,(name,p[10:12])
                 if kind >= 5 and p[9]:
                     assert p[9] == 255 and max(abs(p[10]),abs(p[11])) < 100, name
                     dye += 1
@@ -77,12 +94,21 @@ def check_rig(parts):
 
 
 def main():
-    groups = [check_bank(stem) for stem in ("survival","survivalboss","pickups","portals","glade")]
+    groups = [check_bank(stem) for stem in ("survival","survivalboss","pickups","portals","glade","vesper","pyre")]
     names = [k for group in groups for k in group]
     assert len(names) == len(set(names))
     check_rig(groups[1])
-    for name,(_,_,far,_) in check_bank("survival","lod").items():
+    distance = check_bank("survival","lod")
+    for name,(_,_,far,_) in distance.items():
         assert 0 < far < groups[0][name][2],name
+    # At 80 degrees the repeated walls dominate distant geometry. Keep
+    # their aggregate below the unoptimized 112,000-triangle baseline,
+    # including all six new gate arches, trim, and hanging ivy.
+    stone=sum(distance[name][2]*count for name,count in
+              (("SBankEWArcade",162),("SBankEWPier",70)))
+    extras=sum(groups[5][name][2]*count for name,count in
+               (("EWGothic",6),("EWGilt",6),("EWSwag",6),("EWParapet",58),("EWPall",4)))
+    assert stone+extras<=112000,(stone,extras)
     for tree in ("EWYew0","EWYew1","EWSplitAsh"):
         kind,n,_,dye = groups[0][tree]
         assert kind == 9 and 0 < dye < n,tree
@@ -91,12 +117,40 @@ def main():
                            "EWLeaves0":144,"EWLeaves1":138,"EWIvy":104}.items():
         kind,n,faces,paint=groups[4][name]
         assert kind==9 and paint==n and faces==triangles,(name,faces)
-    for name in ("GladeOak","GladePine","GladeFern","M_GladeLeaves"):
+    # The same 4 m sett patch replaces the individual flagstones at the
+    # same triangle cost. Extra ornament is reserved for the door spans.
+    vesper = groups[5]
+    assert vesper["SBankEWSett"][2] == groups[0]["SBankEWPaving"][2]
+    assert sum(q[2] for q in vesper.values())<=3000
+    for name in ("EWParapet","EWPall","EWSwag"):
+        kind,n,faces,paint=vesper[name]
+        assert kind==9 and paint==n and faces<=128,name
+    assert groups[6]["EWCascade"][2]==5*16*12*2
+    assert groups[6]["EWBoil"][2]==78
+    for name in ("PyreRock","PyreRockN","PyreRoutes","PyreNoise",
+                 "M_PyreLand","M_PyrePool","M_PyreFall",
+                 "GladeOak","GladePine","GladeFern","M_GladeLeaves",
+                 "AbbeyFlags","AbbeyFlagsN","AbbeyBrick","AbbeyBrickN","AbbeyCut","AbbeyCutN",
+                 "AbbeyHorizon","M_AbbeyHorizon","M_AbbeyStone"):
         assert (ROOT/"Content/AstralArt"/(name+".uasset")).stat().st_size>1024,name
     for name in ("tree-bark","forest-floor","abbey-floor","forest-schist",
                  "woodland-bark-01","woodland-bark-02"):
         path = name+".jpg"
         assert (DATA/path).read_bytes() == (ROOT.parent/"Web/Art"/path).read_bytes(),path
+    # During authoring inspect the lossless, linear control field too.
+    # A clone of the packaged game only includes the imported Unreal data.
+    atlas=ROOT.parent/".web-build/Pyre/PyreRoutes.tga"
+    if atlas.exists():
+        field=atlas.read_bytes()
+        assert len(field)==2048*2048*3+18
+        assert field[17]==32  # top left
+        def sample(x,z,channel):
+            col=int((x+40)*2048/80);row=int((z+40)*2048/80)
+            return field[18+3*(row*2048+col)+channel]
+        for x,z in [(0,23),(0,10),(0,-14),(-24,-14),(24,-14),(-12,4),
+                    (-12,-8),(12,-2),(-12,17),(12,17),(-24,-2)]:
+            assert max(sample(x+i*.2,z+j*.2,1) for i in range(-4,5) for j in range(-4,5))>180,(x,z)
+        assert sample(0,-2,2)>248
     print(f"{len(names)} survival sections, 8 rigs, 4 skins, UV masks and distance meshes passed.")
 
 

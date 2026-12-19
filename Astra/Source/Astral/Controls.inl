@@ -30,6 +30,11 @@ void OnPartyStart(){StepsTaken={};ResetButtons();Bearing=Yaw(G.party[Seat].dir);
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
+    if(idx>=159&&idx<=161){
+        Friends=false;First=idx==161;Hero=idx-159;Start();G.spawn=900;G.invulnerable=900;
+        G.grantPlayerXP(Night::totalXPForLevel(idx==160?4:2),0);
+        AfterStep();return;
+    }
     if(RealmFixture(idx))return;
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
     if((idx>=100&&idx<=103)||idx==106){
@@ -265,6 +270,7 @@ void Input(float dt){
         if(Test==155)SBStampedeStep();
         return;
     }
+    if(Test>=159&&Test<=161)return;
     if(Test==90){Tour();return;}
     if(Test==91){Storyboard();return;}
     if(Test==92){TravelReview();return;}

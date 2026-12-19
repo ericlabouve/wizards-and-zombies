@@ -46,7 +46,9 @@ void Storyboard(){
 // Replay a short analogue-stick ramp and a left-stick press. Rendering and
 // movement both use fixed time so the clip remains comparable across GPUs.
 int TravelFrame=-12,TravelMode=0;
-const bool TurnReview=FParse::Param(FCommandLine::Get(),TEXT("TurnReview"));
+const bool GroomReview=FParse::Param(FCommandLine::Get(),TEXT("GroomReview"));
+const bool BaselineHair=GroomReview&&FParse::Param(FCommandLine::Get(),TEXT("BaselineHair"));
+const bool TurnReview=GroomReview||FParse::Param(FCommandLine::Get(),TEXT("TurnReview"));
 void TravelReview(){
     if(FParse::Param(FCommandLine::Get(),TEXT("PortraitReview"))){HeroPortraitReview();return;}
     if(TravelFrame>=480){
@@ -89,7 +91,9 @@ void TravelReview(){
             FPlatformMisc::RequestExit(false);return;
         }
     }
-    if(TravelFrame>=0)Plate(TurnReview?TEXT("turn"):TEXT("stride"),TravelFrame);
+    if(GroomReview&&TravelFrame>=0){
+        Plate(BaselineHair?TEXT("bound"):TEXT("groom"),TravelFrame);
+    }else if(TravelFrame>=0)Plate(TurnReview?TEXT("turn"):TEXT("stride"),TravelFrame);
     ++TravelFrame;
 }
 

@@ -27,8 +27,8 @@ void SurvivalBossLens(FVector& eye,FVector& target,float& fov) const {
         const float reveal=sprout?SBEase(0,2.4f,age):SBEase(2.54f,3.58f,age);
         const FVector root=Pos(Sim::RootHeart);
         const float arc=ReduceMotion?0.f:.37f*(reveal-.5f);
-        target=root+FVector(0,0,sprout?.31f+.19f*reveal:3.65f+2.50f*reveal);
-        const float radius=sprout?3.39f-.49f*reveal:15.7f-5.5f*reveal;
+        target=root+FVector(0,0,sprout?.31f+.19f*reveal:4.21f+1.94f*reveal);
+        const float radius=sprout?3.39f-.49f*reveal:16.f-5.8f*reveal;
         eye=root+FVector(-FMath::Cos(.65f+arc)*radius,FMath::Sin(.65f+arc)*radius,
                         sprout?1.11f-.34f*reveal:4.33f-1.61f*reveal);
         fov=sprout?54.f:76.f-5.f*reveal;

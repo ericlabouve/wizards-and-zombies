@@ -20,12 +20,14 @@ def check_queue():
     # their own Blender masters. Validate each bank independently so names
     # coinciding with an Orrery wildcard cannot silently mask a missing asset.
     new_banks = {
+        "pyre": ("EW*", 3),
+        "vesper": ("EW* SBankEW*", 6),
         "glade": ("EW*", 5),
         "mounts": ("MDA* MWH*", 36),
         "pickups": ("PK*", 18),
         "portals": ("PA*", 14),
-        "reliquary": ("R*", 124),
-        "skycourse": ("SK* SBankSK* SFloorSK*", 26),
+        "reliquary": ("R*", 134),
+        "skycourse": ("SK* SBankSK* SFloorSK*", 28),
         "stormcell": ("Tempest*", 2),
         "survival": ("EW* SFloorEW* SBankEW*", 70),
         "survivalboss": ("SB*", 267),
@@ -49,7 +51,7 @@ def check_queue():
         covered.update(matched)
     if rows != list(range(1, 68)) or covered != names:
         sys.exit(f"Expected 66 active rows and one retired row. Missing sections: {names - covered}")
-    print("All bank sections accounted for in the Orrery queue and eight additional world banks.")
+    print(f"All bank sections accounted for in the Orrery queue and {len(new_banks)} additional world banks.")
 
 
 def files(directory, pattern="*"):

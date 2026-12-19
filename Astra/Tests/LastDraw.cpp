@@ -292,6 +292,20 @@ static void smokeMotion(){
         last=toss.travel;
     }
     assert(Rig::toss(2).spin==450.f);
+    assert(Rig::sweep(-.21f).gather>.98f&&Rig::sweep(.04f).flick>.98f);
+    assert(Rig::sweep(.5f).flick==0&&Rig::sweep(-.53f).gather==0);
+    // The flashback hand cannot lift until the palm is on the book.
+    // The disappearing body must cross the arch before it closes.
+    for(int i=0;i<6*120;i++){
+        const float t=i/120.f;
+        const auto a=Rig::discovery(t);
+        const auto e=Rig::escape(t);
+        assert(a.dir.length()>.999f&&e.dir.length()>.999f);
+        assert(a.reach>=a.lift&&a.step>=0&&a.step<=1);
+        if(a.reach>.99f)assert(a.step==0&&a.pos.x==0);
+        if(e.body<1&&e.body>0)assert(e.gate>.999f&&e.pos.z<-4.53f);
+    }
+    assert(Rig::escape(4.8f).body==0&&Rig::escape(4.8f).gate==0);
 }
 int main(){
     smokeMotion();teams();couch();

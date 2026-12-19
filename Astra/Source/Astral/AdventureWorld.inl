@@ -34,6 +34,34 @@ bool AdventureFoe(int slot)const{
     return G.dead[slot].type==3||G.dead[slot].type==4;
 }
 void ReliquaryReview(){
+    if(G.meadowActive){
+        const bool brook=FParse::Param(FCommandLine::Get(),TEXT("BrookReview"));
+        if(brook||FParse::Param(FCommandLine::Get(),TEXT("LanternReview"))){
+            G.invulnerable=40;
+            G.meadowOpened=G.opened=brook?3:7;
+            G.rebuildMap();
+            G.beginMeadowStage(brook?2:3);
+            G.party[0].p=brook?V{5.4f,-11.37f}:V{15,12.6f};
+            G.party[0].dir=brook?V{.91f,.4f}.unit():V{0,1};
+            Bearing=Yaw(G.party[0].dir);Look=brook?-19:-4;First=false;
+            G.pending=G.living=0;G.clueGiven=G.meadowStarted=true;
+            if(brook)G.mana=Night::meadowArena.seals[2].cost;
+        }
+        return;
+    }
+    int hall=0;
+    if(FParse::Value(FCommandLine::Get(),TEXT("HallReview="),hall)&&hall>=1&&hall<=5){
+        const auto bay=VaultBay(hall);
+        G.opened=(1<<hall)-1;
+        G.rebuildMap();G.enterChapter(hall);
+        G.party[0].p=bay.centre;
+        if(hall==5)G.party[0].p.z=8.2f;
+        if(hall==4)G.party[0].p.z=-9.1f;
+        G.party[0].dir={0,bay.centre.z>0?1.f:-1.f};
+        Bearing=Yaw(G.party[0].dir);Look=-3;First=false;
+        G.pending=G.living=0;G.invulnerable=40;G.clueGiven=true;G.awaitingRoom=false;
+        return;
+    }
     const bool draught=FParse::Param(FCommandLine::Get(),TEXT("DraughtReview"));
     if(draught||FParse::Param(FCommandLine::Get(),TEXT("CrownReview"))){
         G.opened=31;G.rebuildMap();G.enterChapter(5);
@@ -597,15 +625,17 @@ void AdventureGates(bool meadow){
         }
     }
 }
+#include "ReliquaryWater.inl"
 void StarlingGarden(){
     const bool overhead=CouchView();
     ReliquarySky(0);
     Put("RMeadow",FVector::ZeroVector);
     Put("RThatch",FVector::ZeroVector);
+    KingfisherBrook();
     FRandomStream rng(34124);
     for(int i=0;i<116;i++){
         const V p={rng.FRandRange(-23,23),rng.FRandRange(-23,23)};
-        const FRotator rot(0,131*i,0);
+        const FRotator rot(ReduceMotion?0:4*FMath::Sin(2.8f*Time+.52f*p.x+.72f*p.z),131*i,0);
         const float sz=rng.FRandRange(.55f,1.26f);
         Put("RPoppies",Pos(p),rot,FVector(sz));
     }
@@ -625,11 +655,13 @@ void StarlingGarden(){
         Put("RPlanter",Pos(sign));
     }
     const V entrance=Night::meadowEntrance;
-    Put("RArc",Pos(entrance+V{0,1.22f}),FRotator::ZeroRotator,FVector(.87,1.37,overhead?.22:.97));
-    Put("RDark",Pos(entrance+V{0,2.17f},-.14f),FRotator::ZeroRotator,FVector(.32,5.3,overhead?1.02:5.04));
+    Put("RDescent",Pos(entrance),FRotator::ZeroRotator,FVector(1,1,overhead?.22:1));
+    Put("RDark",Pos(entrance+V{0,2.17f},-.14f),FRotator::ZeroRotator,FVector(.32,5.3,overhead?.57:2.64));
     for(int side:{-1,1}){
         Put("RCrags",Pos(entrance+V{side*3.86f,1.96f}),FRotator(0,side*39,0),FVector(1,1,overhead?.46:2.1));
-        ReliquaryFlame(entrance+V{side*2.14f,-.94f});
+        if(!overhead){
+            Put("RHoney",Pos(entrance,1.889f)+FVector(.996,side*2.214f,0),FRotator::ZeroRotator,FVector(.093,.093,.147+.013*FMath::Sin(8*Time)));
+        }
     }
     if(G.meadowStage==3&&G.clueGiven)ReliquaryStar(entrance,1.83f,"RJade",1.38f);
     // The kingfishers circle the next seal or the safe-line crossing.
@@ -653,10 +685,12 @@ void StarlingGarden(){
         Put("RPinion",at,FRotator(0,yaw,180-flap*52));
     }
 }
+#include "ReliquaryHalls.inl"
 void DrownedVault(){
     const bool overhead=CouchView();
     const auto& a=G.arena();
     Put("RVaultFloor",FVector::ZeroVector);
+    ReliquaryHalls(overhead);
     // Saint reliefs repeat the celestial gate silhouette in the opening and
     // final rooms. Cool light visibly spills downwards from the central stone.
     for(int chamber=0;!overhead&&chamber<2;chamber++){
@@ -702,10 +736,9 @@ void DrownedVault(){
     Put("RLibrary",Pos({0,-23.1f}),FRotator(0,180,0),FVector(1,1,overhead?.27:1.));
     for(int side:{-1,1}){
         Put("RLibrary",Pos({6.71f*side,-10.9f}),FRotator(0,-90*side,0),FVector(.77,.82,overhead?.27:1.));
-        Put("RSkulls",Pos({-16.f+3.28f*side,-23.1f}),FRotator(0,-90,0),FVector(.6f,.76f,1.15f));
     }
+    VaultSeepage();
     for(int i=-2;i<=2;i++){
-        Put("RPool",Pos({i*.85f,12+i*3.4f}),FRotator(0,127*i,0),FVector(1.55,1.2,1));
         if(i)ReliquaryFlame({-16+i*2.f,11.5f});
     }
     // PickupFixtures draws the animated chest and both altars once.
@@ -967,6 +1000,15 @@ void UpdateVaultLights(){
         key(0,mark+V{.23f,1.43f},1.92f,FLinearColor(1,.59f,.31f),2720+fire*1420);
         key(1,{-1.54f,1.47f},2.36f,FLinearColor(.72f,.87f,1),3110);
         key(2,{.47f,-1.69f},2.79f,FLinearColor(.31f,.43f,1),4380);
+        return;
+    }
+    if(!last&&!opponent&&!portal){
+        const FLinearColor hue=VaultMood(hero);
+        key(0,hero+front*2.4f+side*1.35f,top,FLinearColor(1,.654f,.451f),5280);
+        key(1,hero-front*1.3f-side*1.6f,top,hue,2310);
+        if(CouchView()&&G.localPlayers==2)
+            key(2,G.party[1].p,3.31f,VaultMood(G.party[1].p),3120);
+        else key(2,hero+front*5.f,4.86f,hue,3120);
         return;
     }
     const bool close=last&&(Bout.stage<=FLastDraw::Smoke||Bout.boxing());

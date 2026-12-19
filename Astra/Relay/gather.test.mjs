@@ -5,7 +5,7 @@ import {setTimeout as delay} from 'node:timers/promises'
 import {WebSocket} from 'ws'
 import {relay} from './server.mjs'
 
-const build='astral-15'
+const build='astral-16'
 async function waiting(predicate,message){
   for(let i=0;i<300;i++){
     const v=predicate()

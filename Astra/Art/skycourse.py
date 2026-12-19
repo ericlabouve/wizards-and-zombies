@@ -459,4 +459,48 @@ for i in range(12):
     for side in (-1,1):
         tube([polar(a,1.45,11.05),polar(a+side*.246,2.07,11.05)],[.061,.081],gold,5)
 store('SKCompass','metal')
+
+# The vanished road is marked by a succession of free-standing sextants.
+# Keep the central opening clear of the entire bounding box of a wingbeat,
+# including max height, clipped rail, bank, and a dragon slot ahead.
+radius=15.7
+def arc(a,side,y=0,k=0):
+    return Vector((side*(radius+k)*cos(a),y,5.7+(10.38+k)*sin(a)))
+brass=(.481,.195,.047)
+for side in (-1,1):
+    x=side*radius
+    column((x,0,0),[(-7.1,.03,.64),(-2.29,.786,.91),(-1.83,.684,.57),(-.39,.57,.77),
+                      (.48,.882,.84),(.96,.623,.66),(5.38,.557,.98),(5.67,.798,1.18),
+                      (5.74,.852,1.24),(7.61,.38,.83),(9.4,.04,1.2)],slate,8,.061)
+    for h,w in [(-2.23,.81),(-1.86,.733),(-.71,.637),(.38,.879),(.6,.811),(5.175,.64),(5.43,.745),(5.75,.871)]:
+        column((x,0,h),[(0,w,.62),(.112,w*1.02,1.26)],gold,8)
+    for s in (-1,1):
+        tube([(x+s*.45,-.447,.27),(x+s*.34,-.35,3.94),(x+s*.44,-.4,5.78)],.078,brass,4)
+        tube([(x+s*.34,-.35,4.91),(x+s*1.54,-.23,6.19),(x+s*.127,-.37,7.69)],.073,gold,4)
+    for k in range(13):
+        a=k*pi/26
+        b=(k+1)*pi/26
+        middle=.5*(a+b)
+        tube([arc(a,side),arc(middle,side),arc(b,side)],[.223,.258,.223],gold,7)
+        tube([arc(a,side,0,.69),arc(b,side,0,.69)],.074,brass,6)
+        tube([arc(a,side,0,-.246),arc(a,side,0,.671)],.098,brass,6)
+        tube([arc(middle,side,0,.77),arc(middle,side,0,1.53 if k%3==0 else 1.08)],[.152,.009],gold,4)
+    # Ivy-leaf-shaped clasps flank the star of the college.
+    for k in range(4):
+        tube([(0,-.26,16.12),(side*(k*.94+2.54),-.28,16.35+.35*k),
+              (side*(k*1.62+2.72),-.19,16.49+.703*k)],[.048,.264,.003],gold,5)
+for radius0,width in [(1.42,.122),(1.154,.048)]:
+    tube([(radius0*cos(i*tau/48),-.38,16.11+radius0*sin(i*tau/48)) for i in range(48)],width,gold,7,True)
+column((0,-.42,16.13),[(-2.02,.008,1),(-.71,.314,.75),(.8,.27,1),(2.75,.004,1.17)],gold,6)
+store("SKSextant","metal",False)
+for side in (-1,1):
+    x=side*radius
+    column((x,-.531,2.9),[(-2.1,.02,.41),(.5,.211,1),(2.2,.007,.86)],jade,5)
+    column((x,-.558,6.35),[(-.82,.029,.61),(0,.382,1),(.815,.018,.81)],snow,5)
+    tube([arc(i*pi/52,side,-.223) for i in range(27)],.074,jade,5)
+    for i in range(5):
+        t=i*pi/10
+        tube([arc(t,side,-.142,.277),arc(t,side,-.142,.636)],.047,snow,5)
+column((0,-.74,16.1),[(-1.07,.018,.67),(.03,.616,1),(1.15,.017,.67)],(.99,.593,.219),7)
+store("SKMeridian","glow",False)
 bank.save()

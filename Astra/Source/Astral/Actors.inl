@@ -1,6 +1,7 @@
 // The artist-facing Blender masters use one pivot per articulated section.
 // Coordinates in ActorBind are converted to Unreal axes at export time.
 #include "HeroPortraits.inl"
+#include "HeroExpression.inl"
 float LastCastTime = -1.f;
 float LastRayHeading[4]{}, RayLean[4]{};
 float CastStride[Night::MaxDead+4] = {};
@@ -359,6 +360,7 @@ void Actors(){
             breath*.8+rider.Level);
         if(human&&InDraw())head=DrawHeroTurn(head,true,index);
         const FVector headPoint=upper(1);
+        FaceReaction(index,model,switched,fallen,dt,anim,effortHit,charge,headPoint,head);
         if(PortraitStudy.Active&&index==0){PortraitStudy.Pivot=headPoint;PortraitStudy.Facing=head;}
         Dress(index,model,dt,switched,fallen,riding||surf||soaring,lift,at(b[0]),chest,
             headPoint,head,anim,phase,swing,beat.Fire);

@@ -72,6 +72,7 @@ void Draw(UCanvas* canvas){
     }
     if(PortraitStudy.Active)return;
     if(Test==92){
+        if(GroomReview)return;
         static constexpr const TCHAR* Modes[]={TEXT("Walk"),TEXT("Run"),TEXT("Glide"),TEXT("Land")};
         box(34,h-109,292,68,ink);box(34,h-109,3,68,gold);
         say(54,h-90,fmt(Night::roster[Hero].name)+TEXT("    /    ")+(TurnReview?TEXT("Turn"):Modes[TravelMode]),29,paper);
@@ -94,6 +95,7 @@ void Draw(UCanvas* canvas){
     }
     if(Cinema()){box(0,0,w,54,ink);box(0,h-97,w,97,ink);}
     if(!Cinema()){
+        RiseLabels(w,h,scale,box,say);
         // Project at the moving head, including climbs, uneven ground and brute scale.
         auto vitality=[&](FVector top,float fraction,bool strong,bool hit,float posture=0.f,float stagger=0.f){
             FVector2D pixel;

@@ -166,43 +166,7 @@ void AdvanceSky(float dt,const FFlight::Input* controls,bool skip){
     G.won=Sky.stage==FFlight::Victory;
     G.over=Sky.stage==FFlight::Defeat;
 }
-void AirRibbon(float x,float height,float width,FLinearColor color,float twist=0){
-    for(int j=0;j<=76;j++){
-        const float d=j*2.f-10.f;
-        const float wave=twist*FMath::Sin((Sky.distance+d)*.119f);
-        const auto p=AirAt(x,height+wave,d);
-        FLinearColor hue=color;
-        hue.A*=1-FMath::SmoothStep(78.f,140.f,d);
-        Plasma.Vertex(p-FVector(0,width,0),FLinearColor(hue.R,hue.G,hue.B,0));
-        Plasma.Vertex(p,hue);
-        Plasma.Vertex(p+FVector(0,width,0),FLinearColor(hue.R,hue.G,hue.B,0));
-        if(j)Plasma.Row(3);
-    }
-}
-void SkyCourse(){
-    for(int side:{-1,1}){
-        const auto edge=FLinearColor(.13f,.86f,1,.65f);
-        AirRibbon(9.7f*side,-.33f,1.02f,edge);
-        AirRibbon(10.25f*side,.05f,.19f,FLinearColor(.95,.52,.12,.76),.39f);
-        AirRibbon(9.65f*side,.04f,.12f,FLinearColor(.76,.94,1,.62),-.3f);
-        for(int i=0;i<14;i++){
-            const float d=i*9-4-FMath::Fmod(Sky.distance,9.f);
-            const auto p=AirAt(side*9.6f,-.24f,d);
-            const float yaw=FMath::RadiansToDegrees(FMath::Atan(.5f*(Sky.pathX(d+1)-Sky.pathX(d-1))));
-            const auto q=Rotary(0,yaw);
-            Ray(p,p+q.RotateVector(FVector(-1.22,side*.74,.06)),5,.82f);
-            Ray(p,p+q.RotateVector(FVector(-1.22,side*-.74,.06)),0,.82f);
-        }
-    }
-    // Wisps following the course tangent provide parallax even in first person.
-    for(int i=0;i<54;i++){
-        const float d=FMath::Fmod(921.f+47*i-Sky.distance,67.f);
-        const float z=(i*109%31)*.36f-.93f;
-        const float x=(i&1?-1:1)*(6.88f+.42f*(i*5%19));
-        const FVector at=AirAt(x,z,d<0?d+67:d);
-        Ray(at,at+FVector(Sky.players[Seat].turbo>0?2.6:.68,0,0),i%4?0:5,.17f);
-    }
-}
+#include "StormCauseway.inl"
 void SkyDart(FVector at,FVector dir,float scale,int color){
     const auto q=FRotationMatrix::MakeFromZ(dir).Rotator();
     Put(Gems(color),at,q,FVector(.23,.23,.65)*scale);
@@ -309,7 +273,7 @@ void DrawSky(){
     SkyFoot=SharedRun()?(SkyFeet[0]+SkyFeet[1])*.5:SkyFeet[Seat];
     if(summit){SkyDeparture(t);return;}
     if(crash){SkyImpact(t);return;}
-    SkyCourse();
+    StormCauseway();
     const auto& b=Sky.target;
     const float lost=phase==FFlight::Lost?FMath::SmoothStep(0.f,4.f,t):0.f;
     const bool summon=phase==FFlight::Summon;
@@ -429,10 +393,11 @@ void SharedSkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         const FString name=UTF8_TO_TCHAR(Night::roster[p.wizard].name);
         const float edge=i?w-332:23;
         const auto keyName=[&](FKey keyboard,FKey pad){return SkyKeys(i,keyboard,pad);};
-        const bool danger=FSharedFlight::danger(Sky,i)||FSharedFlight::inCloudPath(Sky,i);
+        const auto risk=FSharedFlight::warning(Sky,i);
+        const bool danger=risk.advice!=FSharedFlight::Alert::Quiet;
         const int dx=FSharedFlight::alignX(Sky,i),dy=FSharedFlight::alignY(Sky,i);
         const auto align=dx>0?TEXT("Steer right"):dx<0?TEXT("Steer left"):dy>0?TEXT("Climb"):TEXT("Dive");
-        const auto prompt=p.hp<=0?TEXT("Fallen"):danger?TEXT("Dodge!"):p.locked?TEXT("Locked"):align;
+        const auto prompt=p.hp<=0?TEXT("Fallen"):danger?SkyEvade(risk):p.locked?TEXT("Locked"):align;
         const auto alert=p.hp<=0||danger?red:p.locked?green:paper;
         if(p.hit>0){
             const C flash(1,.12,.04,(ReduceFlashes?.18f:.65f)*p.hit);
@@ -574,18 +539,22 @@ void SkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         say(m,h-72,TEXT("Return at the next battle"),17,white,true);
         return;
     }
-    const bool danger=FSharedFlight::danger(Sky,Seat),cloud=FSharedFlight::inCloudPath(Sky,Seat);
+    const auto risk=FSharedFlight::warning(Sky,Seat);
+    const bool danger=risk.advice!=FSharedFlight::Alert::Quiet;
     const bool race=Sky.stage==FFlight::Race;
     FString tip;
-    if(danger)tip=Sky.stage==FFlight::Dragon?TEXT("Dodge the fire!"):TEXT("Dodge the lightning!");
-    else if(cloud)tip=TEXT("Dodge the poison cloud!");
+    if(danger){
+        const auto strike=risk.cloud?TEXT("Poison cloud"):Sky.stage==FFlight::Dragon?TEXT("Dragon fire"):TEXT("Lightning");
+        tip=FString::Printf(TEXT("%s     ·     %s"),strike,SkyEvade(risk));
+    }
     else if(FMath::Abs(p.x)>8.2f)tip=TEXT("Steer off the rail to regain speed");
     else if(race&&Sky.time<6.f)tip=TEXT("Your unicorn accelerates automatically");
     else if(race&&Sky.time<15.f)tip=TEXT("Hold drift into a turn, then release past the mark");
     else if(!race&&Sky.age<6.f)tip=TEXT("Line up the target and hold your attack");
     if(!tip.IsEmpty()){
         box(m-224,h-139,448,33,ink);
-        say(m,h-132,tip,18,danger||cloud?blood:gold,true,433);
+        say(m,h-132,tip,18,danger?blood:gold,true,433);
+        if(danger)meter(m-219,h-109,438,FMath::Clamp(risk.seconds/(risk.cloud?.86f:1.84f),0.f,1.f),blood,3);
     }
     box(24,h-111,290,86,ink);
     say(41,h-100,SkyName(Seat),18,white,false,107);

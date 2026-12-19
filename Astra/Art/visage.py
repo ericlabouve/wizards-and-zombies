@@ -9,13 +9,14 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import barycentric_transform
 import numpy as np
 from groom import groom
+from identity import carve,polish
 
 # Left eye, right eye, nose, mouth, complexion, iris and lip pigments.
 schools=(
-    ((247,82.6),(270.5,82.1),(258.3,94.2),(258.2,104.1),0xd59473,0x99caff,0xa2484c),
-    ((243,51.4),(266.3,51.6),(255.2,63.7),(254.5,75.5),0xa57863,0xa56b31,0x8b4642),
-    ((244,73.4),(267.3,73.1),(254.3,84.8),(253.7,94.5),0x926047,0x8caa5e,0x853735),
-    ((245,54),(268.2,53.7),(256.9,66.3),(256,76.3),0xd79b90,0xc38add,0x993851))
+    ((247,82.6),(270.5,82.1),(258.3,94.2),(258.2,104.1),0xe19a76,0x7bbaf7,0xb2484e),
+    ((243,51.4),(266.3,51.6),(255.2,63.7),(254.5,75.5),0xae6c52,0xbb7231,0x763333),
+    ((244,73.4),(267.3,73.1),(254.3,84.8),(253.7,94.5),0x90543c,0x849858,0x803837),
+    ((245,54),(268.2,53.7),(256.9,66.3),(256,76.3),0xe1a898,0xb376cd,0x9f374f))
 
 def pigment(hexvalue):
     return V(tuple((( ((hexvalue>>bit)&255)/255+.055)/1.055)**2.4 for bit in (16,8,0)))
@@ -35,6 +36,7 @@ def visage(m,portrait):
     cx,cy=(a[0]+b[0])*.5,(a[1]+b[1])*.5
     age=int(model==1)
     canonical=[V((s*512,(1-t)*1280,p[1])) for (s,t),p in zip(uv,v)]
+    carve(m,model,uv,canonical,(cx,cy))
     face_indices=[tri for tri in f if all(abs(canonical[i].x-cx)<30 and abs(canonical[i].y-cy)<42 for i in tri)]
     tree=BVHTree.FromPolygons(canonical,face_indices,all_triangles=True)
     # Project into the curved, nonuniform face scan. This retains the
@@ -43,7 +45,7 @@ def visage(m,portrait):
         p,_,index,_=tree.ray_cast(V((x,y,.5)),V((0,0,-1)))
         if index is None:raise ValueError((model,x,y))
         tri=face_indices[index]
-        q=barycentric_transform(p,*(canonical[k]for k in tri),*(V(v[k])for k in tri))
+        q=barycentric_transform(p,*(canonical[k]for k in tri),*(V(m[0][k])for k in tri))
         q.y+=lift
         return q
 
@@ -76,34 +78,54 @@ def visage(m,portrait):
             shade*=1-.32*spot(temple-18,ey-.33*(temple-16),2.6,.49)
             shade*=1-.27*spot(ex,ey-5.2+.072*ex*ex,4.5,.36)
             shade*=1+.25*spot(ex,ey-5.9+.072*ex*ex,4.5,.64)
-        complexion=skin*shade
-        warmth=blush+.8*spot(nx,ny,5.5,3.8)
-        complexion+=V((.049,-.017,-.011))*warmth
-        complexion+=V((.039,.022,.013))*(spot(temple-13,y-7.3+.43*(temple-14),5.45,2.1)+spot(nx,ny+.25,1.98,.97))
-        wing=abs(nx)-(3.9 if model in(1,2)else 3.45)
-        complexion=complexion.lerp(V((.026,.006,.005)),smooth(.05,.73,spot(wing,ny-1.85+.23*wing,1.08,.62)))
+        if model==0:
+            shade*=1-.32*smooth(.63,.94,freckles)*spot(temple-10,y-9,7,3.4)
+        elif model==3:
+            shade*=1-.46*spot(ex,ey+1.2+.16*abs(ex),5.1,2.24)
+            shade*=1-.89*spot(x-14.7,y-5.4,.55,.57)
+        elif age:
+            shade*=1-.21*spot(temple,y+11.27-.01*x*x,11.4,.38)
+            shade*=1-.44*spot(temple-1.1-.16*abs(y+6),y+6.4,.42,2.8)
+            shade*=1-.46*spot(temple-18,ey+.20*(temple-17),2.2,.33)
+            shade*=1-.43*spot(temple-18,ey-.57*(temple-17),2.3,.31)
+            shade*=1-.28*spot(temple-15,y-9.3+.34*(temple-14),4.6,.51)
+        # Broad, quiet transitions from peach or umber through the
+        # shadow. Retain the cut of the lips, lashes and nostrils.
+        contrast=.71 if age else .57
+        complexion=skin*(.854*(1-contrast)+shade*contrast)
+        warmth=1.03*blush+.55*spot(nx,ny,5.5,3.8)
+        complexion+=V((.055,-.008,-.006))*warmth
+        complexion+=V((.023,.014,.009))*(spot(temple-13,y-7.3+.43*(temple-14),5.45,2.1)+spot(nx,ny+.25,1.98,.97))
+        wing=abs(nx)-(3.21,4.34,4.11,3.15)[model]
+        complexion=complexion.lerp(V((.026,.006,.005)),smooth(.025,.85,spot(wing,ny-1.85+.23*wing,1.18,.62)))
         if age:
             shadow=smooth(23,30,y+.71*temple)
             complexion=complexion.lerp(V((.118,.086,.059))*(1+.42*freckles),shadow*.78)
-        span=abs(mx)/(9,9.5,10,9)[model]
-        seam=my-.38*exp(-.25*mx*mx)+.38+(.41 if model==0 else -.11)*mx*mx/81
-        width=max(.01,1-span*span)*(1,.82,1.16,.94)[model]
+        span=abs(mx)/(9.21,9.34,10.45,8.48)[model]
+        seam=my-.38*exp(-.25*mx*mx)+.38+(.45,-.53,.15,-.42)[model]*mx*mx/81
+        width=max(.01,1-span*span)*(1.14,.82,1.27,1.11)[model]
         top=(2.04+.85*exp(-.28*(abs(mx)-2.35)**2))*width
         lip=(1-smooth(-.41,.41,max(-top-seam,seam-3.22*width)))*(1-smooth(.86,1.12,span))
-        pigment_lip=rouge*(.68+.38*smooth(-.5,1.2,seam)+.045*sin(mx*11+seam*.45+sin(mx*4)))
-        pigment_lip+=V((.125,.072,.051))*spot(mx,seam-1.65,4,.49)
-        complexion=complexion.lerp(pigment_lip,lip*.92)
-        complexion*=1-.86*spot(span,seam,1.21,.39)*(1-smooth(.87,1.08,span))
+        pigment_lip=rouge*(.68+.38*smooth(-.5,1.2,seam)+.019*sin(mx*11+seam*.45+sin(mx*4)))
+        pigment_lip+=V((.087,.049,.034))*spot(mx,seam-1.65,4,.49)
+        complexion=complexion.lerp(pigment_lip,lip*.90)
+        complexion*=1-.76*spot(span,seam,1.21,.39)*(1-smooth(.87,1.08,span))
         complexion*=1-.26*spot(abs(mx)-9,my,1.1,1.3)
         # Plane changes across the cheeks, under the jaw and at the
         # philtrum. These sit below the orbital scan, clear of the lids.
         q=V(v[i])
         taper=smooth(9,24,y)*smooth(34,28,y)*smooth(.05,.095,q.y)
-        q.x*=1-(.12 if not age else .04)*taper*smooth(.009,.052,abs(q.x))
-        q.z+=.007*taper*smooth(.031,.061,abs(q.x))
+        q.x*=1-.027*taper*smooth(.009,.052,abs(q.x))
+        q.z+=.0014*taper*smooth(.031,.061,abs(q.x))
         q.y+=living*(-.0037*spot(nx,ny+.57,3.1,2.6)+.0014*lip-.0014*spot(span,seam,.87,.52))
         v[i]=tuple(q)
-        c[i]=tuple(V(c[i]).lerp(complexion,living))
+        # Preserve a warm band beneath the lower lip rather than
+        # exposing the cool blue-gray atlas from the robe below.
+        warmth=smooth(26,32,y)*smooth(38,33,y)*smooth(15,7,temple)*smooth(.045,.079,q.y)
+        base=V(c[i]).lerp(complexion,living)
+        c[i]=tuple(base.lerp(skin*.674,warmth))
+
+    polish(m,canonical,(cx,cy),model)
 
     def add(p,rgb):
         v.append(tuple(p));c.append(tuple(rgb));return len(v)-1
@@ -119,47 +141,100 @@ def visage(m,portrait):
                     f.append(panel[::-1] if reverse else panel)
             last=row
 
+    lids_mesh=([],[],[])
+    mouth_mesh=([],[],[])
     for side,(ex,ey) in ((-1,a),(1,b)):
         def lids(u):
             a=2*u-1
             curve=.46*(1-a*a)**.5+.54*(1-a*a)
-            tilt=(.30*age-.32-.22*(model==3)-.11*(model==2))*a+.22*smooth(.54,1,-a)
+            tilt=(.30*age-.177-.264*(model==3)-.102*(model==2))*a+.22*smooth(.54,1,-a)
             high=tilt-curve*(1.57-.27*age-.07*(model==3)-.32*a-.15*(model==2)*a)
             low=tilt+curve*(1.53-.15*age-.11*(model==2)+.16*a)
-            return ex+side*5.32*a,ey+high,ey+low
+            scale=(1.48,1.019,1.35,1.26)[model]
+            return ex+side*(6.36,5.33,6.01,6.06)[model]*a,ey+high*scale,ey+low*scale
         def corona(u,t):
             x,hi,lo=lids(u);y=hi+(lo-hi)*t
             px=x-ex+.33*side;py=y-ey+.14
-            r=hypot(px,py);angle=atan2(py,px)
-            white=V((.47,.435,.387)).lerp(V((.105,.059,.044)),smooth(.36,1.03,abs(2*u-1)))
+            r=hypot(px,py)*(.807,.87,.819,.855)[model];angle=atan2(py,px)
+            white=V((.63,.598,.54)).lerp(V((.105,.059,.044)),smooth(.36,1.03,abs(2*u-1)))
             white=white.lerp(V((.235,.062,.043)),1-smooth(.04,.14,u))
-            glint=1-smooth(.15,.5,hypot(px+.68,py+.58))
+            glint=1-smooth(.32,.73,hypot(px+.77,py+.69))+.53*spot(px-.86,py-.68,.31,.27)
             rings=spot(r-1.44-.11*sin(13*angle),0,.16,1)
             stroma=iris.lerp(V((.51,.28,.07)),.38*rings)
-            stroma*=max(.12,.61+.31*py+.16*sin(25*angle+.77*r)+.27*rings)*(.65+.24*age)
+            stroma*=max(.12,.61+.31*py+.16*sin(25*angle+.77*r)+.27*rings)*(.73+.14*age)
             stroma=stroma.lerp(iris*.043+V((.006,.006,.012)),smooth(1.71,2.15,r))
             stroma=stroma.lerp(V((.002,.002,.005)),1-smooth(.97,1.27,r))
             wet=white.lerp(stroma,1-smooth(2.1,2.37,r))*(.25+.75*smooth(0,.84,t))
             wet+=V((.85,.94,1.0))*glint
             return project(x,y,.00058),wet
-        patch(34,13,corona,side>0,True)
+        patch(38,16,corona,side>0,True)
         for upper in (True,False):
             def liner(u,t):
                 x,hi,lo=lids(u)
                 edge=hi if upper else lo
-                amount=(.34+.52*u if upper else .33)*(.85 if age else 1)*(.3+.7*sin(pi*u)**.7)
+                amount=(.45+.68*u if upper else .31)*(.85 if age else 1)*(.3+.7*sin(pi*u)**.7)
                 y=edge+(t-.21)*amount*(-1 if upper else 1)
                 return project(x,y,.00086+.00021*sin(t*pi)),V((.011,.006,.008))*(1+.85*age) if upper else skin*.19
             patch(23,2,liner,(side>0)^upper)
         if not age:
-            for i in range(9):
-                u=.45+.055*i
+            for i in range(12):
+                u=.45+.044*i
                 x,hi,_=lids(u)
                 q=project(x,hi,.0009)
-                tip=q+V((-side*(.0009+.0026*u),.0015,.0018+.0016*sin(i*2.3)**2))
-                root=V((.00039,0,0))
+                tip=q+V((side*(.0011+.0033*u),.00186,.00196+.00216*sin(i*2.3)**2))
+                root=V((.00072,0,0))
                 lash=(.008,.004,.006)
                 f.append((add(q+root,lash),add(q-root,lash),add(tip,lash)))
+
+        # Separate eyelid strips share the upper edge as a pivot. Bake the
+        # maximum corneal depth across the blink so the lowered lid covers
+        # the entire eyeball. A dark, fine lower edge carries the lash line.
+        v,f,c=lids_mesh
+        def fold(u,t):
+            x,hi,lo=lids(u)
+            x+=side*(2*u-1)*.45
+            q=project(x,hi+(lo-hi)*t)
+            qu=[project(x,h) for h in (hi-1,hi,(hi+lo)*.5,lo)]
+            q.y=max(p.y for p in qu)+.00116+.00038*sin(t*pi)
+            q.z=qu[1].z+.00146+(qu[3].z-qu[1].z-.00261)*t
+            base=.22+.29*sin(t*pi)+.053*cos(pi*(u-.5))
+            tone=skin*base if t<.82 else V((.012,.007,.012))*(1+.86*age)
+            if t>.82:
+                q.y+=.00093
+                q.z-=.0006*sin(pi*u)
+            return q,tone
+        patch(25,8,fold,side>0)
+        if not age:
+            # Add a fine swept lash edge to the moving lid. At fractional
+            # closure the original upper outline reads as the crease.
+            for j in range(11):
+                u=.44+j*.048
+                root,lash=fold(u,.91)
+                sidebase=V((.00064,0,0))
+                tip=root+V((side*.0027,.0027,-.00187-.00148*sin(j*3.5)**2))
+                f.append((add(root+sidebase,lash),add(root-sidebase,lash),add(tip,lash)))
+        v,f,c=m
+
+    # Front of the parted lips follows the same Cupid's bow as the
+    # closed-mouth relief. Ease the upper teeth out before the lower lip.
+    v,f,c=mouth_mesh
+    def jaw(u,t):
+        xx,yy=lips
+        x=2*u-1
+        width=(7.3,6.8,8,7.6)[model]
+        taper=.018+.982*(1-x*x)**.67
+        sy=yy+.35*exp(-7*x*x)-.31
+        top=project(xx+width*x,sy)
+        q=project(xx+width*x,sy+3*taper*t)
+        q.z=top.z+.00056-.0134*t*taper
+        q.y=max(top.y,q.y)+.002+.0017*spot(t-.87,0,.18,1)*taper
+        inside=V((.019,.003,.006))
+        if t<.17 and abs(x)<.71:inside=inside.lerp(V((.322,.212,.166)),.70*taper)
+        if t>.65:inside+=V((.067,.009,.012))*taper
+        lip=rouge*(.64+.45*taper)
+        return q,lip if t>.81 else inside
+    patch(21,9,jaw,True)
+    v,f,c=m
 
     # Under-jaw shadow matches the top row of the separate torso.
     for i,(x,y,z) in enumerate(v[:len(uv)]):
@@ -170,8 +245,8 @@ def visage(m,portrait):
     # Once the head rotates independently, small gaps open on the diagonal
     # cut. Carry a matte underlap behind that entire rim so the back of the
     # jaw and the cowl stay continuous through both nods and turns.
-    rx=(.102,.075,.089,.121)[model]
-    ry=(.099,.086,.096,.087)[model]
+    rx=(.060,.075,.061,.061)[model]
+    ry=(.055,.086,.053,.05)[model]
     def throat(u,t):
         theta=2*pi*u
         z=-.036+t*.076
@@ -186,4 +261,5 @@ def visage(m,portrait):
     groom(m,model,uv)
     # The normal map of the old painted atlas is intentionally omitted
     # here. This keeps both the new socket pigment and relief in register.
-    return model,np.full((len(v),2),-1,dtype=np.float32),np.asarray(c)
+    features=(('Blink',lids_mesh),('PartedLip',mouth_mesh))
+    return (model,np.full((len(v),2),-1,dtype=np.float32),np.asarray(c)),features

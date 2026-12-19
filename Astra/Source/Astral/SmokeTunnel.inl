@@ -66,6 +66,22 @@ void DrawTube(int seat){
     }
     const auto& self=d.wizardAt(seat);
     Emit(seat==Seat?"RHoney":"RJade",Pos(self.player,1.28f)-FVector(.39,0,0),FQuat::Identity,.094f);
+    if(!safe){
+        // In a crowded local view the screen edge can hide a heading change.
+        // A trail of red chevrons points from the lost runner to the safe span.
+        const float dir=self.player.x<gate.centre.x?1.f:-1.f;
+        const float distance=FMath::Abs(self.player.x-gate.centre.x)-gate.radius;
+        const int count=FMath::Clamp(int(distance/.39f),1,10);
+        for(int j=0;j<count;j++)for(int wing:{-1,1}){
+            const float fraction=(j+.64f)/count;
+            auto mark=Pos(self.player,1.03f)+FVector(-.51,dir*(.32f+.81f*distance*fraction),0);
+            const float pulse=.63f+.37f*FMath::Cos(5*Time-j*.83f);
+            for(int k=-1;k<=1;k++){
+                const FVector centre=mark+FVector(0,dir*.073*k,wing*.073*(1-k));
+                VaporStroke(centre,FVector(0,0,.066),FLinearColor(1,.22f,.047f),pulse,k>-1);
+            }
+        }
+    }
     if(self.flash>.01f){
         const float q=1-self.flash;
         for(int ray=0;ray<11;ray++){

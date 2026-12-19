@@ -697,13 +697,13 @@ for name in ("abbey-floor","forest-schist","forest-floor","tree-bark"):
 def export_distances():
     import bpy,struct
     ratios={
-        "SBankEWArcade":.32,"SBankEWPier":.37,"SBankEWSarc":.39,
-        "EWBelfry":.36,"EWBrazier":.39,
-        "SBankEWDyke":.31,"SBankEWButte":.31,
-        "SBankEWSpire0":.36,"SBankEWSpire1":.36,
-        "EWBriar0":.32,"EWBriar1":.32,"EWBriar2":.32,
+        "SBankEWArcade":.2368,"SBankEWPier":.3219,"SBankEWSarc":.2886,
+        "EWBelfry":.3132,"EWBrazier":.3393,
+        "SBankEWDyke":.2697,"SBankEWButte":.2697,
+        "SBankEWSpire0":.36,"SBankEWSpire1":.3132,
+        "EWBriar0":.2784,"EWBriar1":.32,"EWBriar2":.2784,
         "EWYew0":.29,"EWYew1":.29,
-        "EWGrille":.32,"EWLock":.39,"EWKey":.51,"EWMirror":.49,
+        "EWGrille":.2368,"EWLock":.3393,"EWKey":.51,"EWMirror":.3626,
     }
 
     def islands(mesh):
@@ -719,6 +719,26 @@ def export_distances():
             sets[parent(a)]=parent(b)
         used=set(v for poly in mesh.polygons for v in poly.vertices)
         return len({parent(v) for v in used})
+
+    # Sampling only outer bounds misses a collapsed internal molding.
+    # Probe both meshes in local metres and require both the broad (95%)
+    # surface and worst sampled deviation to remain inside tolerance.
+    limits={
+        "SBankEWArcade":(.031,.046),"SBankEWPier":(.017,.025),
+        "SBankEWSarc":(.017,.025),"EWBelfry":(.078,.113),
+        "EWBrazier":(.032,.056),"SBankEWDyke":(.043,.061),
+        "SBankEWButte":(.045,.085),"SBankEWSpire1":(.032,.052),
+        "EWGrille":(.018,.022),"EWLock":(.022,.032),"EWMirror":(.017,.026),
+    }
+    def within_tolerance(src,test,tolerance):
+        from mathutils.bvhtree import BVHTree
+        def distances(a,b):
+            tree=BVHTree.FromPolygons([v.co for v in b.vertices],[tuple(f.vertices) for f in b.polygons])
+            points=[v.co for v in a.vertices]+[f.center for f in a.polygons]
+            return np.asarray([tree.find_nearest(v)[3] for v in points])
+        for d in (distances(src,test),distances(test,src)):
+            if d.max()>tolerance[1] or np.percentile(d,95)>tolerance[0]:return False
+        return True
 
     original=bank.items
     bank.items={}
@@ -746,8 +766,9 @@ def export_distances():
             reduced=obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
             pos=np.array([tuple(v.co) for v in reduced.vertices])
             delta=np.maximum(abs(pos.min(axis=0)-src.min(axis=0)),abs(pos.max(axis=0)-src.max(axis=0)))
-            if islands(reduced)==count and (delta < size*.033+.008).all():break
-            ratio+=.09
+            if islands(reduced)==count and (delta < size*.033+.008).all():
+                if name not in limits or within_tolerance(obj.data,reduced,limits[name]):break
+            ratio+=.035
         else:raise RuntimeError("Unsafe distance mesh: "+name)
         reduced.calc_loop_triangles()
         indices=[tuple(t.vertices) for t in reduced.loop_triangles]

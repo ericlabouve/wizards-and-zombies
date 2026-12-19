@@ -6,7 +6,7 @@ out=Path(os.environ.get('ASTRA_OUTPUT',root/'.web-build/Astra'))
 exe=out/'Astral.app/Contents/MacOS/Astral'
 profiles={'native':'r.ScreenPercentage 100','fast':'r.ScreenPercentage 80,r.SSR.Quality 0,r.Shadow.MaxResolution 768,r.Shadow.CSM.MaxCascades 2,r.AmbientOcclusionLevels 1,r.BloomQuality 3',
           'cinema':'r.ScreenPercentage 100,r.DynamicGlobalIlluminationMethod 1,r.ReflectionMethod 1,r.AntiAliasingMethod 4,r.Shadow.MaxResolution 2048'}
-profiles.update(sea=profiles['native'],seafast=profiles['fast'],salt=profiles['native'],saltfast=profiles['fast'],hourfull=profiles['native'],hourfast=profiles['fast'])
+profiles.update(abbey=profiles['native'],plainabbey=profiles['native'],sea=profiles['native'],seafast=profiles['fast'],salt=profiles['native'],saltfast=profiles['fast'],hourfull=profiles['native'],hourfast=profiles['fast'])
 for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     # A/B compare the identical trial camera and graphics settings.
     label=key
@@ -17,9 +17,11 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     key=key.removesuffix('-painted')
     shared=key.endswith('-duo')
     key=key.removesuffix('-near').removesuffix('-long').removesuffix('-duo')
-    stage={'mountup':120,'draught':117,'crown':117,'bestiary':117,'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
+    stage={'plainpyre':111,'abbey':110,'plainabbey':110,'brook':113,'lantern':113,'mountup':120,'draught':117,'crown':117,'bestiary':117,'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
     draw_scenes={'college':(130,'College',2.3),'visions':(131,'Bloom',1.55),
                  'gloves':(130,'Gloves',3.15),'escape':(139,'Escape',1.35)}
+    hall=re.fullmatch('hall([125])',key)
+    if hall:stage=117
     if key in draw_scenes:stage=draw_scenes[key][0]
     menu=key in ('title','choose','join','quad','room','duo','duorun','duocave','padprobe','settings','book','hands','request','navigation','adventure','shards','shardsloot','shards4','shardspyre','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
@@ -36,10 +38,15 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     shot_at={100:57,101:88,102:103,103:168,106:144}.get(stage,205 if charge else 69)
     if key=='mountup':shot_at=165
     if stage==136:shot_at=31
+    if stage in (159,161):shot_at=39
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
               'DEFER '*shot_at+'Shot showui filename='+str(shot)+' -nosuffix']
     if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (182 if key=='mountup' else 370 if charge else 225 if stage in (104,105) else 265 if 100<=stage<=103 or stage==106 else 165 if stage==99 else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
+    if key in ('brook','lantern'):args.append('-'+key.title()+'Review')
+    if key=='plainpyre':args.append('-PlainPyre')
+    if key=='plainabbey':args.append('-PlainAbbey')
+    if hall:args.append('-HallReview='+hall.group(1))
     if painted:args.append('-InkHands')
     if key in draw_scenes:
         _,sequence,at=draw_scenes[key]

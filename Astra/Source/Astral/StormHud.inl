@@ -15,6 +15,18 @@ FString SkySelect(int who)const{
     if(SharedRun())return LocalMouse(who)?keyboard:pad;
     return keyboard+TEXT(" / ")+pad;
 }
+const TCHAR* SkyEvade(const FSharedFlight::Alert& risk)const{
+    using A=FSharedFlight::Alert;
+    switch(risk.advice){
+        case A::Left:return TEXT("Fly left");
+        case A::Right:return TEXT("Fly right");
+        case A::Climb:return TEXT("Climb");
+        case A::Dive:return TEXT("Dive");
+        case A::Guard:return TEXT("Defend");
+        case A::Avoid:return TEXT("Dodge");
+        default:return TEXT("");
+    }
+}
 FString SkyGuard(const FFlight::Rider& p)const{
     if(p.shield>0)return FString::Printf(TEXT("+%d ward"),FMath::CeilToInt(p.shield));
     if(p.guard>0)return TEXT("Guard");
@@ -36,6 +48,7 @@ void SkySpellCard(int who,int j,float x,float y,float column,FLinearColor accent
     FString key;
     if(seeds)key=FString::Printf(TEXT("%d seeds"),p.sentry.ammo);
     else if(p.cooldown[slot]>.05f)key=FString::Printf(TEXT("%.1fs"),p.cooldown[slot]);
+    else if(!ready)key=FString::Printf(TEXT("Need %d MP"),int(Night::spellManaCost(slot)));
     else if(j==0)key=SkyKeys(who,EKeys::LeftMouseButton,EKeys::Gamepad_RightTrigger);
     else if(j==1)key=SkyKeys(who,Trackpad?EKeys::Q:EKeys::RightMouseButton,EKeys::Gamepad_LeftShoulder);
     else key=SkyKeys(who,Trackpad?EKeys::E:EKeys::MiddleMouseButton,EKeys::Gamepad_RightShoulder);

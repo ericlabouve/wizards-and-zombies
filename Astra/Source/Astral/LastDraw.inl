@@ -41,6 +41,11 @@ void SyncDrawActors(){
         if(!b.hp){z.hp=0;continue;}
         z.type=i>1?0:2;z.p=b.p;z.dir=b.dir;z.hp=b.hp;z.maxHp=i>1?68:165;
         z.hurt=b.hit;z.moving=b.walking?1:0;
+        z.mind.victim=Bout.nearest(b.p);
+        if(z.dir.length()<.01f)z.dir=(Bout.wizardAt(z.mind.victim).player-b.p).unit();
+        // The warning spreads before the actual .42s hit-test threshold.
+        // Break the surface at .12s and settle the boots before pursuit.
+        z.entryLift=-(i>1?2.08f:3.11f)*(1-FMath::SmoothStep(.12f,.65f,b.age));
         z.mind.swipeLeft=Sim::swipeWindup(z)*b.wind/.82f;
         z.casting=FMath::Max(0.f,b.swing-.3f);
     }
@@ -48,10 +53,8 @@ void SyncDrawActors(){
 void BeginDraw(bool beyond){
     for(auto& state:BoutControls)state={};
     for(auto& pair:DrawGloves)for(auto& glove:pair)glove={};
-    const auto& p=G.player(0);
     const unsigned seed=G.online?unsigned(PartySeed):Test?113u:FPlatformTime::Cycles();
-    Bout.start(beyond,seed,G.party[0].maxHp,p.maxMana,Night::primaryAttackAtLevel(p.characterLevel),G.localPlayers);
-    for(int i=1;i<Bout.seats;i++)G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);
+    Bout.startParty(beyond,seed,G);
     G.dialogue=0;G.dragon={};G.living=G.pending=0;
     for(auto& e:G.dead)e={};
     SyncDrawActors();
@@ -294,7 +297,17 @@ void DrawSmokeDuel(){
         const auto& b=d.minions[i];
         if(!b.hp)continue;
         if(b.hit>0)DuelImpact(b.p,1-b.hit/.16f,ShadeInk(1));
-        if(b.age<.9f)Emit("RAmethystRing",Pos(b.p,.05f),FQuat::Identity,.96f);
+        if(b.age<.9f){
+            const float rise=FMath::SmoothStep(.03f,.31f,b.age)*(1-FMath::SmoothStep(.66f,.9f,b.age));
+            const float radius=(i>1?.76f:1.08f)*rise;
+            Emit("RAmethystRing",Pos(b.p,.05f),FQuat::Identity,radius);
+            Emit("RDoorway",Pos(b.p,.041f),FQuat::Identity,radius);
+            DrawWispRing(Pos(b.p,.18f+.33f*b.age),FQuat::Identity,radius,Time*5,.93f);
+            for(int j=0;j<7;j++){
+                const float phase=Time*3+j*.8976f;
+                DrawCloud(Pos(b.p+V{FMath::Cos(phase),FMath::Sin(phase)}*radius,b.age*.62f),.38f,Time*3+j,.55f*rise);
+            }
+        }
         if(b.wind)Emit("RScarletRing",Pos(b.slam,.08f),FQuat::Identity,i>1?.92f:1.2f);
     }
     for(const auto& f:d.bolts)if(f.life>0){
@@ -493,10 +506,20 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         if(!PartyNames[i].IsEmpty()&&!SharedDraw())return PartyNames[i];
         return FString(UTF8_TO_TCHAR(Night::roster[G.party[i].type].name));
     };
-    if(d.seats>1&&(d.stage==D::Duel||d.stage==D::Trail)){
+    if(d.stage==D::Duel||(d.seats>1&&d.stage==D::Trail)){
         int32 width=0,height=0;
         PC->GetViewportSize(width,height);
-        for(int i=0;i<d.seats&&width>0&&height>0;i++){
+        for(int j=0;j<4&&width>0&&height>0;j++){
+            const auto& b=d.minions[j];
+            if(b.hp<=0||b.age<.42f)continue;
+            FVector2D px;
+            if(!PC->ProjectWorldLocationToScreen(EnemyCrown[j]*100,px,true))continue;
+            const float cx=float(px.X)*w/width,y=float(px.Y)*h/height;
+            if(y<114||y>h-134||cx<62||cx>w-62)continue;
+            const float span=j<2?69.f:48.f;
+            meter(cx-span*.5f,y,span,b.hp/G.dead[j].maxHp,b.hit>0&&!ReduceFlashes?paper:j<2?gold:red,5);
+        }
+        for(int i=0;i<d.seats&&d.seats>1&&width>0&&height>0;i++){
             const auto& wizard=d.wizardAt(i);
             if(!wizard.health)continue;
             FVector2D px;
@@ -509,7 +532,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         }
     }
     if(d.seats>1&&d.stage>D::Smoke&&d.stage!=D::Escape&&d.stage!=D::Split&&
-        !(SharedDraw()&&(d.fighting()||d.stage==D::Trail))){
+        !(SharedDraw()&&(d.fighting()||d.stage==D::Trail||d.stage==D::Tunnel))){
         float y=d.boxing()?132.f:96.f;
         for(int i=0;i<d.seats;i++){
             const auto& mate=d.wizardAt(i);
@@ -575,13 +598,26 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         const TCHAR* names[]={TEXT("Crown of Comets"),TEXT("Bloom of Glass"),TEXT("The Hollow Sun")};
         const int count=d.opponents();
         for(int j=0;j<count;j++){
-            const float left=x+(j-(count-1)*.5f)*296-139;
+            // Match the order at the moment of the split. Glyph and tint
+            // stay with the same rival when they exchange positions.
+            const float left=x+(j==1?-311.f:j==2?311.f:0.f)-149;
             const auto& e=d.shades[j];
-            box(left,25,278,53,shade);
-            say(left+139,31,FString::Printf(TEXT("%s   %d"),j==1?TEXT("Sun echo"):j==2?TEXT("Moon echo"):TEXT("Aster"),int(e.life)),18,paper,true);
-            meter(left+12,60,254,e.life/e.max,ShadeInk(j));
+            const auto tone=e.life>0?ShadeInk(j):C(.48f,.55f,.63f);
+            const TCHAR* name=j==1?TEXT("Sun echo"):j==2?TEXT("Moon echo"):TEXT("Aster");
+            const FString hp=e.life>0?FString::Printf(TEXT("%d / %d"),FMath::CeilToInt(e.life),FMath::CeilToInt(e.max)):TEXT("Defeated");
+            box(left,25,298,53,shade);
+            say(left+149,31,FString(name)+TEXT("   ·   ")+hp,18,e.life>0?paper:tone,true,275);
+            meter(left+12,60,274,e.life/e.max,e.hit>.085f&&!ReduceFlashes?paper:tone);
         }
-        if(d.stage==D::Fallen){subtitle(cast+TEXT("    Retry the duel"),red);return;}
+        if(d.stage==D::Duel){
+            int newborn=-1;
+            for(int j=0;j<4;j++)if(d.minions[j].hp>0&&d.minions[j].age<1.6f){newborn=j;break;}
+            if(newborn>=0){
+                box(x-141,87,282,32,shade);
+                say(x,92,newborn<2?TEXT("Brute summoned"):TEXT("Zombie summoned"),18,red,true,260);
+            }
+        }
+        if(d.stage==D::Fallen){subtitle(cast+TEXT("    Retry this phase with embers restored"),red);return;}
         if(d.stage==D::DuelReady){subtitle(cast+TEXT("    Begin the duel"),gold);return;}
         if(!SharedDraw()&&local.health<=0){
             subtitle(TEXT("Watching your party. Rejoin at the next phase."),gold);
@@ -597,8 +633,14 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
             meter(left+14,h-96,237,caster.health/caster.maximum,red);
             meter(left+14,h-83,237,caster.mana/caster.capacity,C(.25f,.65f,1));
             if(caster.health>0){
-                say(left+14,h-70,FString::Printf(TEXT("Embers   %d    ·    %s"),caster.tokens,names[caster.spell]),16,paper,false,238);
-                meter(left+14,h-43,237,caster.charge,tone);
+                const FString status=caster.guard>0?TEXT("Shielded"):caster.ward>0?
+                    FString::Printf(TEXT("Ward in %.1f s"),caster.ward):caster.tokens>0?names[caster.spell]:TEXT("No infusion");
+                say(left+14,h-71,FString::Printf(TEXT("Embers   %d    ·    %s"),caster.tokens,*status),16,caster.guard>0?jade:paper,false,238);
+                if(caster.charge>0){
+                    const C strength=caster.charge>=1?jade:tone;
+                    meter(left+14,h-43,165,caster.charge,strength);
+                    say(left+192,h-50,FString::Printf(TEXT("%d %%"),FMath::RoundToInt(100*caster.charge)),15,strength,false,56);
+                }
             }else say(left+14,h-68,TEXT("Rejoin at the next phase"),16,red);
         }
         box(x-281,h-89,562,65,shade);
@@ -717,7 +759,7 @@ void DrawReview(int test){
         static constexpr const TCHAR* shots[]={TEXT("Plea"),TEXT("Terms"),TEXT("College"),TEXT("Spark"),
             TEXT("Comets"),TEXT("Bloom"),TEXT("Eclipse"),TEXT("Betrayal"),TEXT("Gloves"),TEXT("Smoke")};
         if(test==139&&scene==TEXT("Escape"))d.set(D::Escape);
-        else if(test==130)for(int k=0;k<=int(D::Smoke);k++)if(scene==shots[k])d.set(D::Stage(k));
+        else if(test==130||test==131)for(int k=0;k<=int(D::Smoke);k++)if(scene==shots[k])d.set(D::Stage(k));
         float at=0;
         if(FParse::Value(FCommandLine::Get(),TEXT("DrawAt="),at))d.age=FMath::Clamp(at,0.f,6.f);
         SyncDrawActors();

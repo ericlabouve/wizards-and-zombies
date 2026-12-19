@@ -33,6 +33,7 @@ struct FDrapeMotion {
     float Weave=0,Locks=0,Pressure=0,Running=0,Charge=0,Release=0;
 };
 FDrapeMotion Drapes[4]{};
+#include "Tresses.inl"
 void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float lift,
            const FVector& hip,const FQuat& chest,const FVector& neck,const FQuat& head,
            float clock,float phase,float swing,float cast){
@@ -130,6 +131,7 @@ void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float 
         state.Weave+=dt*frequency*(1+.32f*state.Pressure+.13f*spell);
         state.Locks+=dt*frequency*(1.12f+.43f*state.Pressure+.14f*air);
     }
+    MoveLocks(who,model,neck,head,chest,clock,dt,first,fallen);
     state.Previous=pos;state.Yaw=yaw;state.Rise=altitude;state.LastClock=clock;
     for(int part=0;part<2;part++){
         const auto& layer=part?state.Hair:state.Coat;

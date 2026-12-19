@@ -19,6 +19,8 @@ def tint(c,k):
     return tuple(min(1,b*k) for b in c)
 
 def adorn(m,w,head,portrait):
+    from identity import neckline
+    neckline(m,w,head,portrait)
     verts,faces,colors=m
     if not head and w==1:
         # Fold the high red collar down under the nape. In the authored
@@ -143,6 +145,55 @@ def adorn(m,w,head,portrait):
             prev=(row,p.y)
 
     if head:
+        if w!=1:
+            # A narrow school-coloured gorget turns with the neck. Its
+            # rounded edge overlaps the moving seam above the scarf.
+            silk=((.046,.047,.182),(),(.034,.128,.064),(.089,.019,.166))[w]
+            trim=gold if w!=3 else silver
+            rows=[]
+            for j in range(9):
+                t=j/8
+                q=sin(pi*t)
+                row=[]
+                for i in range(41):
+                    a=tau*i/40
+                    x=(5.93,0,5.89,5.57)[w]*cos(a)
+                    y=sin(a)*((7.1,0,6.68,6.5)[w]+.76*(1-t))
+                    z=2.57-.44*sin(a)**2-(3.18+.52*sin(a)**3)*t
+                    taper=1+.072*t+.015*q
+                    pos=Vector((x*taper,y,z))
+                    tone=tint(silk,.67+.36*cos(11*t)+.16*sin(18*a))
+                    row.append(vertex(pos,trim if j in (0,8)else tone))
+                if rows:
+                    prev=rows[-1]
+                    for i in range(40):
+                        faces.append((prev[i],row[i],row[i+1],prev[i+1]))
+                rows.append(row)
+            for i in range(-2,3):
+                gem(i*1.4-.51,.44,.48 if i else .9,.78 if i else 1.25,
+                    trim if i else (azure,amber,jade,violet)[w],y=(7.71,0,7.29,7.1)[w]-.14*i*i,star=w==0)
+            # Soft rolled lining behind the opening of each hood. Let it
+            # overlap the shoulder so the outer shell stays opaque at yaw.
+            lining=((.068,.062,.123),(),(.027,.105,.056),(.097,.025,.134))[w]
+            for side in (-1,1):
+                last=[]
+                for j in range(9):
+                    t=j/8
+                    row=[]
+                    for i in range(27):
+                        a=.004+2.69*i/26
+                        fold=sin(t*pi)**2
+                        x=side*(13.6,0,19.7,18.0)[w]*sin(a)
+                        x*=.916+.14*t+.044*fold
+                        z=4.35-10.9*t+1.22*cos(2*a+t)
+                        y=-(12.1,0,12.36,11.3)[w]*cos(a)-1.6+1.34*sin(2*a)
+                        color=tint(lining,.58+.33*fold+.26*cos(7*a-1.31*t))
+                        row.append(vertex(Vector((x,y,z)),color))
+                    if last:
+                        for i in range(26):
+                            quad=last[i],row[i],row[i+1],last[i+1]
+                            faces.append(quad[::-1] if side<0 else quad)
+                    last=row
         # Paired ear cuffs catch the rim light just above the hanging curls.
         if w!=3:
             for s in (-1,1):
@@ -323,6 +374,31 @@ def adorn(m,w,head,portrait):
     # Wrapped underscarf with bias-cut ridges. A single front-panel silhouette
     # traced on the moving torso to keep the neckline independent of head yaw.
     clavicle=(70.794,75.445,73.365,69)[w]
+    if w==3:
+        # Soft standing collar below Sable's hood. The lining hides
+        # the cut around the joint even when she bows and turns.
+        for side in (-1,1):
+            prev=None
+            edge=[]
+            for j in range(11):
+                t=j/10
+                row=[]
+                for k in range(20):
+                    u=k/19
+                    x=side*(2.57+u*9.71+.72*t)
+                    z=clavicle-3.65+t*(4.96+2.63*u)+.85*sin(pi*u)*(t-.29)+2.66*t*u*u
+                    y=5.04+4.27*sin(pi*u*.82)-1.27*t*t+.12*sin(pi*t)-.55*u
+                    y+=.23*sin(t*9+u*5)
+                    point=Vector((x,y,z))
+                    dye=tint((.077,.033,.129),.51+.46*t+.22*sin(t*12+u*6))
+                    row.append(vertex(point,dye))
+                    if j==8:edge.append(point+Vector((0,.09,0)))
+                if prev:
+                    for k in range(19):
+                        quad=(prev[k],row[k],row[k+1],prev[k+1])
+                        faces.append(quad if side>0 else quad[::-1])
+                prev=row
+            cord(edge,.076,silver)
     def band(u,t):
         a=2*u-1
         x=a*((8.7,11.4,9.8,8.4)[w]+(1.6,4.0,3.2,.97)[w]*t)

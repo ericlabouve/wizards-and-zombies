@@ -167,7 +167,15 @@ The native materials and imported textures are checked in. To edit them, use the
 
 ### Wizard hair and clothing
 
-The Blender head and body meshes retain their original atlases. `Bank.inl` assigns movement weights from the head and belt pivots on both detail levels. `Actors.inl` follows each wizard’s speed, heading, stride and elevation with damped springs. `M_Drape` applies the movement to the existing vertices on the GPU. The animation uses the presentation clock and respects Reduce Motion. No extra data crosses the network.
+Each wizard has a fitted silhouette and a separate face sculpt. The faces use vertex colour for the skin, eyelids, lips and eye details. `Bank.inl` assigns movement weights from the head and belt pivots at both detail levels. `M_Drape` animates the sculpted hairline and fabric on the GPU. For Elara, Ivara and Sable, `Tresses.inl` also follows 15 editable Blender guide curves, using pinned roots, damped point motion, length constraints and approximate shoulder clearance. Detail decreases at distance. Hair follows the presentation clock and respects Reduce Motion. No extra data crosses the network.
+
+To adjust a lock, edit the Bézier points in `Art/tresses.blend` in Blender's Edit Mode, then save. Use the first command to export those edits. Running the exporter against an empty scene without the export argument recreates the original master and overwrites those edits. Run the other commands only for changes to the sculpted meshes or costumes. Rebuild the native game afterwards.
+
+```sh
+blender -b Astra/Art/tresses.blend --python-exit-code 1 -P Astra/Art/tresses.py -- export
+blender -b --factory-startup --python-exit-code 1 -P Astra/Art/actors.py
+blender -b --factory-startup --python-exit-code 1 -P Astra/Art/distance.py
+```
 
 Run `Astra/Art/drape.py` in Unreal Editor to rebuild the movement graph. For a fresh material, create `M_Portrait` first with `Astra/Art/portrait.py`. After a material change, run `bash Astra/build.sh full` to cook and package it.
 
@@ -181,6 +189,8 @@ python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 # The front camera checks turn response and recovery for each wizard.
 python3 Astra/Tests/review.py stride turn
+# Matched closeups, facial reactions, then rear turns without and with the simulated locks
+python3 Astra/Tests/review.py portrait expression bound groom
 for name in HordeMoves Duels Counter Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe WizardSteps HordeSteps SharedFlight FlightTiming LastDraw Reliquary ReliquaryMotion CouchFrame RealmContacts; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test

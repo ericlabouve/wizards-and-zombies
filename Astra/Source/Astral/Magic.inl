@@ -76,8 +76,9 @@ void TraceCrystal(int who){
     }
 }
 #include "DuelArt.inl"
+#include "Ascension.inl"
 void ResetFX(){
-    QuestCard={};
+    QuestCard={};for(auto& rise:Rises)rise={};
     ResetHordeArt();ResetPickupArt();DuelVFX.Reset();LastWarning=CounterResultUntil=0;
     LastCastTime=-1.f;
     for(auto& movement:WizardMotion)movement={};
@@ -110,7 +111,7 @@ void AfterStep(){
         if(RecordDuel(e))continue;
         if(e.type==Night::Learned&&SharedRun()&&e.who>=0&&e.who<2)CouchSlots[e.who]=e.slot;
         if(e.type==Night::Learned&&e.who==Seat){Slot=e.slot;Notify(UTF8_TO_TCHAR(G.spell(Slot,Seat).name));}
-        if(e.type==Night::LevelUp&&e.who==Seat)Notify(FString::Printf(TEXT("Level %d    →    %d"),e.slot-1,e.slot));
+        if(e.type==Night::LevelUp){MarkRise(e.who,e.slot);continue;}
         if(e.type==Night::Release||e.type==Night::SeedShot){
             if(e.type==Night::Release&&Reading()&&e.who==0&&e.slot==Spell)TrialReleased=true;
             Weave.BeginSchool(G,i);
@@ -145,7 +146,7 @@ void AfterStep(){
                 break;
             }
         }
-        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.29f+.13f*force:.57f,force,FVector::ZeroVector,thorn,
+        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::Beam?.29f+.13f*force:.57f,force,FVector::ZeroVector,thorn,
             e.type==Night::Impact?ContactAt(e.a):e.type==Night::Beam?ContactAt(e.b):FVector::ZeroVector});
     }
     RecordHordeHits();
@@ -249,6 +250,7 @@ void Magic(float dt){
     Ocean();
     }
     PickupLoot();
+    PaintRises();
     for(int i=G.localPlayers;i<G.partySize();i++)if(G.party[i].shieldTime>0&&G.party[i].shield>0){
         Band(Pos(G.party[i].p,.25f+WizardLift(i)),.73f,0);
         Band(Pos(G.party[i].p,1.06f+WizardLift(i)),1.08f,0,FRotator(78,t*76,0),.4f);
@@ -361,13 +363,6 @@ void Magic(float dt){
             }
             Ray(a,b,dye,(1-u)*FMath::Min(4.f,e.size*1.58f));
             Put(Gems(dye),FMath::Lerp(a,b,u),spin,FVector(.17));
-        }else if(e.type==Night::LevelUp){
-            for(int k=0;k<24;k++){
-                float r=u<.65f?.64f:.64f+(u-.65f)*3;
-                FVector v=p+FRotator(0,k*15+t*260,0).Vector()*r;
-                v.Z+=u*2.35+.32*FMath::Sin(t*8+k);
-                Put(Gems(k%6),v,spin,FVector(.096*(1-u)));
-            }
         }else if(e.type==Night::Pulse||e.type==Night::Strike||e.type==Night::SaltBreak||e.type==Night::Mark){
             Band(p,e.size*u,dye);
             for(int k=0;k<14;k++)Put(Gems(dye),p+FRotator(0,k*26+u*39,0).Vector()*e.size*u+FVector(0,0,FMath::Sin(u*PI)*.56),spin,FVector(.09,.09,.45*(1-u)));

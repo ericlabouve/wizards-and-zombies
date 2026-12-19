@@ -1,6 +1,6 @@
 # Astra’s World · Native art queue
 
-Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **595 mesh sections** are pieces of these assets. For example, all fourteen pieces of Elara belong to one wizard, whether a human or the CPU controls her.
+Work down the list one row at a time. Each row is a visual task, from a whole character with moving parts to a reusable effect. The list covers **66 active tasks** and one retired model. The **603 mesh sections** are pieces of these assets. For example, all fourteen pieces of Elara belong to one wizard, whether a human or the CPU controls her.
 
 Ordering estimates screen time in a run starting on Salt Wake with a full party. The four wizards tie, with menu order breaking the tie. Move the selected pair of grips to the top in first person. Shared items rank before scenery specific to one crossing. Early encounters usually reach more players than the return trip. These are estimates from [spawn rules](../../Source/Nightward/Simulation.h), [scene placement](../../Astra/Source/Astral/Shore.inl) and the [story](Story.md), without player telemetry.
 
@@ -19,7 +19,7 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 
 | Prefix | Blender master | Sections |
 | --- | --- | ---: |
-| A | [actors](../../Astra/Art/actors.blend) | 118 |
+| A | [actors](../../Astra/Art/actors.blend) | 126 |
 | Grip | [grips](../../Astra/Art/grips.blend) | 16 |
 | L | [light](../../Astra/Art/light.blend) | 47 |
 | V | [passage](../../Astra/Art/passage.blend) | 4 |
@@ -35,10 +35,10 @@ Ordering estimates screen time in a run starting on Salt Wake with a full party.
 
 | Order | Asset · art reference | Sections | Count | Review |
 | ---: | --- | --- | ---: | --- |
-| 1 | [Elara](../../Web/Art/Selection/hero0.webp) | `A0_* AShoe0_* AWisp0 AOrbit0` | 14 | Starry brim, silver hair and gold trim from behind. |
-| 2 | [Orren](../../Web/Art/Selection/hero1.webp) | `A1_* AShoe1_* AWisp1 AOrbit1` | 14 | Bronze circlet, beard silhouette and layered red mantle. |
-| 3 | [Ivara](../../Web/Art/Selection/hero2.webp) | `A2_* AShoe2_* AWisp2 AOrbit2` | 14 | Green cowl, branch crown and facial values in shadow. |
-| 4 | [Sable](../../Web/Art/Selection/hero3.webp) | `A3_* AShoe3_* AWisp3 AOrbit3` | 14 | Half mask, crescent and silver hair against plum. |
+| 1 | [Elara](../../Web/Art/Selection/hero0.webp) | `A0_* AShoe0_* AWisp0 AOrbit0 ABlink0 APartedLip0` | 16 | Starry brim, silver hair and gold trim from behind. |
+| 2 | [Orren](../../Web/Art/Selection/hero1.webp) | `A1_* AShoe1_* AWisp1 AOrbit1 ABlink1 APartedLip1` | 16 | Bronze circlet, beard silhouette and layered red mantle. |
+| 3 | [Ivara](../../Web/Art/Selection/hero2.webp) | `A2_* AShoe2_* AWisp2 AOrbit2 ABlink2 APartedLip2` | 16 | Green cowl, branch crown and facial values in shadow. |
+| 4 | [Sable](../../Web/Art/Selection/hero3.webp) | `A3_* AShoe3_* AWisp3 AOrbit3 ABlink3 APartedLip3` | 16 | Half mask, crescent and silver hair against plum. |
 | 5 | [Common drowned](../../Web/Art/Source/undead.jpg) | `A4_* ABoot4_* ACrest0 AEyes0 AGorget AFallplate` | 16 | Read a broken gait and slumped head even in a crowd. |
 | 6 | [Shard](Studies/relics.png) | `LShard` | 1 | Check the slanted turquoise cut and flashing edges at ankle height. |
 | 7 | [Mana orb](Studies/relics.png) | `LMana` | 1 | Check blue currents and counter-rotation beside the shard. |

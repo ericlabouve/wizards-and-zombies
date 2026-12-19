@@ -46,10 +46,32 @@ static void exercise(int kind,int rate){
     m.tick(kind,13,0,{21,7},0,0,0);
     assert(!m.pace&&!m.hit&&!m.twist.x);
 }
+#include "../Source/Astral/ReliquaryRipples.inl"
+static void exerciseContact(int rate){
+    FReliquaryRipples r;
+    for(auto span:r.brook)assert(r.weight(span.p,-1)>.99f);
+    assert(r.weight({1,-3},-1)==0);
+    for(int j=0;j<8;j++){
+        const auto& patch=r.hollows[j];
+        assert(r.weight(patch.p,j)>.99f&&r.weight(patch.p+patch.axis,j)==0);
+        const auto contact=patch.p;
+        r.tick(j,0,contact,false,false);
+        for(int i=1;i<=rate;i++)r.tick(j,float(i)/rate,contact+Night::V{1.04f*i/rate,0},false,false);
+        assert(r.cursor==2*j+1&&r.wakes[2*j].patch==j);
+        r.tick(j,1.05f,contact,true,false);
+        r.tick(j,1.10f,contact,true,false);
+        assert(r.cursor==2*j+1);
+        r.tick(j,1.16f,contact,false,false);
+        assert(r.cursor==2*j+2&&r.wakes[2*j+1].amount>1.f);
+        r.tick(j,1.16f,contact,false,false);
+        r.tick(j,.14f,contact+Night::V{1.23f,0},false,false);
+        assert(r.cursor==2*j+2);
+    }
+}
 int main(){
     for(int rate:{30,60,90,120}){
-        exercise(1,rate);exercise(3,rate);exercise(4,rate);
+        exerciseContact(rate);exercise(1,rate);exercise(3,rate);exercise(4,rate);
     }
     assert(Motion::difference(-179,179)==2);
-    std::puts("Reliquary motion: world-space contacts, knockback, turning inertia, spring decay, pause and reset passed");
+    std::puts("Reliquary motion: water and world-space contacts, knockback, turning inertia, spring decay, pause and reset passed");
 }

@@ -112,6 +112,48 @@ static void watchParty(){
     c.d=12;assert(Lens::inCloudPath(sky,0)&&!Lens::inCloudPath(sky,1));
     c.d=-2;assert(!Lens::inCloudPath(sky,0));
 }
+static void warning(){
+    using A=Lens::Alert;
+    Race sky=summit(0,1);
+    for(auto& c:sky.clouds)c={};
+    auto& a=sky.players[0];
+    auto& b=sky.players[1];
+    a.x=9.4f;b.x=-9.4f;
+    a.y=b.y=4.f;
+    a.speed=24;b.speed=56;sky.turn=0;
+    auto& c=sky.clouds[0];
+    c.active=true;c.d=32;c.r=2.8f;c.x=a.x;c.y=5.5f;
+    assert(Lens::inCloudPath(sky,0));
+    assert(Lens::warning(sky,0).cloud);
+    assert(Lens::warning(sky,0).advice==A::Left);
+    assert(Lens::warning(sky,1).advice==A::Quiet);
+    c.x=b.x;
+    assert(Lens::warning(sky,1).advice==A::Right);
+    b.guard=1;
+    assert(Lens::warning(sky,1).advice==A::Quiet);
+    b.guard=0;c.active=false;
+    a.x=0;
+    for(int j=0;j<3;j++){
+        auto& bolt=sky.bolts[j];
+        bolt.active=true;bolt.fire=true;bolt.r=1.25f;
+        bolt.d=22;bolt.warning=.85f;
+        bolt.aimY=5.5f;bolt.aimX=(j-1)*3;
+    }
+    auto shot=Lens::warning(sky,0);
+    assert(!shot.cloud&&shot.seconds>1.3f&&shot.seconds<1.35f);
+    assert(shot.advice==A::Climb||shot.advice==A::Dive);
+    for(auto& bolt:sky.bolts){bolt.d=1.4f;bolt.warning=0;}
+    assert(Lens::warning(sky,0).advice==A::Guard);
+    a.cooldown[1]=3;
+    assert(Lens::warning(sky,0).advice!=A::Guard);
+    a.hp=0;
+    assert(Lens::warning(sky,0).advice==A::Quiet);
+    // Filling both hazard pools to capacity never overflows the predictor.
+    a.hp=100;
+    for(auto& item:sky.bolts)item=sky.bolts[1];
+    for(auto& item:sky.clouds){item=c;item.active=true;}
+    assert(Lens::warning(sky,0).advice!=A::Quiet);
+}
 static void survivor(){
     Race sky=summit(2,3);
     auto& a=sky.players[0];auto& b=sky.players[1];
@@ -164,7 +206,7 @@ static void campaign(int hero,int partner,float aspect,float dt){
     assert(raced&&battled&&dragon&&sky.stage==Race::Victory);
 }
 int main(){
-    edges();independent();survivor();watchParty();
+    edges();independent();survivor();watchParty();warning();
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)if(i!=j){
         campaign(i,j,1.6f,1.f/30);
         campaign(i,j,16.f/9,1.f/60);

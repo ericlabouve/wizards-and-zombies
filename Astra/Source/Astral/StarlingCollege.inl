@@ -14,7 +14,7 @@ void StarlingCourt(bool present){
         Put("RHedge",Pos({i*9.23f,-4.23f}),FRotator(0,72*i,0),FVector(1,2.2,.68));
         if(present)ReliquaryFlame({i*2.55f,-6.93f},.93f);
     }
-    Put("RAutumn",Pos({-2.32f,-6.38f}),FRotator(0,63,0),FVector(1.26));
+    Put("RAutumn",Pos({-3.09f,-6.38f}),FRotator(0,63,0),FVector(.83,.82,1.17));
     for(int i=0;i<(Fast?16:36);i++){
         const float s=Time*(ReduceMotion?.41f:1.f);
         const float a=FMath::Fmod(.106f*s+.618f*i,1.f),phase=a*8+i;

@@ -99,6 +99,10 @@ void Camera(float dt){
         rot=(target-eye).Rotation();fov=58;
     }else if(PortraitStudy.Active){
         PortraitStudy.Compose(eye,rot,fov);
+    }else if(GroomReview&&Test==92){
+        target.Z-=Hero==3?.52f:.41f;
+        eye=target-FRotator(-8.f,16.f,0).Vector()*2.48f;
+        rot=(target-eye).Rotation();fov=43;
     }else if(Test==92){
         const float phase=FMath::Clamp((TravelFrame-1)%120/119.f,0.f,1.f);
         const float angle=TurnReview?160.f:Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;

@@ -155,35 +155,24 @@ def landscapes(out,root):
             m.point((x+.11+.081*cos(a+.95),y+.081*sin(a+.95),h+.04),c)
             m.f.append((k,k+1,k+2))
     m.save('Poppies')
-    # Orchard, alders and split-rail hawthorn hedges.
-    for i,name in enumerate(('Oak','Autumn','Fir','Hedge')):
-        m=Mesh()
-        if i==3:
-            for j in range(3):
-                m.box((j*1.48-1.48,0,1),(.162,.17,2.54),wood)
-                for sign in [-1,1]:
-                    m.box((0,sign*.32,j*.54+.41),(3,.106,.12),wood,chip=.06)
-                for q in range(5):
-                    m.orb((j*1.38-1.38+r(-.4,.4),r(-.21,.21),r(.35,2)),(r(.53,1.14),r(.35,.57),r(.45,1.1)),tone(leaf,r(.42,1.17)),7,4,.18)
-        else:
-            m.turn((0,0,0),[(-.8,.55,.36),(.35,.34,.6),(2.4,.239,.82),(5,.08,1)],wood,8)
-            for j in range(11 if i==2 else 19):
-                a=2.37*j;h=1.7+(.344 if i==2 else .188)*j
-                d=(1-j/(12 if i==2 else 21))**.52*(2.08 if i==2 else 2.54)
-                pos=(d*cos(a),d*sin(a),h+r(.3,.79))
-                m.line((0,0,h-.63),pos,.098,wood,.032)
-                c=tone([leaf,(.804,.291,.053),(.046,.187,.136)][i],r(.56,1.12))
-                if i==2:
-                    # Wind-torn branches break the regular cone silhouette.
-                    for u in range(5):
-                        yaw=a+u*1.2566
-                        spread=r(.82,1.22)*d
-                        end=(spread*cos(yaw),spread*sin(yaw),h-.35+r(-.17,.32))
-                        centre=V(end)*.64+V((0,0,h*.36+.12))
-                        m.line((0,0,h+.49),end,.27,tone(c,.62),.014,5)
-                        m.orb(centre,(.21+.24*d,.26+.2*d,.41),tone(c,r(.73,1.32)),5,3,.24)
-                else:m.orb(pos,(1.52,1.33,1.12),c,9,5,.17)
-        m.save(name)
+    from reliquary_orchard import orchard,brook,descent
+    orchard()
+    brook(root)
+    descent()
+    m=Mesh()
+    m.turn((0,0,0),[(-.8,.55,.36),(.35,.34,.6),(2.4,.239,.82),(5,.08,1)],wood,8)
+    for j in range(11):
+        a=2.37*j;h=1.7+.344*j
+        d=(1-j/12)**.52*2.08
+        c=tone((.046,.187,.136),r(.56,1.12))
+        for u in range(5):
+            yaw=a+u*1.2566
+            spread=r(.82,1.22)*d
+            end=(spread*cos(yaw),spread*sin(yaw),h-.35+r(-.17,.32))
+            centre=V(end)*.64+V((0,0,h*.36+.12))
+            m.line((0,0,h+.49),end,.27,tone(c,.62),.014,5)
+            m.orb(centre,(.21+.24*d,.26+.2*d,.41),tone(c,r(.73,1.32)),5,3,.24)
+    m.save("Fir")
     m=Mesh();m.box((0,0,.162),(2.19,.28,.324),wood)
     for i in range(23):
         x=r(-1,1);d=r(.36,.72)

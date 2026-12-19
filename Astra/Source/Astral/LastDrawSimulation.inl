@@ -156,6 +156,17 @@ struct FLastDraw: FDrawWizard {
         }
         set(beyond?Escape:Plea);
     }
+    void startParty(bool beyond,unsigned int randomSeed,const Night::Simulation& game){
+        start(beyond,randomSeed,game.party[0].maxHp,game.maxMana,
+              Night::primaryAttackAtLevel(game.characterLevel),game.localPlayers);
+        for(int i=1;i<seats;i++){
+            auto& w=wizardAt(i);
+            const auto& ps=game.player(i);
+            w.health=w.maximum=game.party[i].maxHp;
+            w.mana=w.capacity=ps.maxMana;
+            w.attack=Night::primaryAttackAtLevel(ps.characterLevel);
+        }
+    }
     void skip(){
         set(stage==Gloves?BoxingReady:stage==Smoke?Escape:stage==Betrayal?DuelReady:
             stage==Split?Duel:stage==Escape?Trail:Ready);

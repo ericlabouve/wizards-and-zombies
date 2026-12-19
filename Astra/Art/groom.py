@@ -26,6 +26,26 @@ def sweep(a,b,t):
     t=clamp((t-a)/(b-a))
     return t*t*(3-2*t)
 
+def comb(points,model,light):
+    # Preserve the hairline and remove short changes of direction. Keep the
+    # plait weave and the characteristic wide single wave out of Sable's hood.
+    if model==2:return points
+    q=points.copy()
+    for _ in range(4 if light else 3):
+        q=[q[0]]+[a*.245+b*.51+d*.245 for a,b,d in zip(q,q[1:],q[2:])]+[q[-1]]
+    result=[]
+    for i,p in enumerate(q):
+        t=i/(len(q)-1)
+        influence=sweep(.06,.70,t)
+        # Keep the finest hairs close to the locks. Their tips used to
+        # levitate horizontally outside the shoulders, even at rest.
+        edge=sweep(.165,.365,abs(p.x))
+        w=influence*edge
+        result.append(V((p.x*(1-(.30 if light else .114)*w),
+                         p.y*(1-(.13 if light else 0)*influence),
+                         p.z-(.082 if light else .036)*w)))
+    return result
+
 def groom(mesh,model,uv):
     v,f,c=mesh
     # size: (radial samples, radius multiplier, highlight count)
@@ -80,11 +100,40 @@ def groom(mesh,model,uv):
                     hue=shadow.lerp(shine,clamp((col.x+col.z)*.42))
                     c[k]=tuple(col.lerp(hue,.39)*value)
             profile.append(polygon[:radii])
+        if model!=1:
+            slim=size in (87,115,83)
+            base=comb(base,model,slim)
+            # Soften and widen the sections together. Use one band of
+            # reflected light across adjacent locks rather than white wires.
+            for i in range(rows):
+                t=i/(rows-1)
+                taper=1 if model==2 else (1-.66*sweep(.83,1,t))
+                if slim:taper*=.45
+                tone=.53+.19*sin(pi*t)+.12*cos(24*base[i].z+.95*abs(base[i].x))
+                for j in range(radii):
+                    a=profile[max(0,i-1)][j]
+                    b=profile[i][j]
+                    d=profile[min(rows-1,i+1)][j]
+                    amount=.11 if model==2 else .23
+                    p=b*(1-2*amount)+(a+d)*amount
+                    profile[i][j]=p*taper*(1.01 if model==2 else 1.19)
+                for j,k in enumerate(section[i*sides:(i+1)*sides]):
+                    offset=profile[i][j%radii]
+                    v[k]=tuple(base[i]+offset)
+                    # Continuous value round every curl with no seam.
+                    value=tone+.098*offset.normalized().z+.07*sin(phase)
+                    if model==2:
+                        c[k]=tuple(V(c[k]).lerp(shadow.lerp(shine,value),.54))
+                    else:
+                        hue=shadow.lerp(shine,clamp(value-.17))
+                        c[k]=tuple(V(c[k]).lerp(hue,.77))
+            details=0 if slim else min(details,2)
         for strand in range(details):
             last=None
             for i,(p,ring) in enumerate(zip(base,profile)):
                 t=i/(rows-1)
                 a=(phase+strand*2.393+.57*sin(t*4+phase)+.17*sin(strand+t*14+phase))*radii/tau
+                if model!=1:a=(phase+.76*strand+.30*sin(3*t+phase))*radii/tau
                 j=floor(a)
                 u=ring[j%radii];w=ring[(j+1)%radii]
                 normal=u.lerp(w,a-j)
@@ -93,12 +142,17 @@ def groom(mesh,model,uv):
                 spread=.92+.23*sin(pi*t)**.25+.19*cos(t*8+phase+strand)
                 if strand==1 and not beard:
                     spread+=.35*sin(2*pi*t+phase)*t**.65
+                if model!=1:
+                    spread=1.025+.014*sin(3*t+phase)
+                    width*=.83
                 q=p+normal*spread
                 sheen=.59+.20*cos(phase+strand*2.6)+.18*sin(5*phase+9*t)
                 lit=shine*max(.15,sheen)
                 if strand%2:lit=lit.lerp(shadow,.63)
+                if model!=1:
+                    lit=shadow.lerp(shine,(.70 if strand==0 else .39)+.17*cos(24*p.z))
                 row=[]
-                for s,dye in ((-1,lit), (1,lit.lerp(shadow,.71))):
+                for s,dye in ((-1,lit), (1,lit.lerp(shadow,.71 if model==1 else .21))):
                     row.append(len(v));v.append(tuple(q+edge*(s*width)));c.append(tuple(dye))
                 if last:f.append((last[0],last[1],row[1],row[0]))
                 last=row

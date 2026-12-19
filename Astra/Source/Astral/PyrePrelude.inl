@@ -9,7 +9,12 @@ float SBPanicAge()const{return (G.dragon.phase-.208f)*(2.15f/.792f);}
 void SBFleeingCast(){
     const float age=SBPanicAge();
     for(int i=0;i<5;i++){
-        const float delay=i*.041f,t=age-delay;
+        // Separate reactions. The knight braces, the brute backs up,
+        // two point, and the last body turns away from the summons.
+        static constexpr float Delay[]={.142f,.04f,.103f,0.f,.196f};
+        static constexpr float Brace[]={47.f,-9.f,24.f,33.f,61.f};
+        static constexpr float Flinch[]={-1.f,.83f,.6f,-.74f,1.f};
+        const float t=age-Delay[i];
         const int model=i==2?6:i%3?4:5;
         const auto* b=Bind[model];
         const float size=model==6?1.22f:model==4?1.f:.951f;
@@ -17,17 +22,17 @@ void SBFleeingCast(){
         const float speed=SBEase(.94f,1.31f,t);
         const float run=drive*6.3f;
         const float angle=(i<2?-1.f:1.f)*(PI-.42f);
-        const auto mark=Sim::ventCenter+V{(i-2)*1.09f+FMath::Sin(angle)*run,
-            (i%2?.94f:-.09f)-FMath::Abs(i-2)*.21f+FMath::Cos(angle)*run};
-        const float heading=180.f-FMath::RadiansToDegrees(angle)*SBEase(.89f,1.23f,t);
+        const auto mark=Sim::ventCenter+V{(i-2)*1.13f+FMath::Sin(angle)*run,
+            (i%2?.94f:-.03f)-FMath::Abs(i-2)*.52f+FMath::Cos(angle)*run};
+        const float heading=180.f+(1-speed)*(i-2)*13.f-FMath::RadiansToDegrees(angle)*SBEase(.89f,1.23f,t);
         const auto facing=Rotary(0,heading);
         const float scared=1-SBEase(.9f,1.35f,t);
-        const float scan=SBEase(.02f,.23f,t)-2*SBEase(.34f,.6f,t)+SBEase(.72f,.93f,t);
+        const float scan=Flinch[i]*(SBEase(.02f,.23f,t)-2*SBEase(.34f,.6f,t)+SBEase(.72f,.93f,t));
         const float quick=ReduceMotion?.36f:1.f;
         const float recoil=FMath::Cos(25.f*t+i)*scared*quick;
         const float gait=(drive+(speed*.071f))*17.81f+i*1.74f;
         const float foot=FMath::Sin(gait)*speed;
-        const float lean=.052f*scared+.17f*speed;
+        const float lean=(.052f+.132f*Flinch[i])*scared+.17f*speed;
         const float height=.028f*recoil+.073f*FMath::Abs(foot)-.037f*scared;
         const auto origin=Pos(mark,height*size);
         const auto torso=Rotary(-lean*57.f,14*scan-13*foot,recoil*2.2f+3*foot);
@@ -41,9 +46,10 @@ void SBFleeingCast(){
         for(int k=0;k<2;k++){
             const float side=k?-1.f:1.f;
             const int a=2+2*k;
-            const auto shoulder=facing*torso*Rotary(32+scared*(27+4*recoil)-side*foot*53,
-                9*scan,-side*(17+scared*(27+6*recoil)));
-            const auto elbow=shoulder*Rotary(54+scared*23-side*17*foot,-side*13,side*36);
+            const float pivot=(side*Flinch[i])*(20*scan+17)*scared;
+            const auto shoulder=facing*torso*Rotary(32+scared*(Brace[i]+4*recoil)-side*foot*53+pivot,
+                9*scan,-side*(17+scared*(24+6*recoil)-.36f*pivot));
+            const auto elbow=shoulder*Rotary(54+scared*(21-18*Flinch[i])-side*17*foot,-side*13,side*36);
             Emit(Part[model][a],upper(a),shoulder,size);
             Emit(Part[model][a+1],upper(a)+shoulder.RotateVector((b[a+1]-b[a])*size),elbow,size);
             const int leg=a+4;
@@ -67,7 +73,7 @@ void SBPyreLens(FVector& eye,FVector& target,float& fov)const{
         const float t=SBPanicAge();
         const float run=SBEase(.98f,2.12f,t);
         const float shake=ReduceMotion?0.f:SBEase(.26f,1.9f,t);
-        eye=top+FVector(-5.04f-.37f*run,.17f-.74f*run,1.26f+run*.51f+.042f*FMath::Sin(t*41)*shake);
+        eye=top+FVector(-5.29f-.37f*run,.17f-.74f*run,1.26f+run*.51f+.042f*FMath::Sin(t*41)*shake);
         target=top+FVector(3.22f*run,0,1.24f-.17f*run);
         fov=68.f+run*12.f;
         return;

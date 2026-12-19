@@ -160,7 +160,7 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
-        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=158))dt=1.f/60;
+        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=161))dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
         for(auto& device:CouchDevices)device.Value.Pressed.Reset();
@@ -175,7 +175,7 @@ struct FExpedition {
         if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(SoundEnabled?Volume*.1f:0.f);
         if(Menu&&!Reading()){
             if(RenderedWorld){
-                SeaSurface.Commit();Plasma.Commit();Irises.Commit();
+                SeaSurface.Commit();Plasma.Commit();Irises.Commit();HairArt.Commit();
                 for(auto& kv:Batches)kv.Value.Flush();
                 Pet->SetVisibility(false);
                 RenderedWorld=false;
@@ -206,7 +206,7 @@ struct FExpedition {
         else Camera(dt);
         if(Test==95)CheckChargeCamera();
         if(Reversal()||G.won||G.descending())DivineArt.Commit();
-        SeaSurface.Commit();Plasma.Commit();Irises.Commit();
+        SeaSurface.Commit();Plasma.Commit();Irises.Commit();HairArt.Commit();
         if(Test&&GFrameCounter%90==0)UE_LOG(LogTemp,Display,TEXT("ASTRA BENCH t=%.2f living=%d boss=%.0f mana=%.0f"),Time,G.living,G.dragon.hp,G.castMana);
 
         const FVector Eye=Lens->GetActorLocation();

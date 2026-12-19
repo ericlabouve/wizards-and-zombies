@@ -43,20 +43,25 @@ struct FSharedFlight{
         }
         return seat;
     }
-    static float gain(const Night::Stormflight& sky){
+    static float speed(const Night::Stormflight& sky){
         float sum=0;
         int alive=0;
         for(int i=0;i<sky.count;i++)if(sky.players[i].hp>0){
             sum+=sky.players[i].speed;
             ++alive;
         }
-        return alive?sum/alive+sky.target.penalty-Night::Stormflight::ChaseSpeed:0.f;
+        return alive?sum/alive:0.f;
+    }
+    static float gain(const Night::Stormflight& sky){
+        const float travel=speed(sky);
+        return travel>0?travel+sky.target.penalty-Night::Stormflight::ChaseSpeed:0.f;
     }
     static bool inCloudPath(const Night::Stormflight& sky,int i){
         const auto& p=sky.players[i];
         if(p.hp<=0)return false;
+        const float limit=speed(sky)*.86f;
         for(const auto& c:sky.clouds){
-            if(!c.active||c.d<0||c.d>p.speed*.86f)continue;
+            if(!c.active||c.d<0||c.d>limit)continue;
             const float x=p.x-c.x,y=p.y+1.5f-c.y;
             if(x*x+y*y<(c.r+.62f)*(c.r+.62f))return true;
         }
@@ -69,6 +74,64 @@ struct FSharedFlight{
             if(x*x+y*y<(b.r+.75f)*(b.r+.75f))return true;
         }
         return false;
+    }
+    struct Alert{
+        enum Direction {Quiet,Left,Right,Climb,Dive,Guard,Avoid};
+        Direction advice=Quiet;
+        float seconds=0;
+        bool cloud=false;
+    };
+    // Decide at the same target plane used by hazards(). Head for the
+    // nearest gap shared by all simultaneous strikes. Do not steer for the
+    // player or suggest dodging into a wall when a rail blocks the exit.
+    static Alert warning(const Night::Stormflight& sky,int seat){
+        const auto& p=sky.players[seat];
+        if(p.hp<=0)return {};
+        const float pace=speed(sky);
+        struct Threat{float x,y,r,t;bool cloud;};
+        Threat risks[16];
+        int count=0,urgent=-1;
+        auto add=[&](Threat risk){
+            if(risk.t<p.guard||risk.t<p.hit)return;
+            const float dx=risk.x-p.x,dy=risk.y-p.y;
+            risks[count]=risk;
+            if(dx*dx+dy*dy<risk.r*risk.r&&(urgent<0||risk.t<risks[urgent].t))urgent=count;
+            ++count;
+        };
+        for(const auto& b:sky.bolts)if(b.active)
+            add({b.aimX,b.aimY-1.5f,b.r+.75f,b.warning+b.d/(b.fire?46.f:77.f),false});
+        if(pace>0)for(const auto& c:sky.clouds)if(c.active&&c.d>=0&&c.d<=pace*.86f)
+            add({c.x,c.y-1.5f,c.r+.62f,c.d/pace,true});
+        if(urgent<0)return {};
+        Alert out={Alert::Avoid,risks[urgent].t,risks[urgent].cloud};
+        const auto ward=!p.cooldown[1]&&p.mana>=Night::spellManaCost(1);
+        float soonest=10;
+        struct Route{int dx,dy;Alert::Direction advice;};
+        constexpr Route paths[]={{-1,0,Alert::Left},{1,0,Alert::Right},{0,-1,Alert::Dive},{0,1,Alert::Climb}};
+        for(const auto path:paths){
+            for(int j=1;j<=31;j++){
+                const float distance=.25f*j;
+                const float x=p.x+path.dx*distance,y=p.y+path.dy*distance;
+                if(x<-9.4f||x>9.4f||y<0||y>8)break;
+                bool clear=true;
+                for(int k=0;k<count;k++){
+                    const auto& r=risks[k];
+                    if(std::fabs(r.t-out.seconds)>.32f)continue;
+                    const float dx=x-r.x,dy=y-r.y;
+                    if(dx*dx+dy*dy<(r.r+.24f)*(r.r+.24f)){clear=false;break;}
+                }
+                if(!clear)continue;
+                const float velocity=p.vx*path.dx+p.vy*path.dy;
+                const float wind=path.dx*sky.turn*5.f;
+                const float latency=Night::clamp(.127f-.013f*velocity,0,.3f);
+                const float arrival=distance/(path.dy?8.f:12.f-wind)+latency+
+                    Night::high(0,std::fabs(x)-8.2f)*.12f;
+                if(arrival<soonest){soonest=arrival;out.advice=path.advice;}
+                break;
+            }
+        }
+        if(ward&&out.seconds<1.31f&&soonest>out.seconds+.075f)out.advice=Alert::Guard;
+        return out;
     }
     static int alignX(const Night::Stormflight& sky,int i){
         const float dx=sky.target.x-sky.players[i].x;

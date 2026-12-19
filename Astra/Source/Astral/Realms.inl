@@ -11,6 +11,8 @@ static const TCHAR* AdventureTitle(int chapter){
     const TCHAR* names[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
     return names[FMath::Clamp(chapter,1,4)-1];
 }
+#include "AdventureProgress.inl"
+FAdventureProgress AdventureProgress;
 void TravelOn(){
     if(!G.adventure||!G.won)return;
     const int complete=1<<(RunChapter-1);
@@ -18,6 +20,7 @@ void TravelOn(){
     if(RunChapter>=4)return;
     Chapter=++RunChapter;
     FollowPortal=RunChapter==2;
+    AdventureProgress.carry(G,RunChapter);
     if(!G.online){Start();return;}
     // Change chapter on the exact winning relay tick, including during
     // replay. Preserve the socket, roster, clock and queued future frames.
@@ -52,12 +55,13 @@ void LoadGround(int ground){
         LoadSurvivalArt();SurvivalLoaded=true;
     }
     if(ground<3&&!BossArtLoaded){LoadSurvivalBossArt();BossArtLoaded=true;}
+    if(ground<3)SurvivalPaint(ground);
 }
 void PrepareRealm(){
     Trail={};Heard.Reset();Until=0;SpeechKey.Reset();
     LoadGround(G.map);
     if(G.adventure){
-        for(int i=0;i<G.localPlayers;i++)G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);
+        AdventureProgress.apply(G,RunChapter);
         if(RunChapter>1){
             G.meadowActive=false;G.opened=31;G.rebuildMap();
             G.living=G.pending=0;G.wave=RunChapter;G.dragon.hp=0;
@@ -148,6 +152,7 @@ bool RealmFixture(int number){
     Activate(Destination+(mode==3?0:mode+1));
     Activate(Launch);
     check(!Menu&&G.map==mode);
+    if(number==113)ReliquaryReview();
     if(number>=114&&number<=116){
         G.opened=63;G.rebuildMap();G.pending=1;G.spawn=600;G.invulnerable=60;
         const V goal=G.dragon.p;

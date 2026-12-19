@@ -36,6 +36,8 @@ void Shore()
         if(cutaway&&Season==1&&i==0)Put("SVault0",Zero);
         else Put(Sets[Season][i],Zero);
     Put(Surf[Season],FVector(0,0,Season<=1?.045*FMath::Sin(T*1.28f):0.));
+    // Keep the spellbook stage unobstructed even in first person.
+    if(Reading())return;
     if(Season==4)
     {
         const float Growth=Night::clamp((Bloom-.21f)*1.73f,.012f,1.f);
