@@ -91,11 +91,13 @@ cannot evict players and exercises completion, early exit, deadlines,
 mid-match disconnects, neutral input, resumed play and explicit departure.
 
 After packaging on macOS, run the rendered two-client probe normally and with
-a forced disconnect at tick 45. Both variants compare frame 150 hashes. One client opens My controls from the live party overlay and returns to combat. When testing a build in another directory set ASTRA_OUTPUT to the full path of the directory containing Astral.app.
+a forced disconnect at tick 45. Both variants compare frame 150 hashes. The extended stall test requires a replay of more than 120 missed ticks and compares both clients at frame 300. One client opens My controls from the live party overlay and returns to combat. When testing a build in another directory set ASTRA_OUTPUT to the full path of the directory containing Astral.app.
 
 ```sh
 node --test Astra/Relay/menu-probe.mjs
 ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
+# Pause the disconnected test process for 5.2 seconds before it can rejoin.
+ASTRA_TEST_RECONNECT=1 ASTRA_TEST_STALL=1 node --test Astra/Relay/menu-probe.mjs
 ```
 
 ## Two-Mac exercise

@@ -8,9 +8,12 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 const output=pathResolve(process.env.ASTRA_OUTPUT||fileURLToPath(new URL('../../.web-build/Astra',import.meta.url)))
 const exe=pathResolve(output,'Astral.app/Contents/MacOS/Astral')
-test('two menu clients reach the same frame 150',{skip:process.platform!=='darwin'},async()=>{
+test('two menu clients reach the same checkpoint',{skip:process.platform!=='darwin'},async()=>{
   const group=relay(), children=[]
   const reconnect=process.env.ASTRA_TEST_RECONNECT==='1'
+  const stall=reconnect&&process.env.ASTRA_TEST_STALL==='1'
+  const checkpoint=stall?300:150
+  let stalled,release,backlog=0
   let timer,dropped=false,restored=false,panel=false
   try{
     group.server.listen(0,'127.0.0.1')
@@ -22,6 +25,13 @@ test('two menu clients reach the same frame 150',{skip:process.platform!=='darwi
       if(!player?.peer)return
       dropped=true
       console.log('Dropping first seat at',group.room.tick)
+      // Simulate a client stuck compiling GPU pipelines while the other
+      // seat advances. Exercise the long replay without delaying the relay.
+      if(stall){
+        stalled=children[player.name==='ben'?1:0]
+        stalled.kill('SIGSTOP')
+        release=setTimeout(()=>stalled.kill('SIGCONT'),5200)
+      }
       player.peer.socket.terminate()
     },20)
     const states=await Promise.all(['alice','ben'].map(name=>new Promise((resolve,reject)=>{
@@ -35,21 +45,25 @@ test('two menu clients reach the same frame 150',{skip:process.platform!=='darwi
       let tail=''
       function inspect(block){
         tail=(tail+block).slice(-16384)
-        if(/ASTRA PARTY . (Party |Lost |Connection |Simulation )/.test(tail))reject(Error(name+' disconnected before frame 150'))
-        if(/ASTRA PARTY [|] restored seat 1 from /.test(tail))restored=true
+        if(/ASTRA PARTY . (Party |Lost |Connection |Simulation )/.test(tail))reject(Error(name+' disconnected before frame '+checkpoint))
+        const replay=tail.match(/ASTRA PARTY [|] restored seat 1 from (\d+) through (\d+)/)
+        if(replay){restored=true;backlog=Number(replay[2])-Number(replay[1])}
         if(tail.includes('ASTRA PANEL online return passed'))panel=true
-        const match=tail.match(/ASTRA PARTY \| frame 150 \| state ([0-9a-f]{8})/)
+        const match=tail.match(new RegExp('ASTRA PARTY [|] frame '+checkpoint+' [|] state ([0-9a-f]{8})'))
         if(match){clearTimeout(timeout);resolve(match[1])}
       }
       child.stdout.on('data',inspect)
       child.stderr.on('data',inspect)
     })))
+    if(stall)assert.ok(backlog>120,'the interrupted client did not exercise a long replay')
     if(reconnect)assert.ok(dropped&&restored,'missing in-game reconnection')
     assert.ok(panel,'party controls did not return to live match')
     assert.equal(states[0],states[1])
-    console.log('Frame 150',states)
+    console.log('Frame',checkpoint,states,'replayed',backlog)
   }finally{
     clearInterval(timer)
+    clearTimeout(release)
+    if(stalled?.exitCode===null)stalled.kill('SIGCONT')
     for(const child of children)if(child.exitCode===null)child.kill()
     group.close()
   }

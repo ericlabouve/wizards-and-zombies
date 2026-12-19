@@ -236,7 +236,9 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
             PartyNotice=TEXT("Catching up");
             UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | restored seat %d from %u through %u"),Seat+1,PartyFrame,unsigned(PartyReplayEnd));
         }else if(Now>=PartyConnectUntil)PartyLost();
-        return;
+        // A full replay can already hold 240 of 300 buffered ticks. Drain it
+        // now, before another slow Metal frame can fill the remaining slots.
+        if(PartyReplay||PartyFailed)return;
     }
     if(!PartyQueue.Num()&&Now-PartyLastFrameAt>1.75){PartyLost();return;}
     if(PartyQueue.Num()>8){
@@ -261,8 +263,11 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
             PartyEdges=0;PartyCast=-1;
         }
     }
-    const int Budget=PartyQueue.Num()>30?32:8;
+    // Preserve the order of every simulation tick and checkpoint, but let
+    // inexpensive catch-up ticks consume a whole relay replay in one pass.
+    const int Budget=PartyQueue.Num()>30?240:8;
     for(int i=0;i<Budget&&PartyQueue.Num();i++){
+        if(i>=32&&!(i%8)&&FPlatformTime::Seconds()-Now>.012)break;
         const auto& FrameData=PartyQueue[0];
         if(!FAstraWire::Apply(G,FrameData.GetData(),FrameData.Num(),++PartyFrame))
             return PartyFail(TEXT("Lost a synchronized game frame"));
