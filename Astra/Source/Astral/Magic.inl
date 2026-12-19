@@ -105,6 +105,14 @@ void AfterStep(){
             Weave.BeginSchool(G,i);
             continue;
         }
+        if(e.type==Night::SplitBeam){
+            const bool boss=e.slot>=Night::MaxDead;
+            FVector end=boss?BossContact(e.b,(e.slot-Night::MaxDead)%4):ContactAt(e.b);
+            if(end.IsNearlyZero())end=FocusImpact(e.b,1.24f,e.who);
+            const float force=ChargeForce(G.player(e.who).shotCharge);
+            if(Flares.Num()<180)Flares.Add({e,Time,.29f+.13f*force,force,FVector::ZeroVector,FVector::ZeroVector,end});
+            continue;
+        }
         // Slot 7 also carries the bell and tide ripostes. Leave those
         // intact, as well as the burst at the end of each flying pod.
         const bool counter=e.type==Night::Beam&&e.who<0&&e.size>1.f;
@@ -317,6 +325,18 @@ void Magic(float dt){
         bool actor=e.who>=0&&e.who<G.partySize();
         const int dye=actor?G.party[e.who].type:5;
         const FVector p=Pos(e.a,.2f);
+        if(e.type==Night::SplitBeam){
+            if(fx.Origin.IsNearlyZero())fx.Origin=WandPoint[e.who];
+            const float weight=1.f/FMath::Sqrt(e.size);
+            if(e.size<=5)ChargedShot(fx.Origin,fx.Contact,dye,e.who,fx.Force*weight,u);
+            else{
+                // Dense crowds use slim trails rather than dozens of full helices.
+                const FVector tip=FMath::Lerp(fx.Origin,fx.Contact,FMath::Min(1.f,u/.48f));
+                Ray(fx.Origin,tip,dye,(1.f-u)*weight*2.f);
+                Orb(tip,.36f*weight*(1.f-u),dye,ReduceFlashes?.35f:.65f);
+            }
+            continue;
+        }
         if(e.type==Night::Beam||e.type==Night::SeedShot){
             FVector a=actor&&e.type==Night::Beam?WandPoint[e.who]:Pos(e.a,1.26f);
             FVector b=fx.Contact.IsNearlyZero()?FocusImpact(e.b,1.24f,e.who):fx.Contact;

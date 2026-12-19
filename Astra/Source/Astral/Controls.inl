@@ -28,6 +28,19 @@ void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
+    if(idx==96||idx==97){
+        Friends=false;Start();First=idx==97;AimMode=1;
+        G.training=true;G.pending=1;G.spawn=999;G.invulnerable=60;
+        for(auto& e:G.dead)e={};
+        G.living=0;G.opened=63;G.rebuildMap();
+        G.party[0].p={0,9};G.party[0].dir={0,-1};
+        if(idx==96){
+            G.placeDragon(1,5);G.dragonPhase(3,30);
+            G.dragon.p=G.dragon.lair={0,-1};G.dragon.dir={0,1};
+        }else for(int i=-1;i<=1;++i)G.addDead({i*2.f,1},0);
+        Bearing=0;Look=0;
+        return;
+    }
     if(LockFixture()){
         Friends=false;Start();
         First=idx==49||idx==61;AimMode=1;
@@ -143,6 +156,7 @@ bool LockFixture()const{return Test==48||Test==49||Test==60||Test==61;}
 // agree even when strafing, jumping, or changing perspective. No extra wire
 // fields are needed. Only the local viewer eases toward their own target.
 bool StickReady=true;
+float SweepLeft=0;
 void TrackFocus(float dt){
     FVector contact;
     if(!FocusContact(contact))return;
@@ -160,7 +174,7 @@ void TrackFocus(float dt){
 bool PrimaryWasDown=false,Chord=false,BufferedPrimary=false;
 int DuelEdges=0;
 void ResetButtons(){
-    CloseWheel();DuelEdges=0;
+    CloseWheel();DuelEdges=0;SweepLeft=0;
     ScrollFocus=Focus=false;
     PrimaryWasDown=Chord=BufferedPrimary=false;
     SuppressSpellInput=true;
@@ -228,6 +242,13 @@ void Input(float dt){
         const bool captured=WheelStickHeld();
         const float sx=captured?0.f:Axis(EKeys::Gamepad_RightX);
         const float sy=captured?0.f:Axis(EKeys::Gamepad_RightY);
+        // Give the player the lens while sweeping a held shot. Delay follow
+        // through a brief pause so the first mark cannot tug the view back.
+        const bool painting=Focus&&AimMode!=2&&G.player(Seat).primaryCharge>0;
+        const bool horizontal=GameHeld(EKeys::Left)||GameHeld(EKeys::Right);
+        if(!painting)SweepLeft=0;
+        else if(dx||dy||horizontal||FMath::Abs(sx)>.19f||FMath::Abs(sy)>.19f)SweepLeft=.18f;
+        else SweepLeft=FMath::Max(0.f,SweepLeft-dt);
         FVector lock;
         if(FocusContact(lock)){
             // Raw axes here select the visible side even if look is inverted.
@@ -285,6 +306,10 @@ void Input(float dt){
         else if(!Chord&&a)held=true;
         else if(!Chord&&(PrimaryWasDown||quickTap))cast=0;
         PrimaryWasDown=held;
+    }
+    if(Test==96||Test==97){
+        Focus=held=true;
+        if(Test==97)face=V{Time<.25f?-.25f:Time<.5f?.25f:0.f,-1.f}.unit();
     }
     if(Test>=53&&Test<=56){cast=0;held=false;}
     if(Test>=40&&Test<=47){

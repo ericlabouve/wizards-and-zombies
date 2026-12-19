@@ -44,7 +44,7 @@ constexpr float primaryAttackAtLevel(int level){return 1.f+.5f*((level-1)/2);}
 constexpr int spellManaCost(int slot){return slot==0?3:slot<3?10:slot<7?15:22;}
 enum Kind { bolt, burst, chain, cone, drain, pierce, nova, freeze, ward, heal,
             storm, repel, sentry, haste, vortex, meteor, curse, sanctuary };
-enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact, SaltBreak, Evade, PerfectDodge, Parry, Stagger, Execute, BreakPoint };
+enum EventType { Beam, Pulse, Fall, Hit, Learned, Round, BlinkTravel, Rescue, Purchase, Mark, Strike, Opened, Offering, Impact, Gather, Release, DragonWake, DragonInhale, DragonBreath, DragonHit, DragonSlain, AdventureRoom, AdventureClue, DuelStart, DuelTell, DuelRelease, AdventureVictory, MirrorReturn, LevelUp, CentaurRide, MeadowOpened, DungeonEntered, MeadowCleared, JumpTakeoff, DragonFled, DragonRelocated, HordeScream, MotherArrival, DragonClaw, MotherLanded, SeedShot, BoulderImpact, SaltBreak, Evade, PerfectDodge, Parry, Stagger, Execute, BreakPoint, SplitBeam };
 inline float squareRoot(float value){
 #if defined(_MSC_VER)
     return std::sqrt(value);
@@ -125,7 +125,9 @@ struct PlayerState {
     float castMana,maxMana;
     // Releases are explicit. A neutral network frame cancels a held shot.
     float primaryCharge, shotCharge, bufferedCharge, bufferLeft;
-    void cancelCharge(){primaryCharge=bufferedCharge=bufferLeft=0;}
+    unsigned long long marks,bufferedMarks,shotMarks;
+    void forgetMarks(unsigned long long bits){marks&=~bits;bufferedMarks&=~bits;shotMarks&=~bits;}
+    void cancelCharge(){primaryCharge=bufferedCharge=bufferLeft=0;marks=bufferedMarks=0;}
     float handsReady, alertHandsFor;
     float jumpHeight, jumpVelocity;
     bool jumpHeld,autoLocked,sprinting;
@@ -552,6 +554,7 @@ struct Simulation : PlayerState {
     }
     Actor* addDead(V p,int type){
         for(auto& e:dead)if(e.hp<=0){
+            if(nativeShore)for(int i=0;i<localPlayers;++i)player(i).forgetMarks(1ULL<<int(&e-dead));
             e={}; e.p=p; e.type=type; e.dir={0,1};
             e.maxHp=e.hp=(65+10*wave+1.15f*wave*wave)*(type==2?3.8f:type==1?0.74f:1);
             e.speed=hordePace(wave,type);
@@ -770,6 +773,7 @@ struct Simulation : PlayerState {
         // A freshly spawned zombie can reuse this slot on the same tick.
         for(int i=0;i<localPlayers;++i){
             auto& state=player(i);
+            if(nativeShore)state.forgetMarks(1ULL<<int(&e-dead));
             if(state.autoLocked && state.target>=0 && state.target<MaxDead && &dead[state.target]==&e)
                 state.autoLocked=false;
         }
@@ -824,7 +828,7 @@ struct Simulation : PlayerState {
     }
     // Keep a lock through strafing and crossing enemies. Reacquire only
     // after losing sight, range or the enemy, or releasing focus.
-    int lockTarget(int who)const{
+    int lockTarget(int who,float pitch=0,bool painting=false)const{
         const auto& ps=player(who);
         const auto& actor=party[who];
         const V p=actor.p;
@@ -836,6 +840,7 @@ struct Simulation : PlayerState {
         const bool lostWing=nativeShore&&twinsApart()&&ps.autoLocked&&ps.target==MaxDead&&
             trackingMoon(who)!=bool(court.trackMask&(1<<who));
         if(ps.autoLocked && !lostWing && ps.target>=0 && targetAlive(ps.target) &&
+           (!nativeShore||inFocusCone(who,focusPoint(who,ps.target),pitch,ps.target==MaxDead,true))&&
            (focusPoint(who,ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
         float best=1e6f;
         int chosen=-1;
@@ -848,7 +853,7 @@ struct Simulation : PlayerState {
             // Native first and chase cameras turn with the lock. Prefer the
             // sight line and never spin to a fresh target behind the player.
             // Keep the browser's overhead fallback for threats on all sides.
-            if(nativeShore&&alignment<.309f)continue;
+            if(nativeShore&&!inFocusCone(who,p+delta,pitch,id==MaxDead))continue;
             // A giant fills the sight even when a walker crosses its feet.
             // Keep deliberate off-axis choices and existing locks intact.
             float priority=0;
@@ -859,7 +864,10 @@ struct Simulation : PlayerState {
                 else if(id<MaxDead&&(regent(dead[id])||glassBody(dead[id]))&&alignment>.995f)
                     priority=37.f;
             }
-            const float score=distance+(1.f-alignment)*(nativeShore?96.f:8.f)-priority;
+            // A close zombie or a guardian must not monopolize a sweep.
+            // Once charging, favor whatever actually crosses the reticle.
+            const float score=painting?(1.f-alignment)*10000.f+(distance-priority)*.1f:
+                                        distance+(1.f-alignment)*(nativeShore?96.f:8.f)-priority;
             if(score<best && visible(id)){best=score;chosen=id;}
         }
         return chosen;
@@ -1038,6 +1046,7 @@ struct Simulation : PlayerState {
         ps.castMana-=cost;
         const Spell& s=spell(slot,who);
         ps.gestureSlot=slot;ps.shotCharge=charge;
+        ps.shotMarks=charge>0?ps.bufferedMarks:0;
         ps.windupTotal=preparations[s.kind]+(slot>=7?.13f:0);
         if(party[who].type==1&&slot==6)ps.windupTotal=.58f;
         // Primary casts keep their repeat interval even with a short wind-up.
@@ -1078,6 +1087,19 @@ struct Simulation : PlayerState {
         }else point=travel(p,dir*clamp((2.f+riderLift(who)+ps.jumpHeight)/high(.05f,-pitch),3,16));
         // Preserve the aim BEFORE damage or crowd control moves the target.
         if(s.kind==sentry)point=travel(p,dir*3.55f+V{-dir.z,dir.x}*.95f);
+        if(nativeShore&&ps.shotMarks){
+            const auto volley=validMarks(who,ps.shotMarks);
+            ps.shotMarks=0;
+            // Keep Wildthorn's normal lane when only one enemy was locked.
+            const bool singlePierce=s.kind==pierce&&ps.target>=0&&ps.target<MaxDead&&volley==(1ULL<<ps.target);
+            if(volley&&!singlePierce){
+                int first=0;
+                while(!(volley&(1ULL<<first)))++first;
+                emit(Release,who,p,volleyPoint(first),ps.recovery,slot);
+                fireVolley(who,volley,hitPower);
+                return;
+            }
+        }
         emit(Release,who,p,point,ps.recovery,slot);
         switch(s.kind){
         case bolt: case drain: case chain: {
@@ -1213,7 +1235,7 @@ struct Simulation : PlayerState {
                 a.moving=a.casting=0;
                 auto& ps=player(victim);
                 ps.autoLocked=ps.jumpHeld=ps.sprinting=false;ps.target=-1;
-                ps.cancelCharge();ps.shotCharge=0;
+                ps.cancelCharge();ps.shotCharge=0;ps.shotMarks=0;
                 ps.parryLeft=ps.riposte=ps.dodgeLeft=ps.executeLeft=0;
                 ps.weakPoint=0;ps.useHeld=false;
                 if(map==4)orrery.surf[victim]=0;
@@ -1255,7 +1277,7 @@ struct Simulation : PlayerState {
                 use=false;
             }
         }
-        if(map==4&&flyPassage(who,dt,move,facing,jump)){ps.cancelCharge();ps.shotCharge=0;return;}
+        if(map==4&&flyPassage(who,dt,move,facing,jump)){ps.cancelCharge();ps.shotCharge=0;ps.shotMarks=0;return;}
         if(map==4)orrery.surf[who]=decay(orrery.surf[who],dt);
         const float speed=surfing(who)?(focus?4.5f:10.5f):
                           mounted(who)?(focus?5.4f:ridingCrest(who)?12.2f:9.f):(focus?3.3f:sprint?7.f:5.1f);
@@ -1269,7 +1291,7 @@ struct Simulation : PlayerState {
         // actual travel, including analog movement and wall collisions.
         ps.sprinting=sprint&&!focus&&!mounted(who)&&!surfing(who)&&
             (hero.p-previous).length()>dt*.07f;
-        if(map==4&&enterPassage(who,previous,jump)){ps.cancelCharge();ps.shotCharge=0;return;}
+        if(map==4&&enterPassage(who,previous,jump)){ps.cancelCharge();ps.shotCharge=0;ps.shotMarks=0;return;}
         if(jump&&!ps.jumpHeld&&ps.jumpHeight==0&&ps.jumpVelocity==0){
             ps.jumpVelocity=5.9f;
             emit(JumpTakeoff,who,hero.p,hero.p);
@@ -1308,8 +1330,16 @@ struct Simulation : PlayerState {
         const bool overhead=!online&&localPlayers==2&&sharedCamera;
         const bool autoAim=focus&&(adventure?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
                                              :(overhead!=focusOverride));
-        if(nativeShore&&autoAim)switchLock(who,(duelFlags>>14)&3);
-        const int picked=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
+        const bool painting=nativeShore&&autoAim&&(primaryHeld||(active==0&&ps.primaryCharge>0));
+        if(nativeShore&&autoAim){
+            const int action=(duelFlags>>14)&3;
+            if(action)switchLock(who,action,pitch);
+            else if(painting){
+                // Re-score along the raw sight line while painting a volley.
+                ps.autoLocked=false;
+            }
+        }
+        const int picked=autoAim?lockTarget(who,pitch,painting):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
         if(nativeShore&&twinsApart()){
             if(autoAim&&picked==MaxDead&&trackingMoon(who))court.trackMask|=1<<who;
             else court.trackMask&=~(1<<who);
@@ -1336,16 +1366,23 @@ struct Simulation : PlayerState {
             // Keep a near-ready tap for at most 120 ms. A secondary or
             // combined-button action must never leave a surprise shot behind.
             ps.bufferLeft=decay(ps.bufferLeft,dt);
+            if(!ps.bufferLeft)ps.bufferedMarks=0;
+            // A simultaneous LT/RT release still spends the marks acquired
+            // on the previous tick. Dropping LT alone returns to a free shot.
+            if(painting)ps.marks=validMarks(who,ps.marks)|focusMarks(who);
+            else if(active!=0)ps.marks=0;
             if(active>0)ps.cancelCharge();
             else if(active==0){
                 if(!ps.bufferLeft||ps.primaryCharge>ps.bufferedCharge){
                     ps.bufferLeft=.12f;
                     ps.bufferedCharge=ps.primaryCharge;
+                    ps.bufferedMarks=ps.primaryCharge>=ChargeStart?ps.marks:0;
                 }
                 ps.primaryCharge=0;
             }else if(primaryHeld){
                 ps.primaryCharge=low(MaxCharge,ps.primaryCharge+dt);
             }else ps.primaryCharge=0;
+            if(!ps.primaryCharge)ps.marks=0;
         }
         if(ps.windup>0){
             ps.windup-=dt*hero.boost;
@@ -1364,6 +1401,7 @@ struct Simulation : PlayerState {
                     // strongest affordable shot, down to a regular tap.
                     cast(0,pitch,who,affordableCharge(who,ps.bufferedCharge));
                     ps.bufferedCharge=ps.bufferLeft=0;
+                    ps.bufferedMarks=0;
                 }
             }else cast(active,pitch,who);
         }

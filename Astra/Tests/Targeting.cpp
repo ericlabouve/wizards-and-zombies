@@ -36,7 +36,7 @@ static void moving(int lap,int hero,int slot,int boss,bool moon){
     const float moonBefore=g.court.moonHp;
     for(int i=0;i<135;++i){
         enemy={.8f*std::sin(i*.1f),5.f+.3f*std::cos(i*.18f)};
-        tick(i?V{1,0}:V{0,-1},i?-1:slot);
+        tick(i?V{.25f,-1}:V{0,-1},i?-1:slot);
         assert(g.autoLocked&&g.target==MaxDead);
         assert((g.focusPoint(0,g.target)-enemy).length()<.001f);
         assert(g.party[0].dir.dot((enemy-g.party[0].p).unit())>.999f);
@@ -89,7 +89,7 @@ static void priority(int lap){
     g.damageDragon(1e6f,true,0,-1,true);
     assert(g.target==MaxDead&&g.autoLocked);
     const float sun=g.dragon.hp;
-    for(int i=0;i<12;i++)tick({1,0});
+    for(int i=0;i<12;i++)tick({.25f,-1});
     assert(g.dragon.hp<sun);
 }
 static void miniboss(int lap,bool glass){

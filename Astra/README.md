@@ -21,6 +21,7 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Dodge | Left Alt | B |
 | Open spell wheel | Hold B and aim with mouse or arrows | Hold D-pad left and aim with right stick |
 | Cycle equipped spell | Q / E | D-pad right |
+| Mark a volley | Hold focus and primary, sweep with mouse or arrows, release primary | Hold LT and RT, sweep right stick, release RT |
 | Switch focused target | Left / Right arrows | Flick right stick sideways |
 | Cycle guardian weak point | Up / Down arrows | Flick right stick vertically |
 | Execute staggered enemy | F | X |
@@ -81,6 +82,8 @@ Tilt the left stick lightly for a walk, then push farther to run. Hold the left 
 ### Charging a primary spell
 
 Tap left click, Z or RT for a regular shot. Hold for at least 0.2 seconds and release to fire one stronger shot. The translucent sphere at the wand tip grows with the charge. A chime signals full charge at five seconds. The cost starts at 3 mana and rises by 3 per second, rounded to whole mana, up to 18. Charge is limited by available mana.
+
+Face the enemy before focusing. New locks need a clear view within 36 metres and 28° either side of your facing. Existing locks have 8° of extra room to follow movement. With focus lock enabled, hold focus while charging to mark targets. Gold diamonds track enemies, guardian bodies, intact eyes and limbs. A cyan diamond marks a temporarily exposed core. Sweep across more enemies to add them. Release to divide one shot equally across all valid diamonds before weak-point bonuses. Broken points, dead enemies and targets that move behind cover or beyond range drop out. Release focus while continuing to charge to clear the marks.
 
 The damage multiplier is `1 + 1.25 × shots per second × charged seconds`. The game measures the wizard’s cooldown in simulation ticks. For example, Orren fires twice a second in solo play, so his one-second blast hits for 3.5 regular shots and his five-second blast hits for 13.5.
 
@@ -152,7 +155,7 @@ python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 python3 Astra/Tests/review.py stride
-for name in HordeMoves Duels Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in HordeMoves Duels Focus Charge Volley Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
@@ -162,7 +165,7 @@ c++ -std=c++17 -O2 Tools/verify-orrery-escape.cpp -o .web-build/escape
 .web-build/escape --native-all
 python3 Astra/verify.py weave book9 book28 book38 hands12
 python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
-python3 Astra/verify.py 23 24 25 26 charge_camera
+python3 Astra/verify.py 23 24 25 26 96 97 charge_camera
 node Astra/Relay/menu-probe.mjs
 python3 Astra/verify.py beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour

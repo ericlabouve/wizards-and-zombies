@@ -43,7 +43,7 @@ static void lockedShots(){
     static Simulation mirror;
     g.training=true;
     g.dragon.p={-2,5};
-    g.court.twin={3,5};
+    g.court.twin={1.6f,5}; // Both wings stay within the 36-degree retention cone.
     for(int i=0;i<4;++i)g.party[i].p={0,11};
     const float hp=g.court.moonHp;
     mirror=g;

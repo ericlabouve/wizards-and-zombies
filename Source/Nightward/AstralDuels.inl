@@ -112,21 +112,27 @@
         dragonPhase(3,1.f);
         emit(Stagger,who,party[who].p,at,1,-1);
     }
-    float guardianStrike(int who,V at,float amount,bool moon){
+    float guardianStrike(int who,V at,float amount,bool moon,int parts=0){
         const auto& ps=player(who);
         const bool direct=who==directCaster&&ps.autoLocked&&ps.target==MaxDead&&
                           (!twinsApart()||trackingMoon(who)==moon);
-        const int part=direct?ps.weakPoint:0;
-        const float fraction=amount/high(1,dragon.maxHp);
-        if(part==3&&court.staggerLeft>0)return 2.4f*amount;
-        if((part==1||part==2)&&!(court.brokenMask&(1<<part))){
-            court.strain[part-1]+=fraction;
-            if(court.strain[part-1]>=.09f){
-                court.brokenMask|=1<<part;
-                emit(BreakPoint,who,party[who].p,at,1,part);
+        const bool charged=who==directCaster&&directCharge&&(direct||parts!=0);
+        if(!parts)parts=1<<(direct?ps.weakPoint:0);
+        const float share=amount/markCount(parts);
+        const float fraction=share/high(1,dragon.maxHp);
+        float posture=0;
+        for(int part=0;part<4;++part)if(parts&(1<<part)){
+            if(part==3&&court.staggerLeft>0){amount+=1.4f*share;continue;}
+            if((part==1||part==2)&&!(court.brokenMask&(1<<part))){
+                court.strain[part-1]+=fraction;
+                if(court.strain[part-1]>=.09f){
+                    court.brokenMask|=1<<part;
+                    emit(BreakPoint,who,party[who].p,at,1,part);
+                }
+                amount+=.25f*share;
             }
-            amount*=1.25f;
+            posture+=fraction*(charged?5.f:part?3.6f:2.5f);
         }
-        strainCourt(who,at,fraction*(direct&&directCharge?5.f:part?3.6f:2.5f));
+        strainCourt(who,at,posture);
         return amount;
     }

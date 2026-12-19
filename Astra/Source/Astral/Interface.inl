@@ -340,10 +340,26 @@ void Draw(UCanvas* canvas){
     }
     if(!InFlight){
         const bool locked=Focus&&AimMode!=2&&p.autoLocked&&G.targetAlive(p.target);
+        const auto volley=Focus&&AimMode!=2&&p.primaryCharge>=Sim::ChargeStart?G.validMarks(Seat,p.marks):0ULL;
+        if(volley){
+            for(int bit=0;bit<Sim::VolleyEnd;++bit)if(volley&(1ULL<<bit)){
+                const int part=bit<Night::MaxDead?-1:(bit-Night::MaxDead)%4;
+                const FVector at=part<0?EnemyContact(bit):BossContact(G.volleyPoint(bit),part);
+                FVector2D px;
+                if(!PC->ProjectWorldLocationToScreen(at*100.,px,true))continue;
+                const float x=px.X/scale,y=px.Y/scale;
+                if(x<10||x>w-10||y<10||y>h-10)continue;
+                for(int side:{-1,1})for(int half:{-1,1}){
+                    FCanvasLineItem rim(FVector2D((x+side*8)*scale,y*scale),FVector2D(x*scale,(y+half*8)*scale));
+                    rim.LineThickness=4*scale;rim.SetColor(ink);canvas->DrawItem(rim);
+                    rim.LineThickness=2*scale;rim.SetColor(part==3?ice:gold);canvas->DrawItem(rim);
+                }
+            }
+        }
         // Preserve the aiming point even against Dawn's white-hot eye.
         box(m-3,h*.5-3,6,6,ink);
         box(m-2,h*.5-2,4,4,locked?gold:paper);
-        if(locked){
+        if(locked&&!volley&&SweepLeft<=0){
             if(p.target==Night::MaxDead&&danger){
                 const TCHAR* zone[]={TEXT("Body"),TEXT("Eye"),d.round==4?TEXT("Wing"):TEXT("Limb"),TEXT("Core")};
                 const int k=FMath::Clamp(p.weakPoint,0,3);

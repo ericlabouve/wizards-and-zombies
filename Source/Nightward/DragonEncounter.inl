@@ -161,13 +161,13 @@
             grantPlayerXP(gap>reward?gap:reward,who);
         }
     }
-    void damageDragon(float base,bool personal,int owner=0,int slot=-1,bool moon=false){
+    void damageDragon(float base,bool personal,int owner=0,int slot=-1,bool moon=false,int parts=0){
         if(!dragonTarget()||reflectSpell(owner,slot,base))return;
         float amount=base*(personal?player(owner).powerScale:1)*(dragon.hex>0?dragon.amp:1);
         const bool paired=nativeShore&&twinsApart();
         const V struck=paired&&moon?court.twin:dragon.p;
         if(nativeShore&&personal&&amount>0&&owner>=0&&owner<localPlayers)
-            amount=guardianStrike(owner,struck,amount,moon);
+            amount=guardianStrike(owner,struck,amount,moon,parts);
         if(paired)strikeRay(amount,moon);
         else{
             dragon.hp=high(0,dragon.hp-amount);
@@ -178,7 +178,10 @@
         if(dragon.hp>0)return;
         if(adventure&&duelPhase==0){beginPotion();return;}
         if(adventure)grantXP(240);else grantDragonVictoryXP();
-        for(int i=0;i<localPlayers;i++)if(player(i).target==MaxDead)player(i).target=-1;
+        for(int i=0;i<localPlayers;i++){
+            player(i).forgetMarks(255ULL<<MaxDead);
+            if(player(i).target==MaxDead)player(i).target=-1;
+        }
         if(adventure){for(int i=0;i<localPlayers;i++)player(i).mana+=650;beginEscape();return;}
         if(map==4&&dragon.round==6){
             dragonPhase(7,4.6f);

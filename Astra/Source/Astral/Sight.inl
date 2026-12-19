@@ -70,7 +70,7 @@ FVector FocusImpact(V at,float defaultHeight,int Caster=-1)const{
 }
 bool FocusContact(FVector& contact)const{
     const auto& state=G.player(Seat);
-    if(!Focus||AimMode==2||!state.autoLocked||!G.targetAlive(state.target)||
+    if(SweepLeft>0||!Focus||AimMode==2||!state.autoLocked||!G.targetAlive(state.target)||
        Cinema()||G.soaring(Seat)||G.party[Seat].hp<=0||G.won||G.over)return false;
     contact=state.target==Night::MaxDead?BossContact(G.focusPoint(Seat,state.target),state.weakPoint):EnemyContact(state.target);
     return true;
