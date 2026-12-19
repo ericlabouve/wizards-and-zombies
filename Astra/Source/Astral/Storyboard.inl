@@ -168,3 +168,62 @@ void HordeReview(){
     }
     ++HordeFrame;
 }
+
+// -Trial=95. Measure the actual lens during short, full and repeated
+// charges, including a stagger on the first hit. All distances here are cm.
+int ChargeFrame=0,ChargeShots=0,ChargeStaggers=0;
+FVector ChargeBase;
+FRotator ChargeAim;
+float ChargeField=0,ChargeTravel=0;
+void ChargeCameraInput(){
+    const int mode=ChargeFrame/280,frame=ChargeFrame%280;
+    if(frame==0){
+        Hero=0;Friends=false;First=mode==1;Start();RigView={};
+        Focus=mode==2;ReduceMotion=mode==3;Damping=mode==0?0:5;
+        Framing=DynamicField=true;Rumble=10;
+        G.training=true;G.spawn=999;G.living=0;
+        for(auto& z:G.dead)z={};
+        auto& z=*G.addDead({0,3},2);
+        z.hp=z.maxHp=5000;z.posture=.99999f;
+        Bearing=0;Look=-3;
+        ChargeTravel=0;ChargeShots=ChargeStaggers=0;
+    }
+    const bool hold=(frame>=10&&frame<35)||(frame>=56&&frame<211)||(frame>=231&&frame<249);
+    const bool release=frame==35||frame==211||frame==249;
+    for(int i=0;i<2;i++){
+        G.step(1.f/60,{},{0,-1},-.05f,release&&!i?0:-1,false,false,Focus,false,{},false,true,hold);
+        for(int k=0;k<G.eventCount;k++){
+            const auto& e=G.events[k];
+            if(e.type==Night::Release&&e.slot==0)++ChargeShots;
+            if(e.type==Night::Stagger)++ChargeStaggers;
+        }
+        AfterStep();
+    }
+}
+void CheckChargeCamera(){
+    const int mode=ChargeFrame/280,frame=ChargeFrame%280;
+    const FVector eye=Lens->GetActorLocation();
+    const FRotator aim=Lens->GetActorRotation();
+    const float field=Lens->GetCameraComponent()->FieldOfView;
+    if(frame==9){ChargeBase=eye;ChargeAim=aim;ChargeField=field;}
+    if(frame>=10){
+        const FVector delta=eye-ChargeBase;
+        const double forward=delta|ChargeAim.Vector();
+        ChargeTravel=FMath::Max(ChargeTravel,float(delta.Size()));
+        if(!aim.Equals(ChargeAim,.002)||FMath::Abs(field-ChargeField)>.002f||
+           FVector::VectorPlaneProject(delta,ChargeAim.Vector()).Size()>.02||
+           forward<-.02||forward>(mode==0?6.01:.02)){
+            UE_LOG(LogTemp,Error,TEXT("Charge camera drift mode %d frame %d: delta %s, rot %s, FOV %.4f, arm %.4f range %.4f draw %.4f kick %.4f clearance %.4f charge %.4f player %.3f,%.3f"),
+                mode,frame,*delta.ToString(),*(aim-ChargeAim).ToString(),field-ChargeField,RigView.Arm,RigView.Range,RigView.DrawIn,RigView.Thump,RigView.Clearance,ChargeHeld(Seat),G.party[0].p.x,G.party[0].p.z);
+            FPlatformMisc::RequestExit(false);return;
+        }
+    }
+    if(frame==279){
+        UE_LOG(LogTemp,Display,TEXT("ASTRA charge camera mode %d shots %d stagger %d travel %.3f cm"),mode,ChargeShots,ChargeStaggers,ChargeTravel);
+        if(ChargeShots!=3||!ChargeStaggers||(!mode&&ChargeTravel<5.8f)||FVector::Distance(eye,ChargeBase)>.1){
+            UE_LOG(LogTemp,Error,TEXT("Charge camera incomplete"));FPlatformMisc::RequestExit(false);return;
+        }
+        if(mode==3){UE_LOG(LogTemp,Display,TEXT("ASTRA charge camera passed"));FPlatformMisc::RequestExit(false);}
+    }
+    ++ChargeFrame;
+}

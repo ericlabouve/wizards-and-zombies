@@ -12,7 +12,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     label=key
     frames=3600 if key.endswith('-long') else 480
     key=key.removesuffix('-near').removesuffix('-long')
-    stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
+    stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
     menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
     device=re.fullmatch(r'controls([012])',key)
@@ -24,7 +24,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     charge=40<=stage<=47
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
               'DEFER '*(205 if charge else 69)+'Shot showui filename='+str(shot)+' -nosuffix']
-    if key not in ('tour','weave'):commands.append('DEFER ' * (370 if charge else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
+    if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (370 if charge else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
     if label.endswith('-near'):args.append('-FullMeshes')
     if key=='wheel':args+=['-WheelTrial']
@@ -42,6 +42,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines
+    if key=='charge_camera':assert 'ASTRA charge camera passed' in lines
     if key=='tour':assert 'ASTRA TOUR victory after 12 guardians' in lines
     assert shot.exists() and shot.stat().st_mtime>=start and 'ASTRA READY' in lines,key
     for term in ('Error:','Fatal error','Ensure condition','Unknown mesh','Missing bank'):

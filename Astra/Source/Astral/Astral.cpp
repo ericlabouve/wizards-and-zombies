@@ -134,7 +134,7 @@ struct FExpedition {
         if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
         dt=FMath::Min(dt,.10f);
         const bool wasCrossing=Passage();
-        if(Test==92||Test==93||Test==94)dt=1.f/30;
+        if(Test>=92&&Test<=95)dt=1.f/30;
         // Keep the input sampler live during the short solo impact beat.
         // A private party always receives unscaled real time.
         if(RigView.ImpactTime>0){
@@ -178,6 +178,7 @@ struct FExpedition {
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;
         Camera(dt);
+        if(Test==95)CheckChargeCamera();
         if(Reversal()||G.won||G.descending())DivineArt.Commit();
         SeaSurface.Commit();Plasma.Commit();Irises.Commit();
         if(Test&&GFrameCounter%90==0)UE_LOG(LogTemp,Display,TEXT("ASTRA BENCH t=%.2f living=%d boss=%.0f mana=%.0f"),Time,G.living,G.dragon.hp,G.castMana);

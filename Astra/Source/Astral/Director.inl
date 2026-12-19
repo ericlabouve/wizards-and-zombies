@@ -3,7 +3,7 @@
 struct FFollowRig{
     float Range=4.75f, Arm=0, Clearance=1, Field=80, Lift=0, Bank=0, Last=-1;
     float Thump=0, Side=0, Punch=0, Slip=0, Hurt=0, Crowd=0;
-    float OrbitSide=0,ImpactTime=0;
+    float OrbitSide=0,ImpactTime=0,DrawIn=0;
     bool Set=false;
 } RigView;
 void DirectorEvent(int Index){
@@ -18,11 +18,20 @@ void DirectorEvent(int Index){
             rig.Side=(e.a-e.b).dot(V{-forward.z,forward.x})>=0?1.f:-1.f;
             rig.Thump=FMath::Max(rig.Thump,FMath::Clamp(e.size*.032f,.26f,1.f));
             rig.Hurt=.34f;
-        }else if(e.type==Night::Release&&e.slot==0){
-            const float power=ChargeForce(G.player(Seat).shotCharge);
-            rig.Thump=FMath::Max(rig.Thump,.055f+.59f*power);
-            rig.Punch=-power*.61f;
         }else if(e.type==Night::Parry||e.type==Night::BreakPoint||e.type==Night::Stagger){
+            // A primary can stagger several targets in its release tick.
+            // Don't reintroduce recoil through the secondary hit events.
+            if(e.type!=Night::Parry){
+                for(int i=Index-1;i>=0;--i){
+                    const auto& prior=G.events[i];
+                    if(prior.who!=Seat)continue;
+                    if(prior.type==Night::Parry)break;
+                    if(prior.type==Night::Release){
+                        if(prior.slot==0)return;
+                        break;
+                    }
+                }
+            }
             rig.Thump=FMath::Max(rig.Thump,e.type==Night::Stagger?.32f:.74f);
             rig.Punch=.67f;
         }else if(e.type==Night::PerfectDodge){
@@ -70,7 +79,13 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     const bool boss=tracked&&state.target==Night::MaxDead;
     const float reach=boss?float(FVector::Dist2D(pivot,mark)):100;
     const float close=1-FMath::SmoothStep(4.f,16.f,reach);
-    const float charge=steady?0.f:ChargeForce(ChargeHeld(Seat));
+    // Ease back to neutral without overshoot, even at zero camera damping.
+    // Keep the reticle, shoulder and lens fixed during repeat casts.
+    if(firstSample||!moving||tracked)rig.DrawIn=0;
+    if(moving&&!tracked){
+        const float draw=.06f*FMath::SmoothStep(Sim::ChargeStart,Sim::MaxCharge,ChargeHeld(Seat));
+        rig.DrawIn+=(draw-rig.DrawIn)*(1.f-FMath::Exp(-tick*8.f));
+    }
     const float air=moving?stride.Air:0.f;
     const float dodge=steady?0.f:FMath::Sin(PI*FMath::Clamp(state.dodgeLeft/.28f,0.f,1.f));
     int attackers=0;
@@ -86,12 +101,9 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     float dist=4.42f+.29f*move+.43f*run+.54f*air;
     if(Focus)dist=steady?4.45f:3.81f;
     if(framing&&boss&&!steady)dist+=.62f+1.75f*close;
-    dist=FMath::Max(2.35f,dist*(Boom*.1f)+1.18f*crowd-.51f*charge+.49f*dodge-.58f*rig.Punch);
+    dist=FMath::Max(2.35f,dist*(Boom*.1f)+1.18f*crowd+.49f*dodge-.58f*rig.Punch);
     rig.Range+=(dist-rig.Range)*smooth;
-    // Preserve a centred manual shot line. Offset the caster when a lock
-    // provides an exact world point, or while charging toward the reticle.
-    const float shoulder=tracked?.97f:charge*.36f;
-    const float lateral=mirror*(framing?shoulder:0.f);
+    const float lateral=framing&&tracked?mirror*.97f:0.f;
     rig.Arm+=(lateral-rig.Arm)*smooth;
     rig.Bank+=((moving?-2.5f*stride.Lateral*air:0.f)-rig.Bank)*smooth;
     const float rise=first?-.28f:.62f+crowd*.51f-air*.54f;
@@ -115,7 +127,7 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     }
     float ideal=Focus?(steady?69.f:57.f):80.f;
     if(DynamicField&&!steady){
-        ideal+=4*run+6*air+6*crowd-4*charge-6*rig.Punch+7*rig.Slip+3*dodge;
+        ideal+=4*run+6*air+6*crowd-6*rig.Punch+7*rig.Slip+3*dodge;
         if(boss&&Framing)ideal+=8+18*close;
     }
     FVector frameTarget=FVector::ZeroVector;
@@ -172,6 +184,9 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
         if(firstSample)rig.Clearance=allowed;
         rig.Clearance=FMath::Min(allowed,rig.Clearance+tick*2.85f);
         eye=FMath::Lerp(pivot,eye,rig.Clearance);
+        // Resolve wall clipping against a stable boom. Feeding the draw
+        // through the discrete clearance search can make the eye jump back.
+        eye+=rot.Vector()*(rig.DrawIn*rig.Clearance*(1.f-arcBlend));
         eye.Z=FMath::Max(eye.Z,double(Height({float(eye.Y),float(-eye.X)}))+.34);
     }
     if(tracked){

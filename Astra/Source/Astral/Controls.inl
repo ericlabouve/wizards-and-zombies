@@ -27,7 +27,7 @@ void OnPartyStart(){StepsTaken={};ResetButtons();Bearing=Yaw(G.party[Seat].dir);
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
-    if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94)return;
+    if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
     if(LockFixture()){
         Friends=false;Start();
         First=idx==49||idx==61;AimMode=1;
@@ -171,6 +171,7 @@ void Input(float dt){
     if(Test==92){TravelReview();return;}
     if(Test==93){DuelReview();return;}
     if(Test==94){HordeReview();return;}
+    if(Test==95){ChargeCameraInput();return;}
     if(Menu){MenuInput(dt);return;}
     StepsTaken.Track(G,Seat);
     if(InGamePanel){
