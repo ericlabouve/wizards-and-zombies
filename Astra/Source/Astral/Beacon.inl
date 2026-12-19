@@ -5,7 +5,7 @@ void GuideLights(){
     auto& route=Trail;
     const V p=G.party[Seat].p;
     const int gate=d.state==0&&d.room>=0&&d.room<G.arena().roomCount&&!(G.opened&(1<<d.room))?d.room:-1;
-    if(gate<0||Test==92||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
+    if(gate<0||Test==92||Test==94||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
         route.Count=0;route.Gate=-1;return;
     }
     const float clearance=G.mounted(Seat)?Sim::MountedRadius:.41f;

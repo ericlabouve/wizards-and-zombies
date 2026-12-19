@@ -1,4 +1,4 @@
-struct FFlare {Night::Event E; float StartAt,Span,Force; FVector Origin,ThornHit;};
+struct FFlare {Night::Event E; float StartAt,Span,Force; FVector Origin,ThornHit,Contact;};
 TArray<FFlare> Flares;
 FString Message;float HideAt=0;
 int OldMask=0;
@@ -77,7 +77,7 @@ void TraceCrystal(int who){
 }
 #include "DuelArt.inl"
 void ResetFX(){
-    DuelVFX.Reset();LastWarning=0;
+    ResetHordeArt();DuelVFX.Reset();LastWarning=0;
     LastCastTime=-1.f;
     for(auto& movement:WizardMotion)movement={};
     for(auto& stroke:Strokes)stroke.Count=0;
@@ -121,12 +121,15 @@ void AfterStep(){
                 if(before.type!=Night::Release||before.who!=e.who)continue;
                 const float along=(before.b-e.a).length();
                 if(before.slot==0&&along>0&&along<(e.b-e.a).length())
-                    thorn=FocusImpact(before.b,1.24f,e.who);
+                    thorn=ContactAt(before.b);
+                if(thorn.IsNearlyZero())thorn=FocusImpact(before.b,1.24f,e.who);
                 break;
             }
         }
-        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.29f+.13f*force:.57f,force,FVector::ZeroVector,thorn});
+        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.29f+.13f*force:.57f,force,FVector::ZeroVector,thorn,
+            e.type==Night::Impact?ContactAt(e.a):e.type==Night::Beam?ContactAt(e.b):FVector::ZeroVector});
     }
+    RecordHordeHits();
 }
 // Trace the wizard's actual path over the last third of a second, including
 // corners and elevation changes. Dust stays at the sampled floor, while two
@@ -316,7 +319,7 @@ void Magic(float dt){
         const FVector p=Pos(e.a,.2f);
         if(e.type==Night::Beam||e.type==Night::SeedShot){
             FVector a=actor&&e.type==Night::Beam?WandPoint[e.who]:Pos(e.a,1.26f);
-            FVector b=FocusImpact(e.b,1.24f,e.who);
+            FVector b=fx.Contact.IsNearlyZero()?FocusImpact(e.b,1.24f,e.who):fx.Contact;
             if(actor&&e.who<G.localPlayers&&e.type==Night::Beam&&e.slot==0){
                 // AfterStep runs before the current frame's armature. Latch the
                 // release socket here, once both camera poses are available.
@@ -343,7 +346,7 @@ void Magic(float dt){
             Band(p,e.size*u,dye);
             for(int k=0;k<14;k++)Put(Gems(dye),p+FRotator(0,k*26+u*39,0).Vector()*e.size*u+FVector(0,0,FMath::Sin(u*PI)*.56),spin,FVector(.09,.09,.45*(1-u)));
         }else if(e.type==Night::Impact||e.type==Night::Fall){
-            const FVector contact=e.type==Night::Impact?FocusImpact(e.a,1.2f,e.who)-FVector(0,0,1):p;
+            const FVector contact=e.type==Night::Impact?(fx.Contact.IsNearlyZero()?FocusImpact(e.a,1.2f,e.who):fx.Contact)-FVector(0,0,1):p;
             for(int k=0;k<5;k++)Put(Gems(e.type==Night::Fall?3:5),contact+FRotator(0,k*72,0).Vector()*u+FVector(0,0,1+u-u*u*2),spin,FVector(.066*(1-u)));
         }
     }

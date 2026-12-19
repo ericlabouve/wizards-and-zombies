@@ -67,7 +67,16 @@ void Camera(float dt){
     FRotator rot(Look,Bearing,0);
     FVector eye;
     float fov=Focus?(ReduceMotion?69.f:57.f):80.f;
-    if(Test==92){
+    if(Test==94){
+        const float phase=FMath::Clamp(((HordeFrame-1)%168)/167.f,0.f,1.f);
+        const bool brute=G.dead[0].type==2;
+        const float fall=FMath::SmoothStep(.70f,.88f,phase);
+        target=Pos((a.p+G.dead[0].p)*.5f,(brute?1.89f:1.05f)-fall*(brute?.93f:.3f));
+        target.X+=fall*(brute?.83f:.65f);
+        const float angle=-66.f-33.f*phase;
+        eye=target-FRotator(-11.f,angle,0).Vector()*(brute?7.48f:4.92f);
+        rot=(target-eye).Rotation();fov=58;
+    }else if(Test==92){
         const float phase=FMath::Clamp((TravelFrame-1)%120/119.f,0.f,1.f);
         const float angle=Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;
         target.Z-=.88f;

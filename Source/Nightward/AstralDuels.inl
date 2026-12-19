@@ -27,7 +27,7 @@
         ps.castMana=low(ps.maxMana,ps.castMana+20);
         a.hp=low(a.maxHp,a.hp+.15f*a.maxHp);
         emit(Execute,who,a.p,e.p,1,e.type);
-        damage(e,e.hp+e.maxHp,true,who);
+        damage(e,e.hp+e.maxHp,true,who,{},.62f,0,true);
     }
     void tickDuel(int who,float dt,V move,int flags){
         auto& ps=player(who);
@@ -72,6 +72,7 @@
         e.posture=0;
         e.staggerLeft=2.6f;e.stun=high(e.stun,e.staggerLeft);
         e.casting=e.moving=e.mind.swipeLeft=0;
+        e.mind.followup=false;
         emit(Stagger,who,party[who].p,e.p,1,-1);
     }
     bool courtUnblockable()const{

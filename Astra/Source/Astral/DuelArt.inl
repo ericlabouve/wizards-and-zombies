@@ -41,16 +41,18 @@ void DuelArt(){
         const float left=enemy.mind.swipeLeft;
         if(left<=0||enemy.hp<=0||enemy.pact||(enemy.p-local.p).length()>10.f)continue;
         const bool urgent=enemy.mind.victim==Seat;
-        const float t=1-left/Sim::SwipeWindup;
-        const float reach=enemy.type==2?1.95f:1.34f;
-        if(urgent&&left>Sim::SwipeWindup-.09f&&Time>LastWarning){
+        const float duration=Sim::swipeWindup(enemy);
+        const float t=FMath::Clamp(1-left/duration,0.f,1.f);
+        const float arc=FMath::RadiansToDegrees(FMath::Acos(Sim::swipeCos(enemy)));
+        const float reach=Sim::swipeReach(enemy);
+        if(urgent&&left>duration-.09f&&Time>LastWarning){
             LastWarning=Time+.18f;
-            SoundStage.Cue(TEXT("shit"),.20f);
+            SoundStage.Cue(enemy.type==2?TEXT("stoll"):TEXT("shit"),enemy.mind.combo?.30f:.20f);
         }
         const float turn=Yaw(enemy.dir);
         FVector prev;
         for(int k=0;k<=16;k++){
-            const auto delta=Forward(turn-63.25f+126.5f*k/16);
+            const auto delta=Forward(turn-arc+2*arc*k/16);
             FVector edge=Pos(enemy.p+delta*reach,.086f);
             if(k)Ray(prev,edge,urgent?5:1,urgent?1.25f:.67f);
             prev=edge;

@@ -89,6 +89,7 @@ struct HordeMind {
     bool idle;
     V shove;
     float shoveLeft,stampedeAfter,swipeLeft;
+    bool combo,followup,alternate; // current strike, queued return, walker cadence
 };
 struct Actor {
     HordeMind mind;
@@ -133,6 +134,15 @@ struct PlayerState {
 };
 struct Simulation : PlayerState {
     Actor party[4], dead[MaxDead];
+    // A single strongest contact per foe per step. Cosmetic only. Do not
+    // consume gameplay events or send pose data across the network.
+    struct Contact {
+        V ground,travel,facing;
+        float height,offset,strength,lift;
+        int type;
+        bool fatal,execution;
+    } contacts[MaxDead];
+    unsigned long long contactMask;
     Area zones[12];
     Event events[MaxEvents];
     // Seat zero remains the inherited PlayerState for the existing native controller.
@@ -664,7 +674,7 @@ struct Simulation : PlayerState {
         int dialogueFlags=0;
         for(int i=0;i<localPlayers;i++)dialogueFlags|=queuedInput[i].flags&48;
         if(dialogue&&dialogueFlags){
-            eventCount=0;
+            contactMask=0;eventCount=0;
             advanceDialogue(dialogueFlags&32);
         }else{
             const auto input=queuedInput[0];
@@ -731,7 +741,7 @@ struct Simulation : PlayerState {
     }
 #include "AstralDuels.inl"
 #include "AstraLock.inl"
-    void damage(Actor& e,float amount,bool personal,int caster=-1){
+    void damage(Actor& e,float amount,bool personal,int caster=-1,V impulse={},float hitY=.62f,float offset=0,bool execution=false){
         if(e.hp<=0||e.pact)return;
         const int who=caster>=0&&caster<localPlayers?caster:0;
         const bool glass=map==4&&glassBody(e);
@@ -739,6 +749,17 @@ struct Simulation : PlayerState {
         const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1)*(openShell?2:1);
         if(personal&&harm>0)participate(who);
         e.hp-=harm;
+        if(nativeShore&&harm>0&&!glass&&!regent(e)){
+            const int id=int(&e-dead);
+            const auto bit=1ULL<<id;
+            auto& hit=contacts[id];
+            const float power=clamp(.25f+harm/high(1,e.maxHp)*1.5f+(directCharge?.28f:0.f),.25f,1.f);
+            if(e.hp<=0||!(contactMask&bit)||power>=hit.strength){
+                if(impulse.length()<.001f)impulse=caster>=0&&caster<partySize()?e.p-party[caster].p:e.dir*(-1.f);
+                hit={e.p,impulse.unit(),e.dir,hitY,offset,power,e.entryLift,e.type,e.hp<=0,execution};
+                contactMask|=bit;
+            }
+        }
         if(personal&&eventCount<MaxEvents/3)emit(Impact,who,e.p,{},harm);
         e.hurt=0.14f;
         if(e.hp>0){
@@ -928,7 +949,7 @@ struct Simulation : PlayerState {
             }
             if(s.kind==curse){e.hex=s.duration;e.amp=s.power;continue;}
             if(s.kind==vortex&&!e.entrySlot)e.p=avoidLair(e.p,travel(e.p,(point-e.p)*0.42f));
-            damage(e,amount,true,who);
+            damage(e,amount,true,who,s.kind==vortex?point-e.p:e.p-point,s.kind==meteor?.92f:.5f);
         }
         if(inForest())for(int i=0;i<4;i++){
             const int id=FirstKeeper+i;
@@ -1063,13 +1084,27 @@ struct Simulation : PlayerState {
             emit(Beam,who,p,point,1,slot);
             if(ps.target<0)break;
             int id=ps.target;
+            V origin=p;
             bool visited[FirstKeeper+4]={};
             for(int j=0;j<(s.kind==chain?(slot>=7?9:4):1);j++){
                 visited[id]=true;
                 const V from=j?targetPoint(id):point;
                 if(id==MaxDead&&reflectSpell(who,slot,hitPower))break;
                 if(id==MaxDead&&nativeShore&&hitMoon)damageDragon(hitPower,true,who,-1,true);
-                else damageTarget(id,hitPower,true,who);
+                else if(nativeShore&&id<MaxDead){
+                    const auto& foe=dead[id];
+                    const V path=foe.p-origin;
+                    const float body=foe.type==2?2.63f:foe.type==1?1.52f:1.73f;
+                    float hitY=.68f,side=0;
+                    if(!j&&!ps.autoLocked){
+                        const float y=2.f+pitch*(path.dot(dir)+3.6f)+riderLift(who)+ps.jumpHeight
+                            +terrainRise(p)-terrainRise(foe.p)-foe.entryLift;
+                        hitY=clamp(y/body,.08f,.97f);
+                        side=clamp((path.x*dir.z-path.z*dir.x)/(foe.type==2?.68f:.38f),-.94f,.94f);
+                    }
+                    damage(dead[id],hitPower,true,who,path,hitY,side);
+                }else damageTarget(id,hitPower,true,who);
+                origin=from;
                 if(s.kind==drain)a.hp=low(a.maxHp,a.hp+s.power*0.16f);
                 if(s.kind!=chain)break;
                 float best=s.radius; int to=-1;
@@ -1095,7 +1130,7 @@ struct Simulation : PlayerState {
             };
             for(auto& e:dead)if(e.hp>0){
                 V d=e.p-p;float along=d.dot(dir);
-                if(inReach(along,0)&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who);
+                if(inReach(along,0)&&absVal(d.x*dir.z-d.z*dir.x)<(coneCast?0.8f+along*0.65f:s.radius+0.32f)&&visibleEnemy(p,e))damage(e,hitPower,true,who,dir,coneCast?.54f:.72f);
             }
             if(dragonTarget()){
                 auto hits=[&](V body){
@@ -1334,7 +1369,7 @@ struct Simulation : PlayerState {
         }
     }
     void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false,bool primaryHeld=false,int duelFlags=0){
-        eventCount=0;
+        contactMask=0;eventCount=0;
         if(nativeShore&&(over||won||courtScene()||descending()||whaleScene())){
             for(int i=0;i<localPlayers;i++)player(i).cancelCharge();
         }

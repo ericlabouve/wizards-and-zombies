@@ -79,6 +79,8 @@ struct FExpedition {
     #include "Beacon.inl"
     #include "Court.inl"
     #include "Actors.inl"
+    #include "HordeImpact.inl"
+    #include "HordePose.inl"
     #include "Audio.inl"
     #include "Magic.inl"
     #include "Party.inl"
@@ -132,7 +134,7 @@ struct FExpedition {
         if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
         dt=FMath::Min(dt,.10f);
         const bool wasCrossing=Passage();
-        if(Test==92||Test==93)dt=1.f/30;
+        if(Test==92||Test==93||Test==94)dt=1.f/30;
         // Keep the input sampler live during the short solo impact beat.
         // A private party always receives unscaled real time.
         if(RigView.ImpactTime>0){

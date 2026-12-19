@@ -63,6 +63,12 @@ void Draw(UCanvas* canvas){
     };
     const auto& a=G.party[Seat];const auto& p=G.player(Seat);
     auto fmt=[](const char* s){return FString(UTF8_TO_TCHAR(s));};
+    if(Test==94){
+        static constexpr const TCHAR* kind[]={TEXT("Walker    /    Rake + backhand"),TEXT("Runner    /    Hook + cross"),TEXT("Brute    /    Slam + sweep")};
+        box(34,h-95,385,53,ink);box(34,h-95,3,53,gold);
+        say(54,h-81,kind[G.dead[0].type],23,paper);
+        return;
+    }
     if(Test==92){
         static constexpr const TCHAR* Modes[]={TEXT("Walk"),TEXT("Run"),TEXT("Glide"),TEXT("Land")};
         box(34,h-109,292,68,ink);box(34,h-109,3,68,gold);
@@ -111,7 +117,7 @@ void Draw(UCanvas* canvas){
                 FVector2D px;
                 if(PC->ProjectWorldLocationToScreen(EnemyCrown[i]*100.,px,true)){
                     const float x=px.X/scale,y=px.Y/scale-42.f;
-                    const float gap=enemy.mind.swipeLeft/Sim::SwipeWindup;
+                    const float gap=enemy.mind.swipeLeft/Sim::swipeWindup(enemy);
                     const C col=enemy.mind.swipeLeft<=.25f?gold:paper;
                     box(x-3,y-2,6,23,ink);box(x-2,y,4,12,col);box(x-2,y+16,4,4,col);
                     for(float dir:{-1.f,1.f})box(x-2+dir*(9+18*gap),y+4,4,12,col);

@@ -64,7 +64,9 @@ struct FAstraWire {
         }
         for(const auto& enemy:sim.dead){
             sample(enemy.hp);
-            if(enemy.hp>0){point(enemy.p);sample(enemy.posture);sample(enemy.staggerLeft);count(enemy.type);count(enemy.entryPhase);}
+            if(enemy.hp>0){point(enemy.p);sample(enemy.posture);sample(enemy.staggerLeft);count(enemy.type);count(enemy.entryPhase);
+                sample(enemy.mind.swipeLeft);sample(enemy.casting);count(enemy.mind.victim);
+                count(enemy.mind.combo);count(enemy.mind.followup);count(enemy.mind.alternate);}
         }
         return h;
     }

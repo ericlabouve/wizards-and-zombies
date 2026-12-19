@@ -36,7 +36,7 @@
         if(nativeShore&&e.type<2&&!finishingWave()&&!nearbyTarget(e,caster))return;
         // A fresh hit gets a reaction. A lingering field cannot turn the
         // whole crowd around on every damage tick.
-        if(m.grudge>0||m.swipeLeft>0)return;
+        if(m.grudge>0||m.swipeLeft>0||m.followup)return;
         m.victim=caster;m.grudge=1.2f+.014f*roll(110);
         m.check=.3f;m.idle=false;m.seen=party[caster].p;m.search=1.25f;
     }
@@ -129,10 +129,44 @@
         e.p=next;
     }
     static constexpr float SwipeWindup=.36f;
+    // Seconds and strike sectors are shared with the native pose, floor
+    // warning and head indicator. A return swing has its own full tell.
+    static constexpr float SwipeRecovery=.38f;
+    static float swipeWindup(const Actor& e){
+        if(e.type==2)return e.mind.combo?.55f:.70f;
+        return e.mind.combo?(e.type==1?.33f:.52f):SwipeWindup;
+    }
+    static float swipeReach(const Actor& e){
+        if(e.type==2)return e.mind.combo?2.1f:1.95f;
+        return e.mind.combo&&e.type==1?1.44f:1.34f;
+    }
+    static float swipeCos(const Actor& e){
+        if(e.type==2)return e.mind.combo?.12f:.73f;
+        if(e.type==1)return e.mind.combo?.6f:.5f;
+        return e.mind.combo?.35f:.45f;
+    }
+    bool inSwipe(const Actor& e,V target)const{
+        const V delta=target-e.p;
+        const float d=delta.length();
+        return d<swipeReach(e)&&delta.dot(e.dir)>=swipeCos(e)*d&&clear(e.p,target);
+    }
+    void startSwipe(Actor& e,bool combo){
+        auto& m=e.mind;
+        m.combo=combo;
+        if(!combo&&e.type==0)m.alternate=!m.alternate;
+        m.swipeLeft=swipeWindup(e);
+        // End each sequence with an opening for a counterattack. A miss
+        // never allows an instant retry even if the wizard steps back in.
+        const float rest=e.type==2?1.02f:e.type==1?.48f:.78f;
+        e.attack=m.swipeLeft+rest/(m.gait*.7f+.3f);
+    }
     void shamble(Actor& e,float dt,const V* neighbours,int count){
         e.hurt=decay(e.hurt,dt);e.stun=decay(e.stun,dt);e.hex=decay(e.hex,dt);
         e.casting=decay(e.casting,dt);e.attack=decay(e.attack,dt);e.moving=0;
-        if(e.stun>0||e.mind.shoveLeft>0||hordeFleeing())e.mind.swipeLeft=0;
+        if(e.stun>0||e.mind.shoveLeft>0||hordeFleeing()){
+            e.mind.swipeLeft=0;e.mind.followup=false;
+            if(nativeShore)e.casting=0;
+        }
         if(hordeFleeing()){
             fleeDragon(e,dt);
             return;
@@ -158,24 +192,34 @@
         if(m.swipeLeft>0){
             m.swipeLeft=decay(m.swipeLeft,dt);
             if(m.swipeLeft>0)return;
-            e.casting=.38f;
+            e.casting=SwipeRecovery;
             if(m.victim>=0&&hordeCanHunt(party[m.victim])){
-                const V target=party[m.victim].p;
-                const V delta=target-e.p;
-                const float distance=delta.length();
-                const float reach=e.type==2?1.95f:1.34f;
-                if(distance<reach&&delta.dot(e.dir)>=.45f*distance&&clear(e.p,target))
-                    wound(m.victim,e.p,e.type==2?35:14+low(10,wave*.7f),false,int(&e-dead));
-                else if(nativeShore&&m.victim<localPlayers&&player(m.victim).dodgeLeft>0){
-                    // Still reward a precisely timed sidestep that has
-                    // already carried the player clear of the swing.
-                    const V from=player(m.victim).dodgeFrom;
-                    const V start=from-e.p;
-                    if(start.length()<reach&&start.dot(e.dir)>=.45f*start.length()&&clear(e.p,from))
-                        perfectEscape(m.victim,e.p);
+                const int who=m.victim;
+                const bool evasive=who<localPlayers&&player(who).dodgeLeft>0;
+                if(inSwipe(e,party[who].p)){
+                    // A walker alternates a single rake with rake/backhand.
+                    // Runners hook and cross. A brute slams then sweeps.
+                    const float damage=e.type==2?35:14+low(10,wave*.7f);
+                    m.followup=!m.combo&&!evasive&&(e.type==1||e.type==2||(e.type==0&&m.alternate));
+                    wound(who,e.p,m.combo?damage*.65f:damage,false,int(&e-dead));
+                }else if(evasive&&inSwipe(e,player(who).dodgeFrom)){
+                    perfectEscape(who,e.p);
                 }
             }
             return;
+        }
+        if(nativeShore){
+            if(e.casting>0)return;
+            if(m.followup){
+                m.followup=false;
+                // No pivot, retarget or pursuit during the chain. Stepping
+                // clear during recovery prevents the second strike entirely.
+                if(m.victim>=0&&hordeCanHunt(party[m.victim])&&inSwipe(e,party[m.victim].p)){
+                    startSwipe(e,true);
+                    return;
+                }
+            }
+            m.combo=false;
         }
         if(m.check<=0||(m.victim>=0&&!hordeCanHunt(party[m.victim])))readHordeAttention(e);
         const float reach=e.type==2||e.type==4?1.95f:1.34f;
@@ -202,8 +246,8 @@
                     }
                 }
                 if(e.attack<=0){
+                    if(nativeShore){startSwipe(e,false);return;}
                     e.attack=(e.type==1?.85f:1.17f)/(m.gait*.7f+.3f);
-                    if(nativeShore){m.swipeLeft=SwipeWindup;return;}
                     e.casting=.38f;
                     wound(m.victim,e.p,e.type==2?35:e.type==4?26:e.type==3?12:14+low(10,wave*.7f));
                 }

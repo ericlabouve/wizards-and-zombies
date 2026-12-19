@@ -48,6 +48,18 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 - Approach a staggered regular enemy and press X or F within 2.75 m for a wizard-specific execution. It returns 15% health and 20 mana. Reviving a teammate takes priority.
 - Hold the wheel open, point at a spell and release to equip it. Return to center to cancel. LB and RB change pages. Regular spells equip on RB and gold saved spells equip on Y. Solo play slows to 15% while choosing. Online play continues at full speed.
 
+**Reading the horde**
+
+Watch the shoulders and the ground in front of the enemy. Each strike commits to one direction. Escaping the marked area before contact, breaking line of sight or interrupting the attacker can end the sequence. After a hit you have 0.38 seconds to leave before the enemy checks whether to start a second windup. A return strike deals 65% of the opening damage.
+
+| Enemy | First strike | Possible return |
+|---|---|---|
+| Walker | One-handed rake, 0.36 s | Wider backhand on alternate sequences, 0.52 s |
+| Runner | Hook, 0.36 s | Narrower, longer cross, 0.33 s |
+| Brute | Two-handed slam, 0.70 s | Wide sweep, 0.55 s |
+
+In a native match, bodies react to the direction, strength and height of a strike. These reactions and the bodies left after a kill are visual. They do not stall attacks, block movement or delay the reward. A stagger can still interrupt an attack. Clients animate the Blender rigs locally using the same combat timing.
+
 For **Laptop + Trackpad**, click to cast, hold right click or C for focus, use Q for defense and E for the special. T and R cycle the spell on click. M expands the map and L cycles focus lock. Sound and music settings are separate. [Score and voices](Sound.md) covers the stage arrangements, three-minute changes and battle themes.
 
 **Settings → God Mode · Saved spells** is off by default. The Nightward launcher uses Node to cache the local owner's accepted personal spells at launch. Enable the option for solo casting. This library is shared by users of the same macOS account. Geometry and textures are approximated in Unreal. Voice creation, revisions and online casting stay in the browser.
@@ -140,7 +152,7 @@ python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 python3 Astra/Tests/review.py stride
-for name in Duels Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in HordeMoves Duels Focus Charge Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
@@ -165,6 +177,8 @@ c++ -std=c++17 -O2 Astra/Tests/PostCutSwipe.cpp -o .web-build/swipe
 c++ -std=c++17 -O2 Tools/verify-two-cycles.cpp -o .web-build/cycles
 .web-build/cycles
 ```
+
+Run `python3 Astra/Tests/review.py horde` for a 504-frame side view of the three attack sequences, impacts and falls. The review stages starting positions and test hits. The simulation controls the strike timing. Set `ASTRA_OUTPUT` to the directory containing the signed app.
 
 Use `weave` for 40 spell releases in each perspective. Numbered book and hands trials use ten slots per wizard, starting at zero. The `-long` suffix on a benchmark requests 3,600 frames. For a comparison with full-detail meshes at every distance, append `-near` to a test key, for example `python3 Astra/verify.py salt salt-near`. The sea profiles capture Sirocco with the stress crowd in the Inverted Sea. The capture script launches temporary game windows and writes real viewport PNGs, logs and timing JSON under `.web-build/Astra`. The tour advances 18 simulation steps per rendered frame, opens all gates, clears hordes and applies lethal hits. It checks both runs and the final win. The hour profiles show the boss after the wave clears. The salt profiles stage a late salt wave with 12 active enemies. The native and fast profiles deliberately surround the wizard with 44 enemies during the boss fight for a stress test that exceeds the gameplay cap. The stress fixture uses an invulnerable caster with surplus mana and an enlarged boss health pool. Its 480 measured frames begin after 100 warmup frames. Trials are opt-in and create no player progress. The optional `cinema` profile requests software Lumen and temporal super resolution for comparison.
 

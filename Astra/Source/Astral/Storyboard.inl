@@ -122,3 +122,49 @@ void DuelReview(){
     }
     ++DuelFrame;
 }
+
+// Side view of each approach, combo, two directed hits and a lethal blow.
+// Test inputs pin the attack range and time the impacts, never a joint pose.
+int HordeFrame=-8,HordeProof=0;
+void HordeReview(){
+    if(HordeFrame>=504){
+        UE_LOG(LogTemp,Display,TEXT("ASTRA HORDE three styles passed"));
+        FPlatformMisc::RequestExit(false);return;
+    }
+    const int frame=FMath::Max(0,HordeFrame)%168;
+    const int kind=FMath::Max(0,HordeFrame)/168;
+    if(HordeFrame==-8||(!frame&&HordeFrame>0)){
+        Friends=First=false;Hero=(kind+1)%4;Start();RigView={};
+        G.pending=8;G.spawn=600;G.living=0;G.invulnerable=0;HordeProof=0;
+        for(auto& e:G.dead)e={};
+        G.party[0].p={0,9};G.party[0].dir={0,-1};
+        auto& z=*G.addDead({0,kind==2?5.65f:5.98f},kind);
+        z.mind.victim=0;z.mind.check=20;z.mind.flank={};z.speed=kind==1?2.25f:1.84f;
+        z.dir={0,1};z.attack=1.12f;z.hp=z.maxHp=180;
+        Bearing=0;Look=-6;
+    }
+    if(HordeFrame>=0){
+        auto& z=G.dead[0];
+        for(int step=0;step<2;step++){
+            if(frame==34&&!step&&z.mind.swipeLeft==0){
+                z.p={0,kind==2?7.3f:7.8f};z.attack=0;z.dir={0,1};
+            }
+            if(frame>88)z.attack=5;
+            G.step(1.f/60,{},{0,-1},0,-1,false,false,false,false);
+            if(z.casting>0)HordeProof|=z.mind.combo?2:1;
+            if(!step&&(frame==94||frame==108||frame==122)){
+                G.party[0].casting=.24f;
+                G.emit(Night::Beam,0,G.party[0].p,z.p,1,0);
+                G.damage(z,frame==122?180.f:43.f,true,0,{0,-1},frame==94?.94f:frame==108?.25f:.64f,frame==94?.72f:-.51f);
+            }
+            AfterStep();
+        }
+        if(!Falls.IsEmpty())HordeProof|=4;
+        if(frame==167){
+            UE_LOG(LogTemp,Display,TEXT("ASTRA HORDE kind %d proof %d"),kind,HordeProof);
+            if(HordeProof!=7){UE_LOG(LogTemp,Error,TEXT("Missing attack or fall"));FPlatformMisc::RequestExit(false);return;}
+        }
+        Plate(TEXT("horde"),HordeFrame);
+    }
+    ++HordeFrame;
+}
