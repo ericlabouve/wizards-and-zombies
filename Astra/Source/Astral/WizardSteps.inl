@@ -15,7 +15,11 @@ struct FWizardSteps {
         // The inside boot cannot cross its partner. Shorten a sideways
         // step before accelerating it, and cap cadence on a dash.
         const float reach=Night::low(length,lateral);
-        return {duty,reach,Night::low(15.8f,PI*duty*speed/reach)};
+        // At the cadence cap shorten the contact window so a planted
+        // boot still travels backwards at the player's ground speed.
+        const float cadence=Night::low(15.8f,PI*duty*speed/reach);
+        const float contact=speed>.001f?Night::low(duty,cadence*reach/(PI*speed)):duty;
+        return {contact,reach,cadence};
     }
     FPlacement At(float phase,int foot)const{
         const float u=FMath::Frac(phase/(2*PI)+.5f*Duty+.5f*foot);

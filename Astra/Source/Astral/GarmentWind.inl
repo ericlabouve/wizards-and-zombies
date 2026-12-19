@@ -144,7 +144,7 @@ void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float 
         const float heading=FMath::DegreesToRadians(float(rotation.Rotator().Yaw));
         static constexpr float weight[]={1.f,.78f,.94f,1.07f};
         static constexpr float locks[]={1.07f,.89f,1.06f,1.08f};
-        const float gain=fallen?0.f:(part?locks[model]:weight[model])*(ReduceMotion?.34f:1.f);
+        const float gain=(fallen||(part&&BaselineHair))?0.f:(part?locks[model]:weight[model])*(ReduceMotion?.34f:1.f);
         const float values[]={
             FMath::Clamp(layer.Stream.Value,-.45f,1.12f),
             FMath::Clamp(layer.Side.Value,-1.f,1.f),

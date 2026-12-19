@@ -85,8 +85,18 @@ void Draw(UCanvas* canvas){
     }
     DrawInk(canvas);
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
-    if(InSky()){SkyHUD(w,h,box,say,meter);return;}
-    if(InDraw()){DrawBoutHUD(w,h,box,say,meter);return;}
+    if(InSky()||InDraw()){
+        if(InSky())SkyHUD(w,h,box,say,meter);
+        else DrawBoutHUD(w,h,box,say,meter);
+        if(ArrivalFrom&&Time<3.4f&&(ClearedChapters&(1<<(ArrivalFrom-1)))){
+            const float opacity=1.f-FMath::SmoothStep(2.7f,3.4f,Time);
+            const C tone(.68f,.87f,1.f,opacity);
+            box(24,72,275,36,C(.004f,.012f,.027f,.72f*opacity));
+            say(38,80,FString::Printf(TEXT("Chapter %d complete  ·  %s"),ArrivalFrom,
+                QA()?TEXT("Continue"):TEXT("Progress saved")),17,tone,false,247);
+        }
+        return;
+    }
     if(WheelOpen&&!Cinema()){DrawWheel(canvas,w,h,scale,box,say);return;}
     if(!Cinema()&&p.executeLeft>0&&!First&&ExecutionView&&!ReduceMotion){
         const float pad=FMath::Min(1.f,FMath::Min(p.executeLeft,1.15f-p.executeLeft)*7);

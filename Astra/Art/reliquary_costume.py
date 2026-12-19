@@ -23,8 +23,11 @@ def finish():
             radius=width*(.075+.925*(1-u)**.56)*(.83+.31*sin(5*u))
             rows.append((pos(u),seed*radius,f.cross(seed)*(radius*thickness),tone(c,.78+.27*sin(u*5+.6))))
         m.rings(rows,5)
-    m=Mesh()
     for side in (-1,1):
+        m=Mesh()
+        # Pivot the two sweeps around the hairline. Joint rotation will
+        # move the tapered tips several times farther than the root.
+        pivot=V((-.015+side*.083,.002,.211))
         for i in range(54):
             q=r(0,1)
             drift=r(-.014,.014)
@@ -43,7 +46,17 @@ def finish():
                   (-.015+side*.137,.084-.16*q,.218+.011*q),
                   (-.015+side*.133,.002-.11*q,.136+r(-.04,.03)))
             lock(m,path,mix((.127,.096,.105),(.847,.765,.636),r(0,1)),r(.002,.0066))
-    m.save('Waves')
+        # The nape should trail a little farther than the temples. These
+        # broad curls lie under the fine blades and catch the rim light.
+        for i in range(14):
+            q=i/13
+            path=((-0.015+side*(.021+.064*q),-.05,.206),
+                  (-0.015+side*(.056+.092*q),-.163,.2),
+                  (-0.015+side*(.012+.112*q),-.155,.068),
+                  (-0.015+side*(.057+.074*q),-.117-.059*q,.008+.019*cos(q*tau)))
+            lock(m,path,mix((.079,.063,.067),(.544,.489,.398),r(.08,.94)),r(.0038,.0097))
+        m.v=[tuple(V(v)-pivot)for v in m.v]
+        m.save('WavesR' if side>0 else 'WavesL')
     m=Mesh()
     for i in range(92):
         x=r(-1,1);q=abs(x)

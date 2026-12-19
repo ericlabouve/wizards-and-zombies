@@ -272,57 +272,7 @@ int KeeperAtImpact(V point)const{
     }
     return -1;
 }
-struct FSBStrike {
-    float At=-100,Amount=0;
-    int Dye=0;
-    FVector Point=FVector::ZeroVector;
-} SBStrike[5];
-
-void ResetSurvivalMotion(){
-    SBThreats={};SBLast=-1;SBPrev=-1;SBChestTime=-100;
-    for(auto& hit:SBStrike)hit={};
-    for(auto& pose:SBKeeper)pose={};
-}
-void SBRecordContact(const Night::Event& hit){
-    const bool dragon=hit.type==Night::DragonHit;
-    if(!dragon&&hit.type!=Night::Impact)return;
-    const int index=dragon?4:KeeperAtImpact(hit.a);
-    if(index<0||hit.size<=0)return;
-    // A reflected projectile or an ordinary attack on a passing zombie
-    // must not play a second contact across the keeper's breastplate.
-    if(!dragon&&G.trees[index].hurt<=0)return;
-    auto& mark=SBStrike[index];
-    const float damage=hit.size+(Time-mark.At<.072f?mark.Amount:0.f);
-    const int hue=hit.who>=0&&hit.who<G.partySize()?G.party[hit.who].type:5;
-    mark={Time,damage,hue,dragon?SurvivalContact():SurvivalKeeperContact(index)};
-}
-
-void SBBurstArmor(){
-    for(int i=0;i<5;i++){
-        const auto& mark=SBStrike[i];
-        const float elapsed=Time-mark.At;
-        if(elapsed<0||elapsed>.32f)continue;
-        const float t=elapsed/.32f;
-        const float size=i==4?G.dragon.scale:i==3?1.75f:1.f;
-        const float force=.56f+.44f*SBEase(12,240,mark.Amount);
-        const auto eye=(Lens->GetActorLocation()*.01-mark.Point).GetSafeNormal();
-        const auto side=(eye^FVector::UpVector).GetSafeNormal(),up=side^eye;
-        const auto at=mark.Point+eye*(size*(i==4?.71f:.36f));
-        const float weight=force*size*(ReduceFlashes?.66f:1.f);
-        const int count=Fast?5:9;
-        for(int k=0;k<count;k++){
-            const float a=k*2.4f+mark.At*.3f;
-            const auto dir=side*FMath::Cos(a)+up*FMath::Sin(a);
-            const auto v=(dir*(.81f+.12f*(k%4))+eye*.57f)*weight;
-            const auto arc=[&](float u){return at+v*u-FVector::UpVector*(.57f*u*u);};
-            const float scale=.79f*weight*(1-t);
-            Ray(arc(FMath::Max(0.f,t-.21f)),arc(t),k%3?mark.Dye:5,1.48f*scale);
-            if(k%3==0&&scale>.03f)
-                Put(i==4?"FXBasalt":"FXFrond",arc(t),FRotator(t*297,44*k,t*159),
-                    FVector(.13*scale,.06*scale,.17*scale));
-        }
-    }
-}
+#include "ScaleMarks.inl"
 
 // Attach the bright core to the three animated talons or the segment
 // coming around the hip, leaving the ground cue to describe actual reach.

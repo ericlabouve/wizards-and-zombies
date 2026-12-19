@@ -8,8 +8,21 @@ from meshbank import Bank
 bank=Bank('grips')
 js="""
 import {build} from 'esbuild'
-const {outputFiles}=await build({entryPoints:['Web/hands.js'],bundle:true,platform:'node',format:'esm',write:false,loader:{'.jpg':'dataurl','.png':'dataurl'}})
+import {readFileSync} from 'node:fs'
+// Apply the native glove and forearm cut before building the sleeve rings.
+// Never change the web character in place.
+let contents=readFileSync('Web/hands.js','utf8')
+for(const [before,after] of [
+ ['[.63,.86,.66,.62]:[.89,1,.93,.88]','[.63,.86,.66,.86]:[.89,1,.93,1]'],
+ ['skin:0xb08072','skin:0x44334c']]){
+ if(!contents.includes(before))throw new Error('Update the native glove pattern for Web/hands.js')
+ contents=contents.replace(before,after)
+}
+const {outputFiles}=await build({stdin:{contents,resolveDir:process.cwd()+'/Web'},bundle:true,platform:'node',format:'esm',write:false,loader:{'.jpg':'dataurl','.png':'dataurl'}})
 const {createHands}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+// Native Sable wears gloves. Fit their leather to the broad hand anatomical
+// profile and preserve the original wand and moon crescent transforms.
+const man=createHands(1)
 const data=[]
 for(let i=0;i<4;i++){
  const hands=createHands(i)
@@ -17,14 +30,16 @@ for(let i=0;i<4;i++){
  for(const [j,side] of hands.root.children.entries()){
   const body=[{pts:[],tri:[]},{pts:[],tri:[]}]
   side.traverseVisible(mesh=>{
-   if(!mesh.isMesh)return
-   const mat=mesh.material,g=mesh.geometry,{position:p,color,uv,contactShade:ao}=g.attributes
+   if(!mesh.isMesh || (i===3&&mesh.name==='Nail beds'))return
+   const glove=i===3&&mesh.name==='Sculpted hand'
+   const mat=mesh.material,g=glove?man.root.children[j].getObjectByName('Sculpted hand').geometry:mesh.geometry,{position:p,color,uv,contactShade:ao}=g.attributes
    const {pts,tri}=body[mat.metalness>.25?1:0],base=pts.length
    const pos=side.position.clone()
    for(let k=0;k<p.count;k++){
     pos.fromBufferAttribute(p,k).applyMatrix4(mesh.matrixWorld).sub(side.position)
     const c=mat.color.clone()
     if(color&&!ao)c.multiply(mat.color.clone().fromBufferAttribute(color,k))
+    if(glove)c.setRGB(.058,.033,.072)
     if(ao)c.multiplyScalar(.09+.91*ao.getX(k)**2)
     pts.push([pos.x,-pos.z,pos.y,c.r,c.g,c.b,uv?uv.getX(k):0,uv?uv.getY(k):0,["Sculpted hand","Nail beds","gem","cloth","hide","wood","metal"].indexOf(mesh.name)])
    }
@@ -84,7 +99,11 @@ def bake(v,t,id):
     for kind in range(7):
         sel=v[:,8]==kind
         uv=v[sel,6:8]
-        if kind==0:
+        if kind==0 and id==3:
+            # Tile the tanned-hide grain at a finer scale than the grip wrap.
+            surface=grain((131+np.mod(uv*3.4,1)*122)/256)
+            v[sel,3:6]*=np.clip(.92+1.66*(surface[:,2:3]-.59),.54,1.42)
+        elif kind==0:
             # Linear diffuse + pores. Don't double tint with the old vertex
             # pigment, the fitted maps already account for the knuckles.
             pore=relief(uv)

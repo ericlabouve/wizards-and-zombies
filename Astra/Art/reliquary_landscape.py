@@ -371,19 +371,9 @@ def landscapes(out,root):
         m.line((0,0,0),(x,y,.2),.143,(.8,.38,1),.022,6)
         m.line((x,y,.2),(1.6*x,1.6*y,.58),.153,(.055,.86,.99),.003,5)
     m.save('IceBloom','glow')
-    m=Mesh()
-    # Sleeves and hands are separate so the duel hides the casting staff
-    # throughout the boxing scene. Rings are raised above the knuckles.
-    # Fitted sleeves with a turned linen cuff, three rows of piping and a
-    # moving wrist. The back of each hand is a continuous tapered surface.
-    m.turn((0,0,0),[(-.023,.071,.56),(.03,.102,.91),(.068,.109,.92),(.083,.103,.7),(.141,.09,.92),(.183,.083,.74),(.213,.09,.97),(.269,.069,.86),(.297,.065,.73)],(.126,.071,.179),18)
-    for z,d in [(.071,.109),(.193,.087),(.205,.089),(.266,.07)]:
-        m.hoop((0,0,z),d,.005,gilt,18)
-    m.turn((0,0,.269),[(0,.064,.59),(.017,.071,.88),(.036,.069,1),(.043,.073,1.03)],(.61,.541,.45),18)
-    for i in range(12):
-        a=tau*i/12
-        m.line((.105*cos(a),.105*sin(a),.074),(.086*cos(a),.086*sin(a),.191),.0024,brass,.0024,4)
-    m.save('Cuff')
+    # The fist and the pipe grip both meet the same wrist. Individual
+    # school cuffs and narrower wrists come from reliquary_cuffs.py.
+    from reliquary_cuffs import cast
     for side in [-1,1]:
         m=Mesh();skin=(.467,.215,.126)
         def hand(u,v,t):return V((side*u,v,t))
@@ -411,7 +401,14 @@ def landscapes(out,root):
         m.line(hand(.037,-.049,-.037),hand(.008,-.052,-.058),.0164,skin,.0137,10)
         m.orb(hand(.008,-.052,-.058),(.014,.0138,.0137),skin,10,6)
         m.orb(hand(.014,-.064,-.052),(.0105,.0026,.009),(.613,.336,.207),10,4)
-        m.save('FistL' if side<0 else 'FistR')
+        hand_name='FistL' if side<0 else 'FistR'
+        m.save(hand_name)
+        for name,_,stone,pigment,span,depth in cast[:4]:
+            hand=Mesh();hand.f=m.f
+            hand.v=[(x*span,y*depth,z*(.96+.04*span)) for x,y,z in m.v]
+            hand.c=[tuple(min(1,channel*value/base) for channel,value,base in zip(col,pigment,skin))
+                    if col!=gilt and col!=brass else stone if col==gilt else brass for col in m.c]
+            hand.save(name+hand_name)
     # Scuffed oxblood gauntlet. Local -Z points toward the fingertips so
     # the exact same bank section can be worn, thrown and dropped flat.
     m=Mesh(); leather=(.171,.034,.027); piping=(.628,.31,.108)

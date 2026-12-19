@@ -32,23 +32,28 @@ FWizardFooting WizardFooting(int who,int model,const FQuat& facing,const FVector
         .23f*(FMath::Abs(slope)+FMath::Abs(bankGrade))-
         .053f*travel.Touch-.089f*dodge+.008f*weight*weight*(1.f-2*run);
     const float guide=.058f*(1-pace)+.0021f*brace;
-    float along[2],apart[2],ankle[2];
+    float along[2],apart[2],ankle[2],thighLength[2];
     for(int k=0;k<2;k++){
         const auto step=gait.At(phase,k);
         const int j=6+2*k;
         const float side=k?-1.f:1.f;
         const float stretch=gait.Reach*step.Stroke*pace;
         const float x=stretch*travel.Ahead+side*guide;
+        // Leave room for the inside heel on a strafe. Clamping the planted
+        // leg after this point would pull the boot along with the pelvis.
         const float spread=pace*lateral*.098f+.039f*dodge+.052f*kick;
-        const float y=side*FMath::Max(.096f,side*float(bind[j+1].Y)+spread+side*stretch*travel.Lateral);
-        along[k]=x-shift;
-        apart[k]=y-float(bind[j+1].Y)-sway;
-        // From the lowest ring of vertices in AShoe*. The sole is wider
-        // on the outside of Orren's foot and curves inward on Sable.
-        static constexpr float boot[][4]={
-            {-.052f,.160f,.040f,.1077f},{-.057f,.156f,.077f,.1084f},
-            {-.048f,.153f,.050f,.1080f},{-.042f,.138f,.017f,.1086f}};
-        const auto& b=boot[model];
+        const float lane=FMath::Max(.096f+pace*lateral*gait.Reach,side*float(bind[j+1].Y)+spread);
+        const float y=side*FMath::Max(.096f,lane+side*stretch*travel.Lateral);
+        along[k]=x-float(bind[j].X)-shift;
+        apart[k]=y-float(bind[j].Y)-sway;
+        // Heel, toe, outward displacement and sole depth in AShoe*_0/1.
+        // The atelier boots have different ankle offsets on each side.
+        static constexpr float boot[][2][4]={
+            {{-.012f,.252f,.020f,.1157f},{-.040f,.224f,.015f,.1157f}},
+            {{-.057f,.156f,.077f,.1084f},{-.055f,.154f,.074f,.1084f}},
+            {{-.090f,.190f,.027f,.1150f},{-.096f,.184f,.030f,.1150f}},
+            {{-.079f,.211f,.017f,.1148f},{-.079f,.205f,.031f,.1148f}}};
+        const auto& b=boot[model][k];
         const float center=y+side*b[2];
         const float heel=ground(x+b[0],center),toe=ground(x+b[1],center);
         const float pitch=FMath::RadiansToDegrees(FMath::Atan2(toe-heel,b[1]-b[0]));
@@ -65,20 +70,27 @@ FWizardFooting WizardFooting(int who,int model,const FQuat& facing,const FVector
             seat=FMath::Max(seat,ground(x+float(point.X),y+float(point.Y))-float(point.Z));
         }
         ankle[k]=seat+.002f+clearance;
-        const float length=float(bind[j].Z)-AnkleHeight;
+        thighLength[k]=float((bind[j+1]-bind[j]).Size());
+        const float length=thighLength[k]+float(bind[j+1].Z)-AnkleHeight;
         const float reach=FMath::Sqrt(FMath::Max(.01f,length*length-along[k]*along[k]-apart[k]*apart[k]));
         pelvis=FMath::Min(pelvis,ankle[k]+reach-float(bind[j].Z)-.002f);
     }
     pose.Offset=FVector(shift,sway,pelvis);
     for(int k=0;k<2;k++){
         const int j=6+2*k;
-        const float upper=float(bind[j].Z-bind[j+1].Z),lower=float(bind[j+1].Z)-AnkleHeight;
+        const float upper=thighLength[k],lower=float(bind[j+1].Z)-AnkleHeight;
         const float drop=FMath::Max(.2f,float(bind[j].Z)+pelvis-ankle[k]);
         const float span=FMath::Sqrt(drop*drop+apart[k]*apart[k]);
         const float knee=FMath::Acos(FMath::Clamp((span*span+along[k]*along[k]-upper*upper-lower*lower)/(2*upper*lower),-1.f,1.f));
         const float hip=FMath::Atan2(along[k],span)+FMath::Atan2(lower*FMath::Sin(knee),upper+lower*FMath::Cos(knee));
         const FQuat bank=Rotary(0,0,FMath::RadiansToDegrees(FMath::Atan2(-apart[k],drop)));
-        pose.Upper[k]=bank*Rotary(FMath::RadiansToDegrees(hip));
+        // The sculpted resting legs are staggered. Undo the authored
+        // hip-to-knee tilt before applying the solved pitch and bank.
+        const FVector axis=bind[j+1]-bind[j];
+        const float untilt=FMath::Atan2(-float(axis.X),-float(axis.Z));
+        const float unroll=FMath::Atan2(float(axis.Y),FMath::Sqrt(float(axis.X*axis.X+axis.Z*axis.Z)));
+        pose.Upper[k]=bank*Rotary(FMath::RadiansToDegrees(hip))*
+            Rotary(0,0,FMath::RadiansToDegrees(unroll))*Rotary(FMath::RadiansToDegrees(untilt));
         pose.Lower[k]=bank*Rotary(FMath::RadiansToDegrees(hip-knee));
     }
     return pose;

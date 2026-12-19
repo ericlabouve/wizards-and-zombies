@@ -28,6 +28,10 @@ def main():
     parts={key:part for chunk in groups for key,part in chunk.items()}
     assert len(parts)==sum(map(len,groups))
     verify_rig(parts)
+    for house in ('Star','Coal','Thorn','Veil'):
+        for name in ('Cuff','Grip','FistR','FistL'):
+            assert parts['R'+house+name][0]==0,(house,name)
+    assert parts['RRivalGrip'][0]==0
     for prefix in ('MWH','MDA'):
         for name in ('Gaze','LiveryR','LiveryL','FanR','FanL','Wrist','Hock','Neck','Front','Hind','Body'):
             assert prefix+name in parts,prefix+name

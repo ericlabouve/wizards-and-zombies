@@ -416,8 +416,13 @@ void Actors(){
                 (flight?(k?3.f*rider.Bank:9.f+6.f*rider.Drive+5.f*rider.Bank):0.f);
             const float swingArm=sweep+guard*22.f+grip*(17.f-beat.Fire*hit.Sweep)+
                 (flight&&!k?-8.f*rest:0.f);
-            const FQuat arm=chest*Rotary(upperPitch,swingArm,-side*spreadArm);
-            const FQuat hand=arm*Rotary(forePitch,side*(k?6.f:1.f),side*spread*.31f);
+            // The atelier has a bent elbow, casting hand and a staff grip
+            // baked into the resting pose. Apply only the delta from idle.
+            const bool styled=Sculpted(model);
+            const float raiseOffset=styled?16.f:0.f;
+            const float bendOffset=styled?44.f:0.f;
+            const FQuat arm=chest*Rotary(upperPitch-raiseOffset,swingArm,-side*(spreadArm-(styled?4.f:0.f)));
+            const FQuat hand=arm*Rotary(forePitch-bendOffset,styled?0.f:side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);
             Emit(Part[model][j],armTop,arm,scale);
@@ -425,6 +430,21 @@ void Actors(){
             SleeveWind(index,model,k,wristBase-at(b[0]),hand,phase,anim,fallen,beat.Fire);
             if(!walker){
                 const FVector tip=wristBase+hand.RotateVector(b[10+k]-b[j+1]);
+                if(styled){
+                    if(k){
+                        const FVector orb=tip+FVector(0,0,.013*FMath::Sin(anim*2.7f));
+                        if(!fallen&&!flight)Emit(Orbit[model],orb,hand*Rotary(0,anim*17,0),1.f+charge*.23f);
+                    }else{
+                        // Counter-rotate a tall staff as the wrist rises so
+                        // that the charge stays at its tip, ahead of the face.
+                        const float dip=beat.Fire*72.f+charge*28.f+air*31.f;
+                        const FQuat staff=chest*Rotary(-dip-6.f*run-4.f*swing+breath*1.9f,
+                            swingArm*.29f,7.f+spreadArm*.18f);
+                        WandPoint[index]=tip+staff.RotateVector(ArcaneTip[model]);
+                        if(!fallen)Emit(Wisp[model],tip,staff);
+                    }
+                    continue;
+                }
                 if(!k)WandPoint[index]=tip;
                 if(!fallen)Emit(k?Orbit[model]:Wisp[model],tip,hand*Rotary(anim*27,anim*99,charge*231),
                     (k?1.f:.8f)+charge*.29f+release*.21f);

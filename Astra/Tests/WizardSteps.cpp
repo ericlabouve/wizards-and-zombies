@@ -15,8 +15,8 @@ struct Rig {
 int main(){
     constexpr float tempo[]={1.f,.92f,1.06f,1.10f};
     // Lowest ring of each shoe in the bank, taken independently of the solver.
-    constexpr float depth[]={.1077f,.1084f,.108f,.1086f};
-    constexpr float width[]={.04f,.077f,.05f,.017f};
+    constexpr float depth[]={.1157f,.1084f,.1150f,.1148f};
+    constexpr float width[][2]={{.020f,.015f},{.077f,.074f},{.027f,.030f},{.017f,.031f}};
     int sweeps=0,contacts=0;
     double low=0,high=0,slip=0,closest=5;
     for(int model=0;model<4;++model)for(int side=0;side<8;++side)
@@ -44,13 +44,18 @@ int main(){
                 int j=6+k*2;
                 const FVector knee=pose.Offset+b[j]+pose.Upper[k].RotateVector(b[j+1]-b[j]);
                 const FVector ankle=knee+pose.Lower[k].RotateVector({0,0,d.AnkleHeight-b[j+1].Z});
-                const FVector sole=ankle+pose.Shoe[k].RotateVector({.05,width[model]*(k?-1.:1.),-depth[model]});
+                const FVector sole=ankle+pose.Shoe[k].RotateVector({.05,width[model][k]*(k?-1.:1.),-depth[model]});
                 pair[k]=sole;
                 bool planted=gait.At(phase,k).Clearance==0;
                 if(planted){
                     const double h=sole.Z-d.Height({float(sole.Y),float(-sole.X)});
                     assert(std::isfinite(h)&&h>-.001&&h<.013);
-                    if(on[k]&&side==0)slip=std::max(slip,std::abs(sole.X-last[k].X+speed/60.f));
+                    // Include strafing and diagonal travel. A planted boot
+                    // must cancel the full horizontal displacement.
+                    if(on[k]){
+                        const auto drift=sole-last[k]+FVector(motion.Ahead,motion.Lateral,0)*(speed/60.f);
+                        slip=std::max(slip,std::hypot(drift.X,drift.Y));
+                    }
                     low=std::min(low,h);high=std::max(high,h);contacts++;
                 }
                 last[k]=sole;on[k]=planted;
@@ -59,6 +64,6 @@ int main(){
         }
     }
     assert(closest>.17&&slip<.001);
-    printf("%d gait sweeps, %d contacts, range %.4f .. %.4f m, forward slip %.6f m, spacing %.3f m\n",
+    printf("%d gait sweeps, %d contacts, range %.4f .. %.4f m, peak slip %.6f m, spacing %.3f m\n",
         sweeps,contacts,low,high,slip,closest);
 }

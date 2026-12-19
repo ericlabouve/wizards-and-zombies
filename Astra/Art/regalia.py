@@ -175,25 +175,66 @@ def adorn(m,w,head,portrait):
             # Soft rolled lining behind the opening of each hood. Let it
             # overlap the shoulder so the outer shell stays opaque at yaw.
             lining=((.068,.062,.123),(),(.027,.105,.056),(.097,.025,.134))[w]
-            for side in (-1,1):
-                last=[]
-                for j in range(9):
-                    t=j/8
-                    row=[]
-                    for i in range(27):
-                        a=.004+2.69*i/26
-                        fold=sin(t*pi)**2
-                        x=side*(13.6,0,19.7,18.0)[w]*sin(a)
-                        x*=.916+.14*t+.044*fold
-                        z=4.35-10.9*t+1.22*cos(2*a+t)
-                        y=-(12.1,0,12.36,11.3)[w]*cos(a)-1.6+1.34*sin(2*a)
-                        color=tint(lining,.58+.33*fold+.26*cos(7*a-1.31*t))
-                        row.append(vertex(Vector((x,y,z)),color))
-                    if last:
-                        for i in range(26):
-                            quad=last[i],row[i],row[i+1],last[i+1]
-                            faces.append(quad[::-1] if side<0 else quad)
-                    last=row
+            # One continuous bias-cut fold around the back, wrapping
+            # towards the collar. Its free margin tucks inside the robe.
+            def lining_at(a,t,rim=0):
+                fold=sin(t*pi)**2
+                x=(13.6,0,19.7,18.0)[w]*sin(a)
+                x*=.916+.14*t+.044*fold
+                z=4.35-10.9*t+1.22*cos(2*a+t)
+                y=-(12.1,0,12.36,11.3)[w]*cos(a)-1.6+1.34*sin(2*abs(a))
+                if w==2:
+                    bud=cos(6*a)
+                    z=2.91-8.7*t-2.66*cos(a*2)+1.1*bud
+                    x*=.965-.047*max(0,cos(a))
+                    y+=.54*cos(a)-.21*bud-.24*fold
+                return Vector((x+rim*sin(a),y-rim*cos(a),z))
+            last=[]
+            for j in range(9):
+                t=j/8
+                row=[]
+                for i in range(57):
+                    a=2.69*(i/28-1)
+                    fold=sin(t*pi)**2
+                    color=tint(lining,.58+.33*fold+.26*cos(7*abs(a)-1.31*t))
+                    row.append(vertex(lining_at(a,t),color))
+                if last:
+                    for i in range(len(row)-1):
+                        faces.append((last[i],row[i],row[i+1],last[i+1]))
+                last=row
+            if w==2:
+                # Join the cut between the hood and her antlers with a
+                # tapered side gusset, finishing in fine gold piping.
+                for side in (-1,1):
+                    last=[]
+                    edge=[]
+                    for index,reach in enumerate((19.5,19.2,18.1,16.98,15.7,14.7,13.8,12.8,12.12,11.5,10.8,9.4,7.31,3.66)):
+                        t=index/13
+                        row=[]
+                        for k in range(11):
+                            u=k/10
+                            z=index*2-3
+                            x=side*(reach-1.56*(2*u-1)**2+.21*sin(pi*u))
+                            y=-4+8*u+1.13*t
+                            p=Vector((x,y,z))
+                            tone=tint((.034,.169,.079),.82+.28*cos(3*pi*u))
+                            row.append(vertex(p,tone))
+                            if k==5: edge.append(p+Vector((.14*side,0,0)))
+                        if last:
+                            for k in range(10):
+                                q=last[k],last[k+1],row[k+1],row[k]
+                                faces.append(q if side>0 else q[::-1])
+                        last=row
+                    cord(edge[2:13],.145,gold)
+                for v,r in ((.22,.133),(.70,.109)):
+                    cord([lining_at(1.72*(j/27-1),v,.23) for j in range(55)],r,gold)
+                for side in (-1,1):
+                    for j in range(5):
+                        t=j/5
+                        def ridge(v):return lining_at(side*(.14+1.37*t+.27*v),.53+.143*sin(2*pi*v),.28)
+                        cord([ridge(k/9) for k in range(10)],.084,flax)
+                gem(0,-1.95,1.81,2.83,gold,y=-14)
+                gem(0,-1.95,1.29,2.12,jade,y=-14.85)
         # Paired ear cuffs catch the rim light just above the hanging curls.
         if w!=3:
             for s in (-1,1):
@@ -336,9 +377,9 @@ def adorn(m,w,head,portrait):
         # sit above the collar, beneath the raised antler ornament.
         for i in range(-6,7):
             x=i*2.53
-            z=71.31+abs(i)*.21
-            leaf(x,z,.14*i,-6.38+abs(i)*.45,1.79,(.038,.206,.077),lift=.91)
-        line(lambda t:(-15.1+30.2*t,71.38+1.29*abs(2*t-1)),.31,gold,26)
+            z=64.01+abs(i)*.22
+            leaf(x,z,.14*i,-6.38+abs(i)*.45,1.79,(.038,.206,.077),lift=.72)
+        line(lambda t:(-15.1+30.2*t,64.09+1.29*abs(2*t-1)),.31,gold,26)
         for s in (-1,1):
             line(lambda t:(s*(6+15*sin(t*pi)),48-55*t),.68,gold,46)
             for i in range(9):

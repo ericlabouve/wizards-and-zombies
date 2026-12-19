@@ -5,7 +5,7 @@ bool InDraw()const{return G.adventure&&RunChapter>=3;}
 bool InSky()const{return G.adventure&&RunChapter==2;}
 int RunGround=4,RunChapter=1;
 bool SurvivalLoaded=false,AdventureLoaded=false,BossArtLoaded=false,SkyLoaded=false;
-int ClearedChapters=0;
+int ClearedChapters=0,ArrivalFrom=0;
 bool FollowPortal=false;
 static const TCHAR* AdventureTitle(int chapter){
     const TCHAR* names[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
@@ -60,6 +60,10 @@ void LoadGround(int ground){
 void PrepareRealm(){
     Trail={};Heard.Reset();Until=0;SpeechKey.Reset();
     LoadGround(G.map);
+    // Only a continuous portal crossing earns the arrival message.
+    // A chapter selected from the menu or a retry has no carry record.
+    ArrivalFrom=G.adventure&&RunChapter>1&&AdventureProgress.chapter==RunChapter&&
+        AdventureProgress.count==G.localPlayers?RunChapter-1:0;
     if(G.adventure){
         AdventureProgress.apply(G,RunChapter);
         if(RunChapter>1){

@@ -59,7 +59,7 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Astra's World pause chart and end-of-run chart with landmarks, team positions, collected pearls and final path. Native pearl clues and memories currently live under paused Guides.
 - [x] Local defeat → Try again, Change wizard, Main menu. Victory → Play again or Main menu.
 - [x] Adventure pause shows chapter, location and objective with Resume, Settings, local Restart level and Main menu. Online pause keeps the simulation live.
-- [ ] Review story skip points and chapter save status messages across both local and online runs.
+- [x] Local and party story prompts show Next in the Reliquary and Skip during Stormflight and Last Draw scenes, including the final escape. A continuous transition confirms the cleared chapter. Direct starts and retries omit that confirmation.
 
 ## Feature Request
 

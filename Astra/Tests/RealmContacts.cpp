@@ -6,6 +6,7 @@
 #include "../../Source/Nightward/Simulation.h"
 
 #include "../Source/Astral/RealmContours.inl"
+#include "../Source/Astral/ArmorContact.inl"
 #include "../Source/Astral/CentaurStride.inl"
 using namespace Night;
 static Simulation g;
@@ -188,8 +189,44 @@ static void trample(){
     }
 }
 
+static void armorContacts(){
+    // One emitter per caster. A second caster on the same victim cannot
+    // erase the first mark. Damage during a tick storm adds to the same
+    // emitter, but never defers the start of the next animation.
+    for(int hz:{30,60,120}){
+        FArmorContact marks[4];
+        for(int i=0;i<hz*3;i++){
+            const float now=float(i)/hz;
+            for(int caster=0;caster<4;caster++){
+                auto& mark=marks[caster];
+                const auto before=mark;
+                const float damage=1+caster;
+                if(mark.Record(now,damage,caster)){
+                    assert(mark.Amount==damage&&mark.Start==now);
+                    assert(before.Amount==0||now-before.Start>=FArmorContact::Group);
+                }else assert(mark.Amount==before.Amount+damage&&mark.Start==before.Start);
+                assert(mark.Live(now)&&mark.School==caster);
+                assert(!mark.Live(now+.4f));
+                assert(!mark.Record(now,0,caster)&&!mark.Record(now,-1,caster));
+            }
+        }
+        assert(marks[0].Record(3,4,2)); // Soul transfer
+        assert(marks[0].School==2&&marks[0].Amount==4);
+        assert(marks[0].Record(.05f,7,2)); // Run clock reset
+        assert(!marks[0].Live(0)&&marks[0].Amount==7);
+    }
+    // A ray looking out from the aim point meets the front surface first.
+    // Unit sphere with centers in front of, at, and behind the anchor.
+    assert(FArmorContact::ShellDistance(2,1)==3);
+    assert(FArmorContact::ShellDistance(0,1)==1);
+    assert(FArmorContact::ShellDistance(-.5f,1)==.5f);
+    assert(FArmorContact::ShellDistance(-2,1)==0);
+    assert(FArmorContact::ShellDistance(3,-1)==0);
+}
+
 int main(){
+    armorContacts();
     footprints();sampledContours();strikeTiming();openingTruce();
     footfalls();trample();
-    std::puts("Verified dragon/tree footprints and strike timing, keeper truce, gallop contact, and eight stampede hits at 30/60/120 Hz.");
+    std::puts("Verified per-caster armor contacts, dragon/tree footprints and strike timing, keeper truce, gallop contact, and eight stampede hits at 30/60/120 Hz.");
 }

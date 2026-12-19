@@ -22,7 +22,7 @@ struct FHairGroom {
 
 void MoveLocks(int who,int model,const FVector& origin,const FQuat& head,const FQuat& chest,
                float clock,float dt,bool reset,bool fallen){
-    if(model==1||BaselineHair)return;
+    if(model==1||Sculpted(model)||BaselineHair)return;
     auto& groom=Grooms[who];
     const auto& wind=Drapes[who];
     const float distance=float(FVector::DistSquared(origin,.01*Lens->GetActorLocation()));

@@ -8,7 +8,9 @@ import numpy as np
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import root,Bank
 from pyre_fields import bake
+from pyre_vista import bake as vista
 bake(root.parent/'.web-build'/'Pyre')
+vista(root.parent/'.web-build'/'Pyre')
 
 bank=Bank('pyre')
 rng=Random(9041)

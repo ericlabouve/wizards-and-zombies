@@ -1,5 +1,5 @@
 """Collect the Unreal camera plates for the crossings, entrances and every spell."""
-import os, subprocess, sys, time
+import os, re, subprocess, sys, time
 from pathlib import Path
 output=Path(os.environ.get('ASTRA_OUTPUT','.web-build/Astra')).resolve()
 exe=output/'Astral.app/Contents/MacOS/Astral'
@@ -24,8 +24,10 @@ for key in sys.argv[1:] or ['scene','cast']:
     result=log.read_text(errors='replace')
     assert success in result,log
     if key=='groom':
-        for path in range(15):
-            assert result.count(f'ASTRA GROOM guide={path} ')==2,log
+        masks=re.findall(r'ASTRA SCULPT hero=(\d+) moving=(\d+) vertices=(\d+)',result)
+        assert {int(hero) for hero,_,_ in masks}=={0,2,3},log
+        for hero,moving,total in masks:
+            assert 100<int(moving)<int(total), (hero,moving,total,log)
     if key in ('turn','bound','groom'):
         for hero in range(4):
             for frame in (24,119):

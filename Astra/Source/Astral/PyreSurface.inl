@@ -1,6 +1,7 @@
 // Clips against the actual summit plug. The molten pool lives below the
 // rim only once it has been torn out. No mesh here changes walkable space.
 struct FPyrePaint {
+    UMaterialInstanceDynamic* SkyDome=nullptr;
     UMaterialInstanceDynamic* Land=nullptr;
     UMaterialInstanceDynamic* Fall=nullptr;
     UMaterialInstanceDynamic* Pool=nullptr;
@@ -31,6 +32,12 @@ void LoadPyre(){
     bind(TEXT("SFloorEWPlug"),PyrePaint.Land,false);
     bind(TEXT("EWCascade"),PyrePaint.Fall,false);
     bind(TEXT("EWBoil"),PyrePaint.Pool,false);
+    if(!FParse::Param(FCommandLine::Get(),TEXT("PlainSky"))&&Batches.Contains(FName(TEXT("EWVault1")))){
+        if(auto* skyMat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_PyreSky.M_PyreSky"))){
+            PyrePaint.SkyDome=UMaterialInstanceDynamic::Create(skyMat,Root);
+            bind(TEXT("EWVault1"),PyrePaint.SkyDome,false);
+        }
+    }
     auto* stone=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_AbbeyStone.M_AbbeyStone"));
     auto* rock=LoadObject<UTexture2D>(nullptr,TEXT("/Game/AstralArt/PyreRock.PyreRock"));
     auto* grain=LoadObject<UTexture2D>(nullptr,TEXT("/Game/AstralArt/PyreRockN.PyreRockN"));
@@ -54,7 +61,8 @@ void PyreSurfaces(){
     }
     const float heat=d.state==11?FMath::SmoothStep(.14f,.987f,d.phase):
         d.state==12?1.f-FMath::SmoothStep(.38f,.89f,d.phase):open?.15f:0.f;
-    for(auto* dye:{PyrePaint.Land,PyrePaint.Fall,PyrePaint.Pool}){
+    for(auto* dye:{PyrePaint.Land,PyrePaint.Fall,PyrePaint.Pool,PyrePaint.SkyDome}){
+        if(!dye)continue;
         if((dye==PyrePaint.Pool&&!open)||(dye==PyrePaint.Fall&&distant))continue;
         dye->SetScalarParameterValue(TEXT("PyreAge"),ReduceMotion?0.f:Time);
         dye->SetScalarParameterValue(TEXT("Heat"),heat);

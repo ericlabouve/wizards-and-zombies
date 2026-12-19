@@ -5,6 +5,7 @@ struct FGladeArt {
     bool Ready=false;
 } Glade;
 void LoadGlade(){
+    if(Glade.Ready)return;
     auto* leaf=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_GladeLeaves.M_GladeLeaves"));
     auto* bark=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/AstralArt/M_Portrait.M_Portrait"));
     if(!leaf||!bark)return;

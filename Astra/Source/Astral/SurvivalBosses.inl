@@ -520,6 +520,7 @@ void SBDragon(float dt){
     const float blink=SBEase(.93f,.961f,beatEye)*(1-SBEase(.961f,1,beatEye));
     const float closed=FMath::Max(FMath::Max(death,asleep),FMath::Max(blink,.46f*react));
     SBEyesAndJaw(bones,size,G.map,closed,SBTracking,FMath::Max(roar,FMath::Max(inhale,exhale)));
+    SBArmor[4].Follow(bones,size,Time);
     SBChest=bones[1].P;SBChestAt=d.p;SBChestTime=Time;
     if(d.round>=4){
         const bool father=d.round==5;
@@ -760,6 +761,7 @@ void SBGrove(float dt){
         if(alive&&(!boss||!grow))
             SBRootedFeet(bones,Pos(tree.p),turn,size,move.Step/(2*PI),move.Stride,boss&&awaken?age:6.f);
         SBShow(rigs[i],bones,13,size,fall>.78f);
+        SBArmor[i].Follow(bones,size,Time);
         move.Heart=bones[1].Point(FVector(.62,0,.99),size);move.At=Time;move.Last=tree.p;
         if(boss&&awaken)SBRemembrance(center,move.Heart,age);
         // Tiny fireflies leak out of the glowing heart and gather in the

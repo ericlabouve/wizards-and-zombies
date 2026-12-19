@@ -1,4 +1,12 @@
 // Convert each authored mesh once. Animation and the crowd share instances.
+// Offset from new staff grip to its crystal. Legacy wand meshes were
+// combined with the forearm and used the end point as their pivot.
+inline static const FVector ArcaneTip[]={
+#include "AtelierBind.inl"
+};
+static bool Sculpted(int school){
+    return school>=0&&school<4&&!ArcaneTip[school].IsNearlyZero();
+}
 struct FBatch {
     UInstancedStaticMeshComponent *Component=nullptr;
     UInstancedStaticMeshComponent *Distant=nullptr;
@@ -144,6 +152,7 @@ void Bank(const FString& Label,bool Reduced=false) {
         b.ReserveNewVertices(n);
         auto group=b.AppendPolygonGroup(TEXT("Body"));
         desc.ReserveNewVertexInstances(n);desc.ReserveNewTriangles(ni/3);
+        int mobileHair=0;
         b.SuspendMeshDescriptionIndexing();
         for(uint32 i=0;i<n;++i){
             float f[6];uint8 c[4];stream.Serialize(f,24);stream.Serialize(c,4);
@@ -172,7 +181,23 @@ void Bank(const FString& Label,bool Reduced=false) {
                     b.SetInstanceUV(id,{pt.Z*2.5,weight},2);
                 }else if(fabric){
                     b.SetInstanceUV(id,{pt.X,pt.Y},1);
-                    b.SetInstanceUV(id,{pt.Z,FabricWeight(kind-5,part[3]=='1',pt)},2);
+                    float weight=FabricWeight(kind-5,part[3]=='1',pt);
+                    if(Sculpted(kind-5)&&part[3]=='1'){
+                        const float loose=uv[0]<-.5f?1.f:0.f;
+                        // The three heads have different pivot heights. Pin the
+                        // hairline and gradually free the ends, including the
+                        // short locks at the nape of Sable's neck.
+                        const float root=kind==5?11.f:kind==7?15.f:20.f;
+                        const float length=kind==5?30.f:kind==7?38.f:21.f;
+                        weight=-loose*FMath::SmoothStep(0.f,length,root-float(pt.Z))*
+                            (kind==8?.32f:kind==7?.77f:.98f);
+                        if(uv[0]<=-1.99f){
+                            // Felt shares the damped turn signal. Its
+                            // bending mask is independent of hair length.
+                            weight=FMath::Clamp(uv[0]+2.f,-.7f,0.f);
+                        }else if(weight<-.04f)++mobileHair;
+                    }
+                    b.SetInstanceUV(id,{pt.Z,weight},2);
                 }
             }else{
                 b.SetInstanceTangentSpace(id,N,T,1);
@@ -201,6 +226,9 @@ void Bank(const FString& Label,bool Reduced=false) {
             int32 a,d,e;stream<<a<<d<<e;
             if(uint32(a)>=n||uint32(d)>=n||uint32(e)>=n)return;
             if(a!=d&&a!=e&&d!=e)b.AppendTriangle(FVertexInstanceID(a),FVertexInstanceID(d),FVertexInstanceID(e),group);
+        }
+        if(actorPart&&!Reduced&&part[3]=='1'&&Sculpted(kind-5)){
+            UE_LOG(LogTemp,Display,TEXT("ASTRA SCULPT hero=%d moving=%d vertices=%u"),kind-5,mobileHair,n);
         }
         b.ResumeMeshDescriptionIndexing();
         UStaticMesh::FBuildMeshDescriptionsParams cfg;

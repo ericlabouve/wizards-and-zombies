@@ -102,11 +102,12 @@ def vault():
     # Aster’s mother bell. Its origin is the trunnion, so the clapper is free
     # to lag the shell's swing. Bell mouth has an actual turned inner face.
     m.box((0,0,0),(2.42,.33,.317),copper)
+    bottom=len(m.f)
     m.turn((0,0,-2.74),[(0,1.214,.41),(.074,1.267,1.11),(.165,1.152,.81),
           (.308,.977,.69),(.517,.862,.93),(1.4,.726,.76),(1.93,.685,.88),
           (2.11,.507,.63),(2.146,.281,.86),(2.22,.115,.61),(2.61,.141,.69)],brass,32)
     # Remove the bottom face cap for the dark recess.
-    del m.f[6]
+    del m.f[bottom]
     for h,d in [(-2.65,1.257),(-2.323,.928),(-2.219,.869),(-1.014,.721),(-.878,.706),(-.581,.412)]:
         m.hoop((0,0,h),d,.025,gold,32)
     for k in range(15):

@@ -34,15 +34,21 @@ function pcm(signal,level){
   return body
 }
 const recordings=read('Audio/story.adpcm'),speech=JSON.parse(read('Audio/story.json'))
+// Sable's native voice is mastered separately so the original browser
+// production and the other three performances stay byte-identical.
+const veil=JSON.parse(readFileSync(new URL('./Voice/story.json',import.meta.url)))
+const veilRecordings=readFileSync(new URL('./Voice/story.adpcm',import.meta.url))
 assert.equal(speech.rate,rate)
+assert.equal(veil.rate,rate)
 const lines=JSON.parse(read('adventureStory.js').toString().match(/const lines=(\[[\s\S]*?\])/)[1])
 const actors=['Elara','Orren','Ivara','Sable']
 function voice(id,line,hero=false){
   for(const [wizard,speaker] of (hero?actors:['Aster']).entries()){
-    const [off,n]=speech.table[speaker][line]
-    assert(off+n<=recordings.length)
+    const [off,n]=(speaker==='Sable'?veil:speech).table[speaker][line]
+    const audio=speaker==='Sable'?veilRecordings:recordings
+    assert(off+n<=audio.length)
     const data=new Float32Array(n*2)
-    unpackStems(recordings.subarray(off,off+n),data.subarray(0,n),data.subarray(n))
+    unpackStems(audio.subarray(off,off+n),data.subarray(0,n),data.subarray(n))
     chamber(data,speaker,rate)
     store('v0'+id+(hero?'w'+wizard:''),pcm(data,.159))
   }

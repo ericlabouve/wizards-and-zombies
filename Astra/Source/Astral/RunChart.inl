@@ -192,6 +192,8 @@ void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Fr
         DrawChart(Canvas,L+566,T,K,Rect,Frame,Text);
         return;
     }
+    if(G.adventure&&G.won&&(ClearedChapters&(1<<(RunChapter-1)))&&!QA())
+        Text(M,T+282,TEXT("Chapter complete   ·   Progress saved"),16,Ice,false,true,446);
     if(G.online||Selected<Again||Selected>HomeAfterRun)Selected=G.online?HomeAfterRun:Again;
     if(!G.online){
         Button(Again,L+46,T+308,446,66,G.won?TEXT("Play again"):TEXT("Try again"),true);

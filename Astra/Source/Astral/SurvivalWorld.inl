@@ -188,6 +188,7 @@ void SurvivalWorld(){
     // valley replaces the old high, snow-bright ridge behind the towers.
     // Its highest point is 60.19 m. Lower it below the 3.2 m parapet.
     if(abbey&&AbbeyPaint.Horizon)Put("EWHorizon0",FVector(0,0,-.84),FRotator::ZeroRotator,FVector(1,1,.047));
+    else if(pyre&&PyrePaint.SkyDome)Put("EWHorizon1",FVector(0,0,-.62),FRotator::ZeroRotator,FVector(1,1,.04));
     else Put(abbey?"EWHorizon0":pyre?"EWHorizon1":"EWHorizon2",zero);
     if(!pyre){
         Put("EWStars",zero,FRotator(0,ReduceMotion?0.f:t*.15f,0));

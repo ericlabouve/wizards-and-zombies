@@ -1,20 +1,26 @@
 // Gold afternoon in Aster's past. The same clock, oak and leaf-covered floor
 // return at night, once the players emerge on the other side of the smoke.
 void StarlingCourt(bool present){
-    ReliquarySky(present?2:0);
+    if(Solstice.Ready)SolsticeSky(!present);else ReliquarySky(present?2:0);
     Put("RSummit",FVector::ZeroVector);
     Put("RCollegeCourt",FVector::ZeroVector);
     const auto college=Pos({0,-11.43f});
     Put("RCollege",college);
     Put("RCupola",college);
     for(int i:{-1,1}){
-        Put("ROak",Pos({i*7.31f,-7.47f}),FRotator(0,i*124,0));
-        Put("RAutumn",Pos({i*10.f,-2.44f}),FRotator(0,i*70,0),FVector(1.26));
+        if(Glade.Ready&&Solstice.Ready){
+            GladeTree(Pos({i*7.31f,-7.47f}),i*124,FVector(.59,.59,.67),0,true);
+            GladeTree(Pos({i*10.f,-2.44f}),i*70,FVector(.71,.71,.75),1,false);
+        }else{
+            Put("ROak",Pos({i*7.31f,-7.47f}),FRotator(0,i*124,0));
+            Put("RAutumn",Pos({i*10.f,-2.44f}),FRotator(0,i*70,0),FVector(1.26));
+        }
         Put("RHedge",Pos({i*4.51f,-8.99f}),FRotator(0,3*i,0),FVector(1,1.67,.49));
         Put("RHedge",Pos({i*9.23f,-4.23f}),FRotator(0,72*i,0),FVector(1,2.2,.68));
         if(present)ReliquaryFlame({i*2.55f,-6.93f},.93f);
     }
-    Put("RAutumn",Pos({-3.09f,-6.38f}),FRotator(0,63,0),FVector(.83,.82,1.17));
+    if(Glade.Ready&&Solstice.Ready)GladeTree(Pos({-3.27f,-6.58f}),63,FVector(.58,.58,.64),0,true);
+    else Put("RAutumn",Pos({-3.09f,-6.38f}),FRotator(0,63,0),FVector(.83,.82,1.17));
     for(int i=0;i<(Fast?16:36);i++){
         const float s=Time*(ReduceMotion?.41f:1.f);
         const float a=FMath::Fmod(.106f*s+.618f*i,1.f),phase=a*8+i;

@@ -1,0 +1,39 @@
+{
+  "rate": 24000,
+  "table": {
+    "Sable": {
+      "Come home, Aster. Let them rest. You can still stop this.": [
+        0,
+        36281
+      ],
+      "Aster? No pulse.": [
+        36281,
+        12847
+      ],
+      "Take the other gate. We’ll cut him off at the summit.": [
+        49128,
+        30927
+      ],
+      "That’s the storm peak. I know a shorter way.": [
+        80055,
+        25708
+      ],
+      "The white herd knows the way. Fly!": [
+        105763,
+        21457
+      ],
+      "No more gates, Aster. It’s over.": [
+        127220,
+        21799
+      ],
+      "We lost his trail. Back to the summit!": [
+        149019,
+        24099
+      ],
+      "The storm’s too strong. Fall back!": [
+        173118,
+        22651
+      ]
+    }
+  }
+}

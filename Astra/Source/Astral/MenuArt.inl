@@ -216,10 +216,10 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             float span=.88f,mid=.5f;
             if(pair==TEXT("duo01.png")){span=.71f;mid=.487f;}
             else if(pair==TEXT("duo02.png")){span=.55f;mid=.56f;}
-            else if(pair==TEXT("duo03.png")){span=.58f;mid=.535f;}
+            else if(pair==TEXT("duo03.png")){span=.85f;mid=.5f;}
             else if(pair==TEXT("duo12.png")){span=.72f;mid=.515f;}
             else if(pair==TEXT("duo13.png")){span=.46f;mid=.5f;}
-            else if(pair==TEXT("duo23.png")){span=.69f;mid=.446f;}
+            else if(pair==TEXT("duo23.png")){span=.86f;mid=.5f;}
             const float height=FMath::Min(H*.99f,available/(span*ratio));
             Art(pair,left+available*.5f-height*ratio*mid,H-height,height*ratio,height);
         }

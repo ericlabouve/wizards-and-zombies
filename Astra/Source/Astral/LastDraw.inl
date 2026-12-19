@@ -51,6 +51,7 @@ void SyncDrawActors(){
     }
 }
 void BeginDraw(bool beyond){
+    if(Solstice.Ready&&!Solstice.Trees){LoadGlade();Solstice.Trees=true;}
     for(auto& state:BoutControls)state={};
     for(auto& pair:DrawGloves)for(auto& glove:pair)glove={};
     const unsigned seed=G.online?unsigned(PartySeed):Test?113u:FPlatformTime::Cycles();
@@ -153,20 +154,26 @@ bool DrawHeroArm(int index,int model,int k,const FVector& armTop,const FQuat& ch
     const bool pipe=!boxing&&Bout.stage!=D::Trail&&Bout.stage!=D::Escape&&Bout.stage!=D::End;
     const float breath=FMath::Sin(Time*2.7f+index*1.4f);
     const int j=2+2*k;
+    // Pipe and fists share the wrist seam but have different anatomy.
+    // A grip follows the rigid pipe. Both forearms solve back to the elbow.
+    static constexpr const char* cuffs[]={"RStarCuff","RCoalCuff","RThornCuff","RVeilCuff"};
+    static constexpr const char* grips[]={"RStarGrip","RCoalGrip","RThornGrip","RVeilGrip"};
+    static constexpr const char* fists[][2]={{"RStarFistR","RStarFistL"},{"RCoalFistR","RCoalFistL"},
+        {"RThornFistR","RThornFistL"},{"RVeilFistR","RVeilFistL"}};
     if(pipe&&!k){
         const auto puff=FSmokeMotion::pipe(Bout,index);
         const float lower=1-puff.lift;
-        const auto lip=headPoint+head.RotateVector(FVector(model==1?.121:.111,-b[1].Y,.071))*size;
+        const auto lip=headPoint+head.RotateVector(FVector(model==1?.121:model==3?.119:.111,-b[1].Y,.071))*size;
         const auto start=lip+chest.RotateVector(FVector(.119,.052,-.31))*(size*lower);
         const auto orient=head*Rotary(-21-9*lower+1.35f*breath,51+7*lower);
-        const auto contact=start+orient.RotateVector(FVector(.151,.017,-.041))*size;
+        const auto contact=start+orient.RotateVector(FVector(.117,.046,-.121))*size;
         FReliquaryPose rig;
         rig.At[0]=armTop;
         ReliquaryReach(rig,0,1,2,chest,(b[j+1]-b[j])*size,FVector(0,0,-.33)*size,
                         contact,chest.RotateVector(FVector(.12,.67,-1)));
         Emit(Part[model][j],armTop,rig.Rotation[0],size);
-        Emit("RCuff",rig.At[1],rig.Rotation[1]*Rotary(180),size);
-        Emit("RFistR",rig.At[2],rig.Rotation[1]*Rotary(-12,-6,24),size);
+        Emit(cuffs[model],rig.At[1],rig.Rotation[1]*Rotary(180),size);
+        Emit(grips[model],start,orient,size);
         DrawBriar(start,orient,size,puff.heat,puff.blow,false);
         WandPoint[index]=contact;
         return true;
@@ -182,11 +189,11 @@ bool DrawHeroArm(int index,int model,int k,const FVector& armTop,const FQuat& ch
     const FVector elbow=armTop+arm.RotateVector((b[j+1]-b[j])*size);
     const FVector palm=elbow+fore.RotateVector(FVector(0,0,-.335)*size);
     Emit(Part[model][j],armTop,arm,size);
-    Emit("RCuff",elbow,fore*Rotary(180),size);
+    Emit(cuffs[model],elbow,fore*Rotary(180),size);
     const auto wrist=fore*Rotary(-4*jab,0,side*(25*jab-12));
     if(Bout.stage==D::Gloves&&FSmokeMotion::tossAge(Bout,index,k)<0)
         WornGlove(index+1,k,palm,wrist,size);
-    else Emit(k?"RFistL":"RFistR",palm,wrist,size);
+    else Emit(fists[model][k],palm,wrist,size);
     if(!k)WandPoint[index]=palm;
     if(boxing&&w.fistsLeft[k]>0){
         const float u=FMath::Clamp((.143f-w.fistsLeft[k])/.114f,0.f,1.f);
@@ -358,6 +365,7 @@ void DrawBout(){
     const auto& d=Bout;
     const float t=float(d.age);
     const V rival={0,-3.4f};
+    if(Solstice.Ready)GladeBreeze();
     if(d.memory()){StarlingMemory(t);return;}
     if(RunChapter==4)StarlingCourt(true);else AdventureSummit(false);
     if(d.stage==D::Escape){StarlingExit(t);return;}
@@ -578,6 +586,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
     }else if(d.stage==D::Escape){
         box(0,0,w,h,C(.62f,.66f,.73f,1-FMath::SmoothStep(0.f,1.6f,t)));
         title(TEXT("Beyond the Veil"));
+        say(w-97,36,key(EKeys::Enter,EKeys::Gamepad_FaceButton_Bottom)+TEXT("    Skip"),17,paper,true,177);
     }else if(d.stage==D::Trail||d.stage==D::End){
         const int found=(d.mask&1)+((d.mask>>1)&1)+((d.mask>>2)&1);
         title(FString::Printf(TEXT("Beyond the Veil   ·   %d / 3 echoes"),found));
@@ -744,9 +753,12 @@ void DrawReviewCommand(FLastDraw::Command& cmd,int i,float dt)const{
 void DrawReview(int test){
     using D=FLastDraw;
     auto& d=Bout;
-    int seats=0;
-    if(!G.online&&FParse::Value(FCommandLine::Get(),TEXT("DrawReviewSeats="),seats)&&seats>=2&&seats<=4){
+    int seats=1,lead=Hero;
+    const bool setCount=FParse::Value(FCommandLine::Get(),TEXT("DrawReviewSeats="),seats);
+    const bool setHero=FParse::Value(FCommandLine::Get(),TEXT("DrawReviewHero="),lead);
+    if(!G.online&&(setCount||setHero)&&lead>=0&&lead<4&&seats>=1&&seats<=4){
         G.localPlayers=seats;
+        Hero=lead;
         for(int i=0;i<seats;i++){
             G.prepareHuman(i,(Hero+i)%4);
             G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);

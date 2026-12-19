@@ -68,9 +68,21 @@ static void exerciseContact(int rate){
         assert(r.cursor==2*j+2);
     }
 }
+static void exerciseWind(int rate){
+    Motion m;
+    for(int i=0;i<3*rate;i++){
+        const float t=float(i)/rate;
+        m.tick(2,0,t,{0,0},t>.55f?130:0,0,0,0,1,0);
+        assert(m.hair[0].drag.x>=-11.f&&m.hair[1].drag.x>=-11.f);
+        if(i==rate)assert(m.hair[1].shear.x>m.hair[0].shear.x);
+    }
+    assert(std::fabs(m.hair[1].drag.x+7)<.01f);
+    m.tick(1,0,3,{0,0},0,0,0);
+    assert(!m.hair[0].drag.x&&!m.hair[1].shear.x);
+}
 int main(){
     for(int rate:{30,60,90,120}){
-        exerciseContact(rate);exercise(1,rate);exercise(3,rate);exercise(4,rate);
+        exerciseWind(rate);exerciseContact(rate);exercise(1,rate);exercise(3,rate);exercise(4,rate);
     }
     assert(Motion::difference(-179,179)==2);
     std::puts("Reliquary motion: water and world-space contacts, knockback, turning inertia, spring decay, pause and reset passed");

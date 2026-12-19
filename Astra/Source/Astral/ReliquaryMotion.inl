@@ -12,6 +12,8 @@ struct FReliquaryMotion{
         }
     };
     Bob tail,flap,tip,twist,pendant;
+    struct Sweep{Bob drag,shear;};
+    Sweep hair[2];
     Night::V previous{};
     float last=-1,yaw=0,turn=0,pace=0,drive=0,slide=0,phase=0;
     float lean=0,hit=0,kick=0,angle=0,priorHurt=0;
@@ -76,6 +78,16 @@ struct FReliquaryMotion{
         tip.settle(flap.x-4*pace-7*lean,1.89f,dt);
         twist.settle(tail.x*1.4f+8*angle*impact,1.65f,dt);
         pendant.settle(-turn*23-lean*8+angle*impact*18,1.8f,dt);
+        // Temple curls part under acceleration and slide out on the
+        // leeward side of a turn. Independent lag keeps them from
+        // travelling as one mass on mount-up and the boxing recoil.
+        if(body<3)for(int k=0;k<2;k++){
+            const float sign=k?1.f:-1.f;
+            const float pull=-7.f*wind-3.f*pace*drive-2.f*lean-2.f*cast+4.f*impact;
+            const float wing=sign*(1.8f*wind+1.6f*Night::absVal(turn)+impact*.95f);
+            hair[k].drag.settle(Night::clamp(pull+sign*turn*1.92f,-11.f,6.f),k?2.84f:3.11f,dt);
+            hair[k].shear.settle(Night::clamp(wing+turn*2.77f+tail.x*.09f+impact*angle*2.34f,-6.f,6.f),k?2.38f:2.64f,dt);
+        }
     }
     struct Plant{float offset,up,roll;};
     Plant plant(float bias,float length,float height)const{

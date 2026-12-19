@@ -127,8 +127,14 @@ def main():
         assert kind==9 and paint==n and faces<=128,name
     assert groups[6]["EWCascade"][2]==5*16*12*2
     assert groups[6]["EWBoil"][2]==78
+    # Bound the cost of the near cliff ring across all 18 placements. The
+    # wall tablet is reused only in the western arm of the first chapter.
+    winter=check_bank("solstice")
+    assert set(winter)=={"SL"+name for name in
+        ("Shelf0","Shelf1","Meridian","Crown","Dial","Dots","Tablet","Sparks")}
+    assert sum(t*(9 if name.startswith("SLShelf") else 1) for name,(_,_,t,_) in winter.items()) < 43000
     for name in ("PyreRock","PyreRockN","PyreRoutes","PyreNoise",
-                 "M_PyreLand","M_PyrePool","M_PyreFall",
+                 "M_PyreLand","M_PyrePool","M_PyreFall","M_PyreSky","PyreVista","M_SolsticeSky","M_SolsticeStone",
                  "GladeOak","GladePine","GladeFern","M_GladeLeaves",
                  "AbbeyFlags","AbbeyFlagsN","AbbeyBrick","AbbeyBrickN","AbbeyCut","AbbeyCutN",
                  "AbbeyHorizon","M_AbbeyHorizon","M_AbbeyStone"):

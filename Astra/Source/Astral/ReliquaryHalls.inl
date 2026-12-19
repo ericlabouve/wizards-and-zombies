@@ -58,6 +58,7 @@ void ReliquaryLamp(V p,float h,FLinearColor dye,int seed){
 void ReliquaryHalls(bool overhead){
     Put("RTribunal",Pos({16,15},.004f));
     if(overhead)return;
+    SolsticeWallPlate();
     const auto eye=Lens->GetActorLocation()*.01;
     for(int i=0;i<6;i++){
         const auto bay=VaultBay(i);

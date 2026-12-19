@@ -1,3 +1,4 @@
+#include "Solstice.inl"
 // The Starling Road, Drowned Reliquary and Last Draw share a Blender art bank.
 // All positions in this file are metres. Do not scale simulated attack radii.
 void LoadAdventureArt(){
@@ -24,6 +25,7 @@ void LoadAdventureArt(){
         }
     }
     Portraits[5]=previous[0];Portraits[6]=previous[1];
+    LoadSolstice();
 }
 float AdventureHeight(Night::V p) const{
     if(!G.meadowActive)return 0;
@@ -443,7 +445,16 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         const auto ripple=Rotary(-1.28f*breath+1.6f*impact+.13f*motion.flap.x,1.83f*glance+.22f*motion.tail.x);
         Emit("RTeeth",skull,head,size);
         Emit("RLowerLip",pose.At[17],pose.Rotation[17],size);
-        Emit("RWaves",skull,head*ripple,size);
+        for(int k=0;k<2;k++){
+            const float side=k?1.f:-1.f;
+            const auto& curl=motion.hair[k];
+            const float windScale=ReduceMotion?.33f:1.f;
+            const float idle=FMath::Sin(3.58f*Time+1.3f*k+echo);
+            const FVector root=skull+head.RotateVector(FVector(.002,-.015+.083*side,.211))*size;
+            const auto shape=Rotary(windScale*(curl.drag.x+idle*.74f+impact*2.5f),windScale*glance*1.3f,
+                                      windScale*(curl.shear.x-idle*.38f-shift*1.9f));
+            Emit(k?"RWavesR":"RWavesL",root,head*shape,size);
+        }
         Emit("RStubble",pose.At[17],pose.Rotation[17],size);
         Emit("RWhiskers",skull,head,size);
         Emit("RSideburn",skull,head*ripple,size);
@@ -501,13 +512,15 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
             start=FMath::Lerp(Pos({.108f,-2.99f},1.14f),start,double(find.lift));
             orient=FQuat::Slerp(Rotary(0,90),orient,find.lift);
         }
-        const auto grip=start+orient.RotateVector(FVector(.151,-.016,-.041))*size;
+        const auto grip=start+orient.RotateVector(FVector(.117,-.046,-.121))*size;
         const auto contact=college?FMath::Lerp(pose.At[15],grip,double(find.reach)):grip;
         ReliquaryReach(pose,12,13,15,frame,(AsterBind[13].Rest-AsterBind[12].Rest)*size,
                        (AsterBind[15].Rest-AsterBind[13].Rest)*size,contact,frame.RotateVector(FVector(.12,-.68,-1)));
         Emit("RAster12",pose.At[12],pose.Rotation[12],size);
         Emit("RAster13",pose.At[13],pose.Rotation[13],size);
-        Emit("RFistL",pose.At[15],pose.Rotation[13]*Rotary(-13,6,-27),size);
+        // Aster reaches across the open book first. Slide the whole
+        // hand from his current wrist to the fixed stem before the lift.
+        Emit("RRivalGrip",start+(pose.At[15]-grip),orient,size);
         DrawBriar(start,orient,size,pipePose.heat,pipePose.blow,true);
     }
     if(attack>.01f&&boxing<.01f&&drink<.01f&&smoke<.01f){
@@ -558,6 +571,7 @@ void AdventureEcho(V point,int index){
 }
 void AdventureSummit(bool beyond){
     LoadAdventureArt();
+    if(Solstice.Ready){WinterMeridian(beyond);return;}
     ReliquarySky(beyond?2:1);
     Put("RSummit",FVector::ZeroVector);
     FRandomStream rng(7224);
@@ -929,6 +943,7 @@ void UpdateVaultLights(){
     const bool portal=InSky()&&Sky.stage==FFlight::Portal;
     const bool skyScene=InSky()&&(Sky.stage==FFlight::Crash||Sky.stage==FFlight::Summon||Sky.stage==FFlight::Summit);
     const bool active=!Menu&&G.adventure&&!G.meadowActive&&(!InSky()||portal||skyScene);
+    SolsticeWallLight(active&&!InSky()&&!InDraw());
     if(!active){
         for(auto* light:VaultLight)if(light)light->SetVisibility(false);
         return;
@@ -997,7 +1012,7 @@ void UpdateVaultLights(){
     if(last&&FSmokeMotion::lineUp(Bout)){
         const auto mark=FSmokeMotion::mark(Bout,-1);
         const float fire=FSmokeMotion::pipe(Bout,-1).heat;
-        key(0,mark+V{.23f,1.43f},1.92f,FLinearColor(1,.59f,.31f),2720+fire*1420);
+        key(0,mark+V{.76f,1.02f},1.69f,FLinearColor(1,.681f,.462f),3340+fire*1810);
         key(1,{-1.54f,1.47f},2.36f,FLinearColor(.72f,.87f,1),3110);
         key(2,{.47f,-1.69f},2.79f,FLinearColor(.31f,.43f,1),4380);
         return;

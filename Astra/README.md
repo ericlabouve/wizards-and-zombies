@@ -156,6 +156,8 @@ do
 done
 # After changing shore or actors, bake distance variants from both masters
 "$BLENDER" -b --factory-startup --python-exit-code 1 --python Astra/Art/distance.py
+# Restore the three new wizard sculpts and their matching joint tables
+"$BLENDER" -b --factory-startup --python-exit-code 1 -P Astra/Art/Atelier/game.py -- 0 2 3
 # To refresh the original menu paintings, sigils, logo and type
 npx playwright install chromium
 node Astra/Art/menu.mjs
@@ -167,15 +169,7 @@ The native materials and imported textures are checked in. To edit them, use the
 
 ### Wizard hair and clothing
 
-Each wizard has a fitted silhouette and a separate face sculpt. The faces use vertex colour for the skin, eyelids, lips and eye details. `Bank.inl` assigns movement weights from the head and belt pivots at both detail levels. `M_Drape` animates the sculpted hairline and fabric on the GPU. For Elara, Ivara and Sable, `Tresses.inl` also follows 15 editable Blender guide curves, using pinned roots, damped point motion, length constraints and approximate shoulder clearance. Detail decreases at distance. Hair follows the presentation clock and respects Reduce Motion. No extra data crosses the network.
-
-To adjust a lock, edit the Bézier points in `Art/tresses.blend` in Blender's Edit Mode, then save. Use the first command to export those edits. Running the exporter against an empty scene without the export argument recreates the original master and overwrites those edits. Run the other commands only for changes to the sculpted meshes or costumes. Rebuild the native game afterwards.
-
-```sh
-blender -b Astra/Art/tresses.blend --python-exit-code 1 -P Astra/Art/tresses.py -- export
-blender -b --factory-startup --python-exit-code 1 -P Astra/Art/actors.py
-blender -b --factory-startup --python-exit-code 1 -P Astra/Art/distance.py
-```
+Elara, Ivara and Sable use [separate Blender models](Art/Atelier/README.md). The workshop includes the sources, fitted face animations, hat studies and export commands. Run the workshop export last when rebuilding actors. Orren retains his original rig. The older tresses.blend curves apply only to the legacy heads. The three new heads carry their own movement weights for the native material.
 
 Run `Astra/Art/drape.py` in Unreal Editor to rebuild the movement graph. For a fresh material, create `M_Portrait` first with `Astra/Art/portrait.py`. After a material change, run `bash Astra/build.sh full` to cook and package it.
 

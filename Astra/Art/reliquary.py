@@ -142,6 +142,8 @@ if '--rig-only' not in sys.argv:
     landscapes(bank,root)
     from reliquary_college import college
     college()
+    from reliquary_cuffs import cuffs
+    cuffs()
     from reliquary_vaults import vault
     vault()
     from reliquary_costume import finish

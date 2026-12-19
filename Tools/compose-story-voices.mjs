@@ -1,3 +1,4 @@
+// Add --native-sable to render only the male Veilbinder for Unreal.
 // Regenerate from the project root with node Tools/compose-story-voices.mjs.
 // npm install --prefix .web-build/voice-studio kokoro-js@1.2.1
 // Uses the q8 ONNX model at https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX
@@ -14,7 +15,8 @@ const require=createRequire(studio+'/package.json')
 const {KokoroTTS}=require('kokoro-js')
 const model=existsSync(studio+'/model/onnx/model_quantized.onnx')?studio+'/model':'onnx-community/Kokoro-82M-v1.0-ONNX'
 const tts=await KokoroTTS.from_pretrained(model,{device:'cpu',dtype:'q8'})
-const voices={Aster:['bm_george',1.01],Elara:['bf_emma',1],Orren:['am_michael',.98],Ivara:['af_heart',1.02],Sable:['af_bella',.98]}
+const nativeSable=process.argv.includes('--native-sable')
+const voices=nativeSable?{Sable:['am_fenrir',1.01]}:{Aster:['bm_george',1.01],Elara:['bf_emma',1],Orren:['am_michael',.98],Ivara:['af_heart',1.02],Sable:['af_bella',.98]}
 const {cues,instructions,splitLine}=await import('data:text/javascript;base64,'+readFileSync('Web/embersTrial.js').toString('base64'))
 const lines=JSON.parse(readFileSync('Web/adventureStory.js','utf8').match(/const lines=(\[[\s\S]*?\])/)[1])
 // Duration caps leave a small margin before each timed caption advances.
@@ -36,7 +38,8 @@ const playerLines=[
   ['We lost his trail. Back to the summit!',4.2],
   ['The storm’s too strong. Fall back!',4.2]
 ]
-const rate=24000,cache=studio+'/readings',directory='Web/Audio'
+const rate=24000,cache=studio+'/readings',directory=nativeSable?'Astra/Art/Voice':'Web/Audio'
+mkdirSync(directory,{recursive:true})
 mkdirSync(cache,{recursive:true})
 async function render(text,voice,speed){
   const key=createHash('sha256').update(JSON.stringify([text,voice,speed])).digest('hex')
