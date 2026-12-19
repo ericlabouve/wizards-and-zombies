@@ -49,13 +49,21 @@ void DirectorEvent(int Index){
 }
 float OpenBoom(V origin,FVector end)const{
     const V offset=V{float(end.Y),float(-end.X)}-origin;
-    if(G.clear(origin,origin+offset,.19f))return 1;
+    // Basalt columns and roots overhang the wall footprint. Leave enough
+    // clearance for the edge of the camera near plane at a wide FOV.
+    const float margin=G.map==4?.19f:G.map==1?.79f:.40f;
+    const float radius=G.clear(origin,origin,margin)?margin:.19f;
+    auto clearEye=[&](V p){
+        const float edge=G.mapLimit()-margin;
+        return (G.map==4||(FMath::Abs(p.x)<edge&&FMath::Abs(p.z)<edge))&&G.clear(origin,p,radius);
+    };
+    if(clearEye(origin+offset))return 1;
     // Find the longest clear fraction, not a discrete step along the old
     // rear axis. This includes the shoulder shift and the execution orbit.
     float lo=0,hi=1;
     for(int i=0;i<8;++i){
         const float mid=(lo+hi)*.5f;
-        if(G.clear(origin,origin+offset*mid,.19f))lo=mid;else hi=mid;
+        if(clearEye(origin+offset*mid))lo=mid;else hi=mid;
     }
     return lo;
 }

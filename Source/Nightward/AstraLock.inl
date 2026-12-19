@@ -4,7 +4,7 @@ void switchLock(int who,int action,float pitch=0){
     auto& s=player(who);
     if(!action||!s.autoLocked||s.target<0||!targetAlive(s.target))return;
     if(action==3){
-        if(s.target!=MaxDead)return;
+        if(!nativeShore||s.target!=MaxDead)return;
         for(int step=1;step<=4;++step){
             const int mark=(s.weakPoint+step)&3;
             if(mark==3&&court.staggerLeft<=0)continue;
@@ -68,7 +68,7 @@ V volleyPoint(int bit)const{
 unsigned long long focusMarks(int who)const{
     const auto& s=player(who);
     if(!s.autoLocked||s.target<0||s.target>MaxDead)return 0;
-    if(s.target<MaxDead)return 1ULL<<s.target;
+    if(s.target<MaxDead||!nativeShore)return 1ULL<<s.target;
     const bool moon=court.moonOnly||(twinsApart()&&trackingMoon(who));
     const unsigned parts=1u|(6u&~court.brokenMask)|(court.staggerLeft>0?8u:0u);
     return (unsigned long long)parts<<socketStart(moon);

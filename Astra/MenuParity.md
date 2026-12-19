@@ -10,9 +10,10 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [ ] Add records for the remaining arenas as each comes to Unreal. Keep local records separate until save migration has been tested.
 - [x] Choose Elara, Orren, Ivara or Sable, with no pick confirmed at entry. Show the chosen portrait. Offer Back and Enter the fray. The native setup checks for a wizard on launch.
 - [x] Endless Survival → Astra's World with CPU allies on or off. Native setup also offers View.
-- [ ] Bring Vesper Abbey, Mount Pyre and Cursed Elvin Forest into the same native ground picker, with descriptions. They currently open through Other grounds.
+- [x] Vesper Abbey, Mount Pyre and Cursed Elvin Forest appear alongside Astra’s World and launch into native play.
 - [ ] Local players 1 or 2, second seat selectors, independent cursors, duplicate wizard handling, shared artwork, Keyboard + Xbox or Two Xbox controllers, readiness before launch. Include split first person and shared overhead third person. Hide CPU fill in Adventure.
-- [ ] Adventure → levels 1 The Drowned Reliquary, 2 Stormflight, 3 The Last Draw, 4 Beyond the Veil. The picker and wizard handoff exist. Add native play, completed markers, description, starting level, HP, mana, attack multiplier and Begin level.
+- [x] Native solo Adventure with direct chapter starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil.
+- [ ] Show chapter completion, description, starting level, HP, mana and attack multiplier in the picker.
 
 ## Settings and input
 

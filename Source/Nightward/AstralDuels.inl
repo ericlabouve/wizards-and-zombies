@@ -4,7 +4,7 @@
     int directCaster=-1;
     bool directCharge=false;
     int executionTarget(int who=0)const{
-        if(!nativeShore||who<0||who>=localPlayers||party[who].hp<=0||soaring(who)||
+        if(!nativeCombat||who<0||who>=localPlayers||party[who].hp<=0||soaring(who)||
            player(who).executeLeft>0||player(who).dodgeLeft>0||reviveTarget(who)>=0)return -1;
         int best=-1;
         float range=2.75f;

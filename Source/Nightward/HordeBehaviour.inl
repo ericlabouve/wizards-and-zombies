@@ -165,7 +165,7 @@
         e.casting=decay(e.casting,dt);e.attack=decay(e.attack,dt);e.moving=0;
         if(e.stun>0||e.mind.shoveLeft>0||hordeFleeing()){
             e.mind.swipeLeft=0;e.mind.followup=false;
-            if(nativeShore)e.casting=0;
+            if(nativeCombat)e.casting=0;
         }
         if(hordeFleeing()){
             fleeDragon(e,dt);
@@ -208,7 +208,7 @@
             }
             return;
         }
-        if(nativeShore){
+        if(nativeCombat){
             if(e.casting>0)return;
             if(m.followup){
                 m.followup=false;
@@ -246,7 +246,7 @@
                     }
                 }
                 if(e.attack<=0){
-                    if(nativeShore){startSwipe(e,false);return;}
+                    if(nativeCombat){startSwipe(e,false);return;}
                     e.attack=(e.type==1?.85f:1.17f)/(m.gait*.7f+.3f);
                     e.casting=.38f;
                     wound(m.victim,e.p,e.type==2?35:e.type==4?26:e.type==3?12:14+low(10,wave*.7f));

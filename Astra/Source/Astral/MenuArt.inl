@@ -123,7 +123,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(M-4,D-3,8,8,Gold);
         }
         const TCHAR* Regions[]={TEXT("THE SALT WAKE"),TEXT("THE INVERTED SEA"),TEXT("THE DEAD ENGINE"),TEXT("ASTRA'S WORLD")};
-        Text(M,T+43,FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
+        Text(M,T+43,G.map!=4?FString(RealmName(G.map)):FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
         Text(M,T+99,Exit?(OnlineNow?TEXT("End the party?"):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
         Text(M,T+151,FString::Printf(TEXT("Wave %02d      ·      %d slain      ·      %d XP"),G.wave,G.kills,Player.xp),24,White,false,true);
         Rect(L+45,T+187,PanelW-90,1,C(.9,.68,.36,.4));
@@ -187,7 +187,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         return;
     }
     float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
-    if((Choose||Page==Screen::Adventure||Page==Screen::Classic)&&Picked&&!PartyActive()){
+    if((Choose||Page==Screen::Adventure)&&Picked&&!PartyActive()){
         float Tall=FMath::Min(H*1.14f,W*.72f);
         Art(FString::Printf(TEXT("hero%d.png"),Hero),W*.75f-Tall/3,H*.03f,Tall*2/3,Tall);
     }
@@ -217,39 +217,42 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Cards(Y+81,false);
         Rect(X,Y+230,Width,1,C(1,.72,.35,.35));
         Text(X,Y+267,TEXT("C H O O S E   Y O U R   G R O U N D"),16,Gold);
-        Text(X,Y+318,TEXT("Astra's World"),44,Ivory,true);
-        Text(X,Y+365,TEXT("Break the cycle of the six guardians and bring life back to the shore."),21,Fog,false,false,Width);
         float Half=(Width-12)/2;
+        for(int I=0;I<4;++I){
+            const float Left=X+(I%2)*(Half+12),Top=Y+293+I/2*61;
+            const bool On=GroundChoice==I;
+            Key(Destination+I,Left,Top,Half,54,false,On,Blue);
+            Text(Left+Half*.5,Top+27,RealmName(I?I-1:4),21,On?Blue:White,true,true,Half-20);
+        }
         if(Joining){
             Button(NameField,X,Y+419,Half,58,Editing==NameField?Alias+TEXT("|"):Alias.IsEmpty()?TEXT("Enter name"):Alias);
             Button(PartySize,X+Half+12,Y+419,Half,58,FString::Printf(TEXT("Players  ·  %d"),PartyCount));
             Button(Controls,X,Y+492,Half,54,TEXT("My controls"));
             Button(Settings,X+Half+12,Y+492,Half,54,TEXT("Settings"));
-            if(Note.IsEmpty())Text(X,Y+582,TEXT("Private relay   /   Each wizard needs a native client."),20,Fog);
+            if(Note.IsEmpty())Text(X,Y+582,TEXT("The first wizard to join chooses the ground."),20,Fog);
         }else{
-            Button(FriendsToggle,X,Y+419,Half,58,Friends?TEXT("CPU allies  ·  On"):TEXT("CPU allies  ·  Off"));
-            Button(View,X+Half+12,Y+419,Half,58,First?TEXT("First person"):TEXT("Third person"));
-            Button(Classic,X,Y+492,Width,54,TEXT("Other grounds  ·  Browser edition"));
+            const TCHAR* Lore[]={TEXT("Face six guardians and turn back time to heal a broken world."),TEXT("Restore the mirror gates and open the Sanctum."),TEXT("Climb to the Caldera before the mountain erupts."),TEXT("Wake the dragon or disturb the three ancient trees.")};
+            Text(X,Y+450,Lore[GroundChoice],20,Fog,false,false,Width);
+            Button(FriendsToggle,X,Y+492,Half,54,Friends?TEXT("CPU allies  ·  On"):TEXT("CPU allies  ·  Off"));
+            Button(View,X+Half+12,Y+492,Half,54,First?TEXT("First person"):TEXT("Third person"));
         }
         Footer(Launch,Joining?TEXT("Join party"):TEXT("Enter the fray"));return;
     }
-    if(Page==Screen::Adventure||Page==Screen::Classic){
-        bool StoryMode=Page==Screen::Adventure;
-        Heading(StoryMode?TEXT("Adventure"):TEXT("Other grounds"),TEXT("NIGHTWARD    /    BROWSER EDITION"));
+    if(Page==Screen::Adventure){
+        Heading(TEXT("Adventure"),TEXT("NIGHTWARD    /    THE PURSUIT"));
         Cards(Y+146,false);
-        Text(X,Y+299,StoryMode?TEXT("CHOOSE STARTING LEVEL"):TEXT("CHOOSE YOUR GROUND"),18,Gold);
+        Text(X,Y+299,TEXT("CHOOSE STARTING LEVEL"),18,Gold);
         const TCHAR* Chapters[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
-        const TCHAR* Grounds[]={TEXT("Vesper Abbey"),TEXT("Mount Pyre"),TEXT("Cursed Elvin Forest")};
         float Half=(Width-12)/2;
-        for(int I=0;I<(StoryMode?4:3);I++){
+        for(int I=0;I<4;I++){
             float Left=X+(I%2)*(Half+12),Top=Y+337+I/2*75;
-            bool On=StoryMode?Chapter==I+1:ClassicMap==I;
+            bool On=Chapter==I+1;
             Key(Destination+I,Left,Top,Half,62,false,On,Blue);
-            FString Value=StoryMode?FString::Printf(TEXT("%d   %s"),I+1,Chapters[I]):FString(Grounds[I]);
+            FString Value=FString::Printf(TEXT("%d   %s%s"),I+1,Chapters[I],I<ClearedChapters?TEXT("   ·   Clear"):TEXT(""));
             Text(Left+Half*.5,Top+31,Value,20,On?Blue:White,true,true,Half-22);
         }
-        Text(X,Y+528,TEXT("Continue with these choices in the offline browser edition."),21,Fog,false,false,Width);
-        Footer(Web,TEXT("Open in browser"));return;
+        Text(X,Y+528,FString::Printf(TEXT("Your wizard starts at level %d."),Chapter),21,Fog,false,false,Width);
+        Footer(Launch,TEXT("Begin adventure"));return;
     }
     if(Page==Screen::Settings||Page==Screen::LensOptions){
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){

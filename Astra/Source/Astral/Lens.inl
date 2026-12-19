@@ -1,4 +1,4 @@
-bool Cinema()const{return G.descending()||G.courtScene()||G.whaleScene();}
+bool Cinema()const{return (InSky()&&!Sky.flying())||(G.adventure&&G.dialogue)||(G.map<3&&SurvivalBossMovie())||G.descending()||G.courtScene()||G.whaleScene();}
 bool Reversal()const{return G.descending()&&G.crossing.destination==Sim::Eclipse;}
 float Transit()const{return 1-G.crossing.left/G.crossingDuration();}
 void Echoes(){
@@ -53,21 +53,29 @@ void Camera(float dt){
     Post.VignetteIntensity=.38f;
     if(Cinema()||Reading()||G.soaring(Seat)||G.won)RigView={};
     const bool life=G.won||(G.descending()&&G.crossing.destination==Sim::Heal);
-    const int region=life?4:Passage()?(G.crossing.destination==2&&PassageShot()==0?1:G.crossing.destination):G.crossing.depth;
+    const int region=G.map<3?(G.map==0?3:G.map==1?2:4):G.adventure?(G.meadowActive?4:1):life?4:Passage()?(G.crossing.destination==2&&PassageShot()==0?1:G.crossing.destination):G.crossing.depth;
     const FLinearColor sun[]={{1,.56f,.33f},{.34f,.87f,1},{.91f,.39f,.21f},{.83f,.84f,1},{1,.91f,.66f}};
     const FLinearColor rim[]={{.37f,.65f,1},{.2f,.51f,.95f},{.38f,.64f,1},{.86f,.49f,.4f},{.54f,.74f,.95f}};
     Sun->SetLightColor(sun[region]);Sun->SetIntensity(life?5:3.1f);
     Rim->SetLightColor(rim[region]);Rim->SetIntensity(1.65f);
+    Fill->SetIntensity(InSky()?1.42f:.84f);
     const auto& a=G.party[Seat];
     const auto& ps=G.player(Seat);
     FVector target=Pos(a.p,1.95f+ps.jumpHeight+WizardLift(Seat)+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
     Lantern->SetWorldLocation((target+FVector(0,0,.5))*100);
     Lantern->SetLightColor(Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
     Lantern->SetIntensity(280.f);
+    if(InSky()&&!Sky.flying()){
+        Lantern->SetWorldLocation((BlackFoot+FVector(-1.9,1.25,3.3))*100);
+        Lantern->SetLightColor(FLinearColor(1,.68,.46));Lantern->SetIntensity(1590.f);
+    }
     FRotator rot(Look,Bearing,0);
     FVector eye;
     float fov=Focus?(ReduceMotion?69.f:57.f):80.f;
-    if(Test==94){
+    if(InSky()||InDraw()){
+        if(InSky())SkyLens(eye,target,fov);else DrawLens(eye,target,fov);
+        rot=(target-eye).Rotation();
+    }else if(Test==94){
         const float phase=FMath::Clamp(((HordeFrame-1)%168)/167.f,0.f,1.f);
         const bool brute=G.dead[0].type==2;
         const float fall=FMath::SmoothStep(.70f,.88f,phase);
@@ -87,6 +95,10 @@ void Camera(float dt){
     }else if(G.soaring(Seat)&&!Cinema()){
         eye=target-FRotator(-32,Bearing,0).Vector()*7;
         rot=FRotator(-34,Bearing,0);
+    }else if(G.adventure&&G.dialogue){
+        AsterConversation(eye,target,fov);rot=(target-eye).Rotation();
+    }else if(G.map<3&&SurvivalBossMovie()){
+        SurvivalBossLens(eye,target,fov);rot=(target-eye).Rotation();
     }else if(G.whaleScene()){
         // One wide shot across the flight path replaces the three travelling
         // cuts. The whale still crosses the scene and releases her pearls.

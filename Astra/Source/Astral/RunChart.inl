@@ -5,9 +5,9 @@ struct FFootsteps {
     int Next=0,Count=0,Zone=-1,Cycle=-1;
     void Track(const Sim& S,int Who){
         if(S.descending()||S.over||S.won||S.training)return;
-        if(Zone!=S.crossing.depth||Cycle!=S.crossing.revolutions){
+        if(Zone!=(S.meadowActive?10:S.crossing.depth)||Cycle!=S.crossing.revolutions){
             Next=Count=0;
-            Zone=S.crossing.depth;Cycle=S.crossing.revolutions;
+            Zone=S.meadowActive?10:S.crossing.depth;Cycle=S.crossing.revolutions;
         }
         constexpr int N=UE_ARRAY_COUNT(Samples);
         const auto Point=S.party[Who].p;
@@ -26,7 +26,12 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
     Frame(L,Top,556,556,C(.63f,.43f,.2f,.72f),1.4f);
     Rect(X-233,Y-231,466,462,Water[FMath::Clamp(G.crossing.depth,0,3)]);
     Frame(X-234,Y-232,468,464,Steel);
-    auto At=[&](V P){return FVector2D(X+P.x*9.86f,Y+P.z*9.86f);};
+    float unit=9.86f;
+    if(G.map!=4)for(int i=0;i<Map.count;++i){
+        const auto& b=Map.walls[i];
+        unit=FMath::Min(unit,230.f/FMath::Max(1.f,FMath::Max(FMath::Abs(b.x)+b.w*.5f,FMath::Abs(b.z)+b.d*.5f)));
+    }
+    auto At=[&](V P){return FVector2D(X+P.x*unit,Y+P.z*unit);};
     auto Stroke=[&](FVector2D A,FVector2D B,C Hue,float Width=1.f){
         FCanvasLineItem Item(A*K,B*K);
         Item.SetColor(Hue);Item.LineThickness=FMath::Max(1.f,K*Width);Canvas->DrawItem(Item);
@@ -50,7 +55,7 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
     for(int I=0;I<Map.count;I++){
         const auto& Wall=Map.walls[I];
         const auto P=At({Wall.x,Wall.z});
-        const float W=Wall.w*9.86f,H=Wall.d*9.86f;
+        const float W=Wall.w*unit,H=Wall.d*unit;
         Rect(P.X-W*.5f,P.Y-H*.5f,W,H,Ink);
         Frame(P.X-W*.5f,P.Y-H*.5f,W,H,C(.17f,.32f,.39f));
     }
@@ -60,20 +65,29 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
         const auto A=StepsTaken.Samples[(J+N-1)%N],B=StepsTaken.Samples[J];
         if((A-B).length()<3.f)Stroke(At(A),At(B),C(.43f,.83f,1,.62f),2);
     }
-    if(Trail.Gate>=0&&G.destination(Trail.Gate,0)==Trail.Gate&&Trail.Count>1){
+    if(Trail.Gate>=0&&Trail.Gate<Map.roomCount&&G.destination(Trail.Gate,0)==Trail.Gate&&Trail.Count>1){
         for(int I=1;I<Trail.Count;++I)Stroke(At(Trail.Point[I-1]),At(Trail.Point[I]),Gilt,3);
         Ring(At(Trail.End),14,Gilt,2);
     }
     const TCHAR* Zone[]={TEXT("SALT WAKE"),TEXT("INVERTED SEA"),TEXT("DEAD ENGINE"),TEXT("ASTRA’S WORLD")};
-    Text(L+21,Top+23,Zone[FMath::Clamp(G.crossing.depth,0,3)],19,Paper,true,false,220);
+    Text(L+21,Top+23,G.map==4?Zone[FMath::Clamp(G.crossing.depth,0,3)]:RealmName(G.map),19,Paper,true,false,220);
     Text(X,Top+23,TEXT("N"),20,Gilt,true,true);
     int Found=0;
     for(int I=0;I<7;++I)if(G.nacre.mask&(1<<I))++Found;
-    Text(L+438,Top+23,FString::Printf(TEXT("%d / 7   PEARLS"),Found),18,Sea,false,true);
+    if(G.map==4)Text(L+438,Top+23,FString::Printf(TEXT("%d / 7   PEARLS"),Found),18,Sea,false,true);
     Text(L+22,Y,TEXT("W"),16,Gilt,true,true);
     Text(L+534,Y,TEXT("E"),16,Gilt,true,true);
     constexpr V Labels[]={{0,-2},{-16.3f,-2.9f},{17.3f,9.8f},{-16.6f,-18.7f},{16.2f,-18.5f},{0,17},{0,-18.9f}};
-    for(int I=0;I<7;++I){
+    if(G.map!=4){
+        Text(L+438,Top+23,FString::Printf(TEXT("%d SHARDS"),G.player(Seat).mana),18,Sea,false,true);
+        for(int I=0;I<Map.roomCount;++I){
+            const auto& B=Map.regions[I];
+            const auto P=At({B.x,B.z});
+            float W=FMath::Clamp(B.w*unit-6.f,59.f,125.f);
+            Rect(P.X-W/2,P.Y-10,W,20,Ink);
+            Text(P.X,P.Y,UTF8_TO_TCHAR(Map.seals[I].name),15,(G.opened&(1<<I))?Paper:Steel,false,true,W-4);
+        }
+    }else for(int I=0;I<7;++I){
         const bool Open=I==0||(G.opened&(1<<(I-1)));
         const auto P=At(Labels[I]);
         const auto Dial=At(Sim::Resonators[I]);
@@ -88,7 +102,7 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
         if(Locked<0)continue;
         const auto& Hole=Map.seals[I].holes[H];
         const auto P=At({Hole.x,Hole.z});
-        const FVector2D Axis=Hole.vertical?FVector2D(0,Hole.w*4.93f):FVector2D(Hole.w*4.93f,0);
+        const FVector2D Axis=Hole.vertical?FVector2D(0,Hole.w*.5f*unit):FVector2D(Hole.w*.5f*unit,0);
         Stroke(P-Axis,P+Axis,Gilt,3);
         Rect(P.X-11,P.Y-10,22,20,Ink);
         Text(P.X,P.Y,FString::FromInt(Map.seals[Locked].cost),18,Gilt,false,true);
@@ -100,7 +114,7 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
     const auto Cache=At(Map.chest);
     Frame(Cache.X-7,Cache.Y-6,14,12,Gilt,2);Rect(Cache.X-7,Cache.Y-2,14,2,Gilt);
     if(G.passageReady())Text(X,Y+211,TEXT("Star Passage"),16,Sea,false,true);
-    if(G.dragon.hp>0&&!G.won){
+    if(G.dragon.hp>0&&!G.won&&(!G.adventure||G.chapter==5)){
         const C Fire(1,.27f,.15f);
         Ring(At(G.dragon.p),10,Fire,3);
         if(G.twinsApart())Ring(At(G.court.twin),10,Fire,3);
@@ -135,9 +149,9 @@ bool FinishAction(int Id){
     Test=0;
     if(!G.online&&(Id==Again||Id==Reselect)){
         const bool ChangeHero=Id==Reselect;
-        ReturnHome();
-        if(ChangeHero)Activate(Endless);
-        else {Menu=false;Picked=true;Go(Screen::Home,Endless);}
+        const bool story=G.adventure;
+        if(ChangeHero){ReturnHome();Activate(story?Adventure:Endless);}
+        else {Picked=true;Go(Screen::Home,story?Adventure:Endless);Start();}
     }else ReturnHome();
     return true;
 }
@@ -153,11 +167,11 @@ void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Fr
     Rect(L,T,538,556,C(.002f,.008f,.016f,.95f));Frame(L,T,538,556,Gilt);
     int survivors[3],count=0;
     for(int i=1;i<G.partySize();++i)if(G.canTakeBody(i))survivors[count++]=i;
-    Text(M,T+(count?35:51),TEXT("N I G H T W A R D      /      A S T R A ’ S   W O R L D"),18,Gilt,false,true,460);
-    Text(M,T+(count?86:119),count?TEXT("Transfer your soul"):G.won?TEXT("One minute past noon"):TEXT("The tide took you"),40,C::White,true,true,470);
+    Text(M,T+(count?35:51),FString(TEXT("N I G H T W A R D      /      "))+RealmName(G.map),18,Gilt,false,true,460);
+    Text(M,T+(count?86:119),count?TEXT("Transfer your soul"):G.map==4?(G.won?TEXT("One minute past noon"):TEXT("The tide took you")):G.won?TEXT("Beyond the veil"):TEXT("Your vigil ends"),40,C::White,true,true,470);
     Rect(L+46,T+(count?124:166),446,1,Gilt);
     const int Bosses=G.crossing.revolutions*6+G.dragonsSlain();
-    Text(M,T+(count?152:210),FString::Printf(TEXT("Wave %02d    ·    %d slain    ·    %d guardians"),G.wave,G.kills,Bosses),23,Ice,false,true);
+    Text(M,T+(count?152:210),G.adventure?FString::Printf(TEXT("Chapter %d    ·    %d slain"),RunChapter,G.kills):FString::Printf(TEXT("Wave %02d    ·    %d slain    ·    %d guardians"),G.wave,G.kills,Bosses),23,Ice,false,true);
     Text(M,T+(count?184:248),FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),G.player(Seat).characterLevel,G.player(Seat).mana),21,C::White,false,true);
     if(count){
         if((Selected<Again||Selected>HomeAfterRun)&&!G.canTakeBody(Selected-SoulChoice))

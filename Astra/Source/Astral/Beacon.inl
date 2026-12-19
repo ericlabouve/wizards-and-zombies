@@ -1,10 +1,9 @@
 #include "BeaconRoute.inl"
 FGoldenTrail Trail;
 void GuideLights(){
-    const auto& d=G.dragon;
     auto& route=Trail;
     const V p=G.party[Seat].p;
-    const int gate=d.state==0&&d.room>=0&&d.room<G.arena().roomCount&&!(G.opened&(1<<d.room))?d.room:-1;
+    const int gate=RealmGoal();
     if(gate<0||Test==92||Test==94||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
         route.Count=0;route.Gate=-1;return;
     }

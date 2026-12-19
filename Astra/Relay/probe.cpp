@@ -10,7 +10,8 @@ int main(int argc,char** argv){
     int heroes[4]={};
     for(int i=0;i<count;i++)heroes[i]=std::atoi(argv[4+i]);
     Night::Simulation game{};
-    game.start(heroes[0],4,seed,true);
+    const char* selected=std::getenv("ASTRA_PROBE_GROUND");
+    game.start(heroes[0],selected?std::atoi(selected):4,seed,true);
     game.configureOnline(count,heroes);
     for(int n=1;n<=frames;n++){
         unsigned char b[44]={};

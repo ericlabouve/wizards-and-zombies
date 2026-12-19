@@ -19,7 +19,8 @@ void Picture(){
 void Start(){
     Soul={};StepsTaken={};
     for(auto& name:PartyNames)name.Reset();
-    G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
+    G.start(Hero,RunGround,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends&&!G.adventure,(Hero+1)%4,false);
+    PrepareRealm();
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;ClickSlot=0;Time=Acc=0;
     Menu=false;Paused=Focus=false;ResetButtons();ResetFX();
 }
@@ -27,6 +28,7 @@ void OnPartyStart(){StepsTaken={};ResetButtons();Bearing=Yaw(G.party[Seat].dir);
 void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
+    if(RealmFixture(idx))return;
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
     if((idx>=100&&idx<=103)||idx==106){
         Hero=idx==106?0:idx-100;Friends=false;Start();First=idx==102;
@@ -299,6 +301,14 @@ void Input(float dt){
         return;
     }
     if(back){OpenPanel();return;}
+    if(InSky()){SkyInput(dt);return;}
+    if(InDraw()){DrawInput(dt);return;}
+    if(G.adventure&&G.dialogue){
+        if(GameTap(EKeys::Enter)||GameTap(EKeys::SpaceBar)||GameTap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::LeftMouseButton)){
+            G.advanceDialogue();ResetButtons();return;
+        }
+        if(!G.storyMoving())return;
+    }
     const bool counter=G.player(Seat).counterChain.left>0;
     if(counter){
         if(WheelOpen)CloseWheel();

@@ -196,6 +196,10 @@ To test Stormflight, run `node Tools/verify-sky.mjs` for the simulation, then `n
 
 ## Unreal Engine project
 
+For the current native Mac game, use [Astra/Astral.uproject](Astra/README.md). Launch the newest local package with `Astra/Play.command`. The Endless picker includes Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest. The four Adventure chapters also run in Unreal. The [private native relay](Astra/Relay/README.md) supports Endless parties.
+
+### Earlier Unreal prototype
+
 Open **Nightward.uproject** with Unreal Engine 5.7 and a compatible C++ toolchain. Build the NightwardEditor target when prompted. The editor generates materials and texture assets under Content/NightwardMaterials on first startup. Use **Play → Standalone Game** to start. The engine entry map loads the native game mode, which constructs the chosen arena. Choose a game mode on the title screen, then select a wizard before starting a run. The title and pause menus both offer **Guides** and **Settings**.
 
 The Unreal C++ project and the offline WebGL edition execute the same C++ combat, collision, navigation and progression simulation. They have separate renderers and front ends. The standalone browser build was played on this Mac. Native Unreal compilation, packaging and console play require an engine installation and platform access.

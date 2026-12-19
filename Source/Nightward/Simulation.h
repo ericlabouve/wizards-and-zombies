@@ -160,7 +160,7 @@ struct Simulation : PlayerState {
     int localPlayers, eventCount, map, wave, pending, living, kills, opened, blessings, mountOwner;
     bool fillParty, sharedCamera, training, raisedTerrain;
     float pause, spawn, age;
-    bool nativeShore;
+    bool nativeShore, nativeCombat;
     float assistLeft[4]{};
     void participate(int who){
         if(nativeShore&&who>=0&&who<localPlayers)assistLeft[who]=12.f;
@@ -602,7 +602,9 @@ struct Simulation : PlayerState {
     void start(int hero,int level,unsigned randomSeed,bool expedition=false){
         *this={}; localPlayers=1;fillParty=true;handsReady=1; alertHandsFor=1.15f; seed=randomSeed; lootSeed=randomSeed^0xc53e394du; map=level; learned=7; powerScale=1;target=-1;
         nativeShore=expedition&&level==4;
-        if(nativeShore)dodges=2;
+        nativeCombat=expedition;
+        raisedTerrain=expedition&&level==1;
+        if(nativeCombat)dodges=2;
         opened=nativeShore?3:0;
         adventure=level==3;meadowActive=adventure;
         rebuildMap();
@@ -629,7 +631,7 @@ struct Simulation : PlayerState {
         if(who){a={};a.p=spawnBesideLeader(who);a.dir=party[0].dir;}
         a.type=hero;a.boost=1;
         auto& ps=player(who);
-        ps={};if(nativeShore)ps.dodges=2;ps.powerScale=1;ps.target=-1;ps.handsReady=1;ps.alertHandsFor=1.15f;
+        ps={};if(nativeCombat)ps.dodges=2;ps.powerScale=1;ps.target=-1;ps.handsReady=1;ps.alertHandsFor=1.15f;
         restoreProgress(0,0,who);
         queuedInput[who]={{},a.dir,0,-1,0};
     }
@@ -762,7 +764,7 @@ struct Simulation : PlayerState {
         const float harm=amount*(e.hex>0?e.amp:1)*(personal?player(who).powerScale:1)*(openShell?2:1);
         if(personal&&harm>0)participate(who);
         e.hp-=harm;
-        if(nativeShore&&harm>0&&!glass&&!regent(e)){
+        if(nativeCombat&&harm>0&&!glass&&!regent(e)){
             const int id=int(&e-dead);
             const auto bit=1ULL<<id;
             auto& hit=contacts[id];
@@ -783,7 +785,7 @@ struct Simulation : PlayerState {
         // A freshly spawned zombie can reuse this slot on the same tick.
         for(int i=0;i<localPlayers;++i){
             auto& state=player(i);
-            if(nativeShore){
+            if(nativeCombat){
                 state.forgetMarks(1ULL<<int(&e-dead));
                 if(state.counterChain.source==int(&e-dead))state.counterChain={};
             }
@@ -853,7 +855,7 @@ struct Simulation : PlayerState {
         const bool lostWing=nativeShore&&twinsApart()&&ps.autoLocked&&ps.target==MaxDead&&
             trackingMoon(who)!=bool(court.trackMask&(1<<who));
         if(ps.autoLocked && !lostWing && ps.target>=0 && targetAlive(ps.target) &&
-           (!nativeShore||inFocusCone(who,focusPoint(who,ps.target),pitch,ps.target==MaxDead,true))&&
+           (!nativeCombat||inFocusCone(who,focusPoint(who,ps.target),pitch,ps.target==MaxDead,true))&&
            (focusPoint(who,ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
         float best=1e6f;
         int chosen=-1;
@@ -866,11 +868,11 @@ struct Simulation : PlayerState {
             // Native first and chase cameras turn with the lock. Prefer the
             // sight line and never spin to a fresh target behind the player.
             // Keep the browser's overhead fallback for threats on all sides.
-            if(nativeShore&&!inFocusCone(who,p+delta,pitch,id==MaxDead))continue;
+            if(nativeCombat&&!inFocusCone(who,p+delta,pitch,id==MaxDead))continue;
             // A giant fills the sight even when a walker crosses its feet.
             // Keep deliberate off-axis choices and existing locks intact.
             float priority=0;
-            if(nativeShore&&alignment>.95f){
+            if(nativeCombat&&alignment>.95f){
                 // A centered boss keeps priority across the full 36 m
                 // focus range. Wide near misses retain a smaller bias.
                 if(id==MaxDead)priority=alignment>.99f?40.f:14.f;
@@ -880,7 +882,7 @@ struct Simulation : PlayerState {
             // A close zombie or a guardian must not monopolize a sweep.
             // Once charging, favor whatever actually crosses the reticle.
             const float score=painting?(1.f-alignment)*10000.f+(distance-priority)*.1f:
-                                        distance+(1.f-alignment)*(nativeShore?96.f:8.f)-priority;
+                                        distance+(1.f-alignment)*(nativeCombat?96.f:8.f)-priority;
             if(score<best && visible(id)){best=score;chosen=id;}
         }
         return chosen;
@@ -960,12 +962,12 @@ struct Simulation : PlayerState {
             if(s.kind==repel){
                 // Backdraft must not push a freshly parried enemy out of
                 // execution range or interrupt a swing about to be parried.
-                const bool counter=nativeShore&&slot==1&&
+                const bool counter=nativeCombat&&slot==1&&
                     (e.staggerLeft>0||(e.mind.victim==who&&e.mind.swipeLeft>0&&
                       e.mind.swipeLeft<=player(who).parryLeft));
                 if(!counter){
                     if(!e.entrySlot)e.p=avoidLair(e.p,travel(e.p,(e.p-point).unit()*5));
-                    e.stun=nativeShore?high(e.staggerLeft,s.duration):s.duration;
+                    e.stun=nativeCombat?high(e.staggerLeft,s.duration):s.duration;
                 }
             }
             if(s.kind==curse){e.hex=s.duration;e.amp=s.power;continue;}
@@ -1052,7 +1054,7 @@ struct Simulation : PlayerState {
         if(slot<0||slot>=10||!(ps.learned&(1<<slot))||ps.cooldown[slot]>0||ps.lock>0||ps.windup>0)return;
         constexpr float preparations[]={.10f,.19f,.22f,.29f,.11f,.14f,.34f,.31f,.27f,.37f,.48f,.23f,.17f,.32f,.49f,.64f,.36f,.51f};
         if(spell(slot,who).kind==sentry&&activeSentry(who))return;
-        const float charge=nativeShore&&slot==0&&chargeSeconds>=ChargeStart?low(MaxCharge,chargeSeconds):0;
+        const float charge=nativeCombat&&slot==0&&chargeSeconds>=ChargeStart?low(MaxCharge,chargeSeconds):0;
         const int cost=charge>0?primaryCost(charge):spellManaCost(slot);
         if(ps.castMana<cost)return;
         participate(who);
@@ -1076,7 +1078,7 @@ struct Simulation : PlayerState {
         const Spell& s=spell(slot,who);
         // Snapshot once so leveling up mid-burst or mid-pierce never splits
         // damage across victims. Healing and other spell effects stay at base.
-        const bool counter=nativeShore&&slot==0&&ps.riposte>0;
+        const bool counter=nativeCombat&&slot==0&&ps.riposte>0;
         if(counter)ps.riposte=0;
         const float hitPower=s.power*(slot==0?primaryAttackAtLevel(ps.characterLevel)*primaryMultiplier(who,ps.shotCharge):1)*(counter?1.65f:1.f);
         ps.windup=0;
@@ -1100,7 +1102,7 @@ struct Simulation : PlayerState {
         }else point=travel(p,dir*clamp((2.f+riderLift(who)+ps.jumpHeight)/high(.05f,-pitch),3,16));
         // Preserve the aim BEFORE damage or crowd control moves the target.
         if(s.kind==sentry)point=travel(p,dir*3.55f+V{-dir.z,dir.x}*.95f);
-        if(nativeShore&&ps.shotMarks){
+        if(nativeCombat&&ps.shotMarks){
             const auto volley=validMarks(who,ps.shotMarks);
             ps.shotMarks=0;
             // Keep Wildthorn's normal lane when only one enemy was locked.
@@ -1126,7 +1128,7 @@ struct Simulation : PlayerState {
                 const V from=j?targetPoint(id):point;
                 if(id==MaxDead&&reflectSpell(who,slot,hitPower))break;
                 if(id==MaxDead&&nativeShore&&hitMoon)damageDragon(hitPower,true,who,-1,true);
-                else if(nativeShore&&id<MaxDead){
+                else if(nativeCombat&&id<MaxDead){
                     const auto& foe=dead[id];
                     const V path=foe.p-origin;
                     const float body=foe.type==2?2.63f:foe.type==1?1.52f:1.73f;
@@ -1155,13 +1157,13 @@ struct Simulation : PlayerState {
         case cone: case pierce:{
             // At contact the two centres can coincide. Keep the prior
             // heading so a zero vector cannot turn a lance into a miss.
-            if(ps.target>=0&&(!nativeShore||(point-p).length()>.0001f))dir=(point-p).unit();
+            if(ps.target>=0&&(!nativeCombat||(point-p).length()>.0001f))dir=(point-p).unit();
             // Keep the defensive slot's brief protection on Wraith Claw.
             if(a.type==3&&slot==1)ps.invulnerable=high(ps.invulnerable,.6f);
             bool coneCast=s.kind==cone;
-            const float range=coneCast?s.radius:(nativeShore?36.f:34.f);
+            const float range=coneCast?s.radius:(nativeCombat?36.f:34.f);
             auto inReach=[&](float along,float radius){
-                return nativeShore?along>=0&&along<=range+radius:along>0&&along<range+radius;
+                return nativeCombat?along>=0&&along<=range+radius:along>0&&along<range+radius;
             };
             for(auto& e:dead)if(e.hp>0){
                 V d=e.p-p;float along=d.dot(dir);
@@ -1225,7 +1227,7 @@ struct Simulation : PlayerState {
         return map==4?amount*(1+.15f*echoPower()):amount;
     }
     void wound(int victim,V origin,float amount,bool continuous=false,int threat=-1){
-        if(nativeShore&&victim>=0&&victim<localPlayers&&party[victim].hp>0&&!soaring(victim)&&
+        if(nativeCombat&&victim>=0&&victim<localPlayers&&party[victim].hp>0&&!soaring(victim)&&
            counterThreat(victim,origin,amount,threat))return;
         if(victim<0||victim>=partySize()||soaring(victim)||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
         Actor& a=party[victim];
@@ -1284,7 +1286,7 @@ struct Simulation : PlayerState {
         if(facing.dot(facing)>.01f)hero.dir=facing.unit();
         hero.moving=low(1,move.length());
         if(move.length()>1)move=move.unit();
-        if(nativeShore){
+        if(nativeCombat){
             tickDuel(who,dt,move,duelFlags);
             if(ps.executeLeft>0){
                 hero.moving=0;
@@ -1304,7 +1306,7 @@ struct Simulation : PlayerState {
                           mounted(who)?(focus?5.4f:ridingCrest(who)?12.2f:9.f):(focus?3.3f:sprint?7.f:5.1f);
         const float radius=mounted(who)?MountedRadius:.41f;
         V previous=hero.p;
-        const V displacement=nativeShore&&ps.dodgeLeft>0
+        const V displacement=nativeCombat&&ps.dodgeLeft>0
             ?ps.dodgeDir*(low(ps.dodgeLeft,dt)*DodgeSpeed):move*(dt*speed*hero.boost);
         const V next=slide(hero.p,displacement,radius);
         hero.p=boundedMove(who,previous,next,radius);
@@ -1351,8 +1353,8 @@ struct Simulation : PlayerState {
         const bool overhead=!online&&localPlayers==2&&sharedCamera;
         const bool autoAim=focus&&(adventure?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
                                              :(overhead!=focusOverride));
-        const bool painting=nativeShore&&autoAim&&(primaryHeld||(active==0&&ps.primaryCharge>0));
-        if(nativeShore&&autoAim){
+        const bool painting=nativeCombat&&autoAim&&(primaryHeld||(active==0&&ps.primaryCharge>0));
+        if(nativeCombat&&autoAim){
             const int action=(duelFlags>>14)&3;
             if(action)switchLock(who,action,pitch);
             else if(painting){
@@ -1367,14 +1369,14 @@ struct Simulation : PlayerState {
         }
         ps.target=picked;
         ps.autoLocked=autoAim&&ps.target>=0;
-        if(nativeShore&&(!ps.autoLocked||picked!=MaxDead||(court.brokenMask&(1<<ps.weakPoint))||
+        if(nativeCombat&&(!ps.autoLocked||picked!=MaxDead||(court.brokenMask&(1<<ps.weakPoint))||
             (ps.weakPoint==3&&!court.staggerLeft)))ps.weakPoint=0;
         if(ps.autoLocked){
             const V delta=focusPoint(who,ps.target)-hero.p;
             if(delta.dot(delta)>.0001f)hero.dir=delta.unit();
         }
         if(!adventure)workOnWard(dt,wardHeld,who);
-        if(nativeShore){
+        if(nativeCombat){
             assistLeft[who]=decay(assistLeft[who],dt);
             if(ps.wardWork>0||traveled.dot(traveled)>.000001f)participate(who);
         }
@@ -1383,7 +1385,7 @@ struct Simulation : PlayerState {
             interact(who,expected);
             if(dialogue||meadowActive!=outside)return;
         }
-        if(nativeShore){
+        if(nativeCombat){
             // Keep a near-ready tap for at most 120 ms. A secondary or
             // combined-button action must never leave a surprise shot behind.
             ps.bufferLeft=decay(ps.bufferLeft,dt);
@@ -1408,7 +1410,7 @@ struct Simulation : PlayerState {
         if(ps.windup>0){
             ps.windup-=dt*hero.boost;
             if(ps.windup<=0){
-                directCaster=nativeShore&&ps.gestureSlot==0?who:-1;
+                directCaster=nativeCombat&&ps.gestureSlot==0?who:-1;
                 directCharge=directCaster>=0&&ps.shotCharge>=ChargeStart;
                 releaseCast(pitch,who);
                 directCharge=false;directCaster=-1;
@@ -1416,7 +1418,7 @@ struct Simulation : PlayerState {
         }else{
             ps.recovery=decay(ps.recovery,dt);
             if(!ps.recovery)ps.shotCharge=0;
-            if(nativeShore&&ps.bufferLeft>0){
+            if(nativeCombat&&ps.bufferLeft>0){
                 if(!ps.cooldown[0]&&!ps.lock&&ps.castMana>=spellManaCost(0)){
                     // Spend only on commitment. Low mana still buys the
                     // strongest affordable shot, down to a regular tap.
@@ -1429,7 +1431,7 @@ struct Simulation : PlayerState {
     }
     void step(float dt,V move,V facing,float pitch,int active,bool jump,bool use,bool focus,bool sprint,AimRay ray={},bool wardHeld=false,bool focusOverride=false,bool primaryHeld=false,int duelFlags=0){
         contactMask=0;eventCount=0;
-        if(nativeShore&&(over||won||courtScene()||descending()||whaleScene())){
+        if(nativeCombat&&(over||won||courtScene()||descending()||whaleScene())){
             for(int i=0;i<localPlayers;i++){
                 player(i).cancelCharge();
                 player(i).counterChain={};
@@ -1475,7 +1477,7 @@ struct Simulation : PlayerState {
         }
         // The input clock stays at 60/30 Hz, including in a party. Every
         // peer derives the same world speed from the same parry state.
-        if(nativeShore&&counterActive()){
+        if(nativeCombat&&counterActive()){
             for(int i=0;i<localPlayers;++i){
                 const auto& in=queuedInput[i];
                 advanceCounter(i,dt,i?in.flags:duelFlags,i?in.slot:active);
@@ -1516,7 +1518,7 @@ struct Simulation : PlayerState {
             if(party[who].hp<=0)continue;
             activeSeats|=1u<<who;
             const bool pressed=who?(queuedInput[who].flags&2)!=0:use;
-            if(nativeShore){
+            if(nativeCombat){
                 const bool previous=player(who).useHeld;
                 player(who).useHeld=pressed;
                 if(previous&&pressed){
@@ -1578,7 +1580,7 @@ struct Simulation : PlayerState {
         int index=0;
         bool raiseHands=focus || primaryCharge>0 || castStage()!=0 || hero.hurt>0 || ((dragon.state>=2 && dragon.state<=6)||dragon.state>=13);
         for(auto& e:dead)if(e.hp>0&&!e.pact){
-            if(nativeShore)e.staggerLeft=decay(e.staggerLeft,dt);
+            if(nativeCombat)e.staggerLeft=decay(e.staggerLeft,dt);
             const V reach=e.p-hero.p;
             if(reach.dot(reach)<49.f) raiseHands=true;
             if(training){

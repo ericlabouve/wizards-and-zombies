@@ -230,6 +230,7 @@ void Magic(float dt){
             for(int j=0;j<9;j++)Band(Pos(en.sill,.1+j*.27),1.27,0,FRotator(0,Yaw(en.inward),0),2);
         }
     }
+    if(G.map==4){
     for(int i=0;i<7;i++){
         const V point=Sim::Resonators[i];
         Put("LPlate",Pos(point));
@@ -256,6 +257,7 @@ void Magic(float dt){
         Band(Pos(ring.p,6),ring.radius,k?5:0);
     }
     Ocean();
+    }
     for(int i=0;i<G.shardPileCount;i++){
         auto& pile=G.shardPiles[i];
         const V p=pile.p;

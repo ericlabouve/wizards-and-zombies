@@ -3,7 +3,7 @@ TSet<FString> Heard;
 float Until=0;
 void Story(){
     SpeechKey.Reset();
-    if(Menu||G.won||G.over){Heard.Reset();Until=0;return;}
+    if(G.map!=4||Menu||G.won||G.over){Heard.Reset();Until=0;return;}
     const auto& c=G.crossing;
     int phase=G.dragon.state;
     if(G.descending()){
@@ -81,6 +81,8 @@ void Draw(UCanvas* canvas){
         return;
     }
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
+    if(InSky()){SkyHUD(w,h,box,say,meter);return;}
+    if(InDraw()){DrawBoutHUD(w,h,box,say,meter);return;}
     if(WheelOpen&&!Cinema()){DrawWheel(canvas,w,h,scale,box,say);return;}
     if(!Cinema()&&p.executeLeft>0&&!First&&ExecutionView&&!ReduceMotion){
         const float pad=FMath::Min(1.f,FMath::Min(p.executeLeft,1.15f-p.executeLeft)*7);
@@ -108,7 +110,12 @@ void Draw(UCanvas* canvas){
             }
         };
         const auto& boss=G.dragon;
-        if(boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
+        if(G.map==2)for(int i=0;i<4;i++){
+            const auto& tree=G.trees[i];
+            if(tree.hp>0&&tree.hostile&&G.clear(a.p,tree.p))
+                vitality(SurvivalKeeperContact(i)+FVector(0,0,i==3?3.5:1.42),tree.hp/FMath::Max(tree.maxHp,1.f),true,tree.hurt>0);
+        }
+        if(G.map==4&&boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
             const float single=boss.maxHp*.5f;
             if(G.clear(a.p,boss.p))vitality(Crown[boss.round==4&&G.court.moonOnly?7:boss.round],
                 boss.round==4?(boss.hp-(G.court.moonOnly?0.f:G.court.moonHp))/single:boss.hp/boss.maxHp,true,boss.hurt>0);
@@ -137,6 +144,21 @@ void Draw(UCanvas* canvas){
                          enemy.hp/enemy.maxHp,crab||enemy.type==2,enemy.hurt>0,enemy.posture,enemy.staggerLeft);
             }
         }
+    }
+    if(G.adventure&&G.dialogue){
+        const bool reply=G.dialogue==2||G.dialogue==5;
+        say(m,18,TEXT("THE PALE TRIBUNAL"),18,gold,true);
+        say(m,h-84,reply?UTF8_TO_TCHAR(Night::roster[a.type].name):TEXT("Aster"),18,gold,true);
+        say(m,h-55,AsterLine(G.dialogue),22,paper,true,w-300);
+        say(w-146,h-41,KeyPair(EKeys::Enter,EKeys::Gamepad_FaceButton_Bottom)+TEXT("   Next"),16,ice,false,130);
+        return;
+    }
+    if(G.map<3&&SurvivalBossMovie()){
+        say(m,17,RealmName(G.map),18,gold,true);
+        const TCHAR* scene=G.forestMovie()?(G.grovePhase==Sim::Sapling?TEXT("A seed takes root in Briar Hollow"):TEXT("The Cursed Ent awakens")):
+            G.dragon.state==11?TEXT("The mountain trembles"):RealmEnemy();
+        say(m,h-62,scene,25,paper,true);
+        return;
     }
     if(!SpeechKey.IsEmpty()){
         struct FSpeech {const TCHAR *Id,*Who,*Line,*Second;};
@@ -169,14 +191,18 @@ void Draw(UCanvas* canvas){
     }
     const TCHAR* region[]={TEXT("THE SALT WAKE"),TEXT("THE INVERTED SEA"),TEXT("THE DEAD ENGINE"),TEXT("ASTRA'S WORLD")};
     box(24,24,278,84,ink);box(24,24,3,84,gold);
-    say(42,36,region[G.crossing.depth],16,gold);
-    const FString WaveLine=G.pause>0
+    say(42,36,G.adventure?AdventurePlace():FString(G.map==4?region[G.crossing.depth]:RealmName(G.map)),16,gold,false,246);
+    const FString WaveLine=G.adventure?AdventureTask():G.pause>0
         ?FString::Printf(TEXT("%s in %ds"),G.lastSaltWave()?TEXT("Final duel"):TEXT("Next wave"),FMath::CeilToInt(G.pause))
         :FString::Printf(TEXT("Wave %02d     /     %d left"),G.wave,G.pending+G.living);
     say(42,65,WaveLine,24,paper,false,250);
     const auto& d=G.dragon;
-    const bool danger=d.state>=3&&d.state<=6;
-    if(danger){
+    const bool danger=(d.state>=3&&d.state<=6)||(G.map<3&&d.state>=13&&d.state<=15);
+    if(danger&&G.map!=4){
+        box(m-240,23,480,59,ink);
+        say(m,32,RealmEnemy(),24,gold,true);
+        meter(m-230,69,460,d.hp/FMath::Max(1.f,d.maxHp),rose);
+    }else if(danger){
         const TCHAR* titles[]={TEXT(""),TEXT("The Bell Prior"),TEXT("Sirocco"),TEXT("Asterion"),TEXT("The Syzygy"),TEXT("The Last Astronomer"),TEXT("The Last Hour")};
         box(m-240,23,480,59,ink);
         if(d.round==4){
@@ -220,7 +246,7 @@ void Draw(UCanvas* canvas){
     const auto& map=G.arena();
     // After the first shore the next sleeping guardian moves to a different
     // seal. The route must follow this run, including the return crossing.
-    const int Goal=d.state==0&&d.room>=0&&d.room<map.roomCount&&!(G.opened&(1<<d.room))?d.room:-1;
+    const int Goal=RealmGoal();
     const bool InFlight=G.soaring(Seat);
     if(!danger&&!G.newt.phase&&!RegentAlive&&!InFlight&&a.hp>0){
         FString Quest;
@@ -236,7 +262,9 @@ void Draw(UCanvas* canvas){
             Quest=Need>0?FString::Printf(TEXT("%s   ·   Gather %d more shard%s"),UTF8_TO_TCHAR(Gate.name),Need,Need==1?TEXT(""):TEXT("s"))
                         :FString::Printf(TEXT("Open %s   ·   %d shards"),UTF8_TO_TCHAR(Gate.name),Gate.cost);
             Hue=gold;
-        }else if(d.state==1){
+        }else if(G.map<3&&d.state==1){
+            Quest=FString::Printf(TEXT("%s stirs    ·    %ds"),RealmEnemy(),FMath::CeilToInt(d.duration-d.elapsed));
+        }else if(G.map==4&&d.state==1){
             const TCHAR* waking[]={TEXT(""),TEXT("The bell is rising"),TEXT("Sirocco stirs below"),TEXT("The stag is rising")};
             Quest=FString::Printf(TEXT("%s    ·    %ds"),waking[FMath::Clamp(d.round,0,3)],FMath::CeilToInt(d.duration-d.elapsed));
         }
@@ -255,16 +283,21 @@ void Draw(UCanvas* canvas){
     const bool Expanded=GameHeld(Trackpad?EKeys::M:EKeys::Tab)||GameHeld(EKeys::Gamepad_Special_Left);
     // Keep the telegraph readable even with a held map on a 4:3 display.
     const float r=Expanded?FMath::Min(248.f,(m-284.f)*.5f):87.f;
-    float cx=w-r-30,cy=r+30,unit=r/27.f;
+    float extent=27.f;
+    if(G.map!=4)for(int i=0;i<map.count;++i){
+        const auto& b=map.walls[i];
+        extent=FMath::Max(extent,FMath::Max(FMath::Abs(b.x)+.5f*b.w,FMath::Abs(b.z)+.5f*b.d)+.4f);
+    }
+    float cx=w-r-30,cy=r+30,unit=r/extent;
     box(cx-r,cy-r,2*r,2*r,ink);
     auto dot=[&](V q,float size,C color){
-        if(FMath::Abs(q.x)<27&&FMath::Abs(q.z)<27)box(cx+q.x*unit-size*.5,cy+q.z*unit-size*.5,size,size,color);
+        if(FMath::Abs(q.x)<extent&&FMath::Abs(q.z)<extent)box(cx+q.x*unit-size*.5,cy+q.z*unit-size*.5,size,size,color);
     };
     for(int i=0;i<map.count;i++){
         const auto& b=map.walls[i];
         box(cx+(b.x-.5f*b.w)*unit,cy+(b.z-.5f*b.d)*unit,b.w*unit,b.d*unit,C(.23f,.34f,.45f,.7f));
     }
-    if(!InFlight)for(int i=0;i<7;++i)if(!i||(G.opened&(1<<(i-1)))){
+    if(G.map==4&&!InFlight)for(int i=0;i<7;++i)if(!i||(G.opened&(1<<(i-1)))){
         const V q=Sim::Resonators[i];
         const float size=Expanded?16.f:7.f;
         dot(q,size,G.orrery.flash[i]>0?(ReduceFlashes?gold:paper):(G.orrery.fired&(1<<i))?gold:ice);
@@ -282,6 +315,7 @@ void Draw(UCanvas* canvas){
         }else dot(q,Expanded?9.f:5.f,C(.64f,.48f,.32f));
     }
     for(auto& e:G.dead)if(e.hp>0)dot(e.p,3,e.pact?ice:rose);
+    if(G.meadowActive&&G.meadowStage==3)dot(Night::meadowEntrance,10,gold);
     if(d.state==1)dot(d.p,10,gold);
     if(danger){
         dot(d.p,9,rose);
@@ -366,7 +400,7 @@ void Draw(UCanvas* canvas){
         box(m-3,h*.5-3,6,6,ink);
         box(m-2,h*.5-2,4,4,locked?gold:paper);
         if(locked&&!volley&&SweepLeft<=0){
-            if(p.target==Night::MaxDead&&danger){
+            if(G.map==4&&p.target==Night::MaxDead&&danger){
                 const TCHAR* zone[]={TEXT("Body"),TEXT("Eye"),d.round==4?TEXT("Wing"):TEXT("Limb"),TEXT("Core")};
                 const int k=FMath::Clamp(p.weakPoint,0,3);
                 box(m-63,h*.5+22,126,26,ink);
@@ -524,6 +558,8 @@ void Draw(UCanvas* canvas){
         hint=fmt(gate.name)+FString::Printf(TEXT("   /   %d shards"),gate.cost);
     }else if(id==6)hint=TEXT("Shield the party");
     else if(id==7)hint=TEXT("Claim relic   ·   +50% spell damage");
+    else if(id==8)hint=TEXT("Speak to Aster");
+    else if(id==11)hint=G.encounterLeft()?TEXT("Clear the meadow first"):TEXT("Enter the cave");
     else if(id==9||id==10)hint=id==9?TEXT("Mount"):TEXT("Dismount");
     else if(id==12)hint=TEXT("Revive ally");
     else if(G.aimedEntry(Seat)>=0&&G.entryWards[G.aimedEntry(Seat)].hp>0)

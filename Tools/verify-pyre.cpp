@@ -214,11 +214,14 @@ static void craterFight(int hz){
     auto& hero=g.party[0];
     hero.p=target;g.party[1].p={-5,6};
     g.invulnerable=0;g.nextBoulder=10;
+    // Defeating Big Mamma awards XP before the first boulder lands.
+    const float before=hero.hp,allyBefore=g.party[1].hp;
+    assert(before==hero.maxHp&&allyBefore==g.party[1].maxHp);
     g.boulders[0]={target,0,1,1.5f};
     for(int i=0;i<hz-1;i++)g.advanceEruption(1.f/hz);
-    assert(hero.hp==100);
+    assert(hero.hp==before);
     for(int i=0;i<hz;i++)g.advanceEruption(1.f/hz);
-    assert(hero.hp==78&&(hero.p-target).length()>2&&g.party[1].hp==100);
+    assert(hero.hp==before-22&&(hero.p-target).length()>2&&g.party[1].hp==allyBefore);
     assert(!g.boulders[0].flight);
     // Two successive close attacks use distinct tells, then a flanking pass.
     hero.p={2,5.6f};hero.shield=500;g.invulnerable=0;

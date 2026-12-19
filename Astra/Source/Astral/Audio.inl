@@ -1,15 +1,20 @@
 // Included by FExpedition. One mono procedural stream keeps a fixed, bounded
 // queue ahead of the mixer. Game state drives the score, never vice versa.
+#include "RealmCodec.inl"
 struct FSoundTake {
     const uint8* Data=nullptr;
     int32 Count=0, Index=0;
     bool Loop=false;
     float Gain=1;
+    int8 Lane=-1; // -1 for uncompressed mono PCM
+    FRealmCodec Codec;
+    void Rewind(){Index=0;Codec={};}
     float Read(){
         if(!Count || Index>=Count)return 0;
         int16 Value;
-        FMemory::Memcpy(&Value,Data+Index*2,2);
-        if(++Index==Count&&Loop)Index=0;
+        if(Lane<0)FMemory::Memcpy(&Value,Data+Index*2,2);
+        else Value=int16(Codec.Read((Data[Index]>>Lane)&15));
+        if(++Index==Count&&Loop)Rewind();
         return float(Value)*Gain;
     }
     bool Live()const{return Index<Count;}
@@ -24,7 +29,7 @@ struct FScorePair {
         const float Bed=Theme.Read();
         if(!Drums.Count)return Bed;
         const float Hit=Drums.Read();
-        if(!Theme.Index)Drums.Index=0;
+        if(!Theme.Index)Drums.Rewind();
         return Bed*(1.f-.115f*Drive)+Hit*Drive;
     }
 };
@@ -72,12 +77,15 @@ struct FSoundStage {
     } ChargeVoice;
     UAudioComponent* Player=nullptr;
     USoundWaveProcedural* Stream=nullptr;
-    TArray<uint8> Samples;
+    TArray<uint8> Samples,RealmSamples;
     TMap<FString,FSoundTake> Clips;
     // These hold read cursors into the same bank, never extra PCM copies.
     FScorePair Song,Out,Next,Tail;
-    FSoundTake Line,Effects[14]{};
-    FString ScoreKey,Spoken;
+    FSoundTake Line,Effects[14]{},Room,RoomOut;
+    FString ScoreKey,Spoken,RoomKey;
+    float RoomGain=0,OldRoomGain=0;
+    int32 RoomFade=0;
+    bool RealmsAvailable=false,RealmsTried=false;
     static constexpr int32 TrackSamples=180*Rate,LongFade=4*Rate,SceneFade=Rate/4;
     int32 Played=0,Fade=0,FadeLength=SceneFade;
     float TailWeight=0;
@@ -90,27 +98,36 @@ struct FSoundStage {
     float LiftTone=0;
     float Steps=0,GameAge=0;
 
-    bool Load(const FString& File){
-        if(!FFileHelper::LoadFileToArray(Samples,*File)||Samples.Num()<12)return false;
-        FMemoryReader Input(Samples);
+    bool Load(const FString& File,bool extension=false){
+        auto& raw=extension?RealmSamples:Samples;
+        if(!FFileHelper::LoadFileToArray(raw,*File)||raw.Num()<12)return false;
+        TMap<FString,FSoundTake> loaded;
+        FMemoryReader Input(raw);
         uint32 Id=0,Hz=0,N=0;
         Input<<Id<<Hz<<N;
-        if(Id!=0x31445541 || Hz!=Rate || !N || N>256)return false;
+        if(Id!=(extension?0x32445541u:0x31445541u) || Hz!=Rate || !N || N>256)return false;
         for(uint32 i=0;i<N;i++){
             if(Input.Tell()+36>Input.TotalSize())return false;
             char Key[33]={};
             uint32 Length=0;
             Input.Serialize(Key,32);
             Input<<Length;
-            int64 Start=Input.Tell(),End=Start+2LL*(int64(Length)+(Length&1));
+            const bool packed=extension&&(Length&0x80000000u);
+            Length&=0x7fffffffu;
+            const int64 Start=Input.Tell(),End=Start+((int64(Length)*(packed?1:2)+3)&~3LL);
             if(Key[31]||!Length||End>Input.TotalSize())return false;
-            FSoundTake Cue;
-            Cue.Data=Samples.GetData()+Start;
-            Cue.Count=int32(Length);
-            Clips.Add(FString(UTF8_TO_TCHAR(Key)),Cue);
+            const FString name(UTF8_TO_TCHAR(Key));
+            if(Clips.Contains(name)||loaded.Contains(name))return false;
+            FSoundTake take;
+            take.Data=raw.GetData()+Start;
+            take.Count=int32(Length);
+            if(packed)take.Lane=0;
+            loaded.Add(name,take);
             Input.Seek(End);
         }
-        return int32(N)==Clips.Num() && Input.Tell()==Input.TotalSize();
+        if(int32(N)!=loaded.Num()||Input.Tell()!=Input.TotalSize())return false;
+        Clips.Append(MoveTemp(loaded));
+        return true;
     }
     void Cue(const TCHAR* Key,float Gain){
         const FSoundTake* Item=Clips.Find(Key);
@@ -133,7 +150,8 @@ struct FSoundStage {
         Pair.Theme=Clips.FindRef(Key);
         Pair.Theme.Loop=Loop;
         if(Loop){
-            Pair.Drums=Clips.FindRef(FString(TEXT("pulse"))+Key);
+            if(Pair.Theme.Lane==0){Pair.Drums=Pair.Theme;Pair.Drums.Lane=4;}
+            else Pair.Drums=Clips.FindRef(FString(TEXT("pulse"))+Key);
             Pair.Drums.Loop=true;
         }
         return Pair;
@@ -165,7 +183,7 @@ struct FSoundStage {
             Song=Next;
             Song.Drive=Out.Drive;
             Next=Out;
-            Next.Theme.Index=Next.Drums.Index=0;
+            Next.Theme.Rewind();Next.Drums.Rewind();
             Fade=FadeLength=LongFade;
             TailWeight=0;
             Played=0;
@@ -177,6 +195,14 @@ struct FSoundStage {
         float Before=Out.Read();
         if(TailWeight>0)Before=Blend(Before,Tail.Read(),TailWeight);
         return Blend(Music,Before,float(Fade--)/FadeLength);
+    }
+    void Ambience(const TCHAR* key,float gain){
+        if(RoomKey!=key){
+            RoomOut=Room;OldRoomGain=RoomGain;RoomFade=Rate;
+            RoomKey=key;
+            Room=Clips.FindRef(RoomKey);Room.Loop=true;
+        }
+        RoomGain=gain;
     }
     void Speak(const FString& Key,int Echo){
         if(Key==Spoken)return;
@@ -199,6 +225,8 @@ struct FSoundStage {
             ScoreGain+=.00094f*(Level*(Speaking?.39f:1.f)-ScoreGain);
             EffectsGain+=.0012f*((Speaking?.43f:1.f)-EffectsGain);
             float Total=ChargeVoice.Read();
+            const float air=Room.Read()*RoomGain;
+            Total+=RoomFade?Blend(air,RoomOut.Read()*OldRoomGain,float(RoomFade--)/Rate):air;
             PulseLevel+=(Peril-PulseLevel)*.00061f;
             if(PulseLevel>.001f){
                 // Two damped low notes per beat. Keep the pulse on the same
@@ -221,6 +249,25 @@ struct FSoundStage {
         Stream->QueueAudio(reinterpret_cast<const uint8*>(PCM),Count*2);
     }
 } SoundStage;
+
+// Look back through the pre-mixed samples, then lead the speaker by 30 ms.
+// A 20 ms RMS window drives the jaw without coupling animation to output volume.
+float LiveVoice() const {
+    const auto& line=SoundStage.Line;
+    if(!SoundStage.Stream||!line.Live())return 0.f;
+    const int32 pos=line.Index-SoundStage.Stream->GetAvailableAudioByteCount()/2+720;
+    const int32 lo=FMath::Max(0,pos-240),hi=FMath::Min(line.Count,pos+240);
+    if(lo>=hi)return 0.f;
+    float energy=0;
+    for(int i=lo;i<hi;i+=2){
+        int16 sample;
+        FMemory::Memcpy(&sample,line.Data+2*i,2);
+        energy+=FMath::Square(sample/32768.f);
+    }
+    return FMath::Clamp((FMath::Sqrt(energy*2/(hi-lo))-.009f)*6.8f,0.f,1.f);
+}
+
+#include "RealmAudio.inl"
 
 // Consume exactly once after each simulation tick, before a second fixed step
 // clears the event queue. The mixer coalesces clustered horde hits.
@@ -252,6 +299,7 @@ void SoundEvents(){
         case Night::Pulse: case Night::Strike:
             S.Cue(TEXT("sburst"),Gain*.38f);break;
         case Night::DragonInhale:
+            if(G.map<3){S.Cue(TEXT("xhiss"),.53f);break;}
             // Dawn sweeps, Dusk casts starfall. Their calls also telegraph
             // who is winding up when just one of them is in the camera.
             if(G.dragon.round==4){
@@ -263,9 +311,25 @@ void SoundEvents(){
             else S.Cue(TEXT("sbreath"),.56f);
             break;
         case Night::DragonBreath: case Night::DragonClaw:
-            S.Cue(TEXT("sburst"),.66f);break;
+            S.Cue(G.map>=3?TEXT("sburst"):E.type==Night::DragonBreath?TEXT("xflame"):TEXT("xclaw"),.66f);break;
         case Night::DragonWake: case Night::DragonSlain: case Night::DragonFled:
-            S.Cue(TEXT("stoll"),.55f);break;
+            if(G.map<3){
+                S.Cue(E.type==Night::DragonSlain?TEXT("xgroan"):E.type==Night::DragonFled?TEXT("xwing"):
+                    G.dragon.round==5?TEXT("xfather"):G.dragon.round==4?TEXT("xmother"):TEXT("xdrake"),.74f);
+            }else S.Cue(TEXT("stoll"),.55f);
+            break;
+        case Night::MotherArrival:
+            if(G.map<3)S.Cue(G.map==1?TEXT("xthunder"):TEXT("xwing"),.78f);
+            break;
+        case Night::MotherLanded:
+            if(G.map<3)S.Cue(TEXT("xstone"),.66f);
+            break;
+        case Night::BoulderImpact:S.Cue(TEXT("xstone"),Gain*.73f);break;
+        case Night::DuelTell:S.Cue(TEXT("sbreath"),.34f);break;
+        case Night::DuelRelease:S.Cue(TEXT("sburst"),.43f);break;
+        case Night::MirrorReturn:S.Cue(TEXT("srift"),.31f);break;
+        case Night::DungeonEntered:S.Cue(TEXT("stoll"),.51f);break;
+        case Night::MeadowCleared:case Night::AdventureClue:S.Cue(TEXT("skey"),.42f);break;
         case Night::LevelUp: S.Cue(TEXT("slevel"),Local?.53f:.22f);break;
         case Night::Round: S.Cue(TEXT("swave"),.52f);break;
         case Night::Opened: S.Cue(TEXT("sdoor"),.49f);break;
@@ -305,10 +369,17 @@ void Sound(float dt,const FString& DialogueKey){
         UE_LOG(LogTemp,Display,TEXT("ASTRA score | %d clips at 24000 Hz"),S.Clips.Num());
     }
     if(!S.Stream)return;
+    if(!S.RealmsTried&&!Menu&&G.map!=4){
+        S.RealmsTried=true;
+        S.RealmsAvailable=S.Load(DataDir()/TEXT("Realms.pcm"),true);
+        if(!S.RealmsAvailable){UE_LOG(LogTemp,Warning,TEXT("Realm audio unavailable. Run node Astra/Art/realms-audio.mjs"));}
+        else UE_LOG(LogTemp,Display,TEXT("REALMS audio | %d clips incl. dual-channel scores"),S.Clips.Num());
+    }
     if(S.Suspended!=Paused){S.Player->SetPaused(Paused);S.Suspended=Paused;}
     if(Paused)return;
     const bool Crossing=!Menu && G.descending();
     if(S.LastMenu!=Menu||G.age<S.GameAge){
+        RealmAudio={};
         if(S.LastMenu!=Menu)S.ScoreKey.Empty();
         S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;
         S.WhaleCalling=false;S.RevealTime=-1;
@@ -316,7 +387,7 @@ void Sound(float dt,const FString& DialogueKey){
         S.Line={};S.ChargeVoice={};
         for(auto& FX:S.Effects)FX={};
     }
-    const float DrawTime=Menu?0.f:ChargeHeld(Seat);
+    const float DrawTime=Menu||InSky()||InDraw()?0.f:ChargeHeld(Seat);
     S.ChargeVoice.Draw(G.party[Seat].type,DrawTime/Sim::MaxCharge,ChargePose(DrawTime));
     S.GameAge=G.age;
     if(!Menu&&!G.won&&!G.over){
@@ -327,7 +398,7 @@ void Sound(float dt,const FString& DialogueKey){
         }
         if((G.nacre.mask&~S.LastPearls)!=0)S.Cue(TEXT("spearl"),.54f);
         S.LastPearls=G.nacre.mask;
-        if(!Crossing&&!G.courtScene()&&!G.soaring(Seat)&&G.party[Seat].hp>0&&G.player(Seat).jumpHeight<.01f){
+        if(!InSky()&&!InDraw()&&!Crossing&&!G.courtScene()&&!G.soaring(Seat)&&G.party[Seat].hp>0&&G.player(Seat).jumpHeight<.01f){
             const bool flying=G.player(Seat).sprinting;
             S.LiftTone=FMath::Max(0.f,S.LiftTone-dt);
             if(flying&&!S.Gliding&&S.LiftTone<=0){S.Cue(TEXT("srift"),.13f);S.LiftTone=1.f;}
@@ -354,7 +425,7 @@ void Sound(float dt,const FString& DialogueKey){
         S.Cue(TEXT("swhale"),.85f);
     }
     S.WhaleCalling=WhaleNow;
-    if(!Menu&&!Crossing&&Phase==2){
+    if(!Menu&&G.map==4&&!Crossing&&Phase==2){
         const float TimeInShot=G.dragon.elapsed;
         if(S.RevealTime<.9f&&TimeInShot>=.9f){
             if(Stage==2)S.Cue(TEXT("ssirocco"),.99f);
@@ -364,7 +435,11 @@ void Sound(float dt,const FString& DialogueKey){
         if(Stage==4&&S.RevealTime<2.3f&&TimeInShot>=2.3f)S.Cue(TEXT("sdusk"),.91f);
         S.RevealTime=TimeInShot;
     }else S.RevealTime=-1;
-    if(Menu)S.StartMusic(TEXT("title"),true,TEXT("shore10"));
+    const bool realms=!Menu&&G.map!=4&&S.RealmsAvailable;
+    if(!realms)S.Ambience(TEXT(""),0.f);
+    float Pressure=0.f;
+    if(realms)Pressure=RealmScore();
+    else if(Menu)S.StartMusic(TEXT("title"),true,TEXT("shore10"));
     else if(G.won)S.StartMusic(TEXT("noon"),true,TEXT("shore00"));
     else if(Crossing)
         S.StartMusic(FString::Printf(TEXT("film%d"),G.crossing.destination),false);
@@ -379,13 +454,12 @@ void Sound(float dt,const FString& DialogueKey){
         const int ZoneId=G.crossing.depth;
         S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,ZoneId),true,SecondMovements[ZoneId]);
     }
-    S.Speak(Menu?FString():DialogueKey,Echo);
-    float Pressure=0.f;
+    S.Speak(Menu?FString():realms?RealmDialogue():DialogueKey,Echo);
     if(!Menu&&!G.over&&!G.won&&!Crossing&&!Release){
-        if(InCourt){
+        if(InCourt&&!realms){
             const float Life=G.dragon.hp/FMath::Max(1.f,G.dragon.maxHp);
             Pressure=Phase==2?.12f:FMath::Clamp(.31f+1.f-Life,0.f,1.f);
-        }else if(!G.whaleScene()&&!G.soaring(Seat)){
+        }else if(!InDraw()&&!InSky()&&!G.whaleScene()&&!G.soaring(Seat)){
             // A local danger signal rather than a change to simulation state.
             // The ink and glass encounters sustain the percussion across dives.
             if(G.newt.slot||G.ink.slot)Pressure=.78f;

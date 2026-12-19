@@ -50,6 +50,22 @@ struct FAstraWire {
         count(sim.crossing.revolutions);count(sim.dragon.state);count(sim.dragon.round);
         point(sim.dragon.p);sample(sim.dragon.hp);count(sim.orrery.serial);
         sample(sim.court.strain[0]);sample(sim.court.strain[1]);count(sim.court.brokenMask);sample(sim.court.posture);sample(sim.court.staggerLeft);
+        // Keep Astra-only builds compatible on their original ground.
+        if(sim.map<3){
+            count(sim.map);sample(sim.dragon.elapsed);sample(sim.dragon.height);
+            if(sim.map==1){
+                count(sim.craterOpen);sample(sim.nextBoulder);
+                for(const auto& rock:sim.boulders)if(rock.flight>0){
+                    point(rock.target);sample(rock.age);sample(rock.flight);
+                }
+            }
+            if(sim.map==2){
+                count(sim.grovePhase);sample(sim.groveTime);
+                for(const auto& tree:sim.trees){
+                    point(tree.p);sample(tree.hp);sample(tree.windup);count(tree.hostile);
+                }
+            }
+        }
         if(sim.nativeShore&&sim.dragon.round==4){
             point(sim.court.twin);sample(sim.court.moonHp);count(sim.court.moonOnly);count(sim.court.trackMask);
         }

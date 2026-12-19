@@ -75,7 +75,10 @@ class Expedition extends Room {
       const name=typeof msg.name==='string'?msg.name.normalize('NFC').trim().replace(/ +/g,' '):''
       if(!/^[\p{L}\p{M}\p{N} _.-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name)||!this.nameAvailable(name))
         return peer.reject('Choose a unique name with 1 to 20 letters or numbers.')
-      if(!this.players.length){this.size=msg.size;this.step='gather'}
+      const map=msg.map===undefined?4:msg.map
+      if(![0,1,2,4].includes(map))return peer.reject('Unknown Endless ground.')
+      if(this.players.length&&msg.map===undefined&&this.map!==4)return peer.reject('Update Nightward to play this ground.')
+      if(!this.players.length){this.size=msg.size;this.step='gather';this.map=map}
       super.command(peer,{t:'join',build,name})
       if(!peer.player)return
       peer.player.canResume=msg.canResume===true
@@ -84,7 +87,7 @@ class Expedition extends Room {
       if(this.players.length!==this.size)return
       const host=this.players[0].peer
       super.command(host,{t:'lock',count:this.size})
-      super.command(host,{t:'mode',map:4,chapter:1})
+      super.command(host,{t:'mode',map:this.map,chapter:1})
       const taken=new Set()
       for(const p of this.players){
         const hero=p.peer.wish

@@ -1,10 +1,10 @@
-# Astra’s World
+# Nightward for Unreal Engine
 
 A standalone Nightward client for Apple Silicon. [V1 playtest priorities](../Docs/Orrery/NativeV1.md) · [Design and performance record](../Docs/AstraNative.md) · [Story](../Docs/Orrery/Story.md) · [Private party](Relay/README.md)
 
 ## Play
 
-Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choose **Endless Survival**, select a wizard and press **Enter the fray**. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
+Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choose **Endless Survival** or **Adventure**, then select a wizard and a destination. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
 
 | Action | Keyboard and mouse | Xbox |
 | --- | --- | --- |
@@ -115,14 +115,17 @@ See the [browser menu checklist](MenuParity.md) for the port status, including p
 - **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
 - **Settings** saves camera, aim, performance, look sensitivity, reduced flashes, reduced camera motion and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
 - **Feature Request** writes a text file under the game's local `Saved/FeatureRequests` directory. Click the text area, type the request, then press Enter to finish editing. The other fields are optional. No message is sent to a server.
-- **Adventure** and **Other grounds** open their playable browser editions. Choose the wizard and chapter or arena here, then confirm in your browser. The packaged HTML runs offline. The URL fragment carries only the map, chapter, wizard, camera and allies choices.
+- **Endless Survival** runs Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest in Unreal. Select the same ground on all computers for an online party.
+- **Adventure** supports direct solo starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil. Wizard level matches the starting chapter. In Stormflight, steer with WASD or the left stick, hold Shift or X to drift, and line up shots to slow Aster. Acceleration is automatic.
+
+The returning grounds use Blender scenes and export scripts under `Astra/Art`. The native music and dialogue bank is assembled by `Astra/Art/realms-audio.mjs`. The packaged client reads these assets locally.
 
 ## Build
 
 The tested setup used UE 5.7.4 with the Metal toolchain and the Xcode 26.6 SDK for compilation. Point `UE_ROOT` to a different UE 5.7 installation if needed. The command below builds the editor module, cooks the content, builds the native executable and packages a locally signed Development app. The app itself runs without the editor, Blender or Node.
 
 ```sh
-# Include the offline browser campaigns in the Mac app
+# Also package the separate offline browser build
 npm ci
 npm run build
 bash Astra/build.sh full

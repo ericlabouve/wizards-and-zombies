@@ -102,17 +102,19 @@ void PartyMessage(const FString& Line){
     }
     int Run=0,Seed=0,Map=0;
     if(!Msg->TryGetNumberField(TEXT("run"),Run)||Run<=0||!Msg->TryGetNumberField(TEXT("seed"),Seed)||Seed<=0||
-        !Msg->TryGetNumberField(TEXT("map"),Map)||Map!=4||Players->Num()!=PartyCount)
+        !Msg->TryGetNumberField(TEXT("map"),Map)||Map<0||Map>4||Map==3||Players->Num()!=PartyCount)
         return PartyFail(TEXT("Invalid party configuration"));
     if(Phase==TEXT("loading")){
         if(PartyRun==Run)return;
-        PartyStatus=TEXT("Entering Astra's World");
+        RunGround=Map;
+        PartyStatus=FString(TEXT("Entering "))+RealmName(Map);
+        LoadGround(Map);
         PartyRun=Run;
         PartySocket->Send(FString::Printf(TEXT("{\"t\":\"loaded\",\"run\":%d}"),PartyRun));
         return;
     }
     if(Phase!=TEXT("play")||Run!=PartyRun)return PartyFail(TEXT("Unexpected party phase"));
-    if(PartyPlaying&&Seed!=PartySeed)return PartyFail(TEXT("Party world changed"));
+    if(Map!=RunGround||(PartyPlaying&&Seed!=PartySeed))return PartyFail(TEXT("Party world changed"));
     PartyMissing=false;
     int Heroes[4]={},Used=0,LocalSeat=-1;
     for(int i=0;i<PartyCount;i++){
@@ -138,7 +140,8 @@ void PartyMessage(const FString& Line){
     }
     PartySeed=Seed;PartyLastFrameAt=FPlatformTime::Seconds();
     Seat=LocalSeat;Hero=Heroes[Seat];
-    G.start(Heroes[0],4,Seed,true);
+    G.start(Heroes[0],Map,Seed,true);
+    PrepareRealm();
     G.configureOnline(PartyCount,Heroes);
     PartyPlaying=true;Menu=Paused=Focus=false;
     OnPartyStart();
@@ -150,6 +153,10 @@ bool PartyBoot(bool FromMenu=false){
         if(!FromMenu)return false;
         URL=FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL"));
         if(URL.IsEmpty())URL=TEXT("ws://127.0.0.1:8488/online");
+    }
+    if(!FromMenu){
+        int desired=4;
+        if(FParse::Value(FCommandLine::Get(),TEXT("PartyMap="),desired)&&desired>=0&&desired<3)GroundChoice=desired+1;
     }
     PartyOn=true; PartyFailed=false; Menu=true;
     PartyRun=PartyID=PartyEdges=0; PartyElapsed=0;
@@ -196,6 +203,7 @@ bool PartyDial(FString Name,int Wish){
         Msg->SetStringField(TEXT("build"),TEXT("astral-15"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
+        Msg->SetNumberField(TEXT("map"),GroundChoice?GroundChoice-1:4);
         Msg->SetNumberField(TEXT("size"),PartyCount);
         FString Encoded;
         FJsonSerializer::Serialize(Msg,TJsonWriterFactory<>::Create(&Encoded));

@@ -1,8 +1,8 @@
 // Each visible control contributes its rectangle to the same hit map used by
 // the mouse, D-pad, left stick and arrow keys. No second navigation layout.
-enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Classic, Vigil, ExitCheck, LensOptions };
+enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Vigil, ExitCheck, LensOptions };
 enum Action {
-    Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
+    Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
@@ -17,7 +17,7 @@ bool ReduceFlashes=false,ReduceMotion=false;
 bool Joining=false,Picked=false,Pointer=false,BookFirst=false;
 int SetupLink=0; // Return to the same party draft after Settings or My controls.
 int Selected=Endless,Editing=0,Volume=8,BestWave=0,BestBoss=0,Reached=0;
-int Chapter=1,ClassicMap=0;
+int Chapter=1,GroundChoice=0;
 int SubjectIndex=0,GroupIndex=0,GroundIndex=0,Spell=0,PreviewHero=0;
 float Ratio=1,Repeat=0,DemoTime=0;
 FVector2D PreviousMouse{-1,-1};
@@ -52,6 +52,9 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
+    num(TEXT("CompletedAdventure"),ClearedChapters);
+    ClearedChapters=FMath::Clamp(ClearedChapters,0,4);
+    if(!Save)Chapter=FMath::Min(4,ClearedChapters+1);
     flag(TEXT("Trackpad"),Trackpad);BindPreferences(Save,Section);
     flag(TEXT("SoloGod"),SoloGod);
     flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
@@ -81,7 +84,7 @@ void Preferences(bool Save){
     if(Save)GConfig->Flush(false,GGameUserSettingsIni);
 }
 void RecordRun(){
-    if(QA()||G.training)return;
+    if(QA()||G.training||G.adventure)return;
     int Kills=G.crossing.revolutions*6+G.dragonsSlain();
     int Seen=Kills+int(G.dragon.state>=2&&G.dragon.hp>0);
     if(G.wave>BestWave||Kills>BestBoss||Seen>Reached){
@@ -100,7 +103,7 @@ void Go(Screen Target,int Id){
     CancelBinding();Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
-    PartyStop();Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
+    PartyStop();RunGround=4;RunChapter=1;Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
 }
 static constexpr int DemoTargets=7;
 int DemoHitMask=0;
@@ -168,17 +171,6 @@ void SubmitIdea(){
         Idea.Reset();Note=TEXT("Saved on this Mac in Saved/FeatureRequests");
     }else Note=TEXT("Save failed. Your draft is still here.");
 }
-void OpenWeb(){
-    FString Path=FPaths::GetPath(FPlatformProcess::ExecutablePath())/TEXT("../Resources/Nightward.html");
-    FPaths::CollapseRelativeDirectories(Path);
-    if(!IFileManager::Get().FileExists(*Path)){Note=TEXT("Browser edition missing. Build the web game before packaging.");return;}
-    FString Link=TEXT("file://")+Path.Replace(TEXT("%"),TEXT("%25")).Replace(TEXT(" "),TEXT("%20")).Replace(TEXT("#"),TEXT("%23"));
-    if(!Picked){Note=TEXT("Choose a wizard first.");Selected=ChooseHero+Hero;return;}
-    Link+=FString::Printf(TEXT("#astral-%d-%d-%d-%d-%d"),Page==Screen::Adventure?3:ClassicMap,Chapter,Hero,int(First),int(Friends));
-    FString Error;
-    FPlatformProcess::LaunchURL(*Link,nullptr,&Error);
-    Note=Error.IsEmpty()?TEXT("Opened in your browser."):TEXT("Could not open the browser.");
-}
 void Activate(int Id){
     if(FinishAction(Id)||PanelAction(Id))return;
     if(Page==Screen::Controls&&GuideAction(Id))return;
@@ -188,7 +180,7 @@ void Activate(int Id){
     }
     if(Id>=Destination&&Id<Destination+4){
         if(Page==Screen::Adventure)Chapter=Id-Destination+1;
-        else ClassicMap=Id-Destination;
+        else GroundChoice=Id-Destination;
         return;
     }
     if(Id>=ChooseHero&&Id<ChooseHero+4){
@@ -204,7 +196,7 @@ void Activate(int Id){
         if(Page==Screen::LensOptions){Go(Screen::Settings,OpenLens);return;}
         if(SetupLink&&((Page==Screen::Controls&&SetupLink==Controls)||Page==Screen::Settings)){
             Go(Screen::Choose,SetupLink);SetupLink=0;
-        }else if(Page==Screen::Classic)Go(Screen::Choose,Classic);
+        }
         else if(Page==Screen::Controls)Go(Screen::Settings,Controls);
         else if(Page==Screen::Book||Page==Screen::Shards){
             Go(Screen::Guides,Page==Screen::Book?Book:Shards);
@@ -215,8 +207,6 @@ void Activate(int Id){
         break;
     case Online: case Endless: Joining=Id==Online;Picked=false;Go(Screen::Choose,ChooseHero+Hero);break;
     case Adventure: Picked=false;Go(Screen::Adventure,ChooseHero+Hero);break;
-    case Classic: Go(Screen::Classic,Destination+ClassicMap);break;
-    case Web: OpenWeb();break;
     case Guides: Go(Screen::Guides,Book);break;
     case OpenLens:Go(Screen::LensOptions,DistanceScale);return;
     case AutoFOV:DynamicField=!DynamicField;Preferences(true);return;
@@ -244,7 +234,11 @@ void Activate(int Id){
     case Launch:
         if(!Picked){Note=TEXT("Choose a wizard first.");Selected=ChooseHero+Hero;break;}
         Preferences(true);Buttons.Reset();
-        if(Joining){Alias.TrimStartAndEndInline();Selected=Back;PartyBoot(true);}else Start();
+        if(Joining){Alias.TrimStartAndEndInline();Selected=Back;PartyBoot(true);}else{
+            RunGround=Page==Screen::Adventure?3:GroundChoice?GroundChoice-1:4;
+            RunChapter=RunGround==3?Chapter:1;
+            Start();
+        }
         break;
     case View:if(Reading()){BookFirst=!BookFirst;Demonstrate();return;}First=!First;break;
     case FriendsToggle:Friends=!Friends;break;
@@ -487,7 +481,7 @@ void NavigationProbe(){
         Verify(Page==Screen::Choose&&Joining&&Picked&&Selected==Controls);
         Activate(Back);Activate(Endless);break;
     case 9: Activate(Launch);Verify(Menu&&!Picked);Right();Activate(Selected);Verify(Hero==1&&Picked);
-        Downward();Downward();Downward();if(Selected==Back)Right();
+        Downward();Downward();Downward();Downward();if(Selected==Back)Right();
         Verify(Selected==Launch);Activate(Selected);
         Verify(!Menu&&!G.training&&G.party[0].type==1&&G.learned==7&&G.wave==1);
         G.player(0).mana=57;OpenPanel();break;

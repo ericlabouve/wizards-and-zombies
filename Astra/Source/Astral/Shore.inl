@@ -3,6 +3,8 @@
 // between the brass dais and the southern strand even in shared camera views.
 float Height(Night::V p) const
 {
+    if(G.map<3)return SurvivalHeight(p);
+    if(G.adventure)return AdventureHeight(p);
     auto Ease = [](float t) { t = Night::clamp(t,0,1); return t*t*(3.f-2.f*t); };
     const float Quay=Ease((p.z-11.f)/7.f);
     const float Side=1.24f*Ease((-p.x-7.f)/7.f)-.76f*Ease((p.x-7.f)/7.f);

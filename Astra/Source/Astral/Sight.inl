@@ -45,6 +45,8 @@ FVector GuardianHeart(int Id,V At,float Lift,float Scale)const{
 }
 FVector BossContact(V at,int Mark=0)const{
     const auto& d=G.dragon;
+    if(G.adventure)return Pos(d.p,1.42f*G.rivalScale());
+    if(G.map<3)return SurvivalContact();
     const bool secondary=d.round==4&&G.twinsApart()&&(at-G.court.twin).length()<(at-d.p).length();
     const bool moon=d.round==4&&(secondary||G.court.moonOnly);
     const int rig=moon?7:d.round;
@@ -55,14 +57,16 @@ FVector BossContact(V at,int Mark=0)const{
                          d.round==6?1.f:d.scale*(moon?.81f:1.f));
 }
 FVector EnemyContact(int id)const{
+    if(id>=Sim::FirstKeeper&&G.inForest())return SurvivalKeeperContact(id-Sim::FirstKeeper);
     const auto& e=G.dead[id];
+    if(G.adventure&&e.type>=3)return Pos(e.p,e.type==3?.82f:1.28f);
     if(G.newt.slot==id+1)return GuardianHeart(9,G.newt.point,0,1);
     if(G.ink.slot==id+1)return GuardianHeart(8,e.p,e.entryLift,1);
     return Pos(e.p,e.entryLift+(e.type==2?1.83f:1.23f));
 }
 FVector FocusImpact(V at,float defaultHeight,int Caster=-1)const{
     const auto& d=G.dragon;
-    if(d.round>0&&d.state>=2&&d.state<=7&&((at-d.p).length()<1.6f||
+    if((G.adventure||d.round>0)&&d.state>=2&&d.state<=7&&((at-d.p).length()<1.6f||
        (G.twinsApart()&&(at-G.court.twin).length()<1.6f)))return BossContact(at,Caster>=0&&Caster<G.localPlayers?G.player(Caster).weakPoint:0);
     if(G.ink.slot>0&&(at-G.dead[G.ink.slot-1].p).length()<.9f)return EnemyContact(G.ink.slot-1);
     if(G.newt.slot>0&&(at-G.newt.point).length()<.9f)return EnemyContact(G.newt.slot-1);

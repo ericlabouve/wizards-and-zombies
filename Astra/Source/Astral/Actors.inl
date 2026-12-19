@@ -115,81 +115,7 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
     }else m.Sample=0;
 }
 
-// Shoulder and belt stay attached to the animated skeleton. Separate spring
-// chains carry their motion down the garment and out through the hair tips.
-// Everything here uses the presentation clock, never simulation or net state.
-struct FFollowSpring {
-    float Value=0,Velocity=0;
-    void Step(float goal,float rate,float damping,float dt){
-        Velocity+=(rate*rate*(goal-Value)-2*damping*rate*Velocity)*dt;
-        Value+=Velocity*dt;
-    }
-};
-struct FTrailingLayer {
-    FFollowSpring Stream,Side,Lift,Twist,Air,Stride;
-    void Follow(float dt,float rate,float drag,float speed,float side,float rise,float turn,float lift,float swing){
-        // Substep the heavily damped end of each chain even on slow frames.
-        int steps=FMath::Max(1,FMath::CeilToInt(dt*120));
-        float h=dt/steps;
-        for(int i=0;i<steps;i++){
-            Stream.Step(speed,rate,drag,h);
-            Side.Step(side,rate,drag,h);
-            Lift.Step(rise,rate*1.25f,drag,h);
-            Twist.Step(turn,rate*1.15f,drag,h);
-            Air.Step(lift,rate*.91f,drag,h);
-            Stride.Step(swing,rate*1.35f,drag,h);
-        }
-    }
-};
-struct FDrapeMotion {
-    FTrailingLayer Coat,Hair;
-    V Previous{};
-    float Yaw=0,Rise=0;
-};
-FDrapeMotion Drapes[4]{};
-void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float lift,
-           const FVector& hip,const FQuat& chest,const FVector& neck,const FQuat& head,
-           float clock,float phase,float swing,float cast){
-    auto& state=Drapes[who];
-    const auto& travel=WizardMotion[who];
-    const V pos=G.party[who].p;
-    const float yaw=chest.Rotator().Yaw;
-    const V step=pos-state.Previous;
-    if(reset||fallen||step.dot(step)>2.25f){
-        state={};
-    }else if(dt>0){
-        const float velocity=FMath::Clamp(travel.Speed/5.2f,0.f,1.f);
-        const float forward=velocity*FMath::Clamp(travel.Ahead,-.42f,1.f);
-        const float side=-velocity*travel.Lateral;
-        const float spin=FMath::Clamp(FMath::FindDeltaAngleDegrees(state.Yaw,yaw)/dt,-420.f,420.f);
-        const float rise=FMath::Clamp((state.Rise-lift)/dt*.24f,-1.f,1.f);
-        const float stream=mounted?.55f:forward+.20f*cast;
-        const float air=mounted?.25f:travel.Air;
-        static constexpr float rate[]={11.5f,8.7f,10.6f,13.4f};
-        state.Coat.Follow(dt,rate[model],.68f,stream,side,rise,spin*.00135f,air,swing);
-        state.Hair.Follow(dt,rate[model]*1.48f,.54f,stream,side,rise,spin*.00105f,air,swing);
-    }
-    state.Previous=pos;state.Yaw=yaw;state.Rise=lift;
-    for(int part=0;part<2;part++){
-        const auto& layer=part?state.Hair:state.Coat;
-        const FQuat& rotation=part?head:chest;
-        const FVector& pivot=part?neck:hip;
-        const char* name=Part[model][part];
-        Emit(name,pivot,rotation);
-        if(!Drape[model])continue;
-        auto& batch=Batches.FindChecked(FName(name));
-        const float heading=FMath::DegreesToRadians(float(rotation.Rotator().Yaw));
-        static constexpr float weight[]={1.f,.78f,.94f,1.07f};
-        const float gain=fallen?0.f:weight[model]*(ReduceMotion?.34f:1.f);
-        const float values[]={
-            layer.Stream.Value,layer.Side.Value,layer.Lift.Value,
-            layer.Twist.Value,layer.Air.Value,layer.Stride.Value,
-            clock*(.88f+.057f*model)+(part?1.63f:0.f),phase,gain,
-            FMath::Cos(heading),FMath::Sin(heading),FMath::Min(travel.Speed/5.2f,1.f)};
-        static_assert(UE_ARRAY_COUNT(values)==FBatch::MotionWidth);
-        batch.Motion.Append(values,FBatch::MotionWidth);
-    }
-}
+#include "GarmentWind.inl"
 
     inline static const FVector Bind[8][12]={
 #include "ActorBind.inl"
@@ -261,7 +187,7 @@ void Actors(){
         const bool walker=index>=4;
         if(passage&&walker)break;
         const int slot=index-4;
-        if((!walker&&index>=G.partySize())||(walker&&(G.dead[slot].hp<=0||Mini(slot)))){
+        if((!walker&&index>=G.partySize())||(walker&&(G.dead[slot].hp<=0||Mini(slot)||(G.adventure&&AdventureFoe(slot))))){
             CastLastModel[index]=0;
             if(!walker)WizardMotion[index]=FWizardMotion{};
             continue;
@@ -270,7 +196,7 @@ void Actors(){
         const int model=walker?4+FMath::Clamp(a.type,0,2):FMath::Clamp(a.type,0,3);
         const bool brute=model==6, runner=model==5, fallen=a.hp<=0;
         const bool human=!walker&&index<G.localPlayers;
-        const bool riding=!passage&&human&&G.mounted(index),soaring=passage?G.crossing.destination!=1:human&&G.soaring(index),surf=!passage&&human&&G.surfing(index);
+        const bool riding=!passage&&human&&(G.mounted(index)||InSky()),soaring=passage?G.crossing.destination!=1:human&&G.soaring(index),surf=!passage&&human&&G.surfing(index);
         const float jump=human?G.player(index).jumpHeight:0.f;
 
         const float aim=passage?0.f:Yaw(a.dir);
@@ -319,8 +245,8 @@ void Actors(){
             (1-pace)*(charge+beat.Fire)*(model==1?15.f:9.f):0.f;
         const float climb=walker&&a.entryPhase==3?FMath::Sin(PI*a.entryT):0.f;
         const float jumpKnee=passage&&soaring?.26f:FMath::Clamp(jump*1.45f,0.f,1.f);
-        const float strideYaw=riding?Yaw(G.centaur.dir):CastHeading[index];
-        const FQuat facing=Rotary(fallen?-89:0,strideYaw);
+        const float strideYaw=InSky()?SkyAngles.Yaw:riding?Yaw(G.centaur.dir):CastHeading[index];
+        const FQuat facing=InSky()?SkyAngles.Quaternion():Rotary(fallen?-89:0,strideYaw);
         const FVector* b=Bind[model];
 
         if((human||passage)&&(!soaring||fresh||passage)){LastRayHeading[index]=aim;RayLean[index]=0.f;}
@@ -404,7 +330,7 @@ void Actors(){
         }
         const double rise=fallen?.21:riding?1.515+saddleBob-b[0].Z+jump:
             lift+(jump>.005f||climb>.05f?0.:FMath::Clamp(-sole,-.27,.14)*(1-air))+.004*breath;
-        const FVector base=passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+        const FVector base=InSky()?SkyFoot+facing.RotateVector(FVector(0,0,1.52-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
         const float lean=-dodge*29.f+guard*10.f-motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
             +(model==2?-5.f:8.f)*charge-(model==1?14.f:7.f)*beat.Fire+4.f*beat.Echo-(riding?6.f:passage&&soaring?14.f+3.f*breath:0.f);
@@ -457,6 +383,7 @@ void Actors(){
             const float spread=rest*(4.2f+wing+pace*run*6.f)+charge*pre.Out+beat.Fire*hit.Out+(soaring?22.f:0.f);
             const float sweep=charge*pre.Sweep+beat.Fire*hit.Sweep+rest*(side*wing*.4f-9.f*motion.Lateral*swing);
             const float liftArm=(k?guard*68.f:0.f)+(k?-12.f:26.f)*dodge;
+            if(human&&InDraw()&&DrawHeroArm(index,model,k,upper(j),chest,b,scale))continue;
             const FQuat arm=chest*Rotary(shoulder+liftArm,sweep+guard*22.f,-side*(spread+26.f*dodge));
             const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);

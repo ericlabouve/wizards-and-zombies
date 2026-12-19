@@ -46,6 +46,7 @@
 #include "Misc/Base64.h"
 THIRD_PARTY_INCLUDES_START
 #include "Simulation.h"
+#include "Stormflight.h"
 THIRD_PARTY_INCLUDES_END
 IMPLEMENT_PRIMARY_GAME_MODULE(FDefaultGameModuleImpl, Astral, "Astral");
 
@@ -79,6 +80,14 @@ struct FExpedition {
     #include "Beacon.inl"
     #include "Court.inl"
     #include "Actors.inl"
+    #include "Mounts.inl"
+    #include "SurvivalWorld.inl"
+    #include "SurvivalBosses.inl"
+    #include "AdventureWorld.inl"
+    #include "Realms.inl"
+    #include "Flight.inl"
+    #include "SkyBackdrop.inl"
+    #include "LastDraw.inl"
     #include "HordeImpact.inl"
     #include "HordePose.inl"
     #include "Audio.inl"
@@ -149,13 +158,14 @@ struct FExpedition {
         if((Test>=100&&Test<=103)||Test==106)dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
+        if(G.adventure&&G.won&&!Menu&&!InGamePanel)TravelOn();
         if(counterTime)dt*=Sim::CounterSpeed;
         if(WheelOpen&&!PartyActive())dt*=.15f;
         if(Preview==TEXT("weave"))dt=Spell==0?1.f/30:.075f;
         if(wasCrossing&&!Passage()&&!Menu&&!Reading()){
             Bearing=G.crossing.depth==2?0.f:Yaw(G.party[Seat].dir);Look=-5;ResetButtons();
         }
-        SyncPointer(); Story(); Sound(dt,SpeechKey);
+        UpdateVaultLights();SyncPointer(); Story(); Sound(dt,SpeechKey);
         if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(SoundEnabled?Volume*.1f:0.f);
         if(Menu&&!Reading()){
             if(RenderedWorld){
@@ -169,12 +179,17 @@ struct FExpedition {
         RenderedWorld=true;
         if(!Menu)RecordRun();
         if(!Paused)Time+=dt;
-        Eyes=Soul.Host<0&&LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
+        Eyes=!InDraw()&&Soul.Host<0&&LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
         PetDraw=false;
-        if(Passage())PassageSet();else Shore();
+        if(G.map<3)SurvivalWorld();else if(G.adventure)DrawAdventure();else if(Passage())PassageSet();else Shore();
         // When the river thaws the arena's props and enemies are gone.
         // No chest, sleeping guardian or dial can linger in the closing shot.
-        if(Passage())Actors();
+        if(InSky()||InDraw()){
+            Actors();
+        }else if(G.map!=4){
+            if(G.map<3)SurvivalBosses();
+            Actors();Magic(Paused?0.f:dt);GuideLights();
+        }else if(Passage())Actors();
         else if(Reversal())Echoes();
         else if(!G.won&&!(G.descending()&&G.crossing.destination==Sim::Heal)){
             Actors();Court();Magic(Paused?0.f:dt);GuideLights();

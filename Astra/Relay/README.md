@@ -1,6 +1,6 @@
 # Private native parties
 
-Astra's World supports one group of two to four native clients per relay process.
+Each relay supports one group of two to four native clients. Choose the same Endless ground on every machine. Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest are available. Adventure currently runs solo.
 Each computer renders its own perspective and owns one controller or keyboard.
 Use the **same packaged build** for everyone. This listener reuses Nightward's
 `Room`, `Peer` and 30 Hz binary stream on a separate port. The browser lobby,

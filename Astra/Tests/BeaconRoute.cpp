@@ -8,6 +8,24 @@ using Sim=Simulation;
 static Sim game;
 
 int main(){
+    for(int ground=0;ground<3;++ground){
+        game.start(0,ground,113,true);
+        assert(game.nativeCombat&&!game.nativeShore);
+        assert(game.raisedTerrain==(ground==1));
+        const int final=game.dragon.room;
+        int locks=0;
+        while(!(game.opened&(1<<final))){
+            const int next=FGoldenTrail::NextSeal(game,final);
+            assert(next>=0&&next<game.arena().roomCount&&++locks<=6);
+            FGoldenTrail trail;
+            trail.Find(game,game.party[0].p,next);
+            assert(trail.Count>=2);
+            game.party[0].p=trail.Point[trail.Count-1];
+            assert(game.nearby()==(next==5?13:next+1));
+            game.opened|=1<<next;game.rebuildMap();
+        }
+        printf("Ground %d reaches dragon in %d purchases.\n",ground,locks);
+    }
     game.start(0,4,113,true);
     FGoldenTrail route;
     int checked[2]={};

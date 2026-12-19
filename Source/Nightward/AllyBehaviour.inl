@@ -135,7 +135,7 @@
     // The private relay has human seats only. In solo play the simulation
     // remains stopped at defeat until the client completes the soul flight.
     bool canTakeBody(int host)const{
-        return nativeShore&&!online&&localPlayers==1&&over&&!won&&party[0].hp<=0&&
+        return nativeCombat&&!online&&localPlayers==1&&over&&!won&&party[0].hp<=0&&
             host>0&&host<partySize()&&party[host].hp>0&&party[host].maxHp>0;
     }
     // Proximity sets the initial highlight only. Every living CPU is eligible.

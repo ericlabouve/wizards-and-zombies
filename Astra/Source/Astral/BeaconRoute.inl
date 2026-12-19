@@ -4,6 +4,36 @@ struct FGoldenTrail {
     V Point[26]{},End{};
     int Count=0,Gate=-1,Mask=-1,Depth=-1;
     float Next=0,Length=0;
+    // A closed dragon chamber can be several purchases away. Relax both
+    // directions of each seal, treating the starting court as a free node.
+    static int NextSeal(const Sim& S,int Goal){
+        const auto& Map=S.arena();
+        const int start=Map.roomCount;
+        if(Goal<0||Goal>=start||(S.opened&(1<<Goal)))return -1;
+        int cost[7],first[7];
+        for(int i=0;i<=start;i++){
+            cost[i]=(i==start||(S.opened&(1<<i)))?0:100000;
+            first[i]=-1;
+        }
+        for(int pass=0;pass<start;pass++){
+            bool changed=false;
+            auto visit=[&](int from,int to){
+                if(to==start||cost[to]==0)return;
+                const int next=cost[from]+Map.seals[to].cost;
+                if(next>=cost[to])return;
+                cost[to]=next;
+                first[to]=first[from]<0?to:first[from];
+                changed=true;
+            };
+            for(int room=0;room<start;room++)for(int j=0;j<Map.seals[room].count;j++){
+                const int from=Map.seals[room].holes[j].from;
+                const int neighbor=from<0?start:from;
+                visit(neighbor,room);visit(room,neighbor);
+            }
+            if(!changed)break;
+        }
+        return first[Goal];
+    }
     void Find(const Sim& S,V StartAt,int Destination,float Radius=.41f){
         const auto& Map=S.arena();
         Length=10000;Count=0;
