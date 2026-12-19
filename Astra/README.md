@@ -115,8 +115,8 @@ See the [browser menu checklist](MenuParity.md) for the port status, including p
 - **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
 - **Settings** saves camera, aim, performance, look sensitivity, reduced flashes, reduced camera motion and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
 - **Feature Request** writes a text file under the game's local `Saved/FeatureRequests` directory. Click the text area, type the request, then press Enter to finish editing. The other fields are optional. No message is sent to a server.
-- **Endless Survival** runs Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest in Unreal. Select the same ground on all computers for an online party.
-- **Adventure** supports direct solo starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil. Wizard level matches the starting chapter. In Stormflight, steer with WASD or the left stick, hold Shift or X to drift, and line up shots to slow Aster. Acceleration is automatic.
+- **Endless Survival** runs Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest in Unreal. In an online party the first player chooses the ground. For co-op Adventure, change the mode in Online Party and choose the same chapter on all machines.
+- **Adventure** supports solo and native party starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil. Wizard level matches the starting chapter. In Stormflight, steer with WASD or the left stick, hold Shift or X to drift, and line up shots to slow Aster. Acceleration is automatic.
 
 The returning grounds use Blender scenes and export scripts under `Astra/Art`. The native music and dialogue bank is assembled by `Astra/Art/realms-audio.mjs`. The packaged client reads these assets locally.
 

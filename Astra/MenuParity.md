@@ -13,7 +13,7 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Vesper Abbey, Mount Pyre and Cursed Elvin Forest appear alongside Astra’s World and launch into native play.
 - [ ] Local players 1 or 2, second seat selectors, independent cursors, duplicate wizard handling, shared artwork, Keyboard + Xbox or Two Xbox controllers, readiness before launch. Include split first person and shared overhead third person. Hide CPU fill in Adventure.
 - [x] Native solo Adventure with direct chapter starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil.
-- [ ] Show chapter completion, description, starting level, HP, mana and attack multiplier in the picker.
+- [x] Show chapter completion, description, starting level, HP, mana and attack multiplier in the picker.
 
 ## Settings and input
 

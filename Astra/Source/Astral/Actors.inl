@@ -141,6 +141,8 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
         Put(name,p,q.Rotator(),FVector(factor));
     };
 
+#include "HordeTravel.inl"
+
 void Actors(){
     const float dt=FMath::Clamp(Time-LastCastTime,0.f,.1f);
     const bool fresh=LastCastTime<0.f||Time<LastCastTime;
@@ -217,36 +219,61 @@ void Actors(){
             (human?1.f:1.f-FMath::Exp(-stepTime*14.f));
         CastStill[index]+=stepTime;
         const float anim=CastStill[index];
-        if(!walker)TravelPose(index,dt,switched,riding||soaring||surf||fallen||Cinema()||Menu||G.over,jump);
-        static const FWizardMotion stationary{};
-        const auto& motion=walker?stationary:WizardMotion[index];
+        if(walker){
+            const FQuat facing=Rotary(0,CastHeading[index]);
+            TrackHorde(slot,a,switched,dt,CastHeading[index],facing,seed,scale,variation);
+            const float climb=a.entryPhase==3?FMath::Sin(PI*a.entryT):0.f;
+            bool diver=false;
+            float toll=0;
+            if(brute){
+                for(const auto& shell:G.divers)if(shell.slot==slot+1){
+                    diver=true;
+                    toll=shell.phase==Night::Simulation::BellDraw?FMath::Clamp(shell.elapsed/Night::Simulation::BellWindup,0.f,1.f):
+                        shell.phase==Night::Simulation::BellHunt?0.f:1.f;
+                }
+            }
+            const auto& reaction=HordeHits[slot];
+            const float elapsed=Time-reaction.Start;
+            const float strength=elapsed<0||elapsed>.38f?0.f:reaction.Power*
+                (1.f-FMath::SmoothStep(.055f,.38f,elapsed))*FMath::SmoothStep(0.f,.055f,elapsed);
+            const FVector impulse=facing.UnrotateVector(reaction.Travel);
+            const FVector2D dir(impulse.X,impulse.Y);
+            const FVector2D contact=dir*(-FMath::Sqrt(1.f-reaction.Offset*reaction.Offset))+
+                FVector2D(-dir.Y,dir.X)*reaction.Offset;
+            auto& rig=HordeLast[slot];
+            rig.Model=model;rig.Scale=scale;rig.Diver=diver;
+            rig.SetAt=Time;rig.Facing=facing;
+            HordePose(slot,model,a,facing,scale,anim,variation,climb,diver,toll,
+                strength,dir,reaction.Height,contact);
+            continue;
+        }
+        TravelPose(index,dt,switched,riding||soaring||surf||fallen||Cinema()||Menu||G.over,jump);
+        const auto& motion=WizardMotion[index];
         const auto& style=StyleOf(model);
         const float air=motion.Air;
         const float run=motion.Run;
-        const float lift=walker?a.entryLift:jump+(soaring?Night::Simulation::mantaLift(G.manta[index].left):G.riderLift(index))+motion.Height;
-        const float effort=walker?(fallen?0.f:a.moving):FMath::SmoothStep(.08f,1.85f,motion.Speed);
+        const float lift=jump+(soaring?Night::Simulation::mantaLift(G.manta[index].left):G.riderLift(index))+motion.Height;
+        const float effort=FMath::SmoothStep(.08f,1.85f,motion.Speed);
         CastPace[index]+=(effort-CastPace[index])*(1.f-FMath::Exp(-stepTime*16.f));
         const float pace=fallen||riding||soaring||surf||passage?0.f:CastPace[index]*(1-air)*(1-FMath::SmoothStep(0.f,.32f,jump));
-        const float cadence=walker?((runner?11.4f:brute?5.8f:6.7f)+.47f*variation)*(.2f+.8f*pace):
-            (6.6f+run*4.4f)*style.Tempo*pace;
+        const float cadence=(6.6f+run*4.4f)*style.Tempo*pace;
         CastStride[index]+=stepTime*cadence;
         const float phase=CastStride[index];
         const float swing=FMath::Sin(phase)*pace;
         const float pass=FMath::Cos(phase)*pace;
-        const float breath=FMath::Sin(anim*(brute?2.7f:2.1f));
+        const float breath=FMath::Sin(anim*2.1f);
         const float effortHit=FMath::Clamp(a.hurt*7.4f,0.f,1.f);
-        const float release=fallen?0.f:FMath::Clamp(a.casting/(walker?.38f:.31f),0.f,1.f);
+        const float release=fallen?0.f:FMath::Clamp(a.casting/.31f,0.f,1.f);
         const float dodge=human?FMath::Sin(PI*G.player(index).dodgeLeft/Sim::DodgeDuration):0.f;
         const float guard=human?FMath::SmoothStep(0.f,.13f,G.player(index).parryLeft):0.f;
-        const FCastingBeat beat=walker||fallen||passage?FCastingBeat{}:
+        const FCastingBeat beat=fallen||passage?FCastingBeat{}:
             human?CastingBeat(index):FCastingBeat{0.f,release,0.f};
         const float charge=beat.Gather;
         const float brace=!riding&&!soaring&&!surf&&jump<.01f&&air<.005f?
             (1-pace)*(charge+beat.Fire)*(model==1?15.f:9.f):0.f;
-        const float climb=walker&&a.entryPhase==3?FMath::Sin(PI*a.entryT):0.f;
         const float jumpKnee=passage&&soaring?.26f:FMath::Clamp(jump*1.45f,0.f,1.f);
-        const float strideYaw=InSky()?SkyAngles.Yaw:riding?Yaw(G.centaur.dir):CastHeading[index];
-        const FQuat facing=InSky()?SkyAngles.Quaternion():Rotary(fallen?-89:0,strideYaw);
+        const float strideYaw=InSky()?SkyRotations[index].Yaw:riding?Yaw(G.centaur.dir):CastHeading[index];
+        const FQuat facing=InSky()?SkyRotations[index].Quaternion():Rotary(fallen?-89:0,strideYaw);
         const FVector* b=Bind[model];
 
         if((human||passage)&&(!soaring||fresh||passage)){LastRayHeading[index]=aim;RayLean[index]=0.f;}
@@ -274,31 +301,6 @@ void Actors(){
             continue;
         }
 
-        bool diver=false;
-        float toll=0;
-        if(brute){
-            for(const auto& shell:G.divers)if(shell.slot==slot+1){
-                diver=true;
-                toll=shell.phase==Night::Simulation::BellDraw?FMath::Clamp(shell.elapsed/Night::Simulation::BellWindup,0.f,1.f):
-                    shell.phase==Night::Simulation::BellHunt?0.f:1.f;
-            }
-        }
-        if(walker){
-            const auto& reaction=HordeHits[slot];
-            const float elapsed=Time-reaction.Start;
-            const float strength=elapsed<0||elapsed>.38f?0.f:reaction.Power*
-                (1.f-FMath::SmoothStep(.055f,.38f,elapsed))*FMath::SmoothStep(0.f,.055f,elapsed);
-            const FVector impulse=facing.UnrotateVector(reaction.Travel);
-            const FVector2D dir(impulse.X,impulse.Y);
-            const FVector2D contact=dir*(-FMath::Sqrt(1.f-reaction.Offset*reaction.Offset))+
-                FVector2D(-dir.Y,dir.X)*reaction.Offset;
-            auto& rig=HordeLast[slot];
-            rig.Model=model;rig.Scale=scale;rig.Diver=diver;
-            rig.SetAt=Time;rig.Facing=facing;
-            HordePose(slot,model,a,facing,scale,pace,phase,anim,variation,climb,diver,toll,
-                strength,dir,reaction.Height,contact);
-            continue;
-        }
         // Use the actual authored boot positions on the support leg. Correct
         // the body as one unit rather than sliding the foot through the floor.
         FQuat thigh[2],shin[2];
@@ -329,20 +331,22 @@ void Actors(){
             }
         }
         const double rise=fallen?.21:riding?1.515+saddleBob-b[0].Z+jump:
-            lift+(jump>.005f||climb>.05f?0.:FMath::Clamp(-sole,-.27,.14)*(1-air))+.004*breath;
-        const FVector base=InSky()?SkyFoot+facing.RotateVector(FVector(0,0,1.52-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+            lift+(jump>.005f?0.:FMath::Clamp(-sole,-.27,.14)*(1-air))+.004*breath;
+        const FVector base=InSky()?SkyFeet[index]+facing.RotateVector(FVector(0,0,1.52-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
         const float lean=-dodge*29.f+guard*10.f-motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
             +(model==2?-5.f:8.f)*charge-(model==1?14.f:7.f)*beat.Fire+4.f*beat.Echo-(riding?6.f:passage&&soaring?14.f+3.f*breath:0.f);
         const float twist=riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
         const float castTurn=guard*27.f-dodge*23.f+(model==3?27.f:13.f)*charge-(model==3?28.f:model==2?5.f:14.f)*beat.Fire;
-        const FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
+        FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
             pass*(1.6+1.5*run)+motion.Lateral*style.Roll*(pace+air*1.7f)+
             air*1.8*FMath::Sin(anim*3.1)+(model==3?9.:3.)*(charge-beat.Fire));
+        if(human&&InDraw())torso=DrawHeroTurn(torso,false,index);
         const FQuat chest=facing*torso;
         auto upper=[&](int j){return at(b[0]+torso.RotateVector(b[j]-b[0]));};
-        const FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f,
+        FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f,
             breath*.8);
+        if(human&&InDraw())head=DrawHeroTurn(head,true,index);
         const FVector headPoint=upper(1);
         Dress(index,model,dt,switched,fallen,riding||surf||soaring,lift,at(b[0]),chest,
             headPoint,head,anim,phase,swing,beat.Fire);

@@ -1,6 +1,6 @@
 // Build with node Astra/Art/realms-audio.mjs. No network, TTS or audio tools.
 // Each packed score byte stores two IMA nibbles, one for each independent
-// music stem. Only the current pair and retiring pair play on the game thread.
+// music stem. Unreal decodes the active and retiring pairs on demand.
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {packScore,unpackStems} from '../../Web/scoreCodec.mjs'
@@ -63,6 +63,14 @@ function song(name,bed,pulse){
   // Include a quiet rhythmic ostinato in the first stem. The second adds
   // syncopation and weight as enemies get close.
   for(let i=0;i<count;i++)bed[i]+=.34*pulse[i]
+  // Each loop starts with fresh IMA predictor history. Taper both sides of
+  // the seam to zero over 4 ms, avoiding a click without shifting the beat.
+  const tail=rate*.004
+  for(let i=0;i<tail;i++){
+    const gain=.5-.5*cos(PI*i/tail)
+    bed[i]*=gain;bed[count-1-i]*=gain
+    pulse[i]*=gain;pulse[count-1-i]*=gain
+  }
   const a=pcm(bed,.117),b=pcm(pulse,.078)
   for(let i=0;i<count;i++){
     raw.writeInt16LE(a.readInt16LE(2*i),4*i)

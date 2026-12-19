@@ -101,6 +101,27 @@ def armature(dragon,theme):
                         out=V((s*cos(a),.16,sin(a)))
                         at=V((s*x,y,z))+radius*out
                         limb.barb(at,(0,-1,-.25),out,.079 if front else .091,.113,.043,bronze if k==1 and j<2 else hide)
+                # Fan of thin ankle plates, a backward spur at each heel and
+                # three overlapping toe joints track the IK foot, not the hip.
+                shin=bone(first+(3 if front else 5))
+                path=[(.69,.94,.12,.145),(.68,.67,.28,.115),(.69,.36,.38,.093),(.73,.20,.56,.116)] if front else [
+                    (.79,1.04,-1.52,.17),(.77,.79,-1.79,.15),(.79,.55,-1.84,.12),(.80,.30,-1.65,.09),(.84,.16,-1.42,.125)]
+                for j in range(8):
+                    t=(len(path)-1)*(.024+.109*j)
+                    a=int(t);u=t-a
+                    x,y,z,r=[v+(w-v)*u for v,w in zip(path[a],path[a+1])]
+                    direction=(0,-1,(path[a+1][2]-path[a][2])/(path[a][1]-path[a+1][1]))
+                    for k in range(-2,5):
+                        angle=(k+(j%2)*.52)*.547
+                        out=V((s*cos(angle),direction[2]*sin(angle),sin(angle))).normalized()
+                        shin.barb(V((s*x,y,z))+out*(r+.003),direction,out,.062,.098,.036,
+                                  bronze if j==1 or k==2 and j==4 else vein if k==3 else hide)
+                heel=V((s*path[1][0],path[1][1]+.056,path[1][2]-.079))
+                shin.tube([heel,heel+V((s*.076,.044,-.16)),heel+V((s*.167,.194,-.271))],[.066,.049,.002],bronze,7)
+                for digit in [-1,0,1]:
+                    for j in range(3):
+                        at=(s*path[-1][0]+digit*(.096+.023*j),.223-.024*j,path[-1][2]+.018+.092*j-.025*abs(digit))
+                        shin.barb(at,(0,-.15,1),(0,1,.15),.069,.092,.033,bronze if j==2 else hide)
             for j,(z,y,r) in enumerate([(.53,2.32,.428),(.65,2.46,.387),(.77,2.64,.349),(.89,2.80,.302),(1.01,2.92,.285),(1.13,2.99,.285)]):
                 for k in range(-2,4):
                     t=k*.35+.16*(j%2)
@@ -203,3 +224,62 @@ def armature(dragon,theme):
                         (side*1.154+.11*cos(angle+.59),1.31,.32+.145*sin(angle+.59))],
                        [.003,.044,.038,.003],gold if j%2 else wood,5)
     return sets
+
+def brood_armor(father):
+    # Different silhouettes on the same articulated rest skeleton: the queen
+    # wears a fan of enamel blades and the father sheds black volcanic glass.
+    mantle,mask,neck,core=Relief(),Relief(),Relief(),Relief()
+    gold=(.978,.457,.122)
+    edge=(.603,.168,.034) if father else (.958,.587,.206)
+    dark=(.047,.009,.014) if father else (.041,.102,.196)
+    inlay=(.384,.033,.019) if father else (.011,.371,.438)
+    ember=(1,.091,.009) if father else (.072,.867,.971)
+    for side in [-1,1]:
+        # Fluted cheek fins turn with the skull. The wider lower blades make
+        # the two beasts easy to distinguish at the far end of the hall.
+        for j in range(6):
+            u=j/5
+            start=V((side*(.311+.06*sin(u*pi)),3.27-.288*u,1.535+.083*u))
+            long=V((side*(.711+.424*sin(u*pi)),3.86-.958*u,.954+.217*u))
+            if father:long+=V((side*.175,-.23+.093*cos(j*2.1),.056))
+            stem=start.lerp(long,.49)+V((side*.049,.044,.025))
+            mask.tube([start,stem,long],[.115,.09,.001],dark,8)
+            mask.tube([start+V((0,0,.099)),stem+V((0,0,.076)),long],
+                      [.036,.026,.002],edge,6)
+            if j<5:
+                mid=stem.lerp(start,.28)+V((0,0,.076))
+                mask.barb(mid,(side*.6,.38-.94*u,-.4),(side*.47,0,1),.116,.283,.047,inlay)
+        for k in range(7):
+            # Tall ridge of interleaved dorsal blades. Keep shoulders and
+            # first wing joints clear as the wing closes on the upstroke.
+            u=k/6
+            at=V((side*(.289+.092*sin(pi*u)),2.776-.39*u,.142-1.51*u))
+            tip=at+V((side*(.48+.157*sin(4*u)),(.67+.38*sin(pi*u))*(1.01-.47*u),-.478))
+            if father:tip+=V((side*.18,.217+.157*cos(2.4*k),.039))
+            wedge=at.lerp(tip,.51)+V((0,.103,.076))
+            mantle.tube([at,wedge,tip],[.153,.097,.001],dark,7)
+            mantle.tube([at+V((0,.022,.13)),wedge+V((0,.033,.061)),tip],
+                        [.046,.027,.001],edge,6)
+            if k<6:
+                mantle.barb(at+V((side*.107,.092,0)),tip-at,(side*.89,.58,.44),.169,.374,.099,inlay)
+        for j in range(4):
+            # Scalloped torque. Fine enamel trim remains visible in profile.
+            p=V((side*.09,1.914+j*.111,.73+j*.094))
+            q=V((side*(.44-j*.028),2.10+j*.104,.53+j*.055))
+            end=V((side*(.57-j*.028),2.295+j*.115,.204+j*.044))
+            for offset,r,c in [(0,.078,dark),(-.044,.026,edge),(.023,.029,inlay)]:
+                v=V((0,offset,.049 if offset else 0))
+                neck.tube([p+v,q+v,end+v],[r,r*1.13,r*.5],c,8)
+        # Angular ribbing and inlaid gem facets in front of the breast scales.
+        for k in range(3):
+            x=.253+.05*k
+            neck.tube([(0,2.45+k*.034,1.083+k*.024),(side*x,2.16,.966),(0,1.841-.034*k,.757)],
+                      [.026,.031,.018],edge if k!=1 else dark,7)
+    for obj,width,depth,c in [(neck,.282,.131,dark),(core,.151,.166,ember)]:
+        obj.barb((0,2.145,.919 if obj==neck else 1.012),(0,1,.54),(0,-.54,1),width,width*1.59,depth,c)
+    if father:
+        for j in range(4):
+            t=(j-.5)*.042
+            core.tube([(.14,2.138+t,.997),(.239,2.095+t,.887),(.368,2.173+t,.726),
+                       (.423,2.192+t,.696)],[.022,.012,.004,.001],gold)
+    return mantle,mask,neck,core

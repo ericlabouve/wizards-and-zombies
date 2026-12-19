@@ -7,7 +7,7 @@ from pathlib import Path
 import bpy, numpy as np
 sys.path.insert(0,str(Path(__file__).parent))
 from meshbank import Bank,root
-from survival_relief import armature
+from survival_relief import armature,brood_armor
 bank=Bank('survivalboss')
 folder=root/'Content/AstraData'
 folder.mkdir(parents=True,exist_ok=True)
@@ -30,6 +30,65 @@ dragon=load('Content/Data/dragon.jpg')
 bark=load('Web/Art/elder-bark.jpg')
 rock=load('Web/Art/forest-schist.jpg')
 def point(p):return ','.join(f'{x:.6f}' for x in p)
+def sails(d,pos,uv,tint,faces):
+    # The rest sculpt leaves a rectangular aperture at the same place in
+    # every sail. Recut each panel in local grid coordinates, retaining all
+    # six structural spars, skin weights and articulated shoulder joins.
+    theme=int(d['name'][-1])
+    ids=np.array(d['skinIndex']).reshape((-1,4))[:,0]
+    cloth=(uv[:,0]<.5)&(uv[:,1]<.5)&np.isin(ids,[9,15])
+    indices=np.flatnonzero(cloth).reshape((10,16,12))
+    assert np.all(np.diff(indices,axis=2)==1)
+    faces=faces[~np.all(cloth[faces],axis=1)]
+    panels=[]
+    dye=np.array([(.051,.158,.264),(.257,.023,.029),(.051,.176,.096),(.109,.036,.363)])[theme]
+    enamel=np.array([(.213,.486,.73),(.818,.194,.031),(.417,.641,.171),(.252,.61,.933)])[theme]
+    for section,grid in enumerate(indices):
+        side=-1 if section<5 else 1
+        assert np.sign(pos[grid[0,0],0])==side
+        j=section%5
+        phase=section*4.17+theme*2.17
+        edge=(.32+.123*np.cos(phase)) if j%2 else (.68+.14*np.sin(phase))
+        # Wounds narrow to a point at the root of each cut, then flare out
+        # in the slipstream. Small crescent scars are asymmetric by side.
+        scar=(section*3+theme)%7 in (1,4,6)
+        sliced=(section+theme)%3!=1
+        gap=np.zeros((15,11),dtype=bool)
+        for r in range(15):
+            for c in range(11):
+                x=(c+.5)/11;y=(r+.5)/15
+                depth=(y-.69)/.31
+                split=abs(x-edge-.103*depth)
+                torn=sliced and depth>0 and split<(.031+.082*depth+.017*np.sin(phase+r))
+                dx=x-(.49+.18*np.sin(phase))-(y-.61)*.475
+                hole=scar and (dx/.079)**2+((y-.59)/.097)**2<1
+                if torn or hole:gap[r,c]=True;continue
+                a,b=grid[r,c:c+2];u,v=grid[r+1,c:c+2]
+                # Every row-zero vertex is the same knuckle in rest space.
+                if r:panels.append((a,b,u) if side>0 else (b,a,u))
+                panels.append((b,v,u) if side>0 else (v,b,u))
+        original=pos[grid].copy()
+        for r in range(1,16):
+            for c in range(1,11):
+                index=grid[r,c]
+                x,y=c/11,r/15
+                fray=np.any(gap[r-1:r+1,c-1:c+1])
+                if fray or r==15:
+                    # Smooth only free boundaries. Keep both endpoints
+                    # attached to the fingers when the sail folds.
+                    around=original[max(r-1,0):r+2,c-1:c+2]
+                    lip=original[r,c]*.68+.32*around.mean(axis=(0,1))
+                    lip+=(original[r,c+1]-original[r,c-1])*.071*np.sin(phase+r*1.9)
+                    lip+=(original[r,c]-original[r-1,c])*.25*np.sin(phase+c*3.6)
+                    pos[index]=lip
+                # Fine branches converge at the carpal joint. The copper,
+                # sea-green and violet pigments distinguish the four species.
+                folium=np.sin(x*np.pi)
+                fork=(x-.45)+.13*np.sin(phase+7*y)+.22*(1-y)
+                vein=np.exp(-443*fork*fork)+.68*np.exp(-340*(abs(fork)-y*.32)**2)
+                rim=(.177 if fray else .092 if r==15 else 0)
+                tint[index]=tint[index]*.34+dye*folium*(.39+.62*y)+enamel*(.203*vein+rim)
+    return np.vstack((faces,panels)),cloth
 def prep(d,item):
     global skin
     name=d['name']
@@ -48,14 +107,15 @@ def prep(d,item):
             # the Blender master, retaining strong hues even in dim chambers.
             diffuse=sample(dragon,uv)
             tint*=np.clip(.32+1.82*diffuse,.33,1.53)
-            t=[(.78,.97,1.23),(1.14,.81,.70),(.78,1.1,.85),(.18,.84,2.07)][int(name[-1])]
+            t=[(.78,.97,1.23),(2.16,.82,.67),(.78,1.1,.85),(.18,.84,2.07)][int(name[-1])]
             tint[glow<.1]*=t
+            faces,cloth=sails(d,pos,uv,tint,faces)
             if name=='SBD3':
                 # Violet membrane grain. Electric blue leading edge and
                 # a nacre bridle distinguish this family against cloud banks.
                 film=(uv[:,0]<.5)&(uv[:,1]<.5)
                 ivory=(uv[:,0]>.5)&(uv[:,1]>.5)
-                tint[film]*=np.array([2.4,.39,1.06])
+                tint[film&~cloth]*=np.array([2.4,.39,1.06])
                 tint[ivory]*=np.array([1.5,1.72,1.72])
                 tint[glow>.39]=(.46,.93,1.)
         else:
@@ -74,7 +134,14 @@ def prep(d,item):
         deform=(bybone.min(axis=1)!=bybone.max(axis=1))|(w[faces].max(axis=1)>0)
         if wyrm:
             idx,tri=np.unique(faces[deform].ravel(),return_inverse=True)
-            normal=xyz(np.array(d['normal']).reshape((-1,3)))
+            local=np.array(d['normal']).reshape((-1,3))
+            # Rebuild weighted normals at the new trailing edges.
+            edges=faces[np.all(cloth[faces],axis=1)]
+            a,b,c=pos[edges].transpose(1,0,2)
+            local[cloth]=0.
+            for side in range(3):np.add.at(local,edges[:,side],np.cross(b-a,c-a))
+            local[cloth]/=np.maximum(np.linalg.norm(local[cloth],axis=1)[:,None],1.e-8)
+            normal=xyz(local)
             skin.extend(struct.pack('<II',len(idx),tri.size))
             for k in idx:
                 skin.extend(struct.pack('<10fII',*xyz(pos[k]),*normal[k],*tint[k],w[k],*joints[k]))
@@ -122,6 +189,14 @@ with subprocess.Popen([node,str(Path(__file__).with_suffix('.mjs'))],cwd=root.pa
     if proc.wait()!=0:raise RuntimeError('could not read browser sculpts')
 for name in ('SBWall0G','SBWall1G','SBWall2G','SBCrown','SBHorns','SBShoot','SBThorns','SBVines','SBCrag'):
     assert name in bank.items,name
+for father in (False,True):
+    parts=brood_armor(father)
+    for layer,suffix,origin in zip(parts,['Mantle','Face','Gorget','Heart'],
+                                   [(0,1.9,-.35),(0,3.02,1.34),(0,2.27,.34),(0,2.27,.34)]):
+        name=('SBKing' if father else 'SBQueen')+suffix
+        obj=bank.add(name,xyz_blender(np.array(layer.verts)-origin).tolist(),layer.tri,layer.cols,
+                     'glow' if suffix=='Heart' else 'matte')
+        obj.location=xyz_blender(np.array(origin))+np.array([8 if father else 0,40,0])
 for obj in bpy.context.scene.objects:
     if obj.name.endswith('-Flex'):obj.data.materials.append(bpy.data.materials['matte'])
 (folder/'survivalboss.skin').write_bytes(skin)

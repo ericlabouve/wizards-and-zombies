@@ -34,7 +34,7 @@ static void run(int count,bool drift){
     float caught=0;
     for(int j=0;j<2500&&r.stage!=Flight::Victory&&r.stage!=Flight::Defeat;j++){
         visited|=1<<r.stage;
-        Flight::Input inputs[2]{};
+        Flight::Input inputs[Flight::MaxRiders]{};
         for(int i=0;i<count;i++){
             const auto& p=r.players[i];
             assert(p.hp>=0&&p.hp<=100);
@@ -223,13 +223,21 @@ static void checkSentry(){
 int main(){
     static_assert(Flight::ChaseSeconds==150);
     checkDeadline();checkSlow();checkProfiles();checkSentry();
-    run(1,false);run(2,true);
-    for(int count:{1,2}){
+    run(1,false);run(2,true);run(3,true);run(4,true);
+    Flight survivor;
+    survivor.start(4,false);survivor.step(0,nullptr,true);
+    for(int i=0;i<3;i++)survivor.players[i].hp=0;
+    survivor.step(3.f,nullptr);
+    assert(survivor.stage==Flight::Race&&survivor.players[3].hp>0);
+    for(const auto& b:survivor.bolts)if(b.active)assert(b.player==3);
+    survivor.players[3].hp=0;
+    survivor.step(.02f,nullptr);assert(survivor.stage==Flight::Lost);
+    for(int count:{1,2,3,4}){
         Flight ride;
         ride.start(count,false);ride.step(0,nullptr,true);
         ride.step(1,nullptr);
         assert(ride.gap<Flight::StartingGap);
-        Flight::Input rail[2]{};
+        Flight::Input rail[Flight::MaxRiders]{};
         for(int i=0;i<count;i++){
             assert(ride.players[i].speed>43);
             rail[i].x=-1;rail[i].y=1;rail[i].guard=true;

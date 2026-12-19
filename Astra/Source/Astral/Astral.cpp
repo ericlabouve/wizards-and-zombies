@@ -158,7 +158,7 @@ struct FExpedition {
         if((Test>=100&&Test<=103)||Test==106)dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
-        if(G.adventure&&G.won&&!Menu&&!InGamePanel)TravelOn();
+        if(G.adventure&&!G.online&&G.won&&!Menu&&!InGamePanel)TravelOn();
         if(counterTime)dt*=Sim::CounterSpeed;
         if(WheelOpen&&!PartyActive())dt*=.15f;
         if(Preview==TEXT("weave"))dt=Spell==0?1.f/30:.075f;

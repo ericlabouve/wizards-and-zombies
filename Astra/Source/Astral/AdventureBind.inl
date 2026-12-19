@@ -19,6 +19,7 @@ static const FReliquaryBone AsterBind[] = {
     {"RAster16", 15, FVector(0.093459,-0.420965,1.118511)}, // 16 focus
     {"RAster17", 2, FVector(0.008000,0.018437,1.759110)}, // 17 jaw
 };
+static const FVector AsterOrbits[] = {FVector(0.109760,0.017683,0.142760), FVector(0.108583,-0.050578,0.143066)};
 static const FReliquaryBone HoundBind[] = {
     {"RHound0", -1, FVector(-0.030000,0.000000,0.700000)}, // 0 body
     {"RHound1", 0, FVector(0.380000,0.000000,0.880000)}, // 1 head

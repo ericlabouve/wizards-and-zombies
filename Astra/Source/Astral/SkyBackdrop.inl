@@ -11,7 +11,7 @@ void SkyBackdrop(){
     const float travelled=ground?0.f:Sky.distance;
     Put("SKDawn",zero);
     Put("SKSol",zero);
-    Put("SKRidge",zero,FRotator(0,landing?110:0,0));
+    Put("SKRidge",zero);
     Put("SKSea",zero);
     if(ground){
         const FVector court(1.75,0,0);
@@ -44,9 +44,12 @@ void SkyBackdrop(){
             const FVector at=radial*(j?106:81)+FVector(0,0,(j?24:-23)+11*FMath::Sin(i*17.43));
             // High banks hang on the edges of the valley. Leave the flight
             // axis open so those shapes cannot be mistaken for poison.
-            if(j&&FMath::Abs(radial.Y)<.57)continue;
-            const float w=(j?13:19)+5*FMath::Sin(i*3.761);
-            Put(i%3?"SKCloud0":"SKCloud1",at,FRotator(0,a+41*i,0),FVector(w,w*1.89,w*.91));
+            const float open=j?FMath::SmoothStep(.46f,.72f,float(FMath::Abs(radial.Y))):1.f;
+            if(open<.01f)continue;
+            const float w=open*((j?13:19)+5*FMath::Sin(i*3.761));
+            // Lit ridges and softer bank shadows share the baked sun. Keep
+            // roll and yaw modest so each bank has the same warm rim.
+            Put(i%3?"SKCloud0":"SKCloud1",at,FRotator(0,13*FMath::Sin(a*.01745f+i),4*FMath::Sin(i*3.1)),FVector(w,w*1.89,w*.91));
             if(!Fast){
                 const FVector tangent(-radial.Y,radial.X,0);
                 // Thin wind-sheared mist between the solid cloud cores.
@@ -69,7 +72,8 @@ void SkyBackdrop(){
         const float d=FMath::Fmod(i*66.f+travelled*.28f,192.f);
         const float x=(i%2?-1:1)*(14+8*FMath::Sin(i*19.3f));
         const auto pt=AirAt(x,-24+3*FMath::Sin(phase),145-d);
-        Put("SKCloud0",pt,FRotator(0,22*i-t*.7,0),FVector(16,14,10));
+        const float enter=FMath::SmoothStep(0.f,31.f,d)*(1-FMath::SmoothStep(169.f,192.f,d));
+        if(enter>.01f)Put("SKCloud0",pt,FRotator(0,18*FMath::Sin(i*5.7-t*.027),0),FVector(16,14,10)*enter);
     }
     // Deterministic scenery cells glide down both sides. A bridge always
     // points away from the racing line, with its collapsed half behind it.

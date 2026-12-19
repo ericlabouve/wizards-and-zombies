@@ -8,6 +8,8 @@ void LoadSurvivalArt(){
     UMaterialInterface* saved[]={Portraits[4],Portraits[5],Portraits[6]};
     for(int i=0;i<3;i++)Portraits[i+4]=Fin[5];
     Bank(TEXT("survival"));
+    if(!FParse::Param(FCommandLine::Get(),TEXT("FullMeshes")))
+        Bank(TEXT("survival"),true);
     for(int i=0;i<3;i++)Portraits[i+4]=saved[i];
 }
 void SurvivalPaint(){
@@ -23,7 +25,7 @@ void SurvivalPaint(){
     }
     auto* ink=UMaterialInstanceDynamic::Create(parent,Root);
     ink->SetTextureParameterValue(TEXT("Dye"),dye);
-    if(auto* normal=LoadObject<UTexture2D>(nullptr,TEXT("/Engine/EngineMaterials/DefaultNormal.DefaultNormal")))
+    if(auto* normal=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Rime/Sleet.Sleet")))
         ink->SetTextureParameterValue(TEXT("Grain"),normal);
     if(auto* batch=Batches.Find(FName(mesh[G.map])))batch->Component->SetMaterial(0,ink);
     if(G.map==1)if(auto* plug=Batches.Find(TEXT("SFloorEWPlug")))plug->Component->SetMaterial(0,ink);
@@ -33,6 +35,18 @@ float SurvivalHeight(Night::V p) const {
     if(G.map!=1)return 0;
     const float u=Night::clamp(((p-Sim::ventCenter).length()-9.f)/26.f,0.f,1.f);
     return 6.f*(1.f-u*u*(3.f-2.f*u));
+}
+
+// Reserve the full reveal orbit, rather than culling against this frame's
+// lens. This keeps foreground leaves, hedges and doors out for the entire
+// shot without making a tree disappear midway through the camera move.
+// In simulation space the lens sweeps .65 +/- .185 radians toward +z.
+bool WardenForeground(V p,float radius) const {
+    if(G.map!=2||G.grovePhase!=Sim::Uprooting||!G.forestMovie())return false;
+    const V q=p-Sim::RootHeart;
+    const float axial=q.x*.6052f+q.z*.7961f;
+    return axial>0&&axial<16.f+radius&&
+        FMath::Abs(q.x*.7961f-q.z*.6052f)<2.4f+.235f*axial+radius;
 }
 
 // The tracks of a portcullis cross the slope, so each bar follows its own
@@ -59,6 +73,7 @@ void SurvivalSeals(){
             }else if(!(SealHistory[i]&(1<<j)))continue;
             const float u=Night::clamp((G.age-SealLastClosed[i][j])/.66f,0.f,1.f);
             if(u>=1.f)continue;
+            if(WardenForeground({h.x,h.z},h.w*.5f))continue;
             const FRotator yaw(0,h.vertical?90:0,0);
             const int count=FMath::CeilToInt(h.w/.48f);
             for(int k=0;k<count;k++){
@@ -181,13 +196,13 @@ void SurvivalWorld(){
         Put("EWBell",bell+FVector(0,0,2.59),FRotator(chime*FMath::Sin(t*2.26f),0,0));
         SurvivalMirrors();
     }else if(pyre){
-        const FVector distant(69,-28,-.22);
+        const FVector distant(84,-29,-8.2);
         Put("EWVolcano",distant);
         Put("EWRivers",distant);
         for(int j=0;j<9;j++){
             const float a=j*2.4f;
             Put("EWFlare",distant+FVector(FMath::Sin(a)*4,FMath::Cos(a)*4,23.9),
-                FRotator(FMath::Cos(a)*13,0,FMath::Sin(a)*13),FVector(2,2,5+3*FMath::Cos(a+Time)));
+                FRotator(FMath::Cos(a)*13,0,FMath::Sin(a)*13),FVector(1.8,1.8,3.6+2*FMath::Cos(a+Time)));
         }
         SurvivalVolcano();
     }else{
@@ -216,6 +231,7 @@ void SurvivalWorld(){
         const V step=alongZ?V{0,1}:V{1,0};
         for(int j=0;j<n;j++){
             const V p=center+step*((j+.5f)*span-length*.5f);
+            if(wood&&WardenForeground(p,1.4f))continue;
             const auto pt=Pos(p);
             const bool tall=edge && (j%5==1||j%6==2);
             const int style=FMath::Abs(FMath::RoundToInt(p.x*3+p.z*17)+j)%3;
@@ -274,7 +290,9 @@ void SurvivalWorld(){
             Put("EWStump",at,FRotator::ZeroRotator,s);
         }else{
             const FVector size(b.d/3,b.w/3,b.h/6);
-            Put(i&1?"EWYew1":"EWYew0",at,FRotator(0,(i%4)*90,0),size);
+            const bool ash=(p-Sim::RootHeart).length()<7.f;
+            if(WardenForeground(p,(ash?.6f:1.6f)*FMath::Max(b.d,b.w)))continue;
+            Put(ash?"EWSplitAsh":i&1?"EWYew1":"EWYew0",at,FRotator(0,(i%4)*90,0),size);
             if(!Fast&&(viewer-p).length()<19)Put("EWFerns",at,FRotator(0,(i%4)*90,0),size);
             Put("EWSpores",at,FRotator(0,(i%4)*90,0),size);
         }

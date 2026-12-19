@@ -1,6 +1,6 @@
 # Private native parties
 
-Each relay supports one group of two to four native clients. Choose the same Endless ground on every machine. Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest are available. Adventure currently runs solo.
+Each relay supports one group of two to four native clients. Choose the same Endless ground on every machine. Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest are available. For Adventure, select **Online Party → Mode · Adventure** on each machine. Choose the same starting chapter, set the group size, pick a wizard and join. The group travels together through the remaining chapters. Each machine has its own camera. Chapter progress is saved on that machine.
 Each computer renders its own perspective and owns one controller or keyboard.
 Use the **same packaged build** for everyone. This listener reuses Nightward's
 `Room`, `Peer` and 30 Hz binary stream on a separate port. The browser lobby,
@@ -96,6 +96,8 @@ a forced disconnect at tick 45. Both variants compare frame 150 hashes. The exte
 ```sh
 node --test Astra/Relay/menu-probe.mjs
 ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
+# Map IDs 0–2 for the returning Endless grounds, 3 for Adventure, 4 for Astra’s World
+ASTRA_TEST_MAP=3 ASTRA_TEST_CHAPTER=2 ASTRA_TEST_RECONNECT=1 node --test Astra/Relay/menu-probe.mjs
 # Pause the disconnected test process for 5.2 seconds before it can rejoin.
 ASTRA_TEST_RECONNECT=1 ASTRA_TEST_STALL=1 node --test Astra/Relay/menu-probe.mjs
 ```

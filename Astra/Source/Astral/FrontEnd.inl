@@ -6,7 +6,7 @@ enum Action {
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
-    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,
+    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -14,6 +14,7 @@ struct Hit {int Id;float X,Y,W,H;};
 TArray<Hit> Buttons;
 FString Alias,Idea,Note,Preview;
 bool ReduceFlashes=false,ReduceMotion=false;
+bool PartyAdventure=false;
 bool Joining=false,Picked=false,Pointer=false,BookFirst=false;
 int SetupLink=0; // Return to the same party draft after Settings or My controls.
 int Selected=Endless,Editing=0,Volume=8,BestWave=0,BestBoss=0,Reached=0;
@@ -52,9 +53,16 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
-    num(TEXT("CompletedAdventure"),ClearedChapters);
-    ClearedChapters=FMath::Clamp(ClearedChapters,0,4);
-    if(!Save)Chapter=FMath::Min(4,ClearedChapters+1);
+    if(!Save){
+        int previous=0;num(TEXT("CompletedAdventure"),previous);
+        ClearedChapters=(1<<FMath::Clamp(previous,0,4))-1;
+    }
+    num(TEXT("AdventureClears"),ClearedChapters);
+    ClearedChapters&=15;
+    if(!Save){
+        Chapter=1;
+        while(Chapter<4&&(ClearedChapters&(1<<(Chapter-1))))++Chapter;
+    }
     flag(TEXT("Trackpad"),Trackpad);BindPreferences(Save,Section);
     flag(TEXT("SoloGod"),SoloGod);
     flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
@@ -179,7 +187,7 @@ void Activate(int Id){
         return;
     }
     if(Id>=Destination&&Id<Destination+4){
-        if(Page==Screen::Adventure)Chapter=Id-Destination+1;
+        if(Page==Screen::Adventure||(Joining&&PartyAdventure))Chapter=Id-Destination+1;
         else GroundChoice=Id-Destination;
         return;
     }
@@ -230,6 +238,7 @@ void Activate(int Id){
     case Subject:SubjectIndex=(SubjectIndex+1)%5;break;
     case Ground:GroundIndex=(GroundIndex+1)%5;break;
     case SaveIdea:SubmitIdea();break;
+    case PartyMode:PartyAdventure=!PartyAdventure;Note.Reset();break;
     case PartySize:PartyCount=PartyCount==4?2:PartyCount+1;break;
     case Launch:
         if(!Picked){Note=TEXT("Choose a wizard first.");Selected=ChooseHero+Hero;break;}
@@ -269,6 +278,14 @@ void OpenFront(){
     if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&
        FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL")).StartsWith(TEXT("ws://127.0.0.1:"))){
         Activate(Online);Activate(ChooseHero+int(Preview==TEXT("ben")));
+        int sample=4;
+        if(FParse::Value(FCommandLine::Get(),TEXT("PartyMap="),sample)&&sample>=0&&sample<=3){
+            if(sample==3){
+                Activate(PartyMode);
+                int start=1;FParse::Value(FCommandLine::Get(),TEXT("PartyChapter="),start);
+                Activate(Destination+FMath::Clamp(start,1,4)-1);
+            }else Activate(Destination+sample+1);
+        }
         Alias=Preview;Activate(Launch);
     }
     if(Preview==TEXT("settings"))Activate(Settings);

@@ -11,6 +11,8 @@ from mathutils import Vector,noise
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
+from relief import relief
+from mathutils.bvhtree import BVHTree
 
 bank=Bank('skycourse')
 rng=Random(211439)
@@ -30,6 +32,10 @@ def vertex(x,tint):
 def tie(a,b):
     for k in range(len(a)):f.append((a[k-1],a[k],b[k],b[k-1]))
 def store(name,finish='sky',smooth=True):
+    if finish=='matte':
+        relief(p,f,c,'glacier',.43 if name in ('SKBridge','SKPillar','SKDebris') else 1.38)
+    elif finish=='metal':
+        relief(p,f,c,'bronze',.18)
     bank.add(name,p,f,c,finish,smooth)
     p.clear();f.clear();c.clear()
 def column(at,profile,dye,n=10,rough=0,taper=(1,1),angle=0):
@@ -107,39 +113,103 @@ for i in range(80):
          sun*454,sun*454+16.9*(sx*cos(a)+sy*sin(a)),sun*454+16.9*(sx*cos(b)+sy*sin(b)))))
 tube([sun*452+26.3*(cos(i*tau/96)*sx+sin(i*tau/96)*sy) for i in range(96)],.116,(.626,.233,.061),4,True)
 store('SKSol','glow')
-# Two continuous folded ranges. Channels in the rock faces receive snow
-# according to exposure, inclination and distance from the summit.
-for layer in range(2):
-    n=432 if layer==0 else 368
-    for j in range(22):
-        t=j/21
+# Two separate glacial ridgelines. Use more skyline samples toward +Y
+# (the usual direction of flight) and at the broken snow line. A ridge is
+# continuous in azimuth, but descends from the peaks in narrow rocky spurs.
+ridge=[]
+for layer,(n,rows) in enumerate(((630,21),(384,14))):
+    for j in range(rows):
+        t=j/(rows-1)
         ring0=[]
         for i in range(n):
             a=i*tau/n
-            b=a+layer*.758
-            ray=polar(b,1,0)
-            peak=(.57+.17*sin(11*b)+.087*cos(17*b)+.06*sin(37*b)+.06*cos(109*b))
-            crest=.734+.049*sin(22*b)+.072*cos(13*b)
-            hill=abs(t-crest)
-            ridges=chain(ray*11+Vector((0,0,t*3)))
-            # Foreshorten the nearby range and retain breathing room along
-            # the flight axis. Windward slopes are sharply sunlit, the lee
-            # remains blue even where the summit collects snow.
-            horizon=1-.57*max(0,sin(a))**8
-            z=(peak*74*horizon-31+layer*15-139*hill+8*ridges)
-            r=(117+68*t+layer*66+9*ridges)
-            pt=polar(a,r,z)
-            col=mix((.023,.016,.095),(.173,.139,.467),.24+layer*.33+ridges*.31)
-            day=exp(-3*(sun-(pt.normalized())).length)
-            col=mix(col,(.766,.393,.358),day*.78)
-            ice=mix((.473,.536,.774),(.99,.761,.634),.13+day*1.81)
-            face=.96*sin(a*36+sin(t*7))+ridges*.46+.32*sin(76*b+5*t)
-            line=(z-7)*.074+ridges*.46+.31*sin(b*214+t*29)-layer*.79
-            col=mix(col,mult(ice,.54+.33*face),line)
-            col=mult(col,.84+.31*face)
-            ring0.append(vertex(pt*1.63,mix(col,(.253,.237,.527),(-z-5)*.021)))
+            a+=.567*cos(a)
+            u=1-t
+            b=a+layer*1.732
+            # The relief descends in diagonal spurs. Shift the lower
+            # ridges in azimuth so they do not form parallel vertical bands.
+            draped=b+u*(.47+.23*sin(b*3)+.081*cos(b*9))
+            ray=polar(draped,1,0)
+            crest=.38+.49*chain(ray*4.2)+.12*chain(ray*13.5)
+            horizon=1-.765*max(0,sin(a))**6
+            cap=-24+layer*28+max(6,28+68*crest)*horizon
+            radius=188+layer*57-u*75
+            spine=polar(draped,.52+radius*.00255,0)*27
+            flute=chain(spine)
+            gouge=abs(chain(spine*1.85))
+            z=cap-(59+cap)*u+5.1*flute-6.9*gouge
+            if not j:z=-142
+            pt=polar(a,radius,z)
+            ring0.append(vertex(pt*1.59,stone))
+            ridge.append((layer,t,flute,gouge))
         if j:tie(ring0,prev)
         prev=ring0
+# Per-vertex sun visibility for the distant range. Unlit sky materials
+# avoid per-pixel shadow or texture work on these distant silhouettes.
+surface=BVHTree.FromPolygons(p,f)
+peaks=[Vector(q) for q in p]
+normals=[Vector((0,0,0)) for q in p]
+for face in f:
+    a,b,d,e=(peaks[v] for v in face)
+    n=(d-a).cross(e-b).normalized()
+    if n.z<0:n=-n
+    for i in face:normals[i]+=n
+for i,(layer,t,flute,gouge) in enumerate(ridge):
+    pt=peaks[i]
+    n=normals[i].normalized()
+    upness=max(0,n.z)
+    shade=max(0,n.dot(sun))
+    if shade>0 and surface.ray_cast(pt+sun*.38+n*.19,sun,162)[0] is not None:shade*=.18
+    glint=exp(-3.6*(sun-pt.normalized()).length)
+    snowLine=(pt.z-24-layer*17)*.011+.61*upness+.23*flute-.48*gouge+.13*t
+    dust=min(1,max(0,(snowLine-.433)*3.49))
+    facet=min(1,max(0,shade*2.19+.36*glint+.11*flute))
+    blue=mix((.009,.012,.053),(.044,.063,.179),.36+flute*.44+.26*upness)
+    rock=mix(blue,(.38,.131,.119),facet)
+    alpineIce=mix((.159,.231,.453),(1,.799,.531),facet)
+    # Striated bands run across each cliff and appear again on the
+    # glacier below. Deep broken ice catches cool sky even in shadow.
+    band=sin(pt.z*.31+pt.y*.109+pt.x*.014+flute*.68)
+    frost=mix(rock,alpineIce,dust)
+    frost=mult(frost,1+.171*band)
+    frost=mix(frost,(.122,.206,.422),max(0,band)**3*.21)
+    # A thin, broken line of sunset catches wind-borne snow on the crest.
+    rim=max(0,(t-.96)*25)*(.08+.58*glint+.72*facet+.27*flute)
+    frost=mix(frost,(1,.692,.357),rim)
+    fog=min(1,max(0,(-pt.z+17)/73))**1.16
+    dusk=mix((.151,.138,.366),(.588,.313,.311),glint)
+    shade=mix(dusk,(.814,.466,.301),glint*.54)
+    c[i]=mix(frost,shade,.35*layer+.6*fog)
+# Overlapping wind-scoured spurs run in the opposite direction. Their
+# broken terraces sit below the flight corridor against the distant haze.
+for side in (-1,1):
+    for layer in range(3 if side==1 else 2):
+        for j in range(6):
+            t=j/5
+            ring0=[]
+            for k in range(88):
+                u=k/87
+                a=pi*.5+side*(u*1.25+.029+layer*.138)
+                arc=a-.321*side*t
+                noise0=chain(polar(arc,7.4+t+layer*2.2,0))
+                ice=chain(polar(arc,18.5+t*3,0))
+                cap=-32+u*(68-layer*7+side*5)+10.2*noise0+4.8*ice-layer*5.6
+                q=polar(a,126+14*t-15*layer,cap-29*(1-t))
+                if not j or k in (0,87):q.z=-117
+                lip=min(1,max(0,(t-.68)*1.48+ice*.64))
+                rim=max(0,(t-.77)*4.31)
+                face=mix((.007,.011,.058),(.089,.136,.294),lip)
+                sunlight=exp(-2.13*(sun-q.normalized()).length)
+                snowwash=mix((.374,.462,.701),(.98,.469,.167),sunlight*1.24)
+                facet=max(0,.37+.68*ice+.41*noise0)
+                face=mix(face,snowwash,.12*facet+rim*facet)
+                face=mix(face,(.167,.156,.338),.19+.44*(1-t)-.081*layer)
+                face=mult(face,.88+.21*sin(.61*q.z-u*7.41+.41*noise0))
+                ring0.append(vertex(q*1.38,face))
+            if j:
+                for k in range(1,len(ring0)):
+                    f.append((prev[k-1],prev[k],ring0[k],ring0[k-1]))
+            prev=ring0
 store('SKRidge','sky')
 # Deep scalloped cloud sea and individually moving swells. A rig can look
 # behind either racer without revealing the edge of the backdrop.
@@ -154,29 +224,51 @@ for j in range(57):
     else:f.append(tuple(ring0))
     prev=ring0
 store('SKSea')
+# A few large billows carry smaller curls. Bake their mutual shadow
+# and warm forward scattering once. Keep the bank close to its authored
+# orientation in play, so that the same side catches the sunlight.
+cloud_seed=rng.getstate()
 for style in range(2):
-    for i in range(13):
-        centre=polar(i*2.39,U(.16,1.04),U(-.22,.27))
-        r=U(.26,.63)
-        for j in range(8):
-            a=-1.55+3.1*j/7
+    cloud=[]
+    for i in range(15):
+        centre=polar(i*2.39,U(.16,.93),U(-.12,.29))
+        if i<6:
+            r=U(.39,.64); steps,slices=10,14
+        else:
+            r=U(.15,.34);steps,slices=6,9
+            centre.z+=.16
+        for j in range(steps):
+            a=-1.55+3.1*j/(steps-1)
             ring0=[]
-            for k in range(13):
-                d=polar(k*tau/13,cos(a),sin(a))
+            for k in range(slices):
+                d=polar(k*tau/slices,cos(a),sin(a))
                 q=centre+r*d
-                v=chain(q*2.3)
-                q+=d*.213*v
-                q.z*=.74
-                lit=.5*d.dot(sun)+.5
-                b=.23+q.z*.71+d.dot(sun)*.14+.119*v
-                col=mix((.014,.022,.084),(.514,.443,.747) if not style else (.783,.314,.19),b)
-                col=mix(col,(1,.623,.309),lit**5*max(0,d.z)*1.21)
-                ring0.append(vertex(q,col))
+                v=chain(q*3.11)
+                q+=d*r*(.34*v+.097*chain(q*7.68))
+                q.z*=.83
+                cloud.append((q,d,v))
+                ring0.append(vertex(q,stone))
             if j:tie(prev,ring0)
             else:f.append(tuple(ring0[::-1]))
             prev=ring0
         f.append(tuple(prev))
+    surface=BVHTree.FromPolygons(p,f)
+    for j,(point,d,v) in enumerate(cloud):
+        visibility=0
+        for ray in (sun,(sun+sx*.17).normalized(),(sun-sx*.19+sy*.11).normalized()):
+            dist=surface.ray_cast(point+ray*.066,ray,1.6)[3]
+            visibility+=1/3 if dist is None else .13*dist
+        light=max(0,d.dot(sun)+.04+.16*v)
+        air=max(0,min(1,.255+point.z*.73+.21*d.z+.17*v))
+        blue=mix((.007,.009,.052),(.256,.268,.526) if not style else (.274,.098,.225),air)
+        shade=mult(blue,.69+.51*visibility)
+        bubble=mix(shade,(.966,.616,.371),visibility*(.28*d.z+light*.91))
+        c[j]=mix(bubble,(1,.831,.642),visibility*(light**2+.24*max(0,d.z)))
     store('SKCloud'+str(style))
+# Preserve the seed of the rocks and architecture independently of
+# later edits to the cloud silhouette.
+rng.setstate(cloud_seed)
+for _ in range(2*13*3):rng.random()
 # Prayer slates, snowbound pillars and an inlaid compass rose form the
 # foreground. The top stays level at Z=0 for hoof placement in cutscenes.
 column((0,0,0),[(-28,.5,.22),(-15,5,.34),(-3.04,12.8,.54),(-1.24,13.34,.86),

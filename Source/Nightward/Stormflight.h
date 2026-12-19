@@ -21,6 +21,11 @@ struct Stormflight {
     };
     struct Rider {
         AirSentry sentry;
+        int impactIndex=0;
+        // The sentry and a player's own projectile can land on one tick.
+        // Keep both schools of feedback across batched relay frames. A zero
+        // means inactive, since combat advances the clock before casting.
+        float effectAt[10]{};
         float x=0, y=2, vx=0, vy=0, speed=32, hp=100, maxHp=100, bank=0, drift=0, turbo=0;
         float guard=0, shield=0, shieldTime=0, hit=0, cast=0, cooldown[10]{}, regen=0, slow=0;
         float mana=100, maxMana=100, haste=0, boostRate=1;
@@ -48,16 +53,17 @@ struct Stormflight {
     int count=1;
     float age=0, time=0, distance=0, gap=StartingGap, turn=0;
     bool timedOut=false;
-    Rider players[2]{};
+    static constexpr int MaxRiders=4;
+    Rider players[MaxRiders]{};
     Target target;
-    Object clouds[8]{}, bolts[8]{}, shots[8]{};
+    Object clouds[8]{}, bolts[8]{}, shots[16]{};
 
     bool flying() const { return stage==Race || stage==Aster || stage==Dragon; }
     float pathX(float d) const { return east(distance+d)-originX-slopeX*forwardOffset(d); }
     float pathY(float d) const { return altitude(distance+d)-originY-slopeY*forwardOffset(d); }
     void start(int seats,bool showPortal,const Simulation* game=nullptr){
         *this=Stormflight{};
-        count=seats==2?2:1;
+        count=seats>=1&&seats<=MaxRiders?seats:1;
         if(game)for(int i=0;i<count;++i){
             auto& rider=players[i];
             const auto& profile=game->player(i);
@@ -67,7 +73,7 @@ struct Stormflight {
             rider.hp=rider.maxHp=game->party[i].maxHp;
             rider.mana=rider.maxMana=profile.maxMana;
         }
-        if(count==2){players[0].x=-2.25f;players[1].x=2.25f;}
+        for(int i=0;i<count;++i)players[i].x=(i-.5f*(count-1))*(count==4?3.6f:4.5f);
         stage=showPortal?Portal:Summit;
         followTrack();
         while(nextCloud<165)cloudLine(nextCloud);
@@ -87,7 +93,7 @@ struct Stormflight {
             return;
         }
         if(dt<=0)return;
-        const Input idle[2]{};
+        const Input idle[MaxRiders]{};
         // Bound collision sweeps on frames where the GPU falls behind.
         const int steps=static_cast<int>(std::ceil(dt*60));
         const Stage before=stage;
@@ -99,7 +105,7 @@ private:
     double clockError=0;
     static constexpr float ShotSpeed=85;
     struct Effect { float next=0; int pulses=0; };
-    Effect effects[2][10]{};
+    Effect effects[MaxRiders][10]{};
     static float sq(float v){return v*v;}
     static float limit(float v,float lo,float hi){return v<lo?lo:v>hi?hi:v;}
     static float approach(float from,float to,float rate,float dt){return to+(from-to)*std::exp(-rate*dt);}
@@ -137,6 +143,7 @@ private:
             p.hp=limit(p.hp+35,45,p.maxHp);p.guard=1.2f;
             p.mana=p.maxMana;p.cast=p.hit=p.slow=0;
             for(auto& t:p.cooldown)t=0;
+            for(auto& at:p.effectAt)at=0;
             for(auto& effect:effects[i])effect={};
         }
     }
@@ -180,7 +187,7 @@ private:
         const float drag=limit(std::fabs(p.x)-8.2f,0,1)*11;
         p.speed=approach(p.speed,limit(wanted-drag,18,62),drag>0?4.f:1.9f,dt);
     }
-    static Object* spawn(Object (&pool)[8],float x,float y,float d,float r){
+    template<int N> static Object* spawn(Object (&pool)[N],float x,float y,float d,float r){
         for(auto& item:pool){
             if(item.active)continue;
             item=Object{};item.active=true;
@@ -215,7 +222,7 @@ private:
         nextBolt-=dt;
         if(nextBolt<=0){
             int aim=attacker++%count;
-            if(players[aim].hp<=0)aim=(aim+1)%count;
+            for(int scan=1;scan<count&&players[aim].hp<=0;++scan)aim=(aim+1)%count;
             const int arc=fire?1:0;
             for(int j=-arc;j<=arc;j++){
                 auto* b=spawn(bolts,target.x,target.y+1.5f,target.d,fire?1.25f:1.55f);
@@ -258,6 +265,7 @@ private:
     }
     void impact(int i,int slot){
         auto& p=players[i];
+        ++p.impactIndex;p.effectAt[slot]=time;
         const auto& s=p.spell(slot);
         target.hit=.125f;
         if(s.kind==drain&&p.hp>0)p.hp=low(p.hp+s.power*.16f,p.maxHp);
@@ -315,8 +323,8 @@ private:
                 p.sentry={true,SentryCapacity,slot,0,SentryDelay};
                 break;
             case ward:p.shield=s.power;p.shieldTime=s.duration;break;
-            case haste:case heal:aid(s);break;
-            case sanctuary:aid(s);effects[i][slot]={.5f,int(std::ceil(s.duration*2))-1};break;
+            case haste:case heal:p.effectAt[slot]=time;aid(s);break;
+            case sanctuary:p.effectAt[slot]=time;aid(s);effects[i][slot]={.5f,int(std::ceil(s.duration*2))-1};break;
             default:{
                 auto* a=spawn(shots,p.x,p.y+1.5f,0,.25f);
                 if(!a)return;
@@ -396,7 +404,9 @@ private:
         combat(dt,inputs);
         if(!chase&&target.hp<=0){enter(stage==Dragon?Crash:Summon);return;}
         hazards(dt,advance);
-        if(players[0].hp<=0&&(count==1||players[1].hp<=0)){enter(Lost);return;}
+        bool survivor=false;
+        for(int i=0;i<count;i++)survivor|=players[i].hp>0;
+        if(!survivor){enter(Lost);return;}
         if(chase){
             gap+=(ChaseSpeed-target.penalty)*dt-advance;
             if(gap<=0)enter(Aster);

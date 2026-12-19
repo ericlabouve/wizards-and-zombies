@@ -7,13 +7,27 @@ int RunGround=4,RunChapter=1;
 bool SurvivalLoaded=false,AdventureLoaded=false,BossArtLoaded=false,SkyLoaded=false;
 int ClearedChapters=0;
 bool FollowPortal=false;
+static const TCHAR* AdventureTitle(int chapter){
+    const TCHAR* names[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
+    return names[FMath::Clamp(chapter,1,4)-1];
+}
 void TravelOn(){
     if(!G.adventure||!G.won)return;
-    if(ClearedChapters<RunChapter){ClearedChapters=RunChapter;Preferences(true);}
+    const int complete=1<<(RunChapter-1);
+    if(!(ClearedChapters&complete)){ClearedChapters|=complete;Preferences(true);}
     if(RunChapter>=4)return;
     Chapter=++RunChapter;
     FollowPortal=RunChapter==2;
-    Start();
+    if(!G.online){Start();return;}
+    // Change chapter on the exact winning relay tick, including during
+    // replay. Preserve the socket, roster, clock and queued future frames.
+    int heroes[4]{};
+    for(int i=0;i<PartyCount;i++)heroes[i]=G.party[i].type;
+    G.start(heroes[0],3,PartySeed,true);
+    G.configureOnline(PartyCount,heroes);
+    PrepareRealm();
+    PartyEdges=0;PartyCast=-1;PartyElapsed=0;
+    OnPartyStart();
 }
 static const TCHAR* RealmName(int ground){
     const TCHAR* titles[]={TEXT("Vesper Abbey"),TEXT("Mount Pyre"),TEXT("Cursed Elvin Forest"),TEXT("The Drowned Reliquary"),TEXT("Astra's World")};
@@ -25,24 +39,32 @@ const TCHAR* RealmEnemy() const{
     return dragons[FMath::Clamp(G.dragon.round,0,5)];
 }
 void LoadGround(int ground){
+    if(ground==3){
+        if(!AdventureLoaded){LoadAdventureArt();AdventureLoaded=true;}
+        // Preload before the relay’s loaded acknowledgement. The portal
+        // opens mid-session without stopping the other clients’ clocks.
+        if((PartyOn&&RunChapter<=2)||RunChapter==2){
+            if(!SkyLoaded){LoadMountArt();LoadSkyArt();SkyLoaded=true;}
+            if(!BossArtLoaded){LoadSurvivalBossArt();BossArtLoaded=true;}
+        }
+    }
     if(ground<3&&!SurvivalLoaded){
         LoadSurvivalArt();SurvivalLoaded=true;
     }
-    if((ground<3||InSky())&&!BossArtLoaded){LoadSurvivalBossArt();BossArtLoaded=true;}
+    if(ground<3&&!BossArtLoaded){LoadSurvivalBossArt();BossArtLoaded=true;}
 }
 void PrepareRealm(){
     Trail={};Heard.Reset();Until=0;SpeechKey.Reset();
     LoadGround(G.map);
     if(G.adventure){
-        if(!AdventureLoaded){LoadAdventureArt();AdventureLoaded=true;}
-        G.restoreProgress(Night::totalXPForLevel(RunChapter),0);
+        for(int i=0;i<G.localPlayers;i++)G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);
         if(RunChapter>1){
             G.meadowActive=false;G.opened=31;G.rebuildMap();
             G.living=G.pending=0;G.wave=RunChapter;G.dragon.hp=0;
             G.party[0].p={0,0};
             if(InSky()){
-                if(!SkyLoaded){LoadMountArt();LoadSkyArt();SkyLoaded=true;}
-                Sky.start(1,FollowPortal,&G);
+                Sky.start(G.localPlayers,FollowPortal,&G);
+                for(int i=0;i<G.localPlayers;i++)G.party[i].p={Sky.players[i].x,0};
                 FollowPortal=false;
             }else BeginDraw(RunChapter==4);
         }
@@ -145,13 +167,4 @@ static const TCHAR* AsterLine(int beat){
         TEXT("Aster? No pulse."),TEXT("You should know better by now."),TEXT("Next time, I’m raising you."),
         TEXT("You won this time. Think I’m running scared?"),TEXT("I’m leaving so I can break you on my terms."),TEXT("Catch me if you can, lil’ bitches!")};
     return lines[FMath::Clamp(beat,0,10)];
-}
-void AsterConversation(FVector& eye,FVector& target,float& fov)const{
-    const auto a=G.party[Seat].p,b=G.dragon.p;
-    const bool player=G.dialogue==2||G.dialogue==5;
-    const V axis=(b-a).unit(), side={axis.z,-axis.x};
-    V focus=player?a:b;
-    eye=Pos(focus+side*1.65f+axis*(player?2.6f:-2.6f),1.6);
-    target=Pos(focus,player?1.4f:1.5f*G.rivalScale());
-    fov=G.dialogue>7?76.f:54.f;
 }

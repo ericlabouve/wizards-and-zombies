@@ -115,6 +115,8 @@ void Draw(UCanvas* canvas){
             if(tree.hp>0&&tree.hostile&&G.clear(a.p,tree.p))
                 vitality(SurvivalKeeperContact(i)+FVector(0,0,i==3?3.5:1.42),tree.hp/FMath::Max(tree.maxHp,1.f),true,tree.hurt>0);
         }
+        if(G.adventure&&boss.state>=2&&boss.state<=5&&boss.maxHp>0&&G.clear(a.p,boss.p))
+            vitality(Crown[0],boss.hp/boss.maxHp,true,boss.hurt>0);
         if(G.map==4&&boss.state>=3&&boss.state<=6&&boss.round>=1&&boss.round<=6&&boss.maxHp>0){
             const float single=boss.maxHp*.5f;
             if(G.clear(a.p,boss.p))vitality(Crown[boss.round==4&&G.court.moonOnly?7:boss.round],
@@ -148,7 +150,7 @@ void Draw(UCanvas* canvas){
     if(G.adventure&&G.dialogue){
         const bool reply=G.dialogue==2||G.dialogue==5;
         say(m,18,TEXT("THE PALE TRIBUNAL"),18,gold,true);
-        say(m,h-84,reply?UTF8_TO_TCHAR(Night::roster[a.type].name):TEXT("Aster"),18,gold,true);
+        say(m,h-84,reply?UTF8_TO_TCHAR(Night::roster[G.party[0].type].name):TEXT("Aster"),18,gold,true);
         say(m,h-55,AsterLine(G.dialogue),22,paper,true,w-300);
         say(w-146,h-41,KeyPair(EKeys::Enter,EKeys::Gamepad_FaceButton_Bottom)+TEXT("   Next"),16,ice,false,130);
         return;
@@ -260,6 +262,7 @@ void Draw(UCanvas* canvas){
             const auto& Gate=map.seals[Goal];
             const int Need=Gate.cost-p.mana;
             Quest=Need>0?FString::Printf(TEXT("%s   ·   Gather %d more shard%s"),UTF8_TO_TCHAR(Gate.name),Need,Need==1?TEXT(""):TEXT("s"))
+                        :Gate.cost<=0?FString::Printf(TEXT("Open %s"),UTF8_TO_TCHAR(Gate.name))
                         :FString::Printf(TEXT("Open %s   ·   %d shards"),UTF8_TO_TCHAR(Gate.name),Gate.cost);
             Hue=gold;
         }else if(G.map<3&&d.state==1){
@@ -555,7 +558,7 @@ void Draw(UCanvas* canvas){
     else if(id==0)hint=G.ivoryKeys[Seat]?TEXT("Use ivory key"):TEXT("Spell chest   /   400 shards");
     else if((id>=1&&id<=5)||id==13){
         const auto& gate=map.seals[id==13?5:id-1];
-        hint=fmt(gate.name)+FString::Printf(TEXT("   /   %d shards"),gate.cost);
+        if(!G.adventure||G.clueGiven)hint=gate.cost?fmt(gate.name)+FString::Printf(TEXT("   /   %d shards"),gate.cost):TEXT("Open ")+fmt(gate.name);
     }else if(id==6)hint=TEXT("Shield the party");
     else if(id==7)hint=TEXT("Claim relic   ·   +50% spell damage");
     else if(id==8)hint=TEXT("Speak to Aster");

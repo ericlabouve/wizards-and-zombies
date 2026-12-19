@@ -3,7 +3,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include "../../Source/Nightward/Simulation.h"
+#include "../../Source/Nightward/Stormflight.h"
+#include "../Source/Astral/LastDrawSimulation.inl"
 #include "wire.inl"
+#include "sky-wire.inl"
 int main(int argc,char** argv){
     if(argc<6||argc>8)return 1;
     const int count=argc-4,seat=std::atoi(argv[1]),seed=std::atoi(argv[2]),frames=std::atoi(argv[3]);
@@ -13,20 +16,48 @@ int main(int argc,char** argv){
     const char* selected=std::getenv("ASTRA_PROBE_GROUND");
     game.start(heroes[0],selected?std::atoi(selected):4,seed,true);
     game.configureOnline(count,heroes);
+    const auto* choice=std::getenv("ASTRA_PROBE_CHAPTER");
+    const int chapter=game.adventure&&choice?std::atoi(choice):1;
+    Night::Stormflight flight{};
+    FLastDraw bout{};
+    if(chapter>1){
+        for(int i=0;i<count;i++)game.restoreProgress(Night::totalXPForLevel(chapter),0,i);
+        if(chapter==2)flight.start(count,false,&game);
+        else bout.start(chapter==4,seed,game.party[0].maxHp,game.player(0).maxMana,Night::primaryAttackAtLevel(chapter),count);
+    }
     for(int n=1;n<=frames;n++){
         unsigned char b[44]={};
         Night::V move={seat%2?.66f:-.66f,seat<2?.45f:-.45f};
         if(n>47)move=move*(-1);
         const bool holding=n>=10&&n<75;
-        FAstraWire::Write(b,n,{move,{0,-1},0,holding?-1:n%2?0:-1,(n==15?1:0)|(holding?16:0)},seat%2);
+        Night::Simulation::PlayerInput in{move,{0,-1},0,holding?-1:n%2?0:-1,(n==15?1:0)|(holding?16:0)};
+        if(chapter==2)in=FSkyWire::Encode(flight,{move.x,move.z,holding,n%2!=0,n==89,n==100},2,n==5);
+        if(chapter>=3){
+            FLastDraw::Command c{};c.move=move;c.aim={0,-1};
+            c.skip=n%12==5;c.hold=holding;c.press=n%20==0;
+            in=FLastDraw::encode(c);
+        }
+        FAstraWire::Write(b,n,in,seat%2);
         if(std::fwrite(b,1,10,stdout)!=10)return 2;
         std::fflush(stdout);
         const int size=4+count*10;
         if(std::fread(b,1,size,stdin)!=size_t(size))return 3;
-        if(FAstraWire::Apply(game,b,size-1,n)||FAstraWire::Apply(game,b,size,n+1)||
-            !FAstraWire::Apply(game,b,size,n))return 4;
+        Night::Simulation::PlayerInput commands[4]{};
+        bool views[4]{};
+        if(FAstraWire::Decode(game,b,size-1,n,commands,views)||FAstraWire::Decode(game,b,size,n+1,commands,views)||
+            !FAstraWire::Decode(game,b,size,n,commands,views))return 4;
+        if(chapter==2){
+            Night::Stormflight::Input controls[4]{};
+            const bool skip=FSkyWire::Decode(flight,commands,controls);
+            flight.step(1.f/30,controls,skip);
+        }else if(chapter>=3){
+            FLastDraw::Command cmd[4]{};
+            for(int i=0;i<count;i++)cmd[i]=FLastDraw::decode(commands[i]);
+            bout.advance(1.f/30,cmd,[](auto){});
+        }else if(!FAstraWire::Apply(game,b,size,n))return 4;
         if(n==frames){
-            const unsigned digest=FAstraWire::Check(game);
+            if(chapter==2&&(!flight.flying()||flight.distance<30))return 5;
+            const unsigned digest=chapter==2?FSkyWire::Check(flight):chapter>=3?bout.digest():FAstraWire::Check(game);
             std::fwrite(&digest,sizeof digest,1,stdout);
         }
     }

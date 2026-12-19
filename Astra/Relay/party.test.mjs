@@ -12,7 +12,7 @@ const frames=150
 const build='astral-15'
 const options={headers:{'X-Astra-Client':build}}
 const send=(sock,msg)=>sock.send(JSON.stringify(msg))
-async function exercise(size,binary,ending,ground=4){
+async function exercise(size,binary,ending,ground=4,chapter=1){
   const room=relay(), clients=[], probes=[]
   try{
     room.server.listen(0,'127.0.0.1')
@@ -27,7 +27,7 @@ async function exercise(size,binary,ending,ground=4){
       function bind(){
         socket=clients[i]=new WebSocket(url,options)
         socket.on('error',reject)
-        socket.on('open',()=>send(socket,dropped?{t:'resume',token,run,tick:history.length,build}:{t:'join',name,size,hero:3,build,map:ground===4?undefined:ground,canResume:['resume','grace'].includes(ending)}))
+        socket.on('open',()=>send(socket,dropped?{t:'resume',token,run,tick:history.length,build}:{t:'join',name,size,hero:3,build,map:ground===4?undefined:ground,chapter,canResume:['resume','grace'].includes(ending)}))
         socket.on('close',()=>{if(dropped&&!resumed&&history.length===30&&!retrying){retrying=true;setTimeout(bind,600)}else reject(Error('closed early'))})
         socket.on('message',(data,isBinary)=>{
           if(isBinary){
@@ -52,9 +52,9 @@ async function exercise(size,binary,ending,ground=4){
           }
           if(msg.phase!=='play'||probe)return
           const heroes=msg.players.map(p=>p.hero)
-          if(heroes[0]!==3||new Set(heroes).size!==size||msg.map!==ground)return reject(Error('Wrong roster'))
+          if(heroes[0]!==3||new Set(heroes).size!==size||msg.map!==ground||msg.chapter!==chapter)return reject(Error('Wrong roster'))
           const seat=msg.players.findIndex(p=>p.name===name)
-          probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String),{env:{...process.env,ASTRA_PROBE_GROUND:String(msg.map)},stdio:['pipe','pipe','inherit']})
+          probe=spawn(binary,[seat,msg.seed,frames,...heroes].map(String),{env:{...process.env,ASTRA_PROBE_GROUND:String(msg.map),ASTRA_PROBE_CHAPTER:String(msg.chapter)},stdio:['pipe','pipe','inherit']})
           probes.push(probe)
           probe.on('error',reject)
           probe.stdin.on('error',reject)
@@ -85,7 +85,7 @@ async function exercise(size,binary,ending,ground=4){
     const check=room.room.checks.get(frames)
     assert.equal(check?.values.size,size)
     assert.equal(check.repaired,false)
-    console.log(ending+': '+size+' seats, '+frames+' identical frames, state '+output[0].digest.toString(16))
+    console.log(ending+' map '+ground+' chapter '+chapter+': '+size+' seats, '+frames+' identical frames, state '+output[0].digest.toString(16))
     const rejected=new WebSocket(url,options)
     rejected.on('open',()=>send(rejected,{t:'join',size,name:'Extra',build}))
     await once(rejected,'close')
@@ -145,7 +145,8 @@ test('2, 3 and 4 native seats agree through a complete relay check',{timeout:250
       exercise(2,binary,'together'),exercise(3,binary,'abandon'),
       exercise(4,binary,'return'),exercise(2,binary,'timeout'),
       exercise(4,binary,'resume'),exercise(2,binary,'grace'),
-      ...[0,1,2].map(ground=>exercise(4,binary,'together',ground))
+      ...[0,1,2].map(ground=>exercise(4,binary,'together',ground)),
+      ...[1,2,3,4].map(chapter=>exercise(4,binary,chapter===2?'resume':'together',3,chapter))
     ])
   }finally{rmSync(temp,{recursive:true,force:true})}
 })

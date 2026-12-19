@@ -1349,9 +1349,9 @@ struct Simulation : PlayerState {
         if(map==0&&!training&&crossAbbeyMirror(who,previous))ray={};
         if(mounted(who))riderSight=ray;
         // Bit 256 reverses the Endless camera default for this player's focus.
-        // Adventure keeps its existing third-person controller lock.
+        // Only the browser Adventure uses its legacy third-person default.
         const bool overhead=!online&&localPlayers==2&&sharedCamera;
-        const bool autoAim=focus&&(adventure?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
+        const bool autoAim=focus&&(adventure&&!nativeCombat?((online?thirdPerson[who]:sharedCamera)&&!focusOverride)
                                              :(overhead!=focusOverride));
         const bool painting=nativeCombat&&autoAim&&(primaryHeld||(active==0&&ps.primaryCharge>0));
         if(nativeCombat&&autoAim){

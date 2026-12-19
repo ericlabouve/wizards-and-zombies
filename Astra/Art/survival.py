@@ -9,6 +9,7 @@ from math import pi,tau,cos,sin,hypot,sqrt,exp
 from mathutils import Vector,noise
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
+from relief import relief
 
 bank=Bank("survival")
 rng=random.Random(557131)
@@ -23,6 +24,14 @@ def rise(r):return 6*(1-bend(max(0,min(1,(r-9)/26))))
 def cloud(x,y,z):return noise.noise(Vector((x,y,z)),noise_basis='PERLIN_NEW')
 verts,faces,colors=[],[],[]
 def save(name,kind="matte",smooth=True):
+    if name.startswith(("SBankEWArcade","SBankEWPier","SBankEWSarc","EWBelfry","EWChoir","EWYoke")):
+        relief(verts,faces,colors,"lime",.19 if name=="SBankEWPier" else .38)
+    elif name.startswith(("EWBriar","EWYew","EWSplitAsh","EWStump","EWFerns")):
+        relief(verts,faces,colors,"wood",.36 if name.startswith("EWBriar") else .59)
+    elif name.startswith(("SBankEWDyke","SBankEWButte","SBankEWSpire","SBankEWCrater")):
+        relief(verts,faces,colors,"basalt",.392)
+    elif name in ("EWGrille","EWLock","EWMirror","EWBell","EWBrazier"):
+        relief(verts,faces,colors,"bronze",.18)
     bank.add(name,verts,faces,colors,kind,smooth)
     verts.clear();faces.clear();colors.clear()
 def ground(name,slot,period,tints):
@@ -152,8 +161,10 @@ for i in range(4):
             ring=[dot((x+dx,y+dy,z),scale(c,tint)) for dx,dy in [(a,b),(-a,b),(-a,-b),(a,-b)]]
             if k:connect(prev,ring)
             prev=ring
-        faces.append(tuple(ring))
-ground("SBankEWPaving",4,4,[scale(col,3.84) for col in colors])
+        # Split the rim. The sloping bevel must not average into the top
+        # plane when baking smooth, UV-bearing meshes for the native bank.
+        faces.append(tuple(dot(verts[v],colors[v]) for v in ring))
+ground("SBankEWPaving",4,4,[scale(col,4.17) for col in colors])
 for r in (1,1.091,2.3,2.36,2.57):
     hoop((0,0,0),r,.018,gold,n=80)
 for i in range(16):
@@ -313,14 +324,14 @@ for j,(r,z,c) in enumerate([(26,-3,.13),(17,9,.22),(11,15,.28),(5.28,26,1)]):
     ring=[]
     for i in range(74):
         a=tau*i/74
-        ring.append(dot(arc(a,r*(1+.113*cos(a*15)+U(-.043,.043)),z+U(-.7,.7)),scale((.453,.082,.03),c*U(.83,1))))
+        ring.append(dot(arc(a,r*(1+.113*cos(a*15)+U(-.043,.043)),z+U(-.7,.7)),scale((.436,.072,.016),c*U(.83,1))))
     if j:connect(prev,ring)
     prev=ring
 save("EWVolcano","sky",False)
 for i in range(17):
     a=tau*i/17
     path([arc(a+U(-.04,.04),r*1.142,z) for r,z in ((5.28,26),(7,23),(9,19),(11,15),(14,12),(17,9),(22,4))],
-        [.27,.18,.17,.079,.163,.084,.03],(.75,.068,.01),5)
+        [.27,.18,.17,.079,.163,.084,.03],(.62,.033,.003),5)
 save("EWRivers","glow")
 for k in range(2):
     for j in range(10):
@@ -387,7 +398,8 @@ for variant in range(3):
                 path([q,q+Vector((.023,.073*side,-length*.4)),q+Vector((.06,.12*side,-length))],
                     [.025,.046,.007],(.15,.244,.068),4)
     save("EWBriar"+str(variant),"matte",False)
-for variant in range(2):
+for variant in range(3):
+    if variant==2:state=rng.getstate()
     path([(0,0,-.45),(.04,0,.42),(-.05,-.02,1.1),(.03,.03,2.14),
         (-.15,.11,3.84),(.23,.14,4.82),(.23,.01,5.79)],
         [1.32,1.15,.91,.89,.63,.39,.06],bark,12)
@@ -399,6 +411,25 @@ for variant in range(2):
         path(ridges,[.09,.245,.193,.181,.117],tint,6)
         path([p*1.144+Vector((0,0,-p.z*.144)) for p in ridges],[.01,.082,.042,.035,.006],
              moss if i%2==0 else scale(tint,1.35),5)
+    if variant==2:
+        # Ash at Briar Hollow. A lean lightning-split crown leaves the tall
+        # Warden visible past the trunk without moving the obstacle footprint.
+        for i in range(8):
+            a=i*tau/8
+            h=U(2.87,4.37)
+            twig=arc(a+.32,1.29,h+1.31)
+            path([arc(a,.31,h),arc(a,.87,h+.47),twig,arc(a-.1,1.36,h+1.82)],
+                [.29,.22,.109,.034],scale(bark,U(.72,1.21)))
+            path([twig,arc(a+.57,1.53,h+1.46),arc(a+.79,1.73,h+1.83)],
+                [.102,.051,.006],scale(bark,.97))
+        for i in range(19):
+            z=1.02+i*.14
+            a=i*.72
+            lathe(arc(a,1.06-.136*z,z),[(0,.112,.31),(.083,.244,.62),(.122,.22,1),(.166,.079,.88)],
+                (.47,.29,.114),8,(1.1,.83),.051,a)
+        save("EWSplitAsh")
+        rng.setstate(state)
+        continue
     for i in range(8):
         a=tau*i/8
         h=U(2.27,4.1)
@@ -576,3 +607,69 @@ bank.save()
 root=Path(__file__).resolve().parents[2]
 for name in ("abbey-floor","forest-schist","forest-floor"):
     shutil.copyfile(root/"Web/Art"/(name+".jpg"),root/"Astra/Content/AstraData"/(name+".jpg"))
+
+
+# The room layouts do not change with the viewpoint. Author a cheaper twin
+# of repeated masonry, trees and ironwork, with the same material, pivot and
+# shadow policy as the original. Existing FBatch switches with hysteresis.
+def export_distances():
+    import bpy,struct
+    ratios={
+        "SBankEWArcade":.32,"SBankEWPier":.37,"SBankEWSarc":.39,
+        "EWBelfry":.36,"EWBrazier":.39,
+        "SBankEWDyke":.31,"SBankEWButte":.31,
+        "SBankEWSpire0":.36,"SBankEWSpire1":.36,
+        "EWBriar0":.32,"EWBriar1":.32,"EWBriar2":.32,
+        "EWYew0":.43,"EWYew1":.43,
+        "EWGrille":.32,"EWLock":.39,"EWKey":.51,"EWMirror":.49,
+    }
+
+    def islands(mesh):
+        # Verify each original disconnected carved part survives. A blind
+        # polycount target alone can delete a small finial or a thin bar.
+        sets=list(range(len(mesh.vertices)))
+        def parent(i):
+            while i!=sets[i]:
+                sets[i]=sets[sets[i]]
+                i=sets[i]
+            return i
+        for a,b in [e.vertices[:] for e in mesh.edges]:
+            sets[parent(a)]=parent(b)
+        used=set(v for poly in mesh.polygons for v in poly.vertices)
+        return len({parent(v) for v in used})
+
+    original=bank.items
+    bank.items={}
+    for name,ratio in ratios.items():
+        obj=bpy.data.objects[name]
+        count=islands(obj.data)
+        src=np.array([tuple(v.co) for v in obj.data.vertices])
+        size=np.ptp(src,axis=0)
+        obj.data.calc_loop_triangles()
+        before=len(obj.data.loop_triangles)
+        mod=obj.modifiers.new('Far silhouette','DECIMATE')
+        mod.use_collapse_triangulate=True
+        while ratio<1.:
+            mod.ratio=ratio
+            bpy.context.view_layer.update()
+            reduced=obj.evaluated_get(bpy.context.evaluated_depsgraph_get()).data
+            pos=np.array([tuple(v.co) for v in reduced.vertices])
+            delta=np.maximum(abs(pos.min(axis=0)-src.min(axis=0)),abs(pos.max(axis=0)-src.max(axis=0)))
+            if islands(reduced)==count and (delta < size*.033+.008).all():break
+            ratio+=.09
+        else:raise RuntimeError("Unsafe distance mesh: "+name)
+        reduced.calc_loop_triangles()
+        indices=[tuple(t.vertices) for t in reduced.loop_triangles]
+        paint=[tuple(v.color) for v in reduced.color_attributes['Color'].data]
+        kind=struct.unpack_from('<I',original[name],4)[0]
+        finish=('matte','metal','glow','sky','ice')[kind]
+        assert 0<len(indices)<before
+        smooth=obj.data.polygons[0].use_smooth
+        bank.add(name,pos.tolist(),indices,paint,finish,smooth)
+        print(name,before,'->',len(indices),'parts',count)
+        obj.modifiers.remove(mod)
+    with (root/'Astra/Content/AstraData/survival.lod').open('wb') as f:
+        f.write(struct.pack('<II',0x41535431,len(bank.items)))
+        for blob in bank.items.values():f.write(blob)
+    bank.items=original
+export_distances()

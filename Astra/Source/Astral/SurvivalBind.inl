@@ -11,15 +11,15 @@ inline static const FSBJoint SBD0[]={
     {0,{0.320000,0.490000,0.470000},"SBD0_8",nullptr,"SBD0_8Detail"}, // wingL
     {8,{0.070000,2.000000,1.450000},"SBD0_9",nullptr,nullptr}, // sailL
     {0,{0.510000,0.530000,0.240000},"SBD0_10",nullptr,"SBD0_10Detail"}, // foreL
-    {10,{-0.040000,0.160000,-1.190000},"SBD0_11",nullptr,nullptr}, // wristL
+    {10,{-0.040000,0.160000,-1.190000},"SBD0_11",nullptr,"SBD0_11Detail"}, // wristL
     {0,{-0.890000,0.550000,0.050000},"SBD0_12",nullptr,"SBD0_12Detail"}, // hindL
-    {12,{-0.280000,0.240000,-0.910000},"SBD0_13",nullptr,nullptr}, // hockL
+    {12,{-0.280000,0.240000,-0.910000},"SBD0_13",nullptr,"SBD0_13Detail"}, // hockL
     {0,{0.320000,-0.490000,0.470000},"SBD0_14",nullptr,"SBD0_14Detail"}, // wingR
     {14,{0.070000,-2.000000,1.450000},"SBD0_15",nullptr,nullptr}, // sailR
     {0,{0.510000,-0.530000,0.240000},"SBD0_16",nullptr,"SBD0_16Detail"}, // foreR
-    {16,{-0.040000,-0.160000,-1.190000},"SBD0_17",nullptr,nullptr}, // wristR
+    {16,{-0.040000,-0.160000,-1.190000},"SBD0_17",nullptr,"SBD0_17Detail"}, // wristR
     {0,{-0.890000,-0.550000,0.050000},"SBD0_18",nullptr,"SBD0_18Detail"}, // hindR
-    {18,{-0.280000,-0.240000,-0.910000},"SBD0_19",nullptr,nullptr}, // hockR
+    {18,{-0.280000,-0.240000,-0.910000},"SBD0_19",nullptr,"SBD0_19Detail"}, // hockR
 };
 inline static const FSBJoint SBD1[]={
     {-1,{-0.350000,-0.000000,1.900000},"SBD1_0","SBD1_0G","SBD1_0Detail"}, // body
@@ -33,15 +33,15 @@ inline static const FSBJoint SBD1[]={
     {0,{0.320000,0.490000,0.470000},"SBD1_8",nullptr,"SBD1_8Detail"}, // wingL
     {8,{0.070000,2.000000,1.450000},"SBD1_9",nullptr,nullptr}, // sailL
     {0,{0.510000,0.530000,0.240000},"SBD1_10",nullptr,"SBD1_10Detail"}, // foreL
-    {10,{-0.040000,0.160000,-1.190000},"SBD1_11",nullptr,nullptr}, // wristL
+    {10,{-0.040000,0.160000,-1.190000},"SBD1_11",nullptr,"SBD1_11Detail"}, // wristL
     {0,{-0.890000,0.550000,0.050000},"SBD1_12",nullptr,"SBD1_12Detail"}, // hindL
-    {12,{-0.280000,0.240000,-0.910000},"SBD1_13",nullptr,nullptr}, // hockL
+    {12,{-0.280000,0.240000,-0.910000},"SBD1_13",nullptr,"SBD1_13Detail"}, // hockL
     {0,{0.320000,-0.490000,0.470000},"SBD1_14",nullptr,"SBD1_14Detail"}, // wingR
     {14,{0.070000,-2.000000,1.450000},"SBD1_15",nullptr,nullptr}, // sailR
     {0,{0.510000,-0.530000,0.240000},"SBD1_16",nullptr,"SBD1_16Detail"}, // foreR
-    {16,{-0.040000,-0.160000,-1.190000},"SBD1_17",nullptr,nullptr}, // wristR
+    {16,{-0.040000,-0.160000,-1.190000},"SBD1_17",nullptr,"SBD1_17Detail"}, // wristR
     {0,{-0.890000,-0.550000,0.050000},"SBD1_18",nullptr,"SBD1_18Detail"}, // hindR
-    {18,{-0.280000,-0.240000,-0.910000},"SBD1_19",nullptr,nullptr}, // hockR
+    {18,{-0.280000,-0.240000,-0.910000},"SBD1_19",nullptr,"SBD1_19Detail"}, // hockR
 };
 inline static const FSBJoint SBD2[]={
     {-1,{-0.350000,-0.000000,1.900000},"SBD2_0",nullptr,"SBD2_0Detail"}, // body
@@ -55,15 +55,15 @@ inline static const FSBJoint SBD2[]={
     {0,{0.320000,0.490000,0.470000},"SBD2_8",nullptr,"SBD2_8Detail"}, // wingL
     {8,{0.070000,2.000000,1.450000},"SBD2_9",nullptr,nullptr}, // sailL
     {0,{0.510000,0.530000,0.240000},"SBD2_10",nullptr,"SBD2_10Detail"}, // foreL
-    {10,{-0.040000,0.160000,-1.190000},"SBD2_11",nullptr,nullptr}, // wristL
+    {10,{-0.040000,0.160000,-1.190000},"SBD2_11",nullptr,"SBD2_11Detail"}, // wristL
     {0,{-0.890000,0.550000,0.050000},"SBD2_12",nullptr,"SBD2_12Detail"}, // hindL
-    {12,{-0.280000,0.240000,-0.910000},"SBD2_13",nullptr,nullptr}, // hockL
+    {12,{-0.280000,0.240000,-0.910000},"SBD2_13",nullptr,"SBD2_13Detail"}, // hockL
     {0,{0.320000,-0.490000,0.470000},"SBD2_14",nullptr,"SBD2_14Detail"}, // wingR
     {14,{0.070000,-2.000000,1.450000},"SBD2_15",nullptr,nullptr}, // sailR
     {0,{0.510000,-0.530000,0.240000},"SBD2_16",nullptr,"SBD2_16Detail"}, // foreR
-    {16,{-0.040000,-0.160000,-1.190000},"SBD2_17",nullptr,nullptr}, // wristR
+    {16,{-0.040000,-0.160000,-1.190000},"SBD2_17",nullptr,"SBD2_17Detail"}, // wristR
     {0,{-0.890000,-0.550000,0.050000},"SBD2_18",nullptr,"SBD2_18Detail"}, // hindR
-    {18,{-0.280000,-0.240000,-0.910000},"SBD2_19",nullptr,nullptr}, // hockR
+    {18,{-0.280000,-0.240000,-0.910000},"SBD2_19",nullptr,"SBD2_19Detail"}, // hockR
 };
 inline static const FSBJoint SBD3[]={
     {-1,{-0.350000,-0.000000,1.900000},"SBD3_0",nullptr,"SBD3_0Detail"}, // body
@@ -77,15 +77,15 @@ inline static const FSBJoint SBD3[]={
     {0,{0.320000,0.490000,0.470000},"SBD3_8",nullptr,"SBD3_8Detail"}, // wingL
     {8,{0.070000,2.000000,1.450000},"SBD3_9",nullptr,nullptr}, // sailL
     {0,{0.510000,0.530000,0.240000},"SBD3_10",nullptr,"SBD3_10Detail"}, // foreL
-    {10,{-0.040000,0.160000,-1.190000},"SBD3_11",nullptr,nullptr}, // wristL
+    {10,{-0.040000,0.160000,-1.190000},"SBD3_11",nullptr,"SBD3_11Detail"}, // wristL
     {0,{-0.890000,0.550000,0.050000},"SBD3_12",nullptr,"SBD3_12Detail"}, // hindL
-    {12,{-0.280000,0.240000,-0.910000},"SBD3_13",nullptr,nullptr}, // hockL
+    {12,{-0.280000,0.240000,-0.910000},"SBD3_13",nullptr,"SBD3_13Detail"}, // hockL
     {0,{0.320000,-0.490000,0.470000},"SBD3_14",nullptr,"SBD3_14Detail"}, // wingR
     {14,{0.070000,-2.000000,1.450000},"SBD3_15",nullptr,nullptr}, // sailR
     {0,{0.510000,-0.530000,0.240000},"SBD3_16",nullptr,"SBD3_16Detail"}, // foreR
-    {16,{-0.040000,-0.160000,-1.190000},"SBD3_17",nullptr,nullptr}, // wristR
+    {16,{-0.040000,-0.160000,-1.190000},"SBD3_17",nullptr,"SBD3_17Detail"}, // wristR
     {0,{-0.890000,-0.550000,0.050000},"SBD3_18",nullptr,"SBD3_18Detail"}, // hindR
-    {18,{-0.280000,-0.240000,-0.910000},"SBD3_19",nullptr,nullptr}, // hockR
+    {18,{-0.280000,-0.240000,-0.910000},"SBD3_19",nullptr,"SBD3_19Detail"}, // hockR
 };
 inline static const FSBJoint SBK0[]={
     {-1,{0.000000,-0.000000,1.650000},"SBK0_0",nullptr,nullptr}, // heartwood

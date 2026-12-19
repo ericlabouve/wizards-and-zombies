@@ -26,14 +26,23 @@ for(const actor of [createAster(),createAdventureMonster(null,3),createAdventure
   mesh.skeleton.pose();actor.root.updateMatrixWorld(true)
   for(const b of mesh.skeleton.bones)joints[b.name]=[b.parent.isBone?b.parent.name:null,...b.matrixWorld.elements.slice(12,15)]
   const point=mesh.position.clone()
-  function absorb(g,transform,bone,tone){
+  function absorb(g,transform,bone,tone,texture){
     const {position:p,color:c,uv,skinIndex:k,skinWeight:w,aGlow:l,normal:n}=g.attributes
     const h=verts.length
     for(let i=0;i<p.count;i++){
       point.fromBufferAttribute(p,i)
       if(transform)point.applyMatrix4(transform)
       const tag=bone||mesh.skeleton.bones[w.getX(i)>=w.getY(i)?k.getX(i):k.getY(i)].name
-      verts.push([point.x,point.y,point.z,c?c.getX(i):tone.r,c?c.getY(i):tone.g,c?c.getZ(i):tone.b,
+      // Restore the fine pewter fibres and damask that the browser painted
+      // using generated DataTexture swatches. Leave atlas channels intact.
+      let shade=1
+      if(uv&&texture?.data){
+        const {width,height,data}=texture
+        const u=Math.min(width-1,Math.max(0,Math.floor(width*uv.getX(i))))
+        const v=Math.min(height-1,Math.max(0,Math.floor(height*uv.getY(i))))
+        shade=data[4*(u+width*v)]/255
+      }
+      verts.push([point.x,point.y,point.z,shade*(c?c.getX(i):tone.r),shade*(c?c.getY(i):tone.g),shade*(c?c.getZ(i):tone.b),
                  uv&&!transform?uv.getX(i):-1,uv&&!transform?uv.getY(i):-1,l?l.getX(i):0,tag])
     }
     const at=i=>h+(g.index?g.index.getX(i):i)
@@ -49,7 +58,7 @@ for(const actor of [createAster(),createAdventureMonster(null,3),createAdventure
     if(n===mesh||!n.isMesh||n.material.transparent||!n.visible)return
     let b=n.parent
     while(b&&!b.isBone)b=b.parent
-    if(b)absorb(n.geometry,n.matrixWorld,b.name,n.material.color)
+    if(b)absorb(n.geometry,n.matrixWorld,b.name,n.material.color,n.material.map?.image)
   })
   cast.push({joints,verts,tris})
 }
@@ -98,6 +107,16 @@ for i,m in enumerate(data):
         else:name=''
         bindings.append('    {"%s", %d, FVector(%.6f,%.6f,%.6f)}, // %d %s'%(name,parent,p[1],p[0],p[2],j,k))
     bindings.append('};')
+    if i==0:
+        # Use the fitted, modeled corneas. Measure the forward-most vertex
+        # at each eye centre rather than assuming a generic human head size.
+        eyes=[]
+        for ex,ey in [(244.2,45.6),(266.5,45.5)]:
+            d=np.hypot(arr[:,6]*512-ex,(1-arr[:,7])*1280-ey)
+            samples=points[(d<.06)&(tags==labels.index('head'))]
+            eye=samples[samples[:,1].argmax()]-local(m['joints']['head'])
+            eyes.append('FVector(%.6f,%.6f,%.6f)'%(eye[1],eye[0],eye[2]))
+        bindings.append('static const FVector AsterOrbits[] = {'+', '.join(eyes)+'};')
 (root/'Astra/Source/Astral/AdventureBind.inl').write_text('\n'.join(bindings)+'\n')
 if '--rig-only' not in sys.argv:
     from reliquary_landscape import landscapes

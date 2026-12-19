@@ -10,6 +10,9 @@ const output=pathResolve(process.env.ASTRA_OUTPUT||fileURLToPath(new URL('../../
 const exe=pathResolve(output,'Astral.app/Contents/MacOS/Astral')
 test('two menu clients reach the same checkpoint',{skip:process.platform!=='darwin'},async()=>{
   const group=relay(), children=[]
+  const map=Number(process.env.ASTRA_TEST_MAP??4)
+  const chapter=Number(process.env.ASTRA_TEST_CHAPTER??1)
+  assert.ok([0,1,2,3,4].includes(map)&&[1,2,3,4].includes(chapter))
   const reconnect=process.env.ASTRA_TEST_RECONNECT==='1'
   const stall=reconnect&&process.env.ASTRA_TEST_STALL==='1'
   const checkpoint=stall?300:150
@@ -36,7 +39,7 @@ test('two menu clients reach the same checkpoint',{skip:process.platform!=='darw
     },20)
     const states=await Promise.all(['alice','ben'].map(name=>new Promise((resolve,reject)=>{
       const child=spawn(exe,['-windowed','-ForceRes','-ResX=704','-ResY=432','-WinY=92','-WinX='+(name==='alice'?24:744),'-abslog='+pathResolve(output,name+'.log'),'-nosplash','-unattended','-stdout',
-        '-FullStdOutLogOutput','-NoSound','-PartyExercise','-PanelProbe','-Plates='+output,'-MenuTrial='+name,'-ExecCmds=t.MaxFPS 45,t.IdleWhenNotForeground 0'],
+        '-FullStdOutLogOutput','-NoSound','-PartyExercise','-PartyMap='+map,'-PartyChapter='+chapter,'-PanelProbe','-Plates='+output,'-MenuTrial='+name,'-ExecCmds=t.MaxFPS 45,t.IdleWhenNotForeground 0'],
         {env:{...process.env,ASTRA_PARTY_URL:url},stdio:['ignore','pipe','pipe']})
       children.push(child)
       const timeout=setTimeout(()=>reject(Error('Timeout joining the party from '+name)),90000)
@@ -58,6 +61,8 @@ test('two menu clients reach the same checkpoint',{skip:process.platform!=='darw
     if(stall)assert.ok(backlog>120,'the interrupted client did not exercise a long replay')
     if(reconnect)assert.ok(dropped&&restored,'missing in-game reconnection')
     assert.ok(panel,'party controls did not return to live match')
+    assert.equal(group.room.map,map)
+    assert.equal(group.room.chapter,chapter)
     assert.equal(states[0],states[1])
     console.log('Frame',checkpoint,states,'replayed',backlog)
   }finally{

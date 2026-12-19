@@ -302,9 +302,17 @@ void Input(float dt){
     }
     if(back){OpenPanel();return;}
     if(InSky()){SkyInput(dt);return;}
-    if(InDraw()){DrawInput(dt);return;}
+    if(InDraw()){
+        if(PartyPlaying)PartyTick(dt,LastDrawPartyInput(dt),!First);else DrawInput(dt);
+        return;
+    }
     if(G.adventure&&G.dialogue){
-        if(GameTap(EKeys::Enter)||GameTap(EKeys::SpaceBar)||GameTap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::LeftMouseButton)){
+        const bool advance=GameTap(EKeys::Enter)||GameTap(EKeys::SpaceBar)||GameTap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::LeftMouseButton);
+        if(PartyPlaying){
+            PartyTick(dt,{{},G.party[Seat].dir,0,advance?int(G.dialogue)-1:-1,advance?0xc000:0},!First);
+            return;
+        }
+        if(advance){
             G.advanceDialogue();ResetButtons();return;
         }
         if(!G.storyMoving())return;

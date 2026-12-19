@@ -25,11 +25,11 @@ void SurvivalBossLens(FVector& eye,FVector& target,float& fov) const {
         const float reveal=sprout?SBEase(0,2.4f,age):SBEase(.34f,3.15f,age);
         const FVector root=Pos(Sim::RootHeart);
         const float arc=ReduceMotion?0.f:.37f*(reveal-.5f);
-        target=root+FVector(0,0,sprout?.27f+.27f*reveal:4.f+1.8f*reveal);
-        const float radius=sprout?2.9f-1.05f*reveal:13.4f-3.2f*reveal;
+        target=root+FVector(0,0,sprout?.31f+.19f*reveal:4.24f+1.91f*reveal);
+        const float radius=sprout?3.39f-.49f*reveal:15.7f-5.5f*reveal;
         eye=root+FVector(-FMath::Cos(.65f+arc)*radius,FMath::Sin(.65f+arc)*radius,
-                        sprout?.69f:3.6f-1.55f*reveal);
-        fov=sprout?47.f:68.f;
+                        sprout?1.11f-.34f*reveal:4.33f-1.61f*reveal);
+        fov=sprout?54.f:76.f-5.f*reveal;
         return;
     }
     const auto& d=G.dragon;
@@ -362,7 +362,14 @@ void SBDragon(float dt){
     if(!inAir||FMath::Abs(d.height)<.09f)SBPlant(bones,origin,turn,size,stride,SBWalk,state==13);
     SBShow(joints,bones,20,size,death>.94f);SBDeform(bones,size,G.map);
     SBChest=bones[1].P;SBChestAt=d.p;SBChestTime=Time;
-    if(d.round>=4)Emit(d.round==5?"SBHorns":"SBCrown",bones[3].P,bones[3].Q,size);
+    if(d.round>=4){
+        const bool father=d.round==5;
+        Emit(father?"SBHorns":"SBCrown",bones[3].P,bones[3].Q,size);
+        Emit(father?"SBKingFace":"SBQueenFace",bones[3].P,bones[3].Q,size);
+        Emit(father?"SBKingMantle":"SBQueenMantle",bones[0].P,bones[0].Q,size);
+        Emit(father?"SBKingGorget":"SBQueenGorget",bones[1].P,bones[1].Q,size);
+        if(death<.94f)Emit(father?"SBKingHeart":"SBQueenHeart",bones[1].P,bones[1].Q,size);
+    }
     const int dye=d.round==5?4:G.map==1?1:G.map==2?2:5;
     const auto muzzle=bones[4].P+(bones[3].Q*SBQuat(bones[4].R*.44)).RotateVector(FVector(.645,0,.007)*size);
     if(state==4||state==5)SBBreath(muzzle,dye);
@@ -417,7 +424,20 @@ void SBGrove(float dt){
     const FVector center=Pos(root.p);
     if(grow&&age<3.39f){
         const float size=(SBEase(.13f,.77f,age)+.21f*FMath::Sin(PI*SBEase(.47f,1.2f,age)))*(1-SBEase(2.29f,3.39f,age));
-        if(size>.001f)Put("SBShoot",center,FRotator(0,0,4.6*FMath::Sin(age*6.4f)),FVector(size));
+        if(size>.001f){
+            Put("SBShoot",center,FRotator(0,0,4.6*FMath::Sin(age*6.4f)),FVector(size));
+            // A handful of pollen grains trails the spring-open motion and
+            // lingers around the tips as the shoot settles.
+            for(int k=0;k<14;k++){
+                const float u=SBEase(.2f+k*.063f,1.68f+k*.079f,age);
+                if(u<.01f||u>.99f)continue;
+                const float radius=.31f*FMath::Sin(PI*u)+.186f,angle=k*2.4f+u*1.72f;
+                const FVector at(FMath::Cos(angle)*radius,FMath::Sin(angle)*radius,
+                                 (.19f+u*.86f+.12f*FMath::Sin(angle))*size);
+                Put(Gems(k%4?2:5),center+at,FRotator(30,age*112+k*23,0),
+                    FVector(.013f*FMath::Sin(PI*u)));
+            }
+        }
     }
     if(grow||awaken){
         const float split=awaken?SBEase(.49f,2.35f,age):0.f;

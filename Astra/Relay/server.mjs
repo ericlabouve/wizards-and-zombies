@@ -76,9 +76,12 @@ class Expedition extends Room {
       if(!/^[\p{L}\p{M}\p{N} _.-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name)||!this.nameAvailable(name))
         return peer.reject('Choose a unique name with 1 to 20 letters or numbers.')
       const map=msg.map===undefined?4:msg.map
-      if(![0,1,2,4].includes(map))return peer.reject('Unknown Endless ground.')
+      const chapter=map===3?msg.chapter:1
+      if(![0,1,2,3,4].includes(map)||![1,2,3,4].includes(chapter))return peer.reject('Unknown ground or chapter.')
+      if(this.players.length&&(this.map===3||map===3)&&
+        (this.map!==map||this.chapter!==chapter))return peer.reject('Choose the same adventure chapter as the host.')
       if(this.players.length&&msg.map===undefined&&this.map!==4)return peer.reject('Update Nightward to play this ground.')
-      if(!this.players.length){this.size=msg.size;this.step='gather';this.map=map}
+      if(!this.players.length){this.size=msg.size;this.step='gather';this.map=map;this.chapter=chapter}
       super.command(peer,{t:'join',build,name})
       if(!peer.player)return
       peer.player.canResume=msg.canResume===true
@@ -87,7 +90,7 @@ class Expedition extends Room {
       if(this.players.length!==this.size)return
       const host=this.players[0].peer
       super.command(host,{t:'lock',count:this.size})
-      super.command(host,{t:'mode',map:this.map,chapter:1})
+      super.command(host,{t:'mode',map:this.map,chapter:this.chapter})
       const taken=new Set()
       for(const p of this.players){
         const hero=p.peer.wish
@@ -98,6 +101,9 @@ class Expedition extends Room {
       }
       for(const p of this.players)super.command(p.peer,{t:'ready',ready:true})
       super.command(host,{t:'start'})
+      // Native chapters share one input stream. Browser scene handoffs turn
+      // off state comparisons for flight. Keep checks active through the run.
+      this.scene=0
       return
     }
     if(msg?.t==='check'&&peer.player&&msg.run===this.run&&this.phase==='play')

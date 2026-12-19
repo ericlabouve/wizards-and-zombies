@@ -6,7 +6,7 @@ TSharedPtr<IWebSocket> PartySocket;
 TArray<TArray<uint8>> PartyQueue;
 TArray<uint8> PartyFragment;
 FString PartyStatus, PartyNames[4], PartyNotice, PartyToken, PartyURL;
-int PartySeed=0, PartyIDs[4]{}, PartyRetries=0;
+int InitialChapter=1,PartySeed=0, PartyIDs[4]{}, PartyRetries=0;
 double PartyLastFrameAt=0, PartyRetryAt=0, PartyDeadline=0, PartyConnectUntil=0;
 bool PartyReplay=false, PartyRestored=false, PartyMissing=false, PartyComplete=false;
 int64 PartyReplayEnd=-1;
@@ -100,21 +100,23 @@ void PartyMessage(const FString& Line){
         PartyStatus=FString::Printf(TEXT("Waiting for wizards   %d / %d"),Players->Num(),PartyCount);
         return;
     }
-    int Run=0,Seed=0,Map=0;
+    int Run=0,Seed=0,Map=0,StartChapter=1;
     if(!Msg->TryGetNumberField(TEXT("run"),Run)||Run<=0||!Msg->TryGetNumberField(TEXT("seed"),Seed)||Seed<=0||
-        !Msg->TryGetNumberField(TEXT("map"),Map)||Map<0||Map>4||Map==3||Players->Num()!=PartyCount)
+        !Msg->TryGetNumberField(TEXT("map"),Map)||Map<0||Map>4||Players->Num()!=PartyCount||
+        (Map==3&&(!Msg->TryGetNumberField(TEXT("chapter"),StartChapter)||StartChapter<1||StartChapter>4)))
         return PartyFail(TEXT("Invalid party configuration"));
     if(Phase==TEXT("loading")){
         if(PartyRun==Run)return;
-        RunGround=Map;
-        PartyStatus=FString(TEXT("Entering "))+RealmName(Map);
+        RunGround=Map;InitialChapter=RunChapter=StartChapter;
+        FollowPortal=false;
+        PartyStatus=FString(TEXT("Entering "))+(Map==3?AdventureTitle(RunChapter):RealmName(Map));
         LoadGround(Map);
         PartyRun=Run;
         PartySocket->Send(FString::Printf(TEXT("{\"t\":\"loaded\",\"run\":%d}"),PartyRun));
         return;
     }
     if(Phase!=TEXT("play")||Run!=PartyRun)return PartyFail(TEXT("Unexpected party phase"));
-    if(Map!=RunGround||(PartyPlaying&&Seed!=PartySeed))return PartyFail(TEXT("Party world changed"));
+    if(Map!=RunGround||StartChapter!=InitialChapter||(PartyPlaying&&Seed!=PartySeed))return PartyFail(TEXT("Party world changed"));
     PartyMissing=false;
     int Heroes[4]={},Used=0,LocalSeat=-1;
     for(int i=0;i<PartyCount;i++){
@@ -141,8 +143,8 @@ void PartyMessage(const FString& Line){
     PartySeed=Seed;PartyLastFrameAt=FPlatformTime::Seconds();
     Seat=LocalSeat;Hero=Heroes[Seat];
     G.start(Heroes[0],Map,Seed,true);
-    PrepareRealm();
     G.configureOnline(PartyCount,Heroes);
+    PrepareRealm();
     PartyPlaying=true;Menu=Paused=Focus=false;
     OnPartyStart();
     UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | run %d | seat %d of %d | seed %d"),PartyRun,Seat+1,PartyCount,Seed);
@@ -157,6 +159,11 @@ bool PartyBoot(bool FromMenu=false){
     if(!FromMenu){
         int desired=4;
         if(FParse::Value(FCommandLine::Get(),TEXT("PartyMap="),desired)&&desired>=0&&desired<3)GroundChoice=desired+1;
+        PartyAdventure=desired==3;
+        if(PartyAdventure){
+            Chapter=1;FParse::Value(FCommandLine::Get(),TEXT("PartyChapter="),Chapter);
+            Chapter=FMath::Clamp(Chapter,1,4);
+        }
     }
     PartyOn=true; PartyFailed=false; Menu=true;
     PartyRun=PartyID=PartyEdges=0; PartyElapsed=0;
@@ -203,7 +210,8 @@ bool PartyDial(FString Name,int Wish){
         Msg->SetStringField(TEXT("build"),TEXT("astral-15"));
         Msg->SetStringField(TEXT("name"),Name);
         Msg->SetNumberField(TEXT("hero"),Wish);
-        Msg->SetNumberField(TEXT("map"),GroundChoice?GroundChoice-1:4);
+        Msg->SetNumberField(TEXT("map"),PartyAdventure?3:GroundChoice?GroundChoice-1:4);
+        if(PartyAdventure)Msg->SetNumberField(TEXT("chapter"),Chapter);
         Msg->SetNumberField(TEXT("size"),PartyCount);
         FString Encoded;
         FJsonSerializer::Serialize(Msg,TJsonWriterFactory<>::Create(&Encoded));
@@ -262,8 +270,8 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         if(PartyElapsed>=1.f/30){
             PartyElapsed=FMath::Fmod(PartyElapsed,1.f/30);
             In.flags|=PartyEdges;In.slot=PartyCast;
-            if(PartyCast>=0)In.flags&=~16;
-            if(In.flags&2){
+            if(PartyCast>=0&&!InSky()&&!InDraw())In.flags&=~16;
+            if((In.flags&2)&&!InSky()&&!InDraw()){
                 In.flags&=~Sim::CounterMask;
                 const int Prompt=G.nearby(Seat);
                 In.flags|=(G.executionTarget(Seat)>=0?15:Prompt>=0&&Prompt<14?Prompt+1:15)<<10;
@@ -280,10 +288,21 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
     for(int i=0;i<Budget&&PartyQueue.Num();i++){
         if(i>=32&&!(i%8)&&FPlatformTime::Seconds()-Now>.012)break;
         const auto& FrameData=PartyQueue[0];
-        if(!FAstraWire::Apply(G,FrameData.GetData(),FrameData.Num(),++PartyFrame))
-            return PartyFail(TEXT("Lost a synchronized game frame"));
+        ++PartyFrame;
+        if(InSky()||InDraw()){
+            Sim::PlayerInput commands[4]{};
+            bool views[4]{};
+            if(!FAstraWire::Decode(G,FrameData.GetData(),FrameData.Num(),PartyFrame,commands,views))
+                return PartyFail(TEXT("Invalid chapter controls"));
+            if(InSky())SkyPartyStep(commands);
+            else LastDrawPartyStep(commands,1.f/30);
+        }else{
+            if(!FAstraWire::Apply(G,FrameData.GetData(),FrameData.Num(),PartyFrame))
+                return PartyFail(TEXT("Lost a synchronized game frame"));
+            AfterStep();
+        }
         PartyQueue.RemoveAt(0,1,EAllowShrinking::No);
-        AfterStep();
+        if(G.adventure&&G.won)TravelOn();
         // Exercise the online panel across a reconnect with the local pair probe.
         if((PartyFrame==30||PartyFrame==59||PartyFrame==72||PartyFrame==108||PartyFrame==128)&&
            Preview==TEXT("alice")&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"))&&
@@ -297,8 +316,10 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
                 UE_LOG(LogTemp,Display,TEXT("ASTRA PANEL online return passed"));
             }
         }
+        if(PartyFrame==143&&Preview==TEXT("alice")&&FParse::Param(FCommandLine::Get(),TEXT("PanelProbe")))
+            Plate(TEXT("party-world"),0);
         if(!(PartyFrame%150)){
-            const unsigned Hash=FAstraWire::Check(G);
+            const unsigned Hash=InSky()?FSkyWire::Check(Sky):InDraw()?LastDrawHash():FAstraWire::Check(G);
             PartyCheckpoint=Hash;
             UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | frame %u | state %08x"),PartyFrame,Hash);
             if(FParse::Param(FCommandLine::Get(),TEXT("PartyExercise"))){

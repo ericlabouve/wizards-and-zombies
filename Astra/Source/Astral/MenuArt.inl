@@ -209,27 +209,29 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         }
     };
     if(PartyActive()&&!InGamePanel){
-        Heading(TEXT("Online Party"),TEXT("ASTRA'S WORLD    /    PRIVATE RELAY"));
+        Heading(TEXT("Online Party"),TEXT("NIGHTWARD    /    PRIVATE RELAY"));
         Text(X,Y+215,PartyStatus,25,PartyFailed?Gold:Blue,false,false,Width);Footer();return;
     }
     if(Choose){
         Text(X,Y+41,Joining?TEXT("ONLINE PARTY    /    CHOOSE YOUR WIZARD"):TEXT("ENDLESS SURVIVAL    /    CHOOSE YOUR WIZARD"),18,Gold);
         Cards(Y+81,false);
         Rect(X,Y+230,Width,1,C(1,.72,.35,.35));
-        Text(X,Y+267,TEXT("C H O O S E   Y O U R   G R O U N D"),16,Gold);
+        const bool storyParty=Joining&&PartyAdventure;
+        if(Joining)Button(PartyMode,X,Y+239,Width,45,storyParty?TEXT("Mode   ·   Adventure"):TEXT("Mode   ·   Endless Survival"));
+        else Text(X,Y+267,TEXT("C H O O S E   Y O U R   G R O U N D"),16,Gold);
         float Half=(Width-12)/2;
         for(int I=0;I<4;++I){
             const float Left=X+(I%2)*(Half+12),Top=Y+293+I/2*61;
-            const bool On=GroundChoice==I;
+            const bool On=storyParty?Chapter==I+1:GroundChoice==I;
             Key(Destination+I,Left,Top,Half,54,false,On,Blue);
-            Text(Left+Half*.5,Top+27,RealmName(I?I-1:4),21,On?Blue:White,true,true,Half-20);
+            Text(Left+Half*.5,Top+27,storyParty?AdventureTitle(I+1):RealmName(I?I-1:4),21,On?Blue:White,true,true,Half-20);
         }
         if(Joining){
             Button(NameField,X,Y+419,Half,58,Editing==NameField?Alias+TEXT("|"):Alias.IsEmpty()?TEXT("Enter name"):Alias);
             Button(PartySize,X+Half+12,Y+419,Half,58,FString::Printf(TEXT("Players  ·  %d"),PartyCount));
             Button(Controls,X,Y+492,Half,54,TEXT("My controls"));
             Button(Settings,X+Half+12,Y+492,Half,54,TEXT("Settings"));
-            if(Note.IsEmpty())Text(X,Y+582,TEXT("The first wizard to join chooses the ground."),20,Fog);
+            if(Note.IsEmpty())Text(X,Y+582,storyParty?TEXT("Everyone must choose the same chapter."):TEXT("The first wizard to join chooses the ground."),20,Fog);
         }else{
             const TCHAR* Lore[]={TEXT("Face six guardians and turn back time to heal a broken world."),TEXT("Restore the mirror gates and open the Sanctum."),TEXT("Climb to the Caldera before the mountain erupts."),TEXT("Wake the dragon or disturb the three ancient trees.")};
             Text(X,Y+450,Lore[GroundChoice],20,Fog,false,false,Width);
@@ -242,16 +244,18 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Heading(TEXT("Adventure"),TEXT("NIGHTWARD    /    THE PURSUIT"));
         Cards(Y+146,false);
         Text(X,Y+299,TEXT("CHOOSE STARTING LEVEL"),18,Gold);
-        const TCHAR* Chapters[]={TEXT("The Drowned Reliquary"),TEXT("Stormflight"),TEXT("The Last Draw"),TEXT("Beyond the Veil")};
         float Half=(Width-12)/2;
         for(int I=0;I<4;I++){
             float Left=X+(I%2)*(Half+12),Top=Y+337+I/2*75;
             bool On=Chapter==I+1;
             Key(Destination+I,Left,Top,Half,62,false,On,Blue);
-            FString Value=FString::Printf(TEXT("%d   %s%s"),I+1,Chapters[I],I<ClearedChapters?TEXT("   ·   Clear"):TEXT(""));
+            FString Value=FString::Printf(TEXT("%d   %s%s"),I+1,AdventureTitle(I+1),(ClearedChapters&(1<<I))?TEXT("   ·   Clear"):TEXT(""));
             Text(Left+Half*.5,Top+31,Value,20,On?Blue:White,true,true,Half-22);
         }
-        Text(X,Y+528,FString::Printf(TEXT("Your wizard starts at level %d."),Chapter),21,Fog,false,false,Width);
+        const TCHAR* lore[]={TEXT("Follow the trail into Aster’s flooded crypt."),TEXT("Chase Aster through the storm on a winged unicorn."),TEXT("Call Aster’s bluff in three trials and a smoke duel."),TEXT("Follow three echoes through the veil.")};
+        Text(X,Y+516,lore[Chapter-1],21,White,false,false,Width);
+        const int capacity=FMath::RoundToInt(Night::capacityAtLevel(Chapter));
+        Text(X,Y+558,FString::Printf(TEXT("Level %d     ·     %d HP     ·     %d mana     ·     %.1f× primary attack"),Chapter,capacity,capacity,Night::primaryAttackAtLevel(Chapter)),20,Fog,false,false,Width);
         Footer(Launch,TEXT("Begin adventure"));return;
     }
     if(Page==Screen::Settings||Page==Screen::LensOptions){

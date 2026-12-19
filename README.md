@@ -196,7 +196,7 @@ To test Stormflight, run `node Tools/verify-sky.mjs` for the simulation, then `n
 
 ## Unreal Engine project
 
-For the current native Mac game, use [Astra/Astral.uproject](Astra/README.md). Launch the newest local package with `Astra/Play.command`. The Endless picker includes Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest. The four Adventure chapters also run in Unreal. The [private native relay](Astra/Relay/README.md) supports Endless parties.
+For the current native Mac game, use [Astra/Astral.uproject](Astra/README.md). Launch the newest local package with `Astra/Play.command`. The Endless picker includes Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest. The four Adventure chapters also run in Unreal. The [private native relay](Astra/Relay/README.md) supports parties in both modes.
 
 ### Earlier Unreal prototype
 

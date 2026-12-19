@@ -22,7 +22,8 @@ struct FAstraWire {
         dst[7]=input.slot>=0&&input.slot<10?input.slot:255;
         dst[8]=flags&255;dst[9]=flags>>8;
     }
-    static bool Apply(Night::Simulation& sim,const unsigned char* bytes,int size,unsigned expected){
+    static bool Decode(const Night::Simulation& sim,const unsigned char* bytes,int size,unsigned expected,
+                       Night::Simulation::PlayerInput* commands,bool* third){
         if(!sim.online||sim.localPlayers<2||sim.localPlayers>4||size!=4+10*sim.localPlayers||Read32(bytes)!=expected)return false;
         for(int i=0;i<sim.localPlayers;i++){
             const unsigned char* p=bytes+4+i*10;
@@ -33,8 +34,25 @@ struct FAstraWire {
             const int flags=int(Read16(p+8));
             const int angle=int(Read16(p+4));
             const float yaw=(angle>=32768?angle-65536:angle)*(3.14159265358979323846f/32768.f);
-            sim.queueOnline(i,{{Signed(p[2])/127.f,Signed(p[3])/127.f},
-                        {std::sin(yaw),-std::cos(yaw)},Signed(p[6])/127.f,Signed(p[7]),flags&0xfdff},(flags&512)!=0);
+            commands[i]={{Signed(p[2])/127.f,Signed(p[3])/127.f},
+                        {std::sin(yaw),-std::cos(yaw)},Signed(p[6])/127.f,Signed(p[7]),flags&0xfdff};
+            third[i]=(flags&512)!=0;
+        }
+        return true;
+    }
+    static bool Apply(Night::Simulation& sim,const unsigned char* bytes,int size,unsigned expected){
+        Night::Simulation::PlayerInput commands[4]{};
+        bool third[4]{};
+        if(!Decode(sim,bytes,size,expected,commands,third))return false;
+        for(int i=0;i<sim.localPlayers;++i){
+            auto& in=commands[i];
+            // Acknowledge the exact cue that was visible when pressed. Never
+            // interpret a delayed charge, dash or double press as a skip.
+            if(sim.adventure&&sim.dialogue){
+                const bool next=(in.flags&0xc000)==0xc000&&in.slot==sim.dialogue-1;
+                in={{},sim.party[i].dir,0,-1,next?16:0};
+            }else if(sim.adventure&&(in.flags&0xc000)==0xc000&&in.slot>=0)in={{},sim.party[i].dir,0,-1,0};
+            sim.queueOnline(i,in,third[i]);
         }
         sim.stepOnline(1.f/30.f);
         return true;
@@ -45,6 +63,15 @@ struct FAstraWire {
         auto count=[&](unsigned n){h=(h^n)*16777619u;};
         auto sample=[&](float n){count(unsigned(int(n*128)));};
         auto point=[&](Night::V v){sample(v.x);sample(v.z);};
+        if(sim.adventure){
+            count(sim.chapter);count(sim.dialogue);count(sim.duelPhase);count(sim.duelTurns);
+            count(sim.meadowActive);count(sim.awaitingRoom);count(sim.clueGiven);
+            sample(sim.mirrorWindup);sample(sim.mirrorActive);sample(sim.mirrorRest);
+            sample(sim.escapeClock);sample(sim.potionElapsed);sample(sim.potionProgress);
+            for(const auto& b:sim.reflections)if(b.active){
+                point(b.p);point(b.to);count(b.owner);count(b.slot);sample(b.elapsed);
+            }
+        }
         count(sim.seed);count(sim.wave);count(sim.opened);count(sim.living);count(sim.pending);
         count(sim.crossing.depth);count(sim.crossing.destination);sample(sim.crossing.left);
         count(sim.crossing.revolutions);count(sim.dragon.state);count(sim.dragon.round);

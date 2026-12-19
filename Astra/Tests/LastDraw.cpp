@@ -2,8 +2,10 @@
 #include <cassert>
 #include <cmath>
 #include <cstdio>
+#include <vector>
 #include "../../Source/Nightward/Simulation.h"
 #include "../Source/Astral/LastDrawSimulation.inl"
+#include "../Relay/wire.inl"
 using D=FLastDraw;
 static void course(int fps){
     const float dt=1.f/fps;
@@ -76,7 +78,131 @@ static void fullDuel(int seed){
     }
     assert(d.stage==D::Gloves&&d.phase==2);
 }
+// Play the complete route with the production 10-byte controls and a second
+// peer draining up to 240 missed frames at a time, including both transitions.
+static void networkCourse(int seats,unsigned seed){
+    Night::Simulation game{};
+    game.online=true;game.localPlayers=seats;
+    D d,replay;
+    d.start(false,seed,120,120,1.5f,seats);replay=d;
+    bool beyond=false,replayedBeyond=false;
+    struct Packet{unsigned char data[44]{};unsigned digest=0;};
+    std::vector<Packet> history;
+    auto consume=[&](D& state,bool& chapter,const Packet& packet,unsigned frame){
+        Night::Simulation::PlayerInput inputs[4]{};
+        bool third[4]{};
+        assert(FAstraWire::Decode(game,packet.data,4+10*seats,frame,inputs,third));
+        D::Command commands[4]{};
+        for(int i=0;i<seats;i++){
+            commands[i]=D::decode(inputs[i]);
+            assert(third[i]==bool(i%2));
+        }
+        state.advance(1.f/30,commands,[](D::Signal){});
+        if(state.finished(chapter)&&!chapter){
+            chapter=true;
+            state.start(true,seed,120,120,1.5f,seats);
+        }
+    };
+    unsigned consumed=0;
+    bool sawSplit=false,sawBoxing=false,gotHits=false,sawOthers=false;
+    for(unsigned frame=1;frame<=30*250;frame++){
+        Packet packet;
+        for(int i=0;i<4;i++)packet.data[i]=static_cast<unsigned char>(frame>>(8*i));
+        for(int i=0;i<seats;i++){
+            D::Command c;
+            const auto& w=d.wizardAt(i);
+            c.aim=w.aim;
+            switch(d.stage){
+                case D::Plea:case D::Betrayal:case D::Gloves:case D::Smoke:
+                    c.skip=i==seats-1;break;
+                case D::Ready:
+                    if(d.age>=i*.15){c.hold=d.round==0;c.press=!w.ready;}
+                    break;
+                case D::Hold:c.hold=d.age<d.delay+.07+i*.076;break;
+                case D::Puffs:c.press=frame%(4+i)==0;break;
+                case D::Tunnel:
+                    if(i>0)c.move.x=(d.lane(i)+d.tunnel(float(d.age)+1.f/30)*d.scale()-w.player.x)/(7.2f*d.scale()/30);
+                    break;
+                case D::Reward:
+                    if(d.round==1)assert(w.bonus==(i?0:3));
+                    if(d.round==2)assert(w.bonus==(!i?0:3));
+                    break;
+                case D::DuelReady:c.press=i==1;break;
+                case D::Split:sawSplit=true;break;
+                case D::Duel:{
+                    const float t=frame/30.f+2*3.14159265f*i/seats;
+                    c.move={std::sin(t),std::cos(t*.91f)};
+                    float best=100;
+                    for(const auto& s:d.shades)if(s.life>0){
+                        auto v=s.p-w.player;
+                        if(v.length()<best){c.aim=v.unit();best=v.length();}
+                    }
+                    c.hold=w.charge<.94f;c.infuse=true;
+                    if(w.health<w.maximum)gotHits=true;
+                    if(i&&w.tokens<w.banked)sawOthers=true;
+                    break;
+                }
+                case D::BoxingReady:case D::Boxing:
+                    sawBoxing=true;c.left=frame%10==0;c.right=frame%10==5;break;
+                case D::Knockout:{
+                    int sum=0;
+                    for(int k=0;k<seats;k++)sum+=d.wizardAt(k).landed;
+                    assert(sum==D::Goal&&w.landed>0);
+                    break;
+                }
+                case D::Trail:
+                    for(int k=0;k<3;k++)if(!(d.mask&(1<<((k+i)%3)))){
+                        c.move=(D::traces[(k+i)%3]-w.player).unit();break;
+                    }
+                    break;
+                case D::Miss:case D::Fallen:case D::BoxingMiss:assert(false);break;
+                default:break;
+            }
+            FAstraWire::Write(packet.data+4+10*i,frame,D::encode(c),bool(i%2));
+        }
+        consume(d,beyond,packet,frame);packet.digest=d.digest();history.push_back(packet);
+        if(frame%240==0||d.stage==D::End){
+            while(consumed<frame){
+                const auto& cached=history[consumed];
+                consume(replay,replayedBeyond,cached,++consumed);
+                assert(replay.digest()==cached.digest);
+            }
+        }
+        if(d.stage==D::End)break;
+    }
+    assert(sawSplit&&sawBoxing&&sawOthers&&gotHits);
+    assert(d.stage==D::End&&beyond&&replayedBeyond&&d.mask==7&&consumed==history.size());
+}
+static void teams(){
+    for(int seats=2;seats<=4;seats++){
+        for(int seed=0;seed<10;seed++)networkCourse(seats,seed);
+        D d;d.start(false,71,120,120,1.5f,seats);d.set(D::Duel);
+        for(int i=0;i<seats;i++){
+            d.wizardAt(i).banked=2;d.wizardAt(i).tokens=2;
+            d.wizardAt(i).charge=1;
+        }
+        D::Command cmd[4]{};
+        for(int i=0;i<seats;i++)cmd[i].infuse=true;
+        d.advance(1.f/30,cmd,[](D::Signal){});
+        int shots=0;
+        for(const auto& bolt:d.bolts)if(bolt.life>0)++shots;
+        assert(shots==3*seats);
+        for(int i=0;i<seats;i++){
+            assert(d.wizardAt(i).tokens==1);
+            d.wound(500,i);
+            d.advance(1.f/30,cmd,[](D::Signal){});
+            assert(d.stage==(i==seats-1?D::Fallen:D::Duel));
+        }
+        for(int i=0;i<seats;i++)assert(d.wizardAt(i).tokens==2);
+        d.set(D::BoxingReady);cmd[1].left=cmd[1].right=true;
+        d.advance(1.f/30,cmd,[](D::Signal){});
+        assert(d.wizardAt(1).landed==2&&d.punches==2);
+        d.advance(1.f/30,cmd,[](D::Signal){});
+        assert(d.punches==2);
+    }
+}
 int main(){
+    teams();
     for(int seed=0;seed<30;seed++)fullDuel(seed);
     course(30);course(60);course(120);
     D d;d.start(false,113,120,120,1.5f);d.set(D::Duel);
@@ -84,5 +210,5 @@ int main(){
     assert(d.shades[0].life==3830);
     d.charge=1;d.wound(22);assert(d.health==76);
     d.hit=0;d.guard=1;d.wound(22);assert(d.health==76);
-    puts("Last Draw: timings, losses, checkpoints, duel, split, boxing, trail and damage pass.");
+    puts("Last Draw: timings, losses, checkpoints, duel, split, boxing, trail, damage and 2–4 player reconnects pass.");
 }

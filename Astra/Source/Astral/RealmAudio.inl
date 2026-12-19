@@ -2,7 +2,9 @@
 // back into gameplay, so skips, retries and network catch-up cost no ticks.
 struct FRealmAudioState{
     int SkyStage=-1,Grove=-1,Blows[4]{},DrawLine=0,Dialogue=0;
-    bool Warning=false;
+    bool Warning=false,LocalWarning=false;
+    float OtherCast[4]{};
+    double SentryShot[4]={-1,-1,-1,-1};
     float TimeInSky=-1,Boost=0,NextFlap=0;
 } RealmAudio;
 
@@ -28,7 +30,12 @@ FString RealmDialogue()const{
     }
     if(InDraw()){
         const int line=LastDrawVoice();
-        return line>0?FString::Printf(TEXT("ad%d"),line):FString();
+        if(line>0)return FString::Printf(TEXT("ad%d"),line);
+        // The player can start a contest as soon as the rules appear.
+        // Let the spoken instructions finish over the first seconds of play.
+        const auto& previous=SoundStage.Spoken;
+        if(SoundStage.Line.Live()&&(previous==TEXT("ad11")||previous==TEXT("ad12")||previous==TEXT("ad13")))return previous;
+        return {};
     }
     if(G.dialogue==2||G.dialogue==5)return heroLine(TEXT("ar"),G.dialogue);
     return G.dialogue?FString::Printf(TEXT("ar%d"),G.dialogue):FString();
@@ -39,13 +46,14 @@ float FlightSound(){
     auto& mix=SoundStage;
     auto& st=RealmAudio;
     const auto phase=Sky.stage;
-    const auto& rider=Sky.players[0];
+    const auto& rider=Sky.players[Seat];
     if(st.SkyStage!=int(phase)||Sky.age<st.TimeInSky){
         st.SkyStage=int(phase);st.TimeInSky=-1;
-        st.Warning=false;st.NextFlap=0;st.Boost=0;
+        st.Warning=st.LocalWarning=false;st.NextFlap=0;st.Boost=0;
+        for(int j=0;j<4;j++){st.OtherCast[j]=0;st.SentryShot[j]=-1;}
     }
     auto hit=[&](float when,const TCHAR* key,float gain){
-        if(st.TimeInSky<when&&Sky.age>=when&&Sky.age-when<.29f)mix.Cue(key,gain);
+        if(st.TimeInSky<when&&Sky.age>=when&&Sky.age-when<.29f)mix.CueLocked(key,gain);
     };
     const bool foe=phase==Flight::Aster||phase==Flight::Summon||phase==Flight::Dragon;
     const bool dragon=phase==Flight::Dragon;
@@ -67,15 +75,30 @@ float FlightSound(){
         hit(4.66f,TEXT("xwind"),.3f);
     }
     if(Sky.flying()){
-        bool warning=false;
-        for(const auto& bolt:Sky.bolts)warning|=bolt.active&&bolt.warning>0;
-        if(warning&&!st.Warning)mix.Cue(dragon?TEXT("xhiss"):TEXT("sbreath"),.44f);
-        if(!warning&&st.Warning)mix.Cue(dragon?TEXT("xflame"):TEXT("xthunder"),.52f);
-        st.Warning=warning;
-        if(rider.turbo>st.Boost)mix.Cue(TEXT("xwind"),.52f);
+        bool warning=false,local=false;
+        for(const auto& bolt:Sky.bolts)if(bolt.active&&bolt.warning>0){
+            warning=true;
+            local|=bolt.player==Seat;
+        }
+        if(warning&&!st.Warning)mix.CueLocked(dragon?TEXT("xhiss"):TEXT("sbreath"),local?.49f:.23f);
+        if(!warning&&st.Warning)mix.CueLocked(dragon?TEXT("xflame"):TEXT("xthunder"),st.LocalWarning?.54f:.33f);
+        st.Warning=warning;st.LocalWarning=local;
+        // The local release is cued on its exact simulation tick. Keep
+        // the other riders behind it in the mix, with lateral falloff.
+        static constexpr const TCHAR* Calls[]={TEXT("scast0"),TEXT("scast1"),TEXT("scast2"),TEXT("scast3")};
+        for(int j=0;j<Sky.count;j++){
+            const auto& ally=Sky.players[j];
+            const float range=1.f/(1+.18f*FMath::Abs(ally.x-rider.x));
+            if(j!=Seat&&ally.cast>st.OtherCast[j])mix.CueLocked(Calls[ally.wizard&3],.25f*range);
+            if(ally.sentry.active&&ally.sentry.shotTime>st.SentryShot[j]&&ally.sentry.flight>0)
+                mix.CueLocked(TEXT("shit"),(j==Seat?.16f:.081f)*range);
+            st.OtherCast[j]=ally.cast;
+            st.SentryShot[j]=ally.sentry.active?ally.sentry.shotTime:-1;
+        }
+        if(rider.turbo>st.Boost)mix.CueLocked(TEXT("xwind"),.52f);
         st.Boost=rider.turbo;
         if(dragon&&Sky.age>=st.NextFlap){
-            mix.Cue(TEXT("xwing"),.16f);
+            mix.CueLocked(TEXT("xwing"),.16f);
             st.NextFlap=Sky.age+1.01f;
         }
     }
@@ -95,9 +118,9 @@ float RealmScore(){
         mix.StartMusic(Suites[movement],true,Answers[movement]);
         mix.Ambience(movement==3?TEXT("xmeadow"):TEXT("xcollege"),.17f);
         if(st.DrawLine!=line){
-            if(line>=5&&line<=7)mix.Cue(line==7?TEXT("xthunder"):TEXT("sheal"),.31f);
-            if(line==9)mix.Cue(TEXT("xglove"),.48f);
-            if(line==14)mix.Cue(TEXT("srift"),.64f);
+            if(line>=5&&line<=7)mix.CueLocked(line==7?TEXT("xthunder"):TEXT("sheal"),.31f);
+            if(line==9)mix.CueLocked(TEXT("xglove"),.48f);
+            if(line==14)mix.CueLocked(TEXT("srift"),.64f);
             st.DrawLine=line;
         }
         return line?.22f:movement==0?.46f:movement==3?.14f:.91f;
@@ -106,7 +129,7 @@ float RealmScore(){
         mix.Ambience(G.meadowActive?TEXT("xmeadow"):TEXT("xcavern"),.19f);
         if(st.Dialogue!=G.dialogue){
             st.Dialogue=G.dialogue;
-            if(st.Dialogue==8)mix.Cue(TEXT("srift"),.44f);
+            if(st.Dialogue==8)mix.CueLocked(TEXT("srift"),.44f);
         }
         if(G.won)mix.StartMusic(TEXT("wayfarer"),true,TEXT("wake"));
         else if(G.meadowActive)mix.StartMusic(TEXT("starling"),true,TEXT("braid"));
@@ -133,15 +156,15 @@ float RealmScore(){
     if(G.inForest()){
         if(st.Grove!=G.grovePhase){
             st.Grove=G.grovePhase;
-            if(st.Grove==Sim::Sapling)mix.Cue(TEXT("sheal"),.58f);
-            if(st.Grove==Sim::Uprooting)mix.Cue(TEXT("xroot"),.83f);
-            if(st.Grove==Sim::Stilled)mix.Cue(TEXT("xgroan"),.73f);
+            if(st.Grove==Sim::Sapling)mix.CueLocked(TEXT("sheal"),.58f);
+            if(st.Grove==Sim::Uprooting)mix.CueLocked(TEXT("xroot"),.83f);
+            if(st.Grove==Sim::Stilled)mix.CueLocked(TEXT("xgroan"),.73f);
         }
         for(int i=0;i<4;i++){
             const auto& tree=G.trees[i];
             if(st.Blows[i]!=tree.strikes){
                 const float distance=(tree.p-G.party[Seat].p).length();
-                if(i==3||distance<16)mix.Cue(TEXT("xroot"),.57f/(1+.04f*distance));
+                if(i==3||distance<16)mix.CueLocked(TEXT("xroot"),.57f/(1+.04f*distance));
                 st.Blows[i]=tree.strikes;
             }
         }

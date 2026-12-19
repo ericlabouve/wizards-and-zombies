@@ -1,8 +1,8 @@
 // Stormflight. Mesh origins are the actual local shoulder, hock, poll and
 // fetlock sockets in mounts.py. Riders sit at +1.52 m above the hoof plane.
-void LoadMountArt(){Bank(TEXT("mounts"));}
+void LoadMountArt(){Bank(TEXT("mounts"));Bank(TEXT("stormcell"));}
 
-void DrawUnicorn(FVector center,FRotator angles,bool cursed,float speed,float wingBeat,float stride){
+void DrawUnicorn(FVector center,FRotator angles,bool cursed,float speed,float wingBeat,float stride,int riderIndex=-1){
     const FQuat root=angles.Quaternion();
     const float flight=FMath::Clamp(speed,0.f,1.f);
     const float bank=FMath::Clamp(float(angles.Roll)/33.f,-1.f,1.f);
@@ -42,13 +42,27 @@ void DrawUnicorn(FVector center,FRotator angles,bool cursed,float speed,float wi
             joint(hind?(cursed?"MDAHock":"MWHHock"):(cursed?"MDAWrist":"MWHWrist"),knee,lower);
         }
         const FVector shoulder(.518,.235*side,1.354);
-        const FVector span(.66+.34*flight,.56+.44*flight,1.);
+        // A neighbouring rider on the downstroke would otherwise pass
+        // through the feathers. Tuck the inside wing and sweep it aft.
+        float tuck=0;
+        if(riderIndex>=0&&flight>0.f){
+            for(int i=0;i<Sky.count;i++){
+                if(i==riderIndex||Sky.players[i].hp<=0)continue;
+                const FVector gap=SkyFeet[i]-center;
+                const float lateral=float(gap.Y)*side;
+                const float crowd=(1-FMath::SmoothStep(1.6f,6.4f,lateral))*
+                    (1-FMath::SmoothStep(.2f,2.4f,float(FMath::Abs(gap.Z))))*
+                    FMath::SmoothStep(-.75f,.55f,lateral);
+                tuck=FMath::Max(tuck,crowd*flight);
+            }
+        }
+        const FVector span(.66+.34*flight,(.56+.44*flight)*(1-.26*tuck),1.);
         auto wing=[&](float phase,bool primaries){
             // The remiges turn over just after the leading edge. At rest,
             // sweep the wings back along the flanks, clear of the reins.
             const float tilt=flight*(4+21*FMath::Sin(phase))-(1-flight)*8;
             const float lag=primaries?flight*4.6f*FMath::Sin(phase-.87f):0.f;
-            return Rotary(0,side*71*(1-flight))*Rotary(10-12*flight,0,-side*(tilt+lag)-5*bank);
+            return Rotary(0,side*(71*(1-flight)+56*tuck))*Rotary(10-12*flight,0,-side*(tilt*(1-.6*tuck)+lag+30*tuck)-5*bank);
         };
         const auto pose=wing(beat,false),fan=wing(beat,true);
         const auto anchor=point(shoulder);

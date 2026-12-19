@@ -185,8 +185,11 @@ def landscapes(out,root):
         for j in range(32):
             x=(i-15.5)*1.5;y=(j-15.5)*1.5
             c=tone(basalt,r(.74,1.33))
-            m.box((x,y,-.125),(1.486,1.486,.236),c,chip=.011)
-    m.box((0,0,-.31),(50,50,.3),(.016,.023,.032));m.save('VaultFloor',smooth=False)
+            k=len(m.v)
+            for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]:
+                m.point((x+dx*.744,y+dy*.744,r(-.015,-.002)),tone(c,r(.81,1.25)))
+            m.f.append((k,k+1,k+2,k+3))
+    m.box((0,0,-.177),(50,50,.3),(.016,.023,.032));m.save('VaultFloor',smooth=False)
     m=Mesh()
     for j in range(9):
         h=r(-.014,-.004)
@@ -312,8 +315,29 @@ def landscapes(out,root):
     m=Mesh();m.orb((0,0,0),(1,1,.063),(.025,.006,.056),32,8);m.save('Doorway','sky')
     m=Mesh();m.box((0,0,.5),(1,1,1),(.03,.026,.04));m.save('Dark',smooth=False)
     m=Mesh();m.turn((0,0,0),[(-.107,.083,.44),(-.021,.098,.88),(.053,.067,1),(.075,.026,.79),(.143,.021,1.31)],mint,12);m.save('Potion','glow')
-    m=Mesh();m.line((0,0,0),(.22,0,-.066),.016,wood)
-    m.turn((.22,0,-.071),[(-.041,.035,.84),(.013,.046,.72),(.103,.063,1.1),(.127,.066,1.5)],brass,9);m.save('Pipe')
+    # Hand thrown dark briar with a carved brass heel. Local +X aims along
+    # the stem. Let a visible bowl, rim and coals catch the warm shot light.
+    m=Mesh()
+    ebony=(.081,.034,.021)
+    m.line((0,0,0),(.044,0,-.008),.009,ebony,.012,10)
+    m.line((.044,0,-.008),(.214,0,-.049),.013,wood,.02,10)
+    for x in [.05,.15,.17]:
+        z=.003-.232*x
+        m.line((x,0,z),(x+.011,0,z-.003),.016+.027*x,brass,.017+.027*x,10)
+    m.turn((.22,0,-.071),[(-.045,.018,.43),(-.039,.035,.68),(.011,.048,.92),(.083,.057,1.14),(.119,.065,.87),(.13,.061,1)],wood,18)
+    for z,d in [(-.092,.041),(-.064,.05),(.041,.063),(.056,.064)]:
+        m.hoop((.22,0,z),d,.0049,gilt,18)
+    for j in range(12):
+        a=tau*j/12
+        def pt(d,z):return (.22+d*cos(a),d*sin(a),z)
+        m.line(pt(.05,-.056),pt(.062,.031),.005,brass,.003,6)
+    m.orb((.22,0,.06),(.056,.056,.008),ebony,14,4)
+    m.save('Pipe')
+    m=Mesh()
+    for i in range(13):
+        a=tau*i/13;d=.009+.032*(.5+.5*sin(i*3.84))
+        m.orb((.22+cos(a)*d,d*sin(a),.067),(.012,.009,.004),(.9,.095+.067*cos(i),.012),6,3)
+    m.save('Coal','glow')
     # The Last Draw. Comet ember, frost bloom and the boxers' hands.
     m=Mesh()
     for i in range(6):
@@ -329,18 +353,43 @@ def landscapes(out,root):
     m=Mesh()
     # Sleeves and hands are separate so the duel hides the casting staff
     # throughout the boxing scene. Rings are raised above the knuckles.
-    m.turn((0,0,0),[(0,.095,.75),(.06,.134,.82),(.17,.119,.91),(.26,.083,1),(.29,.081,.78)],(.125,.075,.246),10)
-    for j in range(3):m.hoop((0,0,.181+j*.043),.116-.012*j,.012,gilt,12)
+    # Fitted sleeves with a turned linen cuff, three rows of piping and a
+    # moving wrist. The back of each hand is a continuous tapered surface.
+    m.turn((0,0,0),[(-.023,.071,.56),(.03,.102,.91),(.068,.109,.92),(.083,.103,.7),(.141,.09,.92),(.183,.083,.74),(.213,.09,.97),(.269,.069,.86),(.297,.065,.73)],(.126,.071,.179),18)
+    for z,d in [(.071,.109),(.193,.087),(.205,.089),(.266,.07)]:
+        m.hoop((0,0,z),d,.005,gilt,18)
+    m.turn((0,0,.269),[(0,.064,.59),(.017,.071,.88),(.036,.069,1),(.043,.073,1.03)],(.61,.541,.45),18)
+    for i in range(12):
+        a=tau*i/12
+        m.line((.105*cos(a),.105*sin(a),.074),(.086*cos(a),.086*sin(a),.191),.0024,brass,.0024,4)
     m.save('Cuff')
     for side in [-1,1]:
-        m=Mesh();skin=(.69,.358,.193)
-        m.orb((0,0,0),(.067,.083,.086),skin,9,5)
+        m=Mesh();skin=(.467,.215,.126)
+        def hand(u,v,t):return V((side*u,v,t))
+        rings=[]
+        for h,w,d,off,shade in [(-.08,.044,.021,.014,.86),(-.061,.051,.027,.013,1),(-.023,.052,.029,.006,.89),(.015,.046,.029,0,.96),(.046,.042,.033,0,.72),(.063,.041,.030,0,.84)]:
+            rings.append((V((0,off,h)),V((w,0,0)),V((0,d,0)),tone(skin,shade)))
+        m.rings(rings,15)
+        # Each digit curls over the palm. Loft a closed cross-section along
+        # the full arc to avoid gaps or a row of spherical knuckles.
         for i in range(4):
-            x=side*(i-1.5)*.031
-            m.orb((x,.046,.035),(.021,.044,.031),tone(skin,r(.88,1.25)),8,5)
-            m.orb((x,.04,.003),(.018,.042,.023),tone(skin,.96),8,4)
-            if i==1:m.hoop((x,.063,.037),.024,.006,gilt,8)
-        m.orb((side*.054,.044,-.016),(.033,.055,.029),skin)
+            x=(i-1.5)*.0256
+            length=[.84,.96,1,.955][i]
+            w=[.0118,.0131,.0139,.0134][i]
+            rings=[]
+            for y,z,angle,g,shade in [(.03,-.022,0,.78,.84),(.032,-.063,0,1.02,1),(.026,-.082,.62,1.04,1.12),(.01,-.089,1.35,.99,.93),(-.016,-.084,1.74,.86,.82),(-.028,-.079,2.25,1.04,.97),(-.036,-.064,2.84,.96,.91),(-.035,-.044,3,.9,.79),(-.032,-.031,3.29,.71,.93),(-.03,-.028,3.36,.26,.63)]:
+                rings.append((hand(x,y,z*length),V((-w*g,0,0)),V((0,w*g*cos(angle),-w*g*sin(angle))),tone(skin,shade)))
+            m.rings(rings,10)
+            m.line(hand(x*.67,.024,.034),hand(x,.038,-.068*length),.004,tone(skin,.86),.006,7)
+            if i==1:
+                m.line(hand(x,.001,-.086),hand(x,-.011,-.084),.0146,brass,.0148,12)
+                m.orb(hand(x,-.004,-.097),(.008,.008,.006),gilt,8,5)
+        m.orb(hand(.031,-.02,.009),(.022,.024,.043),skin,12,6)
+        m.line(hand(.038,-.028,.01),hand(.037,-.049,-.037),.0175,skin,.0166,10)
+        m.orb(hand(.037,-.049,-.037),(.0168,.016,.017),tone(skin,.95),10,6)
+        m.line(hand(.037,-.049,-.037),hand(.008,-.052,-.058),.0164,skin,.0137,10)
+        m.orb(hand(.008,-.052,-.058),(.014,.0138,.0137),skin,10,6)
+        m.orb(hand(.014,-.064,-.052),(.0105,.0026,.009),(.613,.336,.207),10,4)
         m.save('FistL' if side<0 else 'FistR')
     m=Mesh();m.orb((0,0,0),(.069,.117,.125),wood)
     for i in range(4):m.orb(((i-1.5)*.041,.017,.128),(.029,.047,.071),wood,7,4)
@@ -411,3 +460,41 @@ def landscapes(out,root):
         m.turn((x,y,0),[(0,.067,.78),(h,.064,1.36)],ivory,7)
         m.line((x,y,h),(x,y,h+.069),.014,wood,.002)
     m.save('Candles')
+    # Aster's corneal inserts. Local X across, Y out of the socket. The orbital
+    # pivots are exported from the web sculpture alongside the body skeleton.
+    m=Mesh()
+    def eye(u,v):
+        x=2*u-1; z=2*v-1;curve=1-x*x
+        return (.014*x,.0018*curve-.0058*x*x-.002*z*z,z*.00472*curve**.66),tone((.69,.634,.543),.72-.23*z)
+    m.grid(16,6,eye);m.save('Sclera')
+    m=Mesh()
+    m.orb((0,.00151,0),(.0051,.00147,.00495),(.04,.022,.031),14,7)
+    m.orb((0,.00199,0),(.00431,.00138,.00429),(.237,.381,.304),14,8)
+    m.orb((0,.00274,0),(.00252,.001,.00281),(.004,.003,.008),12,7)
+    m.orb((.00173,.00365,.0015),(.0009,.00057,.00096),(.92,1,.94),8,5)
+    m.save('Iris')
+    m=Mesh()
+    def lid(u,v):
+        x=2*u-1;z=2*v-1;curve=1-x*x
+        return (.0158*x,.00425*curve-.007*x*x-.001*z*z,z*.0057*curve**.69),tone((.336,.149,.104),.83+.3*z)
+    m.grid(16,5,lid);m.save('Blink')
+    m=Mesh()
+    for j in range(4):
+        for k in range(7):
+            def tip(u):
+                return (.036*(u-.5),-.002*cos(2*pi*u)-.001*j,.0043*sin(pi*u)-.0022*u+.0012*j)
+            m.line(tip(k/7),tip((k+1)/7),.0013,tone((.289,.215,.194),.78+j*.17),.0011,5)
+    m.save('Brow')
+    # Tapered strands in small sweeps break the large flat locks on the temples.
+    m=Mesh()
+    for side in [-1,1]:
+        for strand in range(38):
+            pitch=r(0,1);bend=r(0,1);drop=r(.073,.13)
+            def hair(t):
+                x=.069+.04*pitch+.016*sin(pi*t)+.006*sin(6*t+bend)
+                y=.091-.063*pitch-.035*t+.009*cos(4.1*t+pitch)
+                z=.197-drop*t+.007*sin(t*4+pitch)
+                return (side*x-.015,y,z)
+            c=mix((.122,.094,.092),(.615,.567,.52),bend)
+            for j in range(7):m.line(hair(j/7),hair((j+1)/7),.0021*(1-j/7),c,.00192*(1-j/7),4)
+    m.save('Sideburn')

@@ -1,5 +1,5 @@
-// Included by FExpedition. One mono procedural stream keeps a fixed, bounded
-// queue ahead of the mixer. Game state drives the score, never vice versa.
+// Included by FExpedition. Unreal requests one mono block at a time. Long
+// game frames do not stall playback, and the mixer never reads gameplay state.
 #include "RealmCodec.inl"
 struct FSoundTake {
     const uint8* Data=nullptr;
@@ -81,7 +81,11 @@ struct FSoundStage {
     TMap<FString,FSoundTake> Clips;
     // These hold read cursors into the same bank, never extra PCM copies.
     FScorePair Song,Out,Next,Tail;
-    FSoundTake Line,Effects[14]{},Room,RoomOut;
+    FSoundTake Line,RetiringLine,Effects[14]{},Room,RoomOut;
+    static constexpr int32 SpeechFade=Rate/80;
+    int32 FadeVoice=0;
+    FCriticalSection Transport;
+    float MixLevel=0,PressureTarget=0,PerilTarget=0;
     FString ScoreKey,Spoken,RoomKey;
     float RoomGain=0,OldRoomGain=0;
     int32 RoomFade=0;
@@ -130,6 +134,10 @@ struct FSoundStage {
         return true;
     }
     void Cue(const TCHAR* Key,float Gain){
+        FScopeLock guard(&Transport);
+        CueLocked(Key,Gain);
+    }
+    void CueLocked(const TCHAR* Key,float Gain){
         const FSoundTake* Item=Clips.Find(Key);
         if(!Item)return;
         FSoundTake* Free=nullptr;
@@ -206,6 +214,10 @@ struct FSoundStage {
     }
     void Speak(const FString& Key,int Echo){
         if(Key==Spoken)return;
+        if(Line.Live()){
+            RetiringLine=Line;
+            FadeVoice=SpeechFade;
+        }
         Spoken=Key;
         Line={};
         if(!Key.IsEmpty()){
@@ -214,11 +226,22 @@ struct FSoundStage {
         }
     }
     float PulsePhase=0, PulseLevel=0;
-    void Mix(float Level,float Pressure,float Peril){
-        constexpr int SamplesQueued=3072;
-        const int Count=SamplesQueued-Stream->GetAvailableAudioByteCount()/2;
-        if(Count<=0)return;
-        int16 PCM[SamplesQueued];
+    void Render(USoundWaveProcedural* Source,int32 Requested){
+        constexpr int32 Block=1024;
+        int16 PCM[Block];
+        // Unreal can request larger blocks on mobile. Keep the audio-thread
+        // lock bounded and release it before enqueuing each rendered buffer.
+        while(Requested>0){
+            const int32 Count=FMath::Min(Block,Requested);
+            {
+                FScopeLock guard(&Transport);
+                Mix(PCM,Count,MixLevel,PressureTarget,PerilTarget);
+            }
+            Source->QueueAudio(reinterpret_cast<const uint8*>(PCM),Count*2);
+            Requested-=Count;
+        }
+    }
+    void Mix(int16* PCM,int32 Count,float Level,float Pressure,float Peril){
         for(int i=0;i<Count;i++){
             const float Music=ReadScore(Pressure);
             const bool Speaking=Line.Live();
@@ -237,7 +260,9 @@ struct FSoundStage {
                 Total+=PulseLevel*(PulsePhase>.155f?1970.f:3540.f)*FMath::Exp(-32*beat)*FMath::Sin(420*beat);
             }
             for(auto& Voice:Effects)if(Voice.Live())Total+=Voice.Read();
-            Total=Music*ScoreGain+Line.Read()*.96f+Total*EffectsGain;
+            float speech=Line.Read();
+            if(FadeVoice>0)speech=Blend(speech,RetiringLine.Read(),float(FadeVoice--)/SpeechFade);
+            Total=Music*ScoreGain+speech*.96f+Total*EffectsGain;
             // Soft knee on simultaneous spell, boss and horde transients.
             float Mag=FMath::Abs(Total);
             if(Mag>24000.f){
@@ -246,13 +271,17 @@ struct FSoundStage {
             }
             PCM[i]=int16(Total);
         }
-        Stream->QueueAudio(reinterpret_cast<const uint8*>(PCM),Count*2);
     }
-} SoundStage;
+};
+// A callback in flight may finish after EndPlay. It owns only the sample
+// bank and mixer state. No UObject or expedition is retained by the delegate.
+TSharedRef<FSoundStage,ESPMode::ThreadSafe> SoundOwner=MakeShared<FSoundStage,ESPMode::ThreadSafe>();
+FSoundStage& SoundStage=SoundOwner.Get();
 
 // Look back through the pre-mixed samples, then lead the speaker by 30 ms.
 // A 20 ms RMS window drives the jaw without coupling animation to output volume.
 float LiveVoice() const {
+    FScopeLock guard(&SoundStage.Transport);
     const auto& line=SoundStage.Line;
     if(!SoundStage.Stream||!line.Live())return 0.f;
     const int32 pos=line.Index-SoundStage.Stream->GetAvailableAudioByteCount()/2+720;
@@ -290,6 +319,7 @@ void SoundEvents(){
                 if(strength>0){
                     S.Cue(TEXT("sburst"),strength*(Local?.59f:.31f*Gain));
                     if(Local){
+                        FScopeLock guard(&S.Transport);
                         S.ChargeVoice.Thump=0;
                         S.ChargeVoice.Boom=strength;
                     }
@@ -364,6 +394,10 @@ void Sound(float dt,const FString& DialogueKey){
         S.Stream->SetSampleRate(FSoundStage::Rate);
         S.Stream->NumChannels=1;
         S.Stream->Duration=INDEFINITELY_LOOPING_DURATION;
+        TWeakPtr<FSoundStage,ESPMode::ThreadSafe> WeakSound(SoundOwner);
+        S.Stream->OnSoundWaveProceduralUnderflow.BindLambda([WeakSound](USoundWaveProcedural* Source,int32 Requested){
+            if(auto Mixer=WeakSound.Pin())Mixer->Render(Source,Requested);
+        });
         S.Player->SetSound(S.Stream);
         S.Player->RegisterComponent();
         UE_LOG(LogTemp,Display,TEXT("ASTRA score | %d clips at 24000 Hz"),S.Clips.Num());
@@ -377,6 +411,13 @@ void Sound(float dt,const FString& DialogueKey){
     }
     if(S.Suspended!=Paused){S.Player->SetPaused(Paused);S.Suspended=Paused;}
     if(Paused)return;
+    UpdateTransport(dt,DialogueKey);
+    if(!S.Player->IsPlaying())S.Player->Play();
+}
+
+void UpdateTransport(float dt,const FString& DialogueKey){
+    auto& S=SoundStage;
+    FScopeLock guard(&S.Transport);
     const bool Crossing=!Menu && G.descending();
     if(S.LastMenu!=Menu||G.age<S.GameAge){
         RealmAudio={};
@@ -384,28 +425,28 @@ void Sound(float dt,const FString& DialogueKey){
         S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;
         S.WhaleCalling=false;S.RevealTime=-1;
         S.LastTransition=false;S.Gliding=false;S.LiftTone=S.Steps=0.f;S.Spoken.Empty();
-        S.Line={};S.ChargeVoice={};
+        S.Line={};S.RetiringLine={};S.FadeVoice=0;S.ChargeVoice={};
         for(auto& FX:S.Effects)FX={};
     }
     const float DrawTime=Menu||InSky()||InDraw()?0.f:ChargeHeld(Seat);
     S.ChargeVoice.Draw(G.party[Seat].type,DrawTime/Sim::MaxCharge,ChargePose(DrawTime));
     S.GameAge=G.age;
     if(!Menu&&!G.won&&!G.over){
-        if(Crossing&&!S.LastTransition)S.Cue(TEXT("srift"),.52f);
+        if(Crossing&&!S.LastTransition)S.CueLocked(TEXT("srift"),.52f);
         if(!Crossing&&G.orrery.serial){
-            if((G.orrery.fired&~S.LastRings)!=0)S.Cue(TEXT("sheal"),.58f);
+            if((G.orrery.fired&~S.LastRings)!=0)S.CueLocked(TEXT("sheal"),.58f);
             S.LastRings=G.orrery.fired;
         }
-        if((G.nacre.mask&~S.LastPearls)!=0)S.Cue(TEXT("spearl"),.54f);
+        if((G.nacre.mask&~S.LastPearls)!=0)S.CueLocked(TEXT("spearl"),.54f);
         S.LastPearls=G.nacre.mask;
         if(!InSky()&&!InDraw()&&!Crossing&&!G.courtScene()&&!G.soaring(Seat)&&G.party[Seat].hp>0&&G.player(Seat).jumpHeight<.01f){
             const bool flying=G.player(Seat).sprinting;
             S.LiftTone=FMath::Max(0.f,S.LiftTone-dt);
-            if(flying&&!S.Gliding&&S.LiftTone<=0){S.Cue(TEXT("srift"),.13f);S.LiftTone=1.f;}
+            if(flying&&!S.Gliding&&S.LiftTone<=0){S.CueLocked(TEXT("srift"),.13f);S.LiftTone=1.f;}
             S.Gliding=flying;
             S.Steps-=dt;
             if(!flying&&G.party[Seat].moving>.03f&&S.Steps<=0){
-                S.Cue(TEXT("sstep"),.076f);S.Steps=G.party[Seat].moving<.64f?.41f:.295f;
+                S.CueLocked(TEXT("sstep"),.076f);S.Steps=G.party[Seat].moving<.64f?.41f:.295f;
             }
         }
     }
@@ -421,18 +462,18 @@ void Sound(float dt,const FString& DialogueKey){
     if(WhaleNow&&!S.WhaleCalling){
         // Surf belongs to the cinematic breach. There is no gameplay
         // countdown to dodge the ocean, even on the return journey.
-        S.Cue(TEXT("stide"),.21f);
-        S.Cue(TEXT("swhale"),.85f);
+        S.CueLocked(TEXT("stide"),.21f);
+        S.CueLocked(TEXT("swhale"),.85f);
     }
     S.WhaleCalling=WhaleNow;
     if(!Menu&&G.map==4&&!Crossing&&Phase==2){
         const float TimeInShot=G.dragon.elapsed;
         if(S.RevealTime<.9f&&TimeInShot>=.9f){
-            if(Stage==2)S.Cue(TEXT("ssirocco"),.99f);
-            if(Stage==3)S.Cue(TEXT("sasterion"),.99f);
-            if(Stage==4)S.Cue(TEXT("sdawn"),.91f);
+            if(Stage==2)S.CueLocked(TEXT("ssirocco"),.99f);
+            if(Stage==3)S.CueLocked(TEXT("sasterion"),.99f);
+            if(Stage==4)S.CueLocked(TEXT("sdawn"),.91f);
         }
-        if(Stage==4&&S.RevealTime<2.3f&&TimeInShot>=2.3f)S.Cue(TEXT("sdusk"),.91f);
+        if(Stage==4&&S.RevealTime<2.3f&&TimeInShot>=2.3f)S.CueLocked(TEXT("sdusk"),.91f);
         S.RevealTime=TimeInShot;
     }else S.RevealTime=-1;
     const bool realms=!Menu&&G.map!=4&&S.RealmsAvailable;
@@ -476,6 +517,7 @@ void Sound(float dt,const FString& DialogueKey){
     const auto& hero=G.party[Seat];
     const float peril=Menu||Paused||Cinema()||hero.hp<=0||G.won||G.over?0.f:
         1-FMath::SmoothStep(.055f,.23f,hero.hp/FMath::Max(1.f,hero.maxHp));
-    S.Mix(MusicGain*(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f),Pressure,peril);
-    if(!S.Player->IsPlaying())S.Player->Play();
+    S.MixLevel=MusicGain*(Menu?.51f:G.over?.19f:Crossing&&G.crossing.destination<4?.49f:.57f);
+    S.PressureTarget=Pressure;
+    S.PerilTarget=peril;
 }
