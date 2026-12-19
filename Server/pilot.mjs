@@ -124,6 +124,8 @@ export async function resolveSpell(personalPlan,input,request=fetch,onProgress=(
   if(named.length<=1&&saved&&canReuse(text,spell,saved)){
     return {source:'cache',model:options.model,match:library.indexOf(saved)+1}
   }
+  // A cache hit above is usable without the creator toolchain.
+  await studio?.prepare?.()
   if(original)onProgress(5,undefined,spell)
   // Look up reviewed concepts on the host. No generated code gets network
   // access. A cache hit above requires neither search nor a vision model.
@@ -174,10 +176,13 @@ async function refineArt({design,spell,personalPlan,options,request,onProgress,s
   const render=async draft=>{
     signal.throwIfAborted()
     onProgress(10)
-    try{return {data:await studio.render(draft,signal)}}
+    // Keep the editable source keys compact between passes. Every pose
+    // reviewed and the final published animation use the same Blender bake.
+    const baked=studio.bake?await studio.bake(draft,signal):draft
+    try{return {design:baked,poses:{data:await studio.render(baked,signal)}}}
     catch{signal.throwIfAborted();throw Error('preview')}
   }
-  let poses=await render(design)
+  let {poses}=await render(design)
   let focus=['silhouette','materials','motion','choreography','fidelity']
   const ask=(instructions,data,pictures)=>infer(personalPlan,options,instructions,data,request,onProgress,signal,pictures)
   for(let pass=0;pass<2;pass++){
@@ -193,12 +198,13 @@ async function refineArt({design,spell,personalPlan,options,request,onProgress,s
     onProgress(3)
     const {design:candidate,reason}=fitAnimation(raw)
     if(!candidate?.tracks){focus=[reason];continue}
-    const measured=evidence(candidate)
-    poses=await render(candidate)
+    const baked=await render(candidate)
+    const measured=evidence(baked.design)
+    poses=baked.poses
     onProgress(12)
     focus=await ask(judgeDirection,{spell,measured},[...benchmark,poses])
     if(measured.tracks<2&&!focus.includes('motion'))focus.push('motion')
-    if(!focus.length)return candidate
+    if(!focus.length)return baked.design
     design=candidate
   }
   throw Error('quality')
@@ -265,7 +271,7 @@ export function pilotApi(deviceFile,quota,personalPlan,models=baseModels,studio=
         ['Model unavailable','model'],['Empty response','incomplete'],['Incomplete response','incomplete'],
         ['Invalid stream','incomplete'],['Oversize event','incomplete']
       ]).get(err.message)
-      const invalid=['quality','preview','reference','references','vision','unsupported','injection','off_topic','unclear']
+      const invalid=['quality','blender','preview','reference','references','vision','unsupported','injection','off_topic','unclear']
       const error=err.message==='plan'||invalid.includes(err.message)?err.message:
         err.name==='TimeoutError'?'timeout':err.message==='Invalid creation'?err.reason:reason||'generation'
       if(stream)return res.end(JSON.stringify({error})+'\n')

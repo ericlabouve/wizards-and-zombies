@@ -834,3 +834,23 @@ test('a renderer failure cannot publish the unfinished draft',async()=>{
   const studio={reference:async()=>[],render:async()=>{throw Error('No browser')}}
   await assert.rejects(generate(personalPlan,input,approved(()=>stream([source])),undefined,undefined,undefined,undefined,studio),/preview/)
 })
+
+test('Blender failure stops creation and editing before any unfinished pose is sent for review',async()=>{
+  for(const base of [undefined,{cast:animated}]){
+    let bakes=0
+    const studio={reference:async()=>[],bake:async()=>{bakes++;throw Error('blender')},
+      render:async()=>assert.fail('unbaked draft')}
+    const request=withPictures(payload=>stream([payload.instructions.startsWith('Review')?
+      JSON.stringify({spell:input.text,references:['orrery']}):source]))
+    await assert.rejects(generate(personalPlan,{...input,base},request,undefined,undefined,undefined,undefined,studio),/blender/)
+    assert.equal(bakes,1)
+  }
+})
+
+test('recalling a published spell never probes for Blender',async()=>{
+  const studio={prepare:async()=>assert.fail('cache hit requested Blender')}
+  const request=withPictures(()=>stream([JSON.stringify({spell:'A walking clock detonates after 3 seconds.',match:2,references:['alarm clock']})]))
+  const result=await generate(personalPlan,{...input,text:'Call up a walking clock that bursts after 3s',library},request,
+    undefined,undefined,selectGeneration(lunaCatalog),lunaCatalog,studio)
+  assert.equal(result.source,'cache')
+})

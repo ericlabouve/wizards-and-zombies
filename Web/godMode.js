@@ -311,6 +311,7 @@ export function godMode(send,reservedMana=()=>0){
         const event=JSON.parse(line)
         const diagnosis={
           quality:'Animation needs more polish · No changes saved. Try again.',
+          blender:'Blender could not animate this spell · Run npm run god:check on the creator computer.',
           preview:'Could not render the spell for review · Check Chrome on the personal launcher.',
           references:'No usable image found. Try again or describe the main subject more clearly.',
           vision:'The model could not use the images. Choose a model that supports images.',

@@ -1,5 +1,43 @@
 # Feature requests and God Mode
 
+## Blender and Unreal quick start
+
+This is the personal macOS workflow. **Create** in the browser workshop. **Play** accepted spells in a solo Unreal expedition. The Unreal game runs without Blender, a ChatGPT connection or the Unreal Editor. The current local launcher needs Node to import a personal library. Live dictation, editing and online God Mode casting are still browser features.
+
+### Set up a creator computer
+
+1. Install [Node.js 22 or later with npm](https://nodejs.org/en/download), [Google Chrome](https://www.google.com/chrome/) with WebGL enabled, and [Blender](https://www.blender.org/download/). Prefer **5.3.1** over 4.4.1. Both passed the animation bake on Apple Silicon. Blender includes Python and `bpy`. There are no pip packages to install.
+2. Open Terminal in the Nightward project root. On a fresh checkout run `npm run god:setup`. This performs a clean install from [package-lock.json](../package-lock.json) and runs the offline creator check. It replaces the checkout’s node_modules. On an already configured computer run `npm run god:check` instead.
+3. Run `npm run personal`. Leave the terminal open. Follow its private sign-in link on that computer and check your [plan and credit settings](#connect-your-chatgpt-plan). The workshop opens on the local server after sign-in. If you reach the menu, choose **Guides → Spellbook → God Mode**.
+4. Type a spell or choose **Dictate**, review the transcript, then choose **Create spell**. Test the result with **Cast spell**. For edits, choose **Accept edit** to replace the active version. Keep the workshop open while it syncs. Only accepted designs reach Unreal.
+5. Launch or relaunch with `Astra/Play.command` from the same macOS account. Use a [packaged build](../Astra/README.md) if available. With no build the launcher attempts a local Unreal build, which requires the development tools. Choose **Settings → God Mode · Saved spells**, enable it and start a solo **Endless Survival → Astra’s World** run. Select with **D-pad up/down** or **Page Up/Page Down** and cast with **Y** or **H**. The launcher refreshes the snapshot on each start. Opening the app bundle directly skips the refresh.
+
+### Check the installation
+
+| Command | What should happen |
+| --- | --- |
+| `npm run god:check` | Prints the Blender executable, runs a synthetic draft and refinement through Blender and Chrome, then verifies the exported keys and ten power tiers. |
+| `npm run god:validate` | Also opens the newest signed local macOS game build, casts the test spell and quits. Requires Python 3.9+ and a packaged build. Inspect `.web-build/GodModeCheck.png` for the gold star and orbiting stars. |
+
+Both checks supply scripted model replies, reference pixels and review scores. They exercise the real animation, rendering and export tools without contacting a model or reading your library. The second check verifies a cast in the game log and captures a frame. It cannot judge visual quality. Use the workshop to test a live request under your own plan.
+
+- **Blender missing or wrong version**. On macOS the launcher prefers the newest compatible Blender bundle in ~/Applications or /Applications, including names like Blender 5.3.1.app. It then tries the command on PATH. To pin a version, run the following in the same terminal before launching the creator. Adjust the path to your installation.
+
+```sh
+export NIGHTWARD_BLENDER="$HOME/Applications/Blender 5.3.1.app/Contents/MacOS/Blender"
+npm run god:check
+```
+
+- **Preview fails**. Verify Google Chrome is installed and WebGL works. The review uses a separate offline Chrome window.
+- **Empty Unreal list**. Check that the spell is saved in the personal workshop on port 8427, Node is installed and the launcher runs under the same account. It converts `~/.nightward/god-mode-spells.json` to `~/.nightward/native-spells.json`. Keep both files private. The export omits transcripts, pending edits and login data. Unreal reconstructs the shape and materials, so the two renderers can look different.
+- **Existing spells**. They keep their original keys. Edit and accept a revision to process one through Blender. Playback does not start Blender.
+
+### Distribution plan
+
+Ship the native game and reviewed, baked assets together. For a store build, replace the current Node import with a signed, versioned spell pack that the game verifies directly. Keep creation optional, either on a separate creator service or in a signed companion with its own installer. Do not ship developer credentials or a private library. Players should never need a source checkout. This packaging is proposed and has not been submitted to either store.
+
+[Steam install scripts](https://partner.steamgames.com/doc/sdk/installscripts?l=english) have limited macOS support. [Epic’s prerequisite options](https://dev.epicgames.com/docs/epic-games-store/services/game-prereqs-installer?lang=en-US) include Windows app-local deployment. Plan per-platform packaging. If bundling Blender, review its [GPL redistribution requirements](https://www.blender.org/about/license/?eventId=21) and the licenses for all bundled software. Document generated assets and live safeguards in the [Steam content survey](https://partner.steamgames.com/doc/gettingstarted/contentsurvey). Confirm [commercial sign-in eligibility](https://developers.openai.com/siwc/quickstart) before promising players access via a personal ChatGPT plan.
+
 ## Reviewing feedback offline
 
 Choose **Feature Request** beside **Settings**. Only the idea is required. Players can select several wizards or levels and can narrow the levels by mode. The form accepts up to 2,500 characters. Ask players to leave personal information out of the idea.
@@ -81,7 +119,9 @@ The searches share a five-second deadline. If no usable image is found, or the m
 
 ## Visual review for new designs and edits
 
-The personal launcher supplies the [approved celestial titan](../Server/titan-levels.jpg) and [six Nightward dragon views](../Server/dragon-reference.jpg) for every new design, revision and visual review. The titan demonstrates the finish at low and high power. The dragons illustrate anatomy, materials and movement. After validating the first draft, it opens an isolated, offline Chrome page to render six poses from the spell’s own animation. The views sample different moments and angles at full power. The selected model receives those frames and a copy of the validated drawing to refine at least once. It can edit that copy inside the sandbox. The browser renders the revision for a separate visual check. The [reviewer](../Server/artReview.mjs) grades silhouette, materials, motion, choreography and fidelity to the request. Each needs at least 8 out of 10. The animation also needs at least two changing tracks that affect visible geometry. A second refinement and check can follow if the result needs work. If neither round passes, creation stops and any existing spell remains available.
+The personal launcher supplies the [approved celestial titan](../Server/titan-levels.jpg) and [six Nightward dragon views](../Server/dragon-reference.jpg) for every new design, revision and visual review. The titan demonstrates the finish at low and high power. The dragons illustrate anatomy, materials and movement. After validation, the launcher passes only numeric joint tracks to a [fixed Blender worker](../Server/blenderAnimation.py). The agent authors the rig and key poses. Blender builds animation curves and samples eased poses between them within the portable format’s byte limit. The same process runs again on each revision. Model code never runs in Blender. This step bakes movement only. Meshes and materials still use the portable spell format.
+
+The launcher opens an isolated, offline Chrome page to render six poses from the spell’s own animation. The views sample different moments and angles at full power. The selected model receives those frames and a copy of the validated drawing to refine at least once. It can edit that copy inside the sandbox. The browser renders the revision for a separate visual check. The [reviewer](../Server/artReview.mjs) grades silhouette, materials, motion, choreography and fidelity to the request. Each needs at least 8 out of 10. The animation also needs at least two changing tracks that affect visible geometry. A second refinement and check can follow if the result needs work. If neither round passes, creation stops and any existing spell remains available.
 
 These additional renders, requests and image inputs increase creation time and ChatGPT plan usage. Keep Chrome installed on the computer running the personal launcher. Existing cache entries stay intact. Use **Edit spell** to put an earlier creation through this process and compare the revised art before accepting it.
 
@@ -95,7 +135,7 @@ For a full-power example, try “Tear open the sky, summon a celestial titan and
 
 ## Connect your ChatGPT plan
 
-After `npm ci`, run the following in the project directory. Open the private sign-in link on that computer. Check the requested scopes and confirm plan usage only if desired. Complete sign-in in the same browser within 20 minutes. The launcher opens the local God Mode playground automatically after verifying the connection. Keep the temporary game password private. Stop it with Ctrl+C. Never publish or forward this server.
+After [creator setup](#blender-and-unreal-quick-start), run the following in the project directory. Open the private sign-in link on that computer. Check the requested scopes and confirm plan usage only if desired. Complete sign-in in the same browser within 20 minutes. The launcher opens the local God Mode playground automatically after verifying the connection. Keep the temporary game password private. Stop it with Ctrl+C. Never publish or forward this server.
 
 ```sh
 npm run personal

@@ -18,6 +18,8 @@ The fifth dragon, **Big Daddy**, bursts through the summit after Big Mamma falls
 
 ## Feature requests and God Mode
 
+**Unreal players and spell creators** can follow the [Blender setup and Unreal casting check](Docs/GodMode.md#blender-and-unreal-quick-start). The current personal creator uses Blender for new animation and revisions. The packaged game plays accepted spells in solo mode.
+
 Open **Feature Request** beside **Settings** to submit an idea. For voice summons, enable **Settings → God Mode** and hold **G** or Xbox **Y** during ground combat. Tap **Y** to cast and use **D-pad up/down** to cycle through your learned God Mode spells. Press **/** to type a summon or browse your saved spells. Run `npm run personal` and sign in with ChatGPT for new agent-authored designs. No OpenAI API key is used. God Mode defaults to GPT-6.3 Astra with Medium thinking. Offline play supports recall of saved designs. See the [pilot guide](Docs/GodMode.md) for offline export, the personal ChatGPT launcher, and multiplayer behavior.
 
 ## Online play

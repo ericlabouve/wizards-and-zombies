@@ -69,6 +69,8 @@ In a native match, bodies react to the direction, strength and height of a strik
 
 For **Laptop + Trackpad**, click to cast, hold right click or C for focus, use Q for defense and E for the special. T and R cycle the spell on click. M expands the map and L cycles focus lock. Sound and music settings are separate. [Score and voices](Sound.md) covers the stage arrangements, three-minute changes and battle themes.
 
+See the [God Mode setup and packaged cast test](../Docs/GodMode.md#blender-and-unreal-quick-start). Use `Astra/Play.command` to refresh the library. Opening the app bundle directly skips that import.
+
 **Settings → God Mode · Saved spells** is off by default. The Nightward launcher uses Node to cache the local owner's accepted personal spells at launch. Enable the option for solo casting. This library is shared by users of the same macOS account. Geometry and textures are approximated in Unreal. Voice creation, revisions and online casting stay in the browser.
 
 In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The pause menu shows current health, level and shards for every player and includes a direct My controls shortcut. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.

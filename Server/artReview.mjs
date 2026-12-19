@@ -1,8 +1,11 @@
 import {readFile} from 'node:fs/promises'
+import {bakeAnimation,findBlender} from './blenderAnimation.mjs'
 import {poseSheet} from './poseSheet.mjs'
 
 let references
 export const artStudio={
+  prepare:findBlender,
+  bake:bakeAnimation,
   async reference(){
     references??=await Promise.all(['titan-levels.jpg','dragon-reference.jpg'].map(async name=>({
       data:'data:image/jpeg;base64,'+(await readFile(new URL(name,import.meta.url))).toString('base64')

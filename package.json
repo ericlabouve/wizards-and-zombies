@@ -15,6 +15,9 @@
   },
   "scripts": {
     "build": "node build.mjs",
+    "god:setup": "npm ci && npm run god:check",
+    "god:check": "node Tools/check-god-mode.mjs",
+    "god:validate": "node Tools/check-god-mode.mjs --unreal",
     "personal": "node build.mjs && node Tools/personal.mjs",
     "start": "node build.mjs && node Tools/launch.mjs"
   },
