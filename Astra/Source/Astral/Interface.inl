@@ -405,29 +405,29 @@ void Draw(UCanvas* canvas){
     }
     say(254,h-45,FString::Printf(TEXT("%d shard%s"),p.mana,p.mana==1?TEXT(""):TEXT("s")),18,teal,false,93);
     const C palette[]={ice,C(1,.46,.18),C(.22,.92,.49),C(.8,.43,1)};
-    int row=0;
     if(showCounter){
         // The left strike gate and the simulation share the same clock.
-        // The party list yields its space until the last beat resolves.
+        // Temporarily replace the center hotbar and hide teammate rows.
         const auto& chain=p.counterChain;
-        const float left=22,top=h-269,gate=80,mid=top+62;
+        const float left=m-267,top=h-146,gate=left+96,mid=top+62;
+        constexpr float lane=510.f;
         const float until=G.untilCounterBeat(Seat);
         const bool open=until<=Sim::CounterTolerance;
         const float pulse=1-FMath::Clamp(FMath::Abs(until)/Sim::CounterTolerance,0.f,1.f);
-        const bool flash=chain.done&&until>.24f;
+        const bool flash=chain.done&&until>Sim::CounterBeat-.11f;
         const C frame=open?gold:flash?teal:ice;
         auto stroke=[&](FVector2D start,FVector2D end,C color,float weight){
             FCanvasLineItem line(start*scale,end*scale);
             line.LineThickness=weight*scale;line.SetColor(color);canvas->DrawItem(line);
         };
-        box(left,top,338,130,C(.004f,.009f,.022f,.96f));
-        box(left,top,338,2,gold);
-        say(36,top+8,TEXT("ARCANE COUNTER"),18,gold);
-        say(253,top+8,FString::Printf(TEXT("%d%% blocked"),FMath::RoundToInt(100.f*chain.done/chain.count)),16,ice,true,88);
-        say(326,top+8,FString::Printf(TEXT("%d / %d"),chain.done,chain.count),18,teal,true,46);
-        box(34,mid-26,314,52,C(.019f,.038f,.069f));
-        box(34,mid-1,314,2,C(.13f,.23f,.30f));
-        const float speed=74.f/Sim::CounterBeat,half=speed*Sim::CounterTolerance;
+        box(left,top,534,126,C(.004f,.009f,.022f,.96f));
+        box(left,top,534,2,gold);
+        say(left+14,top+7,TEXT("ARCANE COUNTER"),18,gold);
+        say(left+390,top+7,FString::Printf(TEXT("%d%% blocked"),FMath::RoundToInt(100.f*chain.done/chain.count)),18,ice,true,122);
+        say(left+490,top+7,FString::Printf(TEXT("%d / %d"),chain.done,chain.count),18,teal,true,58);
+        box(left+12,mid-26,lane,52,C(.019f,.038f,.069f));
+        box(left+12,mid-1,lane,2,C(.13f,.23f,.30f));
+        const float speed=86.f/Sim::CounterBeat,half=speed*Sim::CounterTolerance;
         const float edge=gate-speed*G.counterLate();
         box(edge,mid-26,gate+half-edge,52,open?C(.32f,.15f,.025f):C(.025f,.117f,.18f));
         for(int sign:{-1,1}){
@@ -437,7 +437,7 @@ void Draw(UCanvas* canvas){
             stroke({gate+6,y+sign*5},{gate,y},frame,3);
         }
         if(flash){
-            const float x=gate-27;
+            const float x=left+25;
             stroke({x-9,mid},{x-3,mid+6},teal,3);
             stroke({x-3,mid+6},{x+8,mid-7},teal,3);
         }
@@ -445,56 +445,59 @@ void Draw(UCanvas* canvas){
         for(int k=chain.done;k<chain.count;k++){
             const bool next=k==chain.done;
             const float x=gate+speed*(until+(k-chain.done)*Sim::CounterBeat);
-            if(x>330)break;
+            if(x>left+500)break;
             const auto arrow=directions[chain.pattern[k]];
             const FVector2D normal(-arrow.Y,arrow.X),centre(x,mid);
-            const float size=next?14.f+(ReduceMotion?0:2.f*pulse):12.f;
+            const float size=next?16.f+(ReduceMotion?0:2.f*pulse):15.f;
             const FVector2D tip=centre+arrow*size;
             const C color=next?open?C(1,.94f,.58f):gold:ice;
-            box(x-17,mid-17,34,34,next&&open?C(.42f,.16f,.015f):C(.025f,.073f,.12f));
+            box(x-21,mid-21,42,42,next&&open?C(.42f,.16f,.015f):C(.025f,.073f,.12f));
             stroke(centre-arrow*size,tip,color,next?5:4);
             for(int sign:{-1,1})stroke(tip,tip-arrow*(size*.8)+normal*(size*.8*sign),color,next?5:4);
         }
         for(int k=0;k<chain.count;k++){
-            const float span=314.f/chain.count;
-            box(34+span*k,top+99,span-4,3,k<chain.done?teal:k==chain.done?gold:C(.11f,.17f,.22f));
+            const float span=lane/chain.count;
+            box(left+12+span*k,top+95,span-4,3,k<chain.done?teal:k==chain.done?gold:C(.11f,.17f,.22f));
         }
-        say(36,top+106,open?TEXT("FLICK NOW"):TEXT("Right stick  /  Arrow keys"),17,frame);
-        if(G.executionTarget(Seat)>=0)say(296,top+106,KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("  Execute"),16,paper,true,102);
-    }else for(int i=0;i<G.partySize();i++)if(i!=Seat){
-        const auto& friendActor=G.party[i];
-        const C hue=palette[friendActor.type&3];
-        float y=h-140-(G.partySize()-1-row++)*25;
-        box(22,y-2,267,25,ink);
-        say(36,y,PartyNames[i].IsEmpty()?fmt(Night::roster[friendActor.type].name):PartyNames[i],16,hue,false,104);
-        if(friendActor.hp>0)meter(150,y+8,123,friendActor.hp/friendActor.maxHp,hue,5);
-        else say(150,y,i<G.localPlayers?FString::Printf(TEXT("Down  ·  %d m"),FMath::CeilToInt((a.p-friendActor.p).length())):
-            FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
-    }
-    if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT(" or ")+ShortKey(GameplayKey(EKeys::Tab))+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
-    else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+ShortKey(GameplayKey(EKeys::Gamepad_DPad_Right))+TEXT("   Cycle       Hold  ")+KeyPair(EKeys::B,EKeys::Gamepad_DPad_Left)+TEXT("   Spell wheel"),16,paper,true,460);
-    for(int j=0;j<3;j++){
-        int k=j<2?j:Slot;
-        float x=m-267+j*180;
-        box(x,h-100,174,78,ink);
-        const FKey keyboard[]={Trackpad?EKeys::Z:EKeys::LeftMouseButton,Trackpad?EKeys::Q:EKeys::RightMouseButton,Trackpad?EKeys::E:EKeys::MiddleMouseButton};
-        const FKey pad[]={EKeys::Gamepad_RightTrigger,EKeys::Gamepad_LeftShoulder,EKeys::Gamepad_RightShoulder};
-        if(Trackpad&&ClickSlot==k)box(x,h-100,174,2,gold);
-        const auto& spell=G.spell(k,Seat);
-        const int seeds=spell.kind==Night::sentry?G.sentryAmmo(Seat):0;
-        say(x+87,h-91,fmt(spell.name),19,paper,true,162);
-        // Parry re-arms separately from the wizard's defensive spell.
-        if(k==1&&p.cooldown[1]>.01f){
-            if(p.parryRecovery>0)meter(x+4,h-99,166,1.f-p.parryRecovery,gold,3);
-            else say(x+87,h-43,KeyPair(keyboard[1],pad[1])+TEXT("   Parry"),14,gold,true,165);
+        say(left+14,top+101,open?TEXT("FLICK NOW"):TEXT("Right stick  /  Arrow keys"),17,frame);
+        if(G.executionTarget(Seat)>=0)say(left+461,top+101,KeyPair(EKeys::F,EKeys::Gamepad_FaceButton_Left)+TEXT("  Execute"),16,paper,true,120);
+    }else{
+        int row=0;
+        for(int i=0;i<G.partySize();i++)if(i!=Seat){
+            const auto& friendActor=G.party[i];
+            const C hue=palette[friendActor.type&3];
+            float y=h-140-(G.partySize()-1-row++)*25;
+            box(22,y-2,267,25,ink);
+            say(36,y,PartyNames[i].IsEmpty()?fmt(Night::roster[friendActor.type].name):PartyNames[i],16,hue,false,104);
+            if(friendActor.hp>0)meter(150,y+8,123,friendActor.hp/friendActor.maxHp,hue,5);
+            else say(150,y,i<G.localPlayers?FString::Printf(TEXT("Down  ·  %d m"),FMath::CeilToInt((a.p-friendActor.p).length())):
+                FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
         }
-        const int cost=Night::spellManaCost(k);
-        if(seeds>0)say(x+87,h-60,FString::Printf(TEXT("%d seeds left"),seeds),16,ice,true);
-        else{
-            say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):KeyPair(keyboard[j],pad[j]),16,p.cooldown[k]>0?rose:gold,true,80);
-            say(x+131,h-60,FString::Printf(TEXT("%d mana"),cost),16,p.castMana<cost?rose:ice,true,76);
+        if(Trackpad)say(m,h-124,KeyPair(EKeys::T,EKeys::R)+TEXT(" or ")+ShortKey(GameplayKey(EKeys::Tab))+TEXT("  ·  ")+ShortKey(GameplayKey(EKeys::LeftMouseButton))+TEXT("   ") + fmt(G.spell(ClickSlot,Seat).name),16,gold,true,460);
+        else say(m,h-124,KeyPair(EKeys::Q,EKeys::E)+TEXT("    ·    ")+ShortKey(GameplayKey(EKeys::Gamepad_DPad_Right))+TEXT("   Cycle       Hold  ")+KeyPair(EKeys::B,EKeys::Gamepad_DPad_Left)+TEXT("   Spell wheel"),16,paper,true,460);
+        for(int j=0;j<3;j++){
+            int k=j<2?j:Slot;
+            float x=m-267+j*180;
+            box(x,h-100,174,78,ink);
+            const FKey keyboard[]={Trackpad?EKeys::Z:EKeys::LeftMouseButton,Trackpad?EKeys::Q:EKeys::RightMouseButton,Trackpad?EKeys::E:EKeys::MiddleMouseButton};
+            const FKey pad[]={EKeys::Gamepad_RightTrigger,EKeys::Gamepad_LeftShoulder,EKeys::Gamepad_RightShoulder};
+            if(Trackpad&&ClickSlot==k)box(x,h-100,174,2,gold);
+            const auto& spell=G.spell(k,Seat);
+            const int seeds=spell.kind==Night::sentry?G.sentryAmmo(Seat):0;
+            say(x+87,h-91,fmt(spell.name),19,paper,true,162);
+            // Parry re-arms separately from the wizard's defensive spell.
+            if(k==1&&p.cooldown[1]>.01f){
+                if(p.parryRecovery>0)meter(x+4,h-99,166,1.f-p.parryRecovery,gold,3);
+                else say(x+87,h-43,KeyPair(keyboard[1],pad[1])+TEXT("   Parry"),14,gold,true,165);
+            }
+            const int cost=Night::spellManaCost(k);
+            if(seeds>0)say(x+87,h-60,FString::Printf(TEXT("%d seeds left"),seeds),16,ice,true);
+            else{
+                say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):KeyPair(keyboard[j],pad[j]),16,p.cooldown[k]>0?rose:gold,true,80);
+                say(x+131,h-60,FString::Printf(TEXT("%d mana"),cost),16,p.castMana<cost?rose:ice,true,76);
+            }
+            meter(x,h-25,174,seeds>0?seeds/100.f:1-p.cooldown[k]/spell.cooldown,palette[a.type&3],3);
         }
-        meter(x,h-25,174,seeds>0?seeds/100.f:1-p.cooldown[k]/spell.cooldown,palette[a.type&3],3);
     }
     if(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()){
         box(w-305,h-142,281,39,ink);

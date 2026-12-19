@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs'
 import {timingSafeEqual} from 'node:crypto'
 import {pathToFileURL} from 'node:url'
 
-const build='astral-13'
+const build='astral-14'
 class Expedition extends Room {
   constructor(options){
     super(options)

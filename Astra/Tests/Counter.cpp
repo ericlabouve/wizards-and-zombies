@@ -106,12 +106,16 @@ int main(){
             const int who=seats-1,hz=g.online?30:60;
             auto& foe=parry(who);
             const float age=g.age;
-            for(int j=0;j<hz;++j)tick();
-            assert(std::abs(g.age-age-.25f)<.001f);
+            const int prep=hz*4/5;
+            for(int j=0;j<prep;++j)tick();
+            assert(std::abs(g.age-age-.20f)<.001f);
+            assert(std::abs(g.untilCounterBeat(who)-.05f)<.001f);
             const float original=foe.hp;
             for(int j=0;j<3;j++){
                 const float last=foe.hp;
                 waitBeat(who);tick(next(who),who);
+                const float elapsed=(g.age-age)/Simulation::CounterSpeed;
+                assert(std::abs(elapsed-(.85f+.35f*j))<=1.f/hz+.001f);
                 assert(foe.hp<last);
                 assert(g.events[0].type==CounterHit&&g.events[0].size==j+1&&g.events[0].who==who);
                 tick();
@@ -120,7 +124,7 @@ int main(){
             assert(std::abs(original-foe.hp-4.5f*g.spell(0,who).power)<.001f);
             start(seats,i);
             parry(who);
-            for(int j=0;j<hz;++j)tick();
+            for(int j=0;j<prep;++j)tick();
             assert(g.counterActive());
             for(int j=0;j<hz/2;++j)tick();
             assert(!g.counterActive()&&g.party[who].hp>=68&&g.party[who].hp<69);
@@ -134,7 +138,7 @@ int main(){
     auto& tough=parry(0,2,600);
     assert(g.counterChain.count==4);
     for(int j=0;j<4;j++){
-        waitBeat(0,j%2?.14f:-.13f);
+        waitBeat(0,j%2?.13f:-.12f);
         tick(next());
         assert(g.events[0].type==CounterHit&&g.events[0].combo==4);
     }
