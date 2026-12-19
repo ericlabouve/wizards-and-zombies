@@ -5,6 +5,7 @@
 #include <vector>
 #include "../../Source/Nightward/Simulation.h"
 #include "../Source/Astral/LastDrawSimulation.inl"
+#include "../Source/Astral/SmokeMotion.inl"
 #include "../Relay/wire.inl"
 using D=FLastDraw;
 static void course(int fps){
@@ -241,8 +242,59 @@ static void teams(){
         assert(d.punches==2);
     }
 }
+static void smokeMotion(){
+    using Rig=FSmokeMotion;
+    for(int seats=1;seats<=4;seats++)for(int seed=0;seed<2;seed++){
+        D d;d.start(false,seed,120,120,1.5f,seats);
+        d.set(D::Ready);d.set(D::Hold);
+        d.age=d.delay-.0001f;
+        assert(Rig::pipe(d,-1).heat==1);
+        d.age=d.delay;
+        assert(Rig::pipe(d,-1).heat==0);
+        assert(Rig::pipe(d,0).heat==1);
+        d.set(D::Inhale);
+        const auto preview=Rig::tube(d,0,3.2f);
+        d.set(D::Tunnel);
+        assert(preview.centre.x==Rig::tube(d,0,3.2f).centre.x);
+        d.sign=seed?1.f:-1.f;
+        for(int i=0;i<seats;i++){
+            for(int j=-1;j<i;j++)assert((Rig::mark(d,i)-Rig::mark(d,j)).length()>1.18f);
+            for(int k=0;k<=18*60;k++){
+                d.age=k/60.;
+                const auto gate=Rig::tube(d,i,0);
+                const auto ahead=Rig::tube(d,i,1.68f);
+                const auto lip=Rig::tube(d,i,6.78f);
+                assert(std::fabs(lip.centre.x)<.001f&&lip.radius<.061f);
+                assert(std::fabs(gate.centre.z-3.6f)<.001f);
+                for(int sign:{-1,1}){
+                    auto& runner=d.wizardAt(i);
+                    runner.player.x=gate.centre.x+sign*(gate.radius-.001f);assert(d.aligned(i));
+                    runner.player.x=gate.centre.x+sign*(gate.radius+.001f);assert(!d.aligned(i));
+                }
+                d.age+=.5;
+                assert(std::fabs(ahead.centre.x-Rig::tube(d,i,0).centre.x)<.0001f);
+            }
+        }
+        d.set(D::BoxingReady);D::Command cmd[4]{};
+        cmd[0].right=true;d.fists(cmd,.01f);
+        cmd[0]={};cmd[0].left=true;d.fists(cmd,.07f);
+        assert(d.punches==2&&d.fistsLeft[1]>.12f&&Rig::fistDrive(d.fistsLeft[0])>.97f);
+        cmd[0]={};d.fists(cmd,.07f);
+        assert(Rig::fistDrive(d.fistsLeft[1])>.97f&&d.fistsLeft[0]>0);
+        cmd[0].left=cmd[0].right=true;d.fists(cmd,.03f);
+        assert(d.punches==4&&d.fistsLeft[0]==d.fistsLeft[1]&&d.strikes[0]==3&&d.strikes[1]==4);
+        d.set(D::BoxingReady);assert(!d.fistsLeft[0]&&!d.fistsLeft[1]);
+    }
+    float last=0;
+    for(int i=0;i<=240;i++){
+        const auto toss=Rig::toss(i/120.f);
+        assert(toss.travel>=last&&toss.height>=.063f&&toss.height<2.1f);
+        last=toss.travel;
+    }
+    assert(Rig::toss(2).spin==450.f);
+}
 int main(){
-    teams();couch();
+    smokeMotion();teams();couch();
     for(int seed=0;seed<30;seed++)fullDuel(seed);
     course(30);course(60);course(120);
     D d;d.start(false,113,120,120,1.5f);d.set(D::Duel);

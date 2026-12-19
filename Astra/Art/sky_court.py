@@ -96,3 +96,71 @@ def fronds(variant,branches,dot,faces):
                     (center+wing,.66),(q+v+Vector((0,0,-length*.24)),1.37))]
                 for x,y,z in ((0,1,2),(0,2,3),(2,1,4),(2,4,3)):
                     faces.append((ids[x],ids[y],ids[z]))
+
+def oak_projection(verts,colors,trunks):
+    """Mirror the cylindrical seam along the back, with a vertical dye grain
+    following the sweep of the growth rings. Leave tiny fronds vertex-tinted.
+    """
+    from math import atan2
+    import numpy as np
+    uv=np.full((len(verts),2),-1.)
+    dye=np.array(colors)
+    for a,b in trunks:
+        for i in range(a,b):
+            x,y,z=verts[i]
+            u=abs(atan2(y,x))*1.16-.047*z
+            v=z*.73
+            uv[i]=u+8,v+8
+            dye[i]*=(4.1,4.73,5.4)
+    return (4,uv,dye)
+
+def oak_crown(center,radius,source,index,dot,faces,borders=False):
+    """A leaf mass is a rosette of scalloped lobes. Their shape varies
+    with latitude so canopy tops and undersides read as different layers."""
+    rng=Random(index*443+286)
+    u=rng.uniform
+    segments=11 if borders else 15
+    palette=mix(source,(.035,.176,.086),.36)
+    broader=u(.76,1.14)
+    phase=u(0,tau)
+    previous=[]
+    for j in range(7):
+        ring=[]
+        for i in range(segments):
+            a=i*tau/segments
+            b=a+phase+.056*sin(j*.68)
+            weight=1+.114*sin(5*a+phase)+.147*sin(3*a)+.056*sin(2*j+7*a)
+            r=radius*(.079,.46,.76,.87,.748,.481,.069)[j]*weight*u(.958,1.044)
+            z=radius*(-.421,-.357,-.224,-.038,.169,.31,.406)[j]
+            z+=radius*(.058*cos(4*a+phase+j*.81)+.067*sin(7*a-j*.64))
+            col=tint(palette,(.49+.087*j+.061*sin(3*a+2.19*j))*u(.72,1.24))
+            ring.append(dot(center+Vector((cos(b)*r,sin(b)*r*broader,z)),col))
+        if not j:faces.append(tuple(ring[::-1]))
+        else:
+            for k in range(segments):faces.append((previous[k-1],previous[k],ring[k],ring[k-1]))
+        previous=ring
+    faces.append(tuple(ring))
+
+def oak_spray(center,radius,source,index,dot,faces):
+    """Short lobed shoots break up the silhouette of the smooth shadow hull.
+    Small, doubled-over blades also hide the bright horizon below a bough."""
+    rng=Random(index*83+1291)
+    u=rng.uniform
+    for k in range(18):
+        a=tau*k/18
+        h=u(-.23,.32) if k%2 else u(.12,.35)
+        origin=center+ray(a,(.45-h*h)*radius,h*radius)
+        length=radius*u(.33,.65)
+        tip=origin+ray(a,length,u(-.29,.19)*radius)
+        wing=ray(a+pi*.5,.321*length,.082*length)
+        axis=origin.lerp(tip,.48)
+        tint0=mix(source,(.022,.194,.098),u(.23,.87))
+        tip_tint=mix(tint0,(.384,.482,.091),u(.031,.497))
+        color=tint(tint0,u(.67,1.31))
+        root=dot(origin,tint(color,.51))
+        stem=dot(axis+Vector((0,0,.197*length)),tint(color,1.21))
+        end=dot(tip,tip_tint)
+        for s in (1,-1):
+            mid=dot(axis+s*wing,color)
+            faces.append((root,mid,stem) if s==1 else (stem,mid,root))
+            faces.append((mid,end,stem) if s==1 else (stem,end,mid))

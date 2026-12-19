@@ -72,6 +72,10 @@ for label in ('shore', 'actors'):
             ratio = ratios.get(name)
             if re.fullmatch('A[0-7]_[01]', name):
                 ratio = .27 if ni > 60000 else .39
+                # Wisps, corneal detail and clasps are close-up embellishments.
+                # Keep distant wizards at their original crowd triangle cost.
+                if name[1] in '0123':
+                    ratio = .228 if name[-1]=='1' else .258
             if ratio:
                 simplify(bpy.data.objects[name], kind, raw, ratio)
 

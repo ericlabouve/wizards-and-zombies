@@ -8,6 +8,7 @@ import {lstatSync,readFileSync,realpathSync,renameSync,unlinkSync,writeFileSync}
 import {randomUUID} from 'node:crypto'
 import {readSpells} from '../../Web/spellLibrary.mjs'
 import {operations} from '../../Server/creation.mjs'
+import {spellDetails} from '../../Web/spellDetails.mjs'
 import {spellAtLevel} from '../../Server/power.mjs'
 
 const sourceName='god-mode-spells.json',cacheName='native-spells.json'
@@ -29,7 +30,7 @@ function snapshot(path){
   // readSpells also folds legacy browser edit rows into the pending slot.
   // Select only the active cast, and never copy the whole library record.
   const ids=new Set()
-  const spells=readSpells(file.entries).map(({spellId:id,cast})=>{
+  const spells=readSpells(file.entries).map(({spellId:id,cast,model,effort,original})=>{
     if(!id||ids.has(id))throw Error()
     ids.add(id)
     const {name,duration,palette,parts,profiles=[],tracks,loop=0,skins=[],countdown=false}=cast
@@ -39,9 +40,10 @@ function snapshot(path){
       const s=spellAtLevel(cast,2*i+1)
       const steps=s.program.map(([op,seconds,strength,radius],j)=>
         [operations.indexOf(op),seconds,strength,radius,s.impacts[j]])
-      return {duration:s.duration,health:s.health,mana:s.cost,members:s.count,scale:s.scale,tempo:s.tempo,steps}
+      const {damage,categories}=spellDetails(s)
+      return {damage,categories,radius:s.radius,duration:s.duration,health:s.health,mana:s.cost,members:s.count,scale:s.scale,tempo:s.tempo,steps}
     })
-    return {id,name,art,tiers}
+    return {id,name,art,tiers,...(original?{notice:true}:{}),...(model&&effort?{model,effort}:{})}
   })
   return {version:1,spells}
 }

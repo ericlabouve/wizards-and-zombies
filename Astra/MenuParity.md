@@ -37,8 +37,8 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Native Astra's World shard guide shows common and brute drops, unlock prices from the simulation, chest cost, ivory key and mana pickups.
 - [x] Shard Guide with routes and rewards for all four grounds and the Adventure dungeon. Gate prices come from the simulation.
 - [x] Settings → God Mode on or off for saved spells in solo play. Use D-pad up and down or Page Up and Page Down to cycle, and tap Y or H to cast. The [local converter](Art/local-spells.mjs) resolves the accepted library by level at launch.
-- [ ] While enabled show mana caps 10 through 90 by tens or Auto by level, model and model-specific thinking choices, plan status and Manage usage. Read available choices from the signed-in launcher.
-- [ ] Spellbook → God Mode → In game toggle, text request, Dictate or Stop, Model, Thinking, Create spell, three concurrent jobs, progress, Retry, result selection and return to Spellbook. Show saved spells with category, cost, cooldown, warning, generation details and effects. Add preview level 1–19, power, mana, duration, DPS and radius.
+- [x] Spellbook → God Mode. Choose a saved spell, wizard and camera. Test all ten tiers, see category, cost, cooldown, notice, model, effort, duration, damage and range. Adjust the solo mana cap or toggle saved spells in game.
+- [ ] Connect live request creation, model and thinking controls, plan status and Manage usage to the signed-in launcher. Support three concurrent requests, dictation, progress, retry and accepting results.
 - [ ] Workshop edits → Edit spell, Cancel edit, Preview changes, Show original or Preview edit, Accept edit or Discard edit. Support Restore name or Restore request where available. Keep Remove and Confirm removal admin-only.
 - [ ] Add live creation, microphone hold, typed recall, multiplayer casting and per-player loadouts. The browser uses G for God Mode and / for text.
 

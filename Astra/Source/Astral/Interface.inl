@@ -70,6 +70,7 @@ void Draw(UCanvas* canvas){
         say(54,h-81,kind[G.dead[0].type],23,paper);
         return;
     }
+    if(PortraitStudy.Active)return;
     if(Test==92){
         static constexpr const TCHAR* Modes[]={TEXT("Walk"),TEXT("Run"),TEXT("Glide"),TEXT("Land")};
         box(34,h-109,292,68,ink);box(34,h-109,3,68,gold);

@@ -166,8 +166,19 @@ def prep(d,item):
             ids,tri=np.unique(faces[use].ravel(),return_inverse=True)
             label=name+(f'_{i}' if d['rig'] else '')+('G' if glowing else '')
             names[glowing]='"'+label+'"'
+            dye=None
+            if name.startswith('SBK') and not glowing:
+                # Preserve the original sculpt's longitudinal growth rings.
+                # Use the same material as the glade, matching AO underneath
+                # the emissive eye sockets and leaving spirit veins untinted.
+                grain=uv[ids].copy()*1.16+8
+                body=glow[ids]<.11
+                grain[~body]=-1
+                paint=tint[ids].copy()
+                paint[body]*=(4.81,5.15,5.95)
+                dye=(4,grain,paint)
             obj=bank.add(label,xyz_blender(pos[ids]-anchors[i]).tolist(),tri.reshape((-1,3)).tolist(),tint[ids],
-                         'glow' if glowing else 'metal' if crown else 'matte')
+                         'glow' if glowing else 'metal' if crown else 'matte',portrait=dye)
             if d['rig']:
                 obj.location=xyz_blender(anchors[i])+[int(name[-1])*(16 if wyrm else 9),0 if wyrm else 14,0]
                 obj['bone']=bone['name']

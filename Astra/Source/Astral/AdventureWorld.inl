@@ -74,7 +74,9 @@ template<int N> void ReliquaryPose(FReliquaryPose& pose,const FReliquaryBone (&b
             pose.At[parent]+orientation.RotateVector(bones[j].Rest-bones[parent].Rest)*size;
         if(solveFeet||(phial&&(j==12||j==13||j==15||j==16)))continue;
         if(fists&&j>=14&&j<=16){
-            if(j!=16)Emit(j==14?"RFistR":"RFistL",pose.At[j],pose.Rotation[j],size);
+            if(j!=16&&InDraw()&&Bout.stage==FLastDraw::Gloves&&FSmokeMotion::tossAge(Bout,-1,j-14)<0)
+                WornGlove(0,j-14,pose.At[j],pose.Rotation[j],size);
+            else if(j!=16)Emit(j==14?"RFistR":"RFistL",pose.At[j],pose.Rotation[j],size);
         }else if(*bones[j].Part)Emit(bones[j].Part,pose.At[j],pose.Rotation[j],size);
     }
 }
@@ -205,14 +207,56 @@ float AsterSpeaking(){
     }
     return AsterJaw;
 }
-void DrawBriar(FVector lip,FQuat facing,float size,float heat){
+FVector RivalBowl=FVector::ZeroVector;
+void DrawBriar(FVector lip,FQuat facing,float size,float heat,float blow,bool rival){
+    // Bank data swaps Blender X and Y. The pipe stem runs down Blender X,
+    // but the grip, coals and smoke emitter use UE local forward.
     const auto stem=facing*Rotary(0,-90);
+    const FVector bowl=lip+facing.RotateVector(FVector(.22,0,.067))*size;
+    if(rival)RivalBowl=bowl;
     Emit("RPipe",lip,stem,size);
-    if(heat<=.01f)return;
-    Emit("RCoal",lip,stem,size);
-    const FVector bowl=lip+stem.RotateVector(FVector(.22,0,.067))*size;
-    Put("RHoney",bowl+FVector(0,0,.041)*size,FRotator(3,Time*128,0),
-        FVector(.036,.036,.054+.018*FMath::Cos(14*Time))*(size*heat));
+    if(heat>.01f){
+        Emit("RCoal",lip,stem,size);
+        const bool focus=rival&&Bout.stage==FLastDraw::Hold;
+        const float pulse=.94f+(ReduceFlashes?0.f:.06f*FMath::Cos(14*Time));
+        const float h=(focus?.155f:.088f)*heat*pulse*size;
+        // Three tapered tongues. Twist each tip around the ember without
+        // letting a large opaque fire mesh mask the performer's eyes.
+        for(int strand=-1;strand<=1;strand++){
+            const float flame=h*(strand?.68f:1.f);
+            const float bias=strand*.021f;
+            for(int j=0;j<=11;j++){
+                const float u=j/11.f;
+                const float wave=FMath::Sin(Time*8+strand*2-u*6);
+                const auto high=bowl+FVector(.011*wave*u,bias*size+.095*wave*u*flame,u*flame);
+                const auto radius=FVector(0,(.21+.082*FMath::Sin(PI*u))*(1-u)*flame,0);
+                const FLinearColor shell(1,.096f,.019f,0);
+                Plasma.Vertex(high-radius,shell);
+                Plasma.Vertex(high,FLinearColor(1,.48f-.34f*u,.081f-.055f*u,.92f*(1-.54f*u)));
+                Plasma.Vertex(high+radius,shell);
+                if(j)Plasma.Row(3);
+            }
+        }
+        if(!Fast&&heat>.22f){
+            for(int j=0;j<8;j++){
+                const float u=FMath::Fmod(Time*1.47f+j*.125f,1.f);
+                const FVector mist=bowl+FVector(.056*u*FMath::Cos(10*u+Time),.056*u*FMath::Sin(10*u+Time),u*.39)*size;
+                DrawCloud(mist,(.04f+.08f*u)*size,Time*3+j,.34f*heat*(1-u));
+            }
+        }
+    }
+    if(blow>0){
+        const float u=1-blow;
+        const float r=(.035f+.22f*u)*size;
+        const auto out=lip+facing.RotateVector(FVector(.11+.76*u,0,.36*u*u))*size;
+        const auto plane=facing*Rotary(90+25*u);
+        DrawWispRing(out,plane,r,Time*5,.89f*blow);
+        for(int j=0;j<(Fast?7:13);j++){
+            const float a=Time*5+j*2.4f;
+            DrawCloud(out+plane.RotateVector(FVector(FMath::Cos(a),FMath::Sin(a),.21*FMath::Cos(5*a)))*r,
+                      (.043f+.18f*u)*size,Time+j,.58f*blow);
+        }
+    }
 }
 void DrawAster(V position,V direction,float size,float stride,float cast,float hurt,float drink=0,float boxing=0,float smoke=0,float mountLift=0,int echo=0){
     #include "AdventureBind.inl"
@@ -227,7 +271,10 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     const float tumble=crash?FMath::SmoothStep(2.33f,3.85f,Sky.age):0.f;
     const float fallen=tumble*(1-FMath::SmoothStep(3.93f,5.45f,Sky.age));
     const float landing=crash?FMath::SmoothStep(4.56f,5.25f,Sky.age)*(1-FMath::SmoothStep(5.42f,6.55f,Sky.age)):0.f;
-    const float kneel=landing+FMath::SmoothStep(.0f,.15f,draft)*(1-FMath::SmoothStep(.22f,.46f,draft));
+    const bool college=InDraw()&&Bout.stage==FLastDraw::College;
+    const auto find=FSmokeMotion::discovery(college?float(Bout.age):0.f);
+    const float beg=InDraw()&&Bout.stage==FLastDraw::Plea?1-FMath::SmoothStep(.28f,2.47f,float(Bout.age)):0;
+    const float kneel=find.bend*.79f+.89f*beg+landing+FMath::SmoothStep(.0f,.15f,draft)*(1-FMath::SmoothStep(.22f,.46f,draft));
     const float face=riding?Yaw(direction):motion.yaw;
     const float drag=FMath::Clamp(float(motion.pace*1.31f),0.f,1.f)*(1-boxing);
     const float turn=motion.turn;
@@ -238,7 +285,8 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     const float swing=stride*FMath::Sin(phase),step=stride*FMath::Cos(phase*2);
     const float flinch=FMath::Clamp(hurt*6,0.f,1.f);
     const float attack=FMath::Clamp(cast,0.f,1.f);
-    const float reach=FMath::Max(drink,smoke);
+    const auto pipePose=FSmokeMotion::pipe(Bout,-1,echo);
+    const float reach=FMath::Max(drink,smoke*pipePose.lift)*(college?find.reach:1.f);
     const float shift=FMath::Sin(Time*6.44f)*boxing;
     const float talking=AsterSpeaking(),word=AsterWord;
     const float rest=(1-stride)*(1-attack)*(1-boxing);
@@ -270,6 +318,13 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     r[2].Yaw+=rest*(-8-5*word-2*glance);
     r[2].Roll+=rest*(2+1.7f*glance);
     r[2].Pitch+=rest*(1.4f-3*word+2*talking);
+    if(smoke>.01f){
+        const float gasp=FMath::Sin(PI*pipePose.blow);
+        r[1].Pitch+=6*reach-6*gasp;
+        r[2].Pitch+=4*reach+2*gasp;
+        r[2].Yaw+=6*reach;
+        r[17].Pitch-=4*gasp;
+    }
     if(boxing>.01f){
         r[1].Pitch=-7-8*attack+12*flinch+2*breath+6*heel;
         r[1].Yaw=-cross*17*attack+10*impact+3*shift;
@@ -311,6 +366,13 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         if(side){arm=FMath::Lerp(arm,51.f,reach);elbow=FMath::Lerp(elbow,108.f,reach);}
         r[j+2]=FRotator(FMath::Lerp(arm,37.f+60*jab+4*heel,boxing),-sign*(13*boxing+10*phrase),-sign*(5+8*phrase));
         r[j+3]=FRotator(FMath::Lerp(elbow,116.f-107*jab,boxing),-sign*(12*boxing-9*jab+(side?29*reach:0)),0);
+        if(InDraw()&&Bout.stage==FLastDraw::Gloves){
+            const auto toss=FSmokeMotion::sweep(FSmokeMotion::tossAge(Bout,-1,side));
+            r[j+2].Pitch+=36*toss.gather+51*toss.flick;
+            r[j+2].Yaw-=sign*(29*toss.gather-13*toss.flick);
+            r[j+2].Roll-=sign*37*toss.flick;
+            r[j+3].Pitch+=57*toss.gather+31*toss.flick;
+        }
         r[j].Pitch+=boxing*(7+2*sign*shift+6*heel)+fall*72;
         r[j+1].Pitch-=boxing*(12+8*heel)+fall*52;
         r[14+side]=FRotator(side?-15*reach:-12*attack,0,sign*5*breath);
@@ -334,7 +396,7 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     }
     const auto frame=Rotary(0,face);
     const FVector at=Pos(position,mountLift)+frame.RotateVector(FVector(.038*attack-.04*flinch,.058*shift,.019*step-.026*heel-.017*flinch-.73*fall-.64*fallen-.143*kneel))*size;
-    ReliquaryPose(pose,AsterBind,at,face,size,boxing>.01f||InDraw()||mountLift>0,false,drink>.02f);
+    ReliquaryPose(pose,AsterBind,at,face,size,boxing>.01f||InDraw()||mountLift>0,false,drink>.02f||smoke>.01f);
     if(mountLift<=0&&boxing<.5f){
         for(int i:{-1,1}){
             const auto anchor=pose.At[1]+pose.Rotation[1].RotateVector(FVector(.181,.324*i,.332))*size;
@@ -403,9 +465,22 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         Emit("RPotion",bottle,rotation,size*FMath::SmoothStep(.02f,.22f,drink));
     }
     if(smoke>.01f){
-        const auto& mouth=pose.At[2];
-        const bool out=InDraw()&&Bout.stage==FLastDraw::Hold&&Bout.age>=Bout.delay;
-        DrawBriar(mouth+head.RotateVector(FVector(.106,-.015,.074))*size,head*Rotary(-7+2*breath,-12),size,out?0.f:1.f);
+        const auto lip=skull+head.RotateVector(FVector(.115,-.015,.071))*size;
+        const float lower=1-pipePose.lift;
+        auto start=lip+frame.RotateVector(FVector(.128,-.068,-.308))*(lower*size);
+        auto orient=head*Rotary(-22-9*lower+1.8*breath,-55-6*lower);
+        if(college){
+            start=FMath::Lerp(Pos({.108f,-2.99f},1.14f),start,double(find.lift));
+            orient=FQuat::Slerp(Rotary(0,90),orient,find.lift);
+        }
+        const auto grip=start+orient.RotateVector(FVector(.151,-.016,-.041))*size;
+        const auto contact=college?FMath::Lerp(pose.At[15],grip,double(find.reach)):grip;
+        ReliquaryReach(pose,12,13,15,frame,(AsterBind[13].Rest-AsterBind[12].Rest)*size,
+                       (AsterBind[15].Rest-AsterBind[13].Rest)*size,contact,frame.RotateVector(FVector(.12,-.68,-1)));
+        Emit("RAster12",pose.At[12],pose.Rotation[12],size);
+        Emit("RAster13",pose.At[13],pose.Rotation[13],size);
+        Emit("RFistL",pose.At[15],pose.Rotation[13]*Rotary(-13,6,-27),size);
+        DrawBriar(start,orient,size,pipePose.heat,pipePose.blow,true);
     }
     if(attack>.01f&&boxing<.01f&&drink<.01f&&smoke<.01f){
         const FVector hand=vault?AsterSpark:pose.At[14]+frame.RotateVector(FVector(.17,0,.03))*size;
@@ -866,6 +941,32 @@ void UpdateVaultLights(){
             key(1,{Sky.players[Seat].x-.68f,-2.13f},3.42f,FLinearColor(1,.72f,.53f),1910);
             key(2,{Sky.players[Seat].x-1.01f,2.56f},2.84f,FLinearColor(.11f,.54f,1),3480);
         }
+        return;
+    }
+    if(last&&Bout.memory()){
+        const float t=float(Bout.age);
+        const bool spell=Bout.stage>=FLastDraw::Comets;
+        const auto sun=FLinearColor(1,.58f,.22f);
+        key(0,{-1.61f,-1.83f},3.64f,sun,6640);
+        key(1,{1.96f,-5.8f},2.15f,FLinearColor(.31f,.58f,1),2610);
+        const auto tone=Bout.stage==FLastDraw::Bloom?FLinearColor(.13f,.59f,1):
+                        Bout.stage==FLastDraw::Eclipse?FLinearColor(.75f,.18f,.89f):sun;
+        key(2,spell?V{1.27f,-2.96f}:V{.24f,-2.81f},spell?1.98f:1.36f,tone,spell?2710*FMath::SmoothStep(.1f,1.44f,t):440);
+        return;
+    }
+    if(last&&Bout.stage==FLastDraw::Escape){
+        const auto run=FSmokeMotion::escape(float(Bout.age));
+        key(0,run.pos+V{-.92f,.61f},2.13f,FLinearColor(.33f,.62f,1),3460);
+        key(1,{1.24f,-4.96f},2.07f,FLinearColor(.64f,.08f,1),7240*run.gate);
+        key(2,{-.84f,2.21f},3.41f,FLinearColor(.68f,.34f,.11f),1740);
+        return;
+    }
+    if(last&&FSmokeMotion::lineUp(Bout)){
+        const auto mark=FSmokeMotion::mark(Bout,-1);
+        const float fire=FSmokeMotion::pipe(Bout,-1).heat;
+        key(0,mark+V{.23f,1.43f},1.92f,FLinearColor(1,.59f,.31f),2720+fire*1420);
+        key(1,{-1.54f,1.47f},2.36f,FLinearColor(.72f,.87f,1),3110);
+        key(2,{.47f,-1.69f},2.79f,FLinearColor(.31f,.43f,1),4380);
         return;
     }
     const bool close=last&&(Bout.stage<=FLastDraw::Smoke||Bout.boxing());

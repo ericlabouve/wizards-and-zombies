@@ -6,6 +6,10 @@ struct FDrawWizard {
     float health=100,maximum=100,mana=100,capacity=100,attack=1;
     float draw=0,inside=0,puff=0,flash=0,walking=0;
     float guard=0,ward=0,hit=0,cool=0,charge=0,burst=0,slam=0;
+    // Separate animation clocks keep rapid alternating hands in flight
+    // even when the next jab lands before the previous glove returns.
+    float fistsLeft[2]{};
+    int strikes[2]{};
     bool ready=false,released=false;
 };
 struct FLastDraw: FDrawWizard {
@@ -93,6 +97,9 @@ struct FLastDraw: FDrawWizard {
         return Night::absVal(lane(i)+tunnel(float(age))*scale()-wizardAt(i).player.x)<=Radius*scale();
     }
     void set(Stage next){
+        // Decide before drawing the tunnel preview. A late coin flip here
+        // would mirror every turn on the first scoring frame.
+        if(next==Inhale||(next==Tunnel&&stage!=Inhale))sign=randomUnit()<.5f?-1:1;
         stage=next;age=0;
         for(auto& e:minions)e={};
         for(auto& f:bolts)f={};
@@ -100,7 +107,7 @@ struct FLastDraw: FDrawWizard {
         if(stage==Hold){delay=1.75f+1.55f*randomUnit();signal=Gather;}
         if(stage==Puffs)signal=Puff;
         if(stage==Inhale)signal=Gather;
-        if(stage==Tunnel){sign=randomUnit()<.5f?-1:1;signal=Puff;}
+        if(stage==Tunnel)signal=Puff;
         if(stage==Miss)signal=Failed;
         if(stage==Reward)signal=Won;
         if(stage==Split){phase=2;signal=Thunder;}
@@ -135,6 +142,7 @@ struct FLastDraw: FDrawWizard {
             }
             if(gloves){
                 const float a=(i-(seats-1)*.5f)*(seats==2?1.24f:.98f);
+                w.fistsLeft[0]=w.fistsLeft[1]=0;w.strikes[0]=w.strikes[1]=0;
                 w.slam=0;w.landed=0;w.health=w.maximum;w.player={.91f*std::sin(a),.91f*std::cos(a)};w.aim=w.player.unit()*-1;
             }
         }
@@ -177,7 +185,7 @@ struct FLastDraw: FDrawWizard {
                 if(w.released)continue;
                 if(time>delay+Window){miss=2;set(Miss);return;}
                 if(cmd[i].hold){all=false;continue;}
-                if(time<=delay){miss=1;set(Miss);return;}
+                if(time<delay){miss=1;set(Miss);return;}
                 w.draw=time;w.bonus=time-delay<.24f?3:time-delay<.46f?2:1;w.released=true;
             }
             if(all)set(Reward);
@@ -355,7 +363,10 @@ struct FLastDraw: FDrawWizard {
     }
     void fists(const Command* cmd,float dt){
         tick(reply,dt);tick(shades[0].hit,dt);
-        for(int i=0;i<seats;i++){tick(wizardAt(i).slam,dt);tick(wizardAt(i).hit,dt);}
+        for(int i=0;i<seats;i++){
+            auto& w=wizardAt(i);
+            tick(w.slam,dt);tick(w.hit,dt);tick(w.fistsLeft[0],dt);tick(w.fistsLeft[1],dt);
+        }
         if(stage==Knockout){if(age>=1.45)set(Smoke);return;}
         if(stage==BoxingMiss&&age<1)return;
         if(stage==Boxing){
@@ -367,6 +378,8 @@ struct FLastDraw: FDrawWizard {
             if(stage!=Boxing)set(Boxing);
             auto& w=wizardAt(i);
             const int n=punches==Goal-1?1:int(cmd[i].left)+int(cmd[i].right);
+            if(cmd[i].right){w.fistsLeft[0]=.2f;w.strikes[0]=w.landed+1;}
+            if(cmd[i].left&&(!cmd[i].right||n>1)){w.fistsLeft[1]=.2f;w.strikes[1]=w.landed+n;}
             punches+=n;w.landed+=n;w.slam=.2f;w.hand=cmd[i].right?1:-1;shades[0].hit=.16f;signal=Jab;
             if(punches>=Goal){set(Knockout);return;}
         }

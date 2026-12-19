@@ -160,7 +160,7 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
-        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=155))dt=1.f/60;
+        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=158))dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
         for(auto& device:CouchDevices)device.Value.Pressed.Reset();

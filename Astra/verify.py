@@ -18,11 +18,14 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     shared=key.endswith('-duo')
     key=key.removesuffix('-near').removesuffix('-long').removesuffix('-duo')
     stage={'mountup':120,'draught':117,'crown':117,'bestiary':117,'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
+    draw_scenes={'college':(130,'College',2.3),'visions':(131,'Bloom',1.55),
+                 'gloves':(130,'Gloves',3.15),'escape':(139,'Escape',1.35)}
+    if key in draw_scenes:stage=draw_scenes[key][0]
     menu=key in ('title','choose','join','quad','room','duo','duorun','duocave','padprobe','settings','book','hands','request','navigation','adventure','shards','shardsloot','shards4','shardspyre','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
     device=re.fullmatch(r'controls([012])',key)
     menu = menu or device or spell or key in ('weave','camera')
-    if key.startswith('chapterpause'):menu=True
+    if key.startswith(('chapterpause','vault')):menu=True
     if menu:stage=0
     log=out/(label+'.log')
     shot=out/(label+'.png')
@@ -32,11 +35,15 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     # then capture a first-person finisher and a guardian two-shot.
     shot_at={100:57,101:88,102:103,103:168,106:144}.get(stage,205 if charge else 69)
     if key=='mountup':shot_at=165
+    if stage==136:shot_at=31
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
               'DEFER '*shot_at+'Shot showui filename='+str(shot)+' -nosuffix']
     if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (182 if key=='mountup' else 370 if charge else 225 if stage in (104,105) else 265 if 100<=stage<=103 or stage==106 else 165 if stage==99 else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
     if painted:args.append('-InkHands')
+    if key in draw_scenes:
+        _,sequence,at=draw_scenes[key]
+        args+=['-DrawScene='+sequence,'-DrawAt='+str(at)]
     if key=='draught':args.append('-DraughtReview')
     if key=='crown':args.append('-CrownReview')
     if key=='bestiary':args.append('-Bestiary')
@@ -56,6 +63,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if 70<=stage<=79:
         assert 'ASTRA LOCAL cast slot ' in lines and 'ASTRA LOCAL spells loaded ' in lines,key
     if key in ('wheel','wheel_god'):assert 'ASTRA WHEEL sectors' in lines
+    if key in ('vault','vault1','vaultfirst'):assert 'ASTRA VAULT cast tier '+('0' if key=='vault1' else '9')+' mana' in lines,key
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='padprobe':assert 'ASTRA COUCH controls passed' in lines

@@ -51,6 +51,16 @@ test('local spell snapshot preserves accepted programs without copying private r
     invokeCreation(browser,0,38,cast,0,level)
     assert.deepEqual(steps,tier.steps)
   }
+  writeFileSync(source,JSON.stringify({version:1,entries:[{...entry,original:true,model:'studio',effort:'high'}]}))
+  const [preview]=run().spells
+  assert.equal(preview.model,'studio')
+  assert.equal(preview.effort,'high')
+  assert.equal(preview.notice,true)
+  assert.ok(!JSON.stringify(preview).includes('private words'))
+  for(const t of preview.tiers){
+    assert.ok(t.categories.length)
+    assert.ok(t.damage>=0&&t.radius>=0)
+  }
   writeFileSync(source,'{')
   assert.deepEqual(run(1),empty)
 })

@@ -266,5 +266,10 @@ void DrawLocalSpells(){
                 Ray(anchor+FVector(0,0,.87),Pos(spell.target,1.1f),hue,flash*2);
         }
     }
+    if(InGallery()&&DivineArt.Points.Num()){
+        // Bound the actual deformed mesh, including high-tier layers.
+        const FBox bounds(DivineArt.Points.GetData(),DivineArt.Points.Num());
+        VaultExtent+=bounds.Min*.01;VaultExtent+=bounds.Max*.01;
+    }
     DivineArt.Commit();
 }

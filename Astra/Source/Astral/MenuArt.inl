@@ -211,19 +211,22 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             // Frame the faces in the exposed space. The paired paintings
             // are wider than the trio and quartet and have asymmetric poses.
             const float left=X+Width+34,available=W-left;
-            float span=.78f,mid=.5f;
-            if(pair==TEXT("duo01.png")){span=.66f;mid=.487f;}
-            else if(pair==TEXT("duo02.png")){span=.47f;mid=.56f;}
+            // Protect the complete heads and headpieces, with a margin on both
+            // sides of the remaining viewport even on a 4:3 window.
+            float span=.88f,mid=.5f;
+            if(pair==TEXT("duo01.png")){span=.71f;mid=.487f;}
+            else if(pair==TEXT("duo02.png")){span=.55f;mid=.56f;}
             else if(pair==TEXT("duo03.png")){span=.58f;mid=.535f;}
             else if(pair==TEXT("duo12.png")){span=.72f;mid=.515f;}
             else if(pair==TEXT("duo13.png")){span=.46f;mid=.5f;}
-            else if(pair==TEXT("duo23.png")){span=.57f;mid=.443f;}
+            else if(pair==TEXT("duo23.png")){span=.69f;mid=.446f;}
             const float height=FMath::Min(H*.99f,available/(span*ratio));
             Art(pair,left+available*.5f-height*ratio*mid,H-height,height*ratio,height);
         }
     }else if((Choose||Page==Screen::Adventure)&&(Picked||(DuoDraft&&SecondPicked))&&!PartyActive()){
-        float Tall=FMath::Min(H*1.14f,W*.72f);
-        Art(FString::Printf(TEXT("hero%d.png"),Picked?Hero:CouchHero),W*.75f-Tall/3,H*.03f,Tall*2/3,Tall);
+        const float left=X+Width+34,available=W-left;
+        float Tall=FMath::Min(H*1.14f,available*1.65f);
+        Art(FString::Printf(TEXT("hero%d.png"),Picked?Hero:CouchHero),left+available*.5f-Tall/3,FMath::Max(H*.03f,H-Tall),Tall*2/3,Tall);
     }
     Rect(X-34,Y-12,Width+68,730,C(.002,.006,.013,Reading()?.96f:.9f));
     for(float DY:{-12.f,717.f})Rect(X-34,Y+DY,Width+68,1,C(.98,.65,.30,.6));
@@ -456,7 +459,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(Left,Top,44*Target.hp/Target.maxHp,4,C(.93,.17,.11));
         }
         const auto& Mage=Night::roster[PreviewHero];
-        Text(X,Y+36,TEXT("Spellbook"),36,Ivory,true);
+        Text(X,Y+36,InGallery()?TEXT("God Mode"):TEXT("Spellbook"),36,Ivory,true);
         if(InGamePanel){
             if(PreviewHero!=G.party[Seat].type)Text(X+Width-105,Y+34,TEXT("FIELD GUIDE"),17,Gold,false,true);
         }
@@ -499,6 +502,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             }
         }
         Cards(Y+83,true);
+        if(InGallery()){DrawVault(X,Y,Width,Text,Rect,Button,Key);return;}
         Text(X+9,Y+166,TEXT("SPELL"),16,Gold);
         if(InGamePanel)Text(X+191,Y+166,TEXT("SOURCE"),16,Gold);
         Text(X+(InGamePanel?305:261),Y+166,TEXT("CATEGORY"),16,Gold);
@@ -532,7 +536,11 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(X+Width-172,Y+31,7,7,Blue);
             Text(X+Width-154,Y+34,TEXT("Learned this run"),18,Blue);
         }
-        if(Spell>=2&&FieldLearned(Spell)){
+        if(Reading()){
+            Button(Back,X,Y+619,133,55,TEXT("Back"));
+            Button(OpenVault,X+Width-159,Y+619,159,55,TEXT("God Mode"),true);
+            Text(X+147,Y+645,Type+TEXT("   /   ")+Meaning,18,Fog,false,false,Width-316);
+        }else if(Spell>=2&&FieldLearned(Spell)){
             const int equipped=SharedRun()?CouchSlots[FieldSeat()]:Slot;
             Footer(EquipSpell,equipped==Spell?TEXT("Equipped"):SharedRun()?(FieldSeat()?TEXT("Equip for P2"):TEXT("Equip for P1")):TEXT("Equip spell"));
         }else{

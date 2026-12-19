@@ -10,7 +10,7 @@ from mathutils import Vector,noise
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
 from relief import relief
-from sky_court import massif,fronds
+from sky_court import massif,fronds,oak_projection,oak_crown,oak_spray
 
 bank=Bank("survival")
 rng=random.Random(557131)
@@ -33,7 +33,8 @@ def save(name,kind="matte",smooth=True):
         relief(verts,faces,colors,"basalt",.392)
     elif name in ("EWGrille","EWLock","EWMirror","EWBell","EWBrazier"):
         relief(verts,faces,colors,"bronze",.18)
-    bank.add(name,verts,faces,colors,kind,smooth)
+    dye=oak_projection(verts,colors,trunks) if name in ('EWYew0','EWYew1','EWSplitAsh') else None
+    bank.add(name,verts,faces,colors,kind,smooth,portrait=dye)
     verts.clear();faces.clear();colors.clear()
 def ground(name,slot,period,tints):
     # Reserve slots only for this bank. Match imported source maps in the
@@ -454,6 +455,7 @@ for variant in range(3):
     save("EWBriar"+str(variant),"matte",False)
 for variant in range(3):
     if variant==2:state=rng.getstate()
+    trunks=[]
     path([(0,0,-.45),(.04,0,.42),(-.05,-.02,1.1),(.03,.03,2.14),
         (-.15,.11,3.84),(.23,.14,4.82),(.23,.01,5.79)],
         [1.32,1.15,.91,.89,.63,.39,.06],bark,12)
@@ -462,9 +464,23 @@ for variant in range(3):
         phase=U(.12,.7)*(1 if variant else -1)
         ridges=[arc(a,U(1.37,1.65),-.04),arc(a,1.04,.52),arc(a+phase,.85,1.34),arc(a+phase*1.31,.752,2.29),arc(a+phase*2,.49,3.94)]
         tint=lerp((.073,.041,.034),(.297,.142,.063),U(.1,.98))
-        path(ridges,[.09,.245,.193,.181,.117],tint,6)
+        radii=[.09,.245,.193,.181,.117]
+        # Catmull-Rom cambium around the twisted root. Subdivide along
+        # the grain before baking dye to avoid the old straight pipe look.
+        thick=[]
+        width=[]
+        for j in range(4):
+            a0,a1,a2,a3=ridges[max(0,j-1)],ridges[j],ridges[j+1],ridges[min(j+2,4)]
+            for k in range(3):
+                f=k/3
+                q=a1+f*.5*((a2-a0)+f*(2*a0-5*a1+4*a2-a3+f*(3*(a1-a2)+a3-a0)))
+                ridge=.011*sin(16.24*f+2.6*i+j)
+                thick.append(q+arc(a,ridge))
+                width.append(((1-f)*radii[j]+f*radii[j+1])*(1+.067*sin(j*3.6+i*1.94+f*1.97)))
+        path(thick+[ridges[-1]],width+[radii[-1]],tint,7)
         path([p*1.144+Vector((0,0,-p.z*.144)) for p in ridges],[.01,.082,.042,.035,.006],
              moss if i%2==0 else scale(tint,1.35),5)
+    trunks.append((0,len(verts)))
     if variant==2:
         # Ash at Briar Hollow. A lean lightning-split crown leaves the tall
         # Warden visible past the trunk without moving the obstacle footprint.
@@ -488,13 +504,16 @@ for variant in range(3):
     for i in range(8):
         a=tau*i/8
         h=U(2.27,4.1)
+        branch_begin=len(verts)
         stem=[arc(a,.38,h),arc(a+.2,1.23,h+.74),arc(a-.12,1.39,h+1.32),arc(a-.3,2.37,h+1.69),arc(a,3.12,h+U(2,2.6))]
         path(stem,[.39,.34,.26,.17,.024],scale(bark,U(.62,1.36)))
         twig=arc(a+.31,2.82,h+2.44)
         path([stem[2],arc(a+.34,2.1,h+1.55),twig],[.23,.144,.029],scale(bark,.93))
+        trunks.append((branch_begin,len(verts)))
         for p in (stem[-1],twig,stem[3]):
             crown=(p,U(.75,1.61),lerp((.019,.125,.061),(.317,.354,.071),U(.05,.66)))
-            canopy(*crown)
+            oak_crown(*crown,variant*100+len(branches),dot,faces)
+            for _ in range(136):rng.random() # preserve following branch locations
             branches.append(crown)
         if i%2==0:
             p=stem[3]
@@ -503,6 +522,7 @@ for variant in range(3):
                 path([q,q+Vector((.11,.16,-.716)),q+Vector((-.03,.02,-U(.82,1.5)))],[.04,.036,.002],moss,5)
     save("EWYew"+str(variant))
     fronds(variant,branches,dot,faces)
+    for k,crown in enumerate(branches):oak_spray(*crown,variant*100+k,dot,faces)
     save("EWDiadem"+str(variant))
 for i in range(17):
     a=i*tau/17
@@ -600,9 +620,11 @@ for i in range(7):
     a=i*tau/7
     p=arc(a,U(1.76,2.68),U(4.39,6.02))
     path([arc(a,.3,2.81),arc(a,1.56,3.84),p],[.38,.27,.071],bark,4)
-    canopy(p,U(1.21,1.75),lerp(moss,(.253,.298,.047),U(.07,.69)))
-canopy(Vector((0,0,5.92)),1.7,(.16,.234,.052))
-save("EWYewFar","matte",False)
+    oak_crown(p,U(1.21,1.75),lerp(moss,(.253,.298,.047),U(.07,.69)),240+i,dot,faces,True)
+    for _ in range(136):rng.random()
+oak_crown(Vector((0,0,5.92)),1.7,(.16,.234,.052),249,dot,faces,True)
+for _ in range(136):rng.random()
+save("EWYewFar")
 # The moonwell is a knee-low, walkable spring. Flat stones form its bank.
 for i in range(25):
     a=tau*i/25
@@ -665,7 +687,7 @@ block((0,0,2.56),3,.37,.26,iron)
 save("EWYoke")
 bank.save()
 root=Path(__file__).resolve().parents[2]
-for name in ("abbey-floor","forest-schist","forest-floor"):
+for name in ("abbey-floor","forest-schist","forest-floor","tree-bark"):
     shutil.copyfile(root/"Web/Art"/(name+".jpg"),root/"Astra/Content/AstraData"/(name+".jpg"))
 
 
@@ -680,7 +702,7 @@ def export_distances():
         "SBankEWDyke":.31,"SBankEWButte":.31,
         "SBankEWSpire0":.36,"SBankEWSpire1":.36,
         "EWBriar0":.32,"EWBriar1":.32,"EWBriar2":.32,
-        "EWYew0":.43,"EWYew1":.43,
+        "EWYew0":.29,"EWYew1":.29,
         "EWGrille":.32,"EWLock":.39,"EWKey":.51,"EWMirror":.49,
     }
 
@@ -731,7 +753,7 @@ def export_distances():
         indices=[tuple(t.vertices) for t in reduced.loop_triangles]
         paint=[tuple(v.color) for v in reduced.color_attributes['Color'].data]
         kind=struct.unpack_from('<I',original[name],4)[0]
-        finish=('matte','metal','glow','sky','ice')[kind]
+        finish=('matte','metal','glow','sky','ice')[kind] if kind<5 else 'matte'
         assert 0<len(indices)<before
         smooth=obj.data.polygons[0].use_smooth
         bank.add(name,pos.tolist(),indices,paint,finish,smooth)

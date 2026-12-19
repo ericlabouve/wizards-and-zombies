@@ -77,6 +77,10 @@ See the [God Mode setup and packaged cast test](../Docs/GodMode.md#blender-and-u
 
 **Settings → God Mode · Saved spells** is off by default. The Nightward launcher uses Node to cache the local owner's accepted personal spells at launch. Enable the option for solo casting. This library is shared by users of the same macOS account. Geometry and textures are approximated in Unreal. Voice creation, revisions and online casting stay in the browser.
 
+Choose **Guides → Spellbook → God Mode** to test an accepted spell without starting a game. Choose a wizard, switch perspective, then pick a spell to cast at seven practice targets. The − and + buttons step through the ten power tiers from level 1 to 19. **Replay** restores the targets. The list shows mana, category, cooldown and any original-design notice. Expected damage per second assumes every hit lands on one target. The practice readout reports actual damage to the group.
+
+**In game** and **Cap** control solo play. Auto follows the wizard's level, up to 100 mana. Choosing a ceiling of 10 to 90 limits casts even after leveling up. Changing the practice level never changes a run or edits the original spell.
+
 In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The pause menu shows current health, level and shards for every player and includes a direct My controls shortcut. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.
 
 In **Guides → Spellbook**, use Replay to reset the practice group. The readout shows targets hit, damage, defeats and spell-specific results. In the field, check which spells you have learned and where to find the others. See the [spell artwork and camera studies](../Docs/Orrery/Spells/README.md).

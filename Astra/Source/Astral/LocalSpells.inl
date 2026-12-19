@@ -1,15 +1,18 @@
 // Solo expedition only. The launcher exports an owner's approved creations
 // as numeric, level-resolved tapes. Never interpret script or load URLs.
 struct FLocalSpell {
-    FString Id,Name;
+    FString Id,Name,Model,Effort;
+    bool Notice=false;
+    FString Roles[10];
+    float Damage[10]{},Radius[10]{};
     TSharedPtr<FJsonObject> Json;
     Sim::Program Tiers[10]{};
     float Scales[10]{},Tempos[10]{};
 };
 TArray<FLocalSpell> LocalSpells;
-int LocalIndex=0;
+int LocalIndex=0,LimitTier=9;
 bool LocalSolo()const{return !G.online&&!PartyActive()&&G.localPlayers==1&&Seat==0;}
-int LocalTier()const{return FMath::Clamp((G.godLevel(0)-1)/2,0,9);}
+int LocalTier()const{return FMath::Clamp((G.godLevel(0)-1)/2,0,LimitTier);}
 static bool LocalNumber(const TSharedPtr<FJsonValue>& Value,double& Out){
     return Value.IsValid()&&Value->Type==EJson::Number&&Value->TryGetNumber(Out)&&FMath::IsFinite(Out)&&Out>=-100000&&Out<=100000;
 }
@@ -37,6 +40,11 @@ bool ReadLocalTier(const FJsonObject& Source,int Index,int Rank,FLocalSpell& Ent
         if(int(D[0])!=D[0]||!G.creationStep(0,int(D[0]),D[1],D[2],D[3],D[4]))return false;
     }
     Entry.Tiers[Rank]=G.staging[0];
+    Entry.Damage[Rank]=FMath::Max(0.f,float(Number(TEXT("damage"))));
+    Entry.Radius[Rank]=FMath::Max(0.f,float(Number(TEXT("radius"))));
+    TArray<FString> categories;
+    if(Source.TryGetStringArrayField(TEXT("categories"),categories)&&categories.Num()<=8)
+        Entry.Roles[Rank]=FString::Join(categories,TEXT(" / ")).Left(80);
     Entry.Scales[Rank]=FMath::Clamp(float(Number(TEXT("scale"))),.05f,12.f);
     Entry.Tempos[Rank]=FMath::Clamp(float(Number(TEXT("tempo"))),.05f,50.f);
     return true;
@@ -70,6 +78,9 @@ bool LoadLocalSpells(){
            !(*Record)->TryGetArrayField(TEXT("tiers"),Levels)||Levels->Num()!=10||
            LocalSpells.ContainsByPredicate([&](const FLocalSpell& E){return E.Id==Entry.Id;}))continue;
         Entry.Name=Entry.Name.Left(96).Replace(TEXT("\n"),TEXT(" ")).Replace(TEXT("\r"),TEXT(" "));
+        (*Record)->TryGetBoolField(TEXT("notice"),Entry.Notice);
+        (*Record)->TryGetStringField(TEXT("model"),Entry.Model);
+        (*Record)->TryGetStringField(TEXT("effort"),Entry.Effort);
         Entry.Json=*Record;
         int Rank=0;
         for(;Rank<10;Rank++){
@@ -99,7 +110,7 @@ void CycleLocalSpell(int Direction){
 bool CastLocalSpell(){
     if(!LocalSolo()||!LocalSpells.IsValidIndex(LocalIndex)){Notify(LocalSpellLabel());return false;}
     if(!G.canInvoke(0))return false;
-    const auto& Tape=LocalSpells[LocalIndex].Tiers[LocalTier()];
+    const auto& Tape=LocalSpells[LocalIndex].Tiers[InGallery()?GalleryRank:LocalTier()];
     if(G.player(0).castMana<Tape.mana){Notify(TEXT("Not enough mana"));return false;}
     G.staging[0]=Tape;
     G.invoke(0,Tape.id);

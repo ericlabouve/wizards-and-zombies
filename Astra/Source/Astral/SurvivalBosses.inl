@@ -11,6 +11,8 @@ static float SBEase(float a,float b,float x){
     return u*u*(3.f-2.f*u);
 }
 
+#include "PyrePrelude.inl"
+
 V SBDragonPoint() const {
     const auto& d=G.dragon;
     if(G.map==1 || d.state!=12 || d.round!=5) return d.p;
@@ -33,7 +35,10 @@ void SurvivalBossLens(FVector& eye,FVector& target,float& fov) const {
         return;
     }
     const auto& d=G.dragon;
-    const bool down=d.state==11,pyre=G.map==1;
+    if(SBPanickedCast()||(G.map==1&&d.state==12)){
+        SBPyreLens(eye,target,fov);return;
+    }
+    const bool down=d.state==11;
     const float t=d.phase, size=d.scale;
     const FVector ground=Pos(d.p),face(-d.dir.z,d.dir.x,0),flank(-face.Y,face.X,0);
     if(down){
@@ -45,8 +50,7 @@ void SurvivalBossLens(FVector& eye,FVector& target,float& fov) const {
         const V path=SBDragonPoint();
         const FVector body(-path.z,path.x,ground.Z+FMath::Max(0.f,d.height));
         const float drift=ReduceMotion?0.f:(1.f-t);
-        const float framing=pyre?SBEase(.10f,.43f,t):1.f;
-        target=body+FVector(0,0,size*(.32f+2.15f*framing));
+        target=body+FVector(0,0,size*2.47f);
         eye=ground+size*(face*(5.75f+1.45f*drift)+flank*(3.72f-drift)+FVector(0,0,2.1f+drift));
         fov=76.f;
     }
@@ -70,7 +74,12 @@ struct FSBJoint { int Parent; FVector Offset; const char *Matte,*Glow,*Detail=nu
 struct FSBSeam { float X,Y,Z,NX,NY,NZ,R,G,Blue,W; int32 A,B; };
 struct FSBSkin { TArray<FSBSeam> Pieces; TArray<int32> Tri; } SBSkins[4];
 void LoadSurvivalBossArt(){
+    // Tree dye is attached on the first visit to the forest. Reserve a
+    // local portrait slot while decoding the bark UV channels.
+    auto* backup=Portraits[4];
+    Portraits[4]=Fin[0];
     Bank(TEXT("survivalboss"));
+    Portraits[4]=backup;
     TArray<uint8> bytes;
     if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/TEXT("survivalboss.skin")))||
             bytes.Num()<4||FMemory::Memcmp(bytes.GetData(),"SBF1",4)){
@@ -364,7 +373,8 @@ void SBDragon(float dt){
     const float death=state==8||state==11?1.f:state==7?SBEase(0,1,p):0.f;
     const float inhale=state==4?SBEase(0,1,p):0.f,exhale=state==5?1.f:0.f;
     const float raise=state==2?FMath::Sin(PI*p):0.f;
-    const float roar=state==2?SBEase(.16f,.39f,p)*(1-SBEase(.70f,.94f,p)):0.f;
+    const float emergence=state==12?SBEase(.27f,.39f,p)*(1-SBEase(.53f,.75f,p)):0.f;
+    const float roar=state==2?SBEase(.16f,.39f,p)*(1-SBEase(.70f,.94f,p)):emergence;
     const float stagger=state==6?FMath::Sin(p*PI)*(1-.54f*p):0.f;
     const float coil=state==14?SBEase(0,.36f,p)*(1-SBEase(.36f,.75f,p)):0.f;
     const float idle=FMath::Sin(Time*(.69f*asleep+1.68f*(1-asleep))+G.map)*(1-death);
@@ -479,6 +489,17 @@ void SBDragon(float dt){
         bones[k].R.Z+=side*(.41*brake+.19*settle-.14*release)+.092*twist;
         bones[k+1].R.Z+=side*(-.19*brake+.135*settle-.12*release);
         bones[k+2].R.X-=.33*brake;
+    }
+    // Pitch toward the low lens during the launch. Keep the tongue
+    // and horns in silhouette while the wings make their power stroke.
+    if(emergence>0){
+        bones[2].R.X+=.18*emergence;
+        bones[3].R.X+=.34*emergence;
+        bones[3].R.Y-=.135*emergence;
+        for(int j:{10,16}){
+            bones[j].R.X-=.63*emergence;
+            bones[j+1].R.X-=.31*emergence;
+        }
     }
     SBFollowThrough(bones,p,coil,air,asleep,death,react);
     if(G.map==1&&grounded>.01f){
@@ -733,11 +754,14 @@ void SBGrove(float dt){
             bones[limb+2].R.X=-step*s*.43-.52*(boss?1-rise:0);
             bones[limb+3].R.X=FMath::Max(0.f,-FMath::Cos(move.Step)*s)*.61*move.Stride+(boss?1-rise:0)*.56;
         }
+        if(alive&&(!boss||open>=1.f))
+            SBKeeperAct(i,bones,move.Stride,warning,lift,slam,howl);
         SBBind(rigs[i],bones,13,Pos(tree.p,heave*size),turn,size);
         if(alive&&(!boss||!grow))
             SBRootedFeet(bones,Pos(tree.p),turn,size,move.Step/(2*PI),move.Stride,boss&&awaken?age:6.f);
         SBShow(rigs[i],bones,13,size,fall>.78f);
         move.Heart=bones[1].Point(FVector(.62,0,.99),size);move.At=Time;move.Last=tree.p;
+        if(boss&&awaken)SBRemembrance(center,move.Heart,age);
         // Tiny fireflies leak out of the glowing heart and gather in the
         // boughs. The two counter-rotating trails separate as the tree wakes.
         if(!Fast&&alive&&(Lens->GetActorLocation()*.01-move.Heart).SizeSquared()<576.f*size*size){
@@ -751,6 +775,7 @@ void SBGrove(float dt){
             }
         }
         if(!boss&&tree.shield>0){
+            SBParley(i,bones,size);
             const float h=SBEase(0,.29f,tree.shield)*SBEase(0,.4f,4.4f-tree.shield);
             const V point=tree.p+tree.aim*1.35f;
             for(auto key:{walls[i],flowers[i]})Put(key,Pos(point),FRotator(0,Yaw(tree.aim),0),FVector(1,1,h));
@@ -768,6 +793,8 @@ void SurvivalBosses(){
         for(auto& pose:SBKeeper)pose={};
     }
     const float dt=FMath::Clamp(elapsed,0.f,.1f);SBLast=Time;
+    SBMountainBreak();
+    if(SBPanickedCast())return;
     SBDragon(dt);
     if(G.inForest())SBGrove(dt);
     SBBurstArmor();

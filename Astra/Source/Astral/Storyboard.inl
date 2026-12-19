@@ -48,6 +48,7 @@ void Storyboard(){
 int TravelFrame=-12,TravelMode=0;
 const bool TurnReview=FParse::Param(FCommandLine::Get(),TEXT("TurnReview"));
 void TravelReview(){
+    if(FParse::Param(FCommandLine::Get(),TEXT("PortraitReview"))){HeroPortraitReview();return;}
     if(TravelFrame>=480){
         UE_LOG(LogTemp,Display,TEXT("ASTRA TRAVEL four wizards passed"));
         FPlatformMisc::RequestExit(false);return;

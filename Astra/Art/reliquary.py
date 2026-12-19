@@ -140,6 +140,8 @@ for i,m in enumerate(data):
 if '--rig-only' not in sys.argv:
     from reliquary_landscape import landscapes
     landscapes(bank,root)
+    from reliquary_college import college
+    college()
     from reliquary_costume import finish
     finish()
     bank.save()

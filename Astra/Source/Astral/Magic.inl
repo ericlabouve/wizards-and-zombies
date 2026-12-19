@@ -257,8 +257,13 @@ void Magic(float dt){
     if(Eyes>=0){
         const auto& caster=G.party[Seat];
         const auto& state=G.player(Seat);
-        const FQuat view=FRotator(Look,Bearing,0).Quaternion();
-        const FVector origin=Pos(caster.p,1.67f+state.jumpHeight+WizardLift(Seat)+G.riderLift(Seat));
+        FQuat view=FRotator(Look,Bearing,0).Quaternion();
+        FVector origin=Pos(caster.p,1.67f+state.jumpHeight+WizardLift(Seat)+G.riderLift(Seat));
+        if(InGallery()){
+            FRotator face=FRotator(Look,Bearing,0);
+            FrameVault(origin,face,92.f);
+            view=face.Quaternion();
+        }
         const auto beat=CastingBeat(Seat);
         if(InkVisible())PrepareInk(caster.type);
         const bool painted=InkVisible()&&HandDye.IsValid();
@@ -318,7 +323,7 @@ void Magic(float dt){
     }
     if(!Menu&&!Cinema())DuelArt();
     for(int i=0;i<G.localPlayers;i++){TraceCrystal(i);GatherLight(i);}
-    if(!Menu&&!PartyActive()&&!G.descending())DrawLocalSpells();
+    if((!Menu||InGallery())&&!PartyActive()&&!G.descending())DrawLocalSpells();
     Warnings();
     for(int i=Flares.Num()-1;i>=0;--i){
         auto& fx=Flares[i];const auto& e=fx.E;float u=(t-fx.StartAt)/fx.Span;

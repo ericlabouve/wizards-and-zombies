@@ -1,5 +1,6 @@
 // The artist-facing Blender masters use one pivot per articulated section.
 // Coordinates in ActorBind are converted to Unreal axes at export time.
+#include "HeroPortraits.inl"
 float LastCastTime = -1.f;
 float LastRayHeading[4]{}, RayLean[4]{};
 float CastStride[Night::MaxDead+4] = {};
@@ -165,6 +166,7 @@ void Actors(){
     const bool fresh=LastCastTime<0.f||Time<LastCastTime;
     LastCastTime=Time;
 
+    if(SBPanickedCast()){SBFleeingCast();return;}
     DrawHordeFalls();
     const bool passage=Passage();
     const float saddleBob=CentaurPass(fresh,dt);
@@ -357,6 +359,7 @@ void Actors(){
             breath*.8+rider.Level);
         if(human&&InDraw())head=DrawHeroTurn(head,true,index);
         const FVector headPoint=upper(1);
+        if(PortraitStudy.Active&&index==0){PortraitStudy.Pivot=headPoint;PortraitStudy.Facing=head;}
         Dress(index,model,dt,switched,fallen,riding||surf||soaring,lift,at(b[0]),chest,
             headPoint,head,anim,phase,swing,beat.Fire);
         for(int k=0;k<2;k++){
@@ -403,7 +406,7 @@ void Actors(){
             const float spread=rest*(4.2f+wing+pace*run*6.f)+charge*pre.Out+beat.Fire*hit.Out+(soaring?22.f:0.f);
             const float sweep=charge*pre.Sweep+beat.Fire*hit.Sweep+rest*(side*wing*.4f-9.f*motion.Lateral*swing);
             const float liftArm=(k?guard*68.f:0.f)+(k?-12.f:26.f)*dodge;
-            if(human&&InDraw()&&DrawHeroArm(index,model,k,upper(j),chest,b,scale))continue;
+            if(human&&InDraw()&&DrawHeroArm(index,model,k,upper(j),chest,b,scale,headPoint,head))continue;
             const float upperPitch=shoulder+liftArm+grip*beat.Fire*(46.f-hit.Raise)
                 +rider.Shield*(k?56.f:7.f);
             const float forePitch=elbow+grip*beat.Fire*(44.f-hit.Bend)-rider.Shield*(k?37.f:0.f);

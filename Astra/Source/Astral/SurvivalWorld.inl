@@ -3,6 +3,7 @@
 // Reuse the existing two-sided dye material for ground UVs. Seed its slots
 // with a terrain fallback while decoding this bank only. Actual albedos are
 // loaded on first visit to each map and kept alive by their mesh components.
+#include "Glade.inl"
 uint8 SurvivalPainted=0;
 void LoadSurvivalArt(){
     UMaterialInterface* saved[]={Portraits[4],Portraits[5],Portraits[6]};
@@ -30,6 +31,25 @@ void SurvivalPaint(){
         ink->SetTextureParameterValue(TEXT("Grain"),normal);
     if(auto* batch=Batches.Find(FName(mesh[G.map])))batch->Component->SetMaterial(0,ink);
     if(G.map==1)if(auto* plug=Batches.Find(TEXT("SFloorEWPlug")))plug->Component->SetMaterial(0,ink);
+    if(G.map==2){
+        LoadGlade();
+        // The nearby trunks carry UVs and a per-vertex dye mask, so pure
+        // foliage never inherits the grain. Distant geometry retains
+        // Blender's AO paint only and needs no second texture sample.
+        if(auto* oak=FImageUtils::ImportFileAsTexture2D(DataDir()/TEXT("tree-bark.jpg"))){
+            auto* cambium=UMaterialInstanceDynamic::Create(parent,Root);
+            cambium->SetTextureParameterValue(TEXT("Dye"),oak);
+            if(auto* detail=LoadObject<UTexture2D>(nullptr,TEXT("/Game/Rime/Sleet.Sleet")))
+                cambium->SetTextureParameterValue(TEXT("Grain"),detail);
+            for(const TCHAR* key:{TEXT("EWYew0"),TEXT("EWYew1"),TEXT("EWSplitAsh")})
+                if(auto* trunk=Batches.Find(FName(key)))trunk->Component->SetMaterial(0,cambium);
+            for(const auto* rig:{SBK0,SBK1,SBK2,SBK3})for(int joint=0;joint<13;joint++){
+                const auto* name=rig[joint].Matte;
+                if(name)if(auto* limb=Batches.Find(FName(UTF8_TO_TCHAR(name))))
+                    limb->Component->SetMaterial(0,cambium);
+            }
+        }
+    }
 }
 
 float SurvivalHeight(Night::V p) const {
@@ -43,6 +63,21 @@ float SurvivalHeight(Night::V p) const {
 // shot without making a tree disappear midway through the camera move.
 // In simulation space the lens sweeps .65 +/- .185 radians toward +z.
 bool WardenForeground(V p,float radius) const {
+    const auto& d=G.dragon;
+    if((d.state==11||d.state==12)&&!G.forestMovie()){
+        if(SBPanickedCast())return (p-Sim::ventCenter).length()<5.9f+radius;
+        const bool pyre=G.map==1&&d.state==12;
+        const V q=p-(pyre?Sim::ventCenter:d.p);
+        // Cull against the whole camera segment, never against individual
+        // animation frames. A gate cannot pop back midway through a pan.
+        const V normal{-d.dir.z,d.dir.x};
+        const V along=pyre?V{.2955f,.95534f}:
+            (d.dir*(d.state==11?4.f:6.54f)+normal*(d.state==11?4.7f:3.27f)).unit();
+        const float depth=q.dot(along);
+        const float span=pyre?25.f:8.3f*d.scale;
+        return depth>0&&depth<span+radius&&
+            FMath::Abs(q.x*along.z-q.z*along.x)<d.scale*1.81f+.24f*depth+radius;
+    }
     if(G.map!=2||G.grovePhase!=Sim::Uprooting||!G.forestMovie())return false;
     const V q=p-Sim::RootHeart;
     const float axial=q.x*.6052f+q.z*.7961f;
@@ -67,10 +102,10 @@ void SurvivalVolcano(){
     Put("EWRim",top);
     Put("EWPool",top-FVector(0,0,1.23+.09*FMath::Sin(Time*1.3)),FRotator(0,Time*9,0));
     const bool surge=G.dragon.state==12;
-    const int streams=surge?19:8;
+    const int streams=surge?11:8;
     for(int i=0;i<streams;i++){
         const V v=Forward(i*137.51f);
-        const float height=surge?8.5f+4*FMath::Sin(6*Time+i):.63f+.45f*FMath::Sin(3*Time+i);
+        const float height=surge?2.68f+1.2f*FMath::Sin(6*Time+i):.63f+.45f*FMath::Sin(3*Time+i);
         const float width=surge?1.7f:.68f;
         Put("EWFlare",Pos(Sim::ventCenter+v*(.21f+(i%7)*.53f),-1.26f),
             FRotator(surge?7:0,Yaw(v),0),FVector(width,width,height));
@@ -173,6 +208,7 @@ void SurvivalWorld(){
         }
         SurvivalVolcano();
     }else{
+        GladeBreeze();
         Put("SFloorEWGlade",zero);
         const auto well=Pos({22.15f,6.9f});
         Put("EWSpring",well);Put("EWTide",well);Put("EWStream",well);
@@ -198,7 +234,7 @@ void SurvivalWorld(){
         const V step=alongZ?V{0,1}:V{1,0};
         for(int j=0;j<n;j++){
             const V p=center+step*((j+.5f)*span-length*.5f);
-            if(wood&&WardenForeground(p,1.4f))continue;
+            if(WardenForeground(p,1.4f))continue;
             const auto pt=Pos(p);
             const bool tall=edge && (j%5==1||j%6==2);
             const int style=FMath::Abs(FMath::RoundToInt(p.x*3+p.z*17)+j)%3;
@@ -218,7 +254,10 @@ void SurvivalWorld(){
             if(!edge)continue;
             const V beyond=p+(alongZ?V{p.x>0?4.f:-4.f,0}:V{0,p.z>0?4.f:-4.f});
             if(wood&&j%2==0){
-                Put(!within(beyond,Fast?13.f:23.f)?"EWYewFar":j%4?"EWYew1":"EWYew0",Pos(beyond),FRotator(0,113*j,0),FVector(overhead?.62:1.36+.225*(j%5)));
+                if(Glade.Ready&&!overhead){
+                    GladeTree(Pos(beyond),113.f*j,FVector(1.25+.159*(j%5)),j%4?1:0,false);
+                }else Put(!within(beyond,Fast?13.f:23.f)?"EWYewFar":j%4?"EWYew1":"EWYew0",
+                    Pos(beyond),FRotator(0,113*j,0),FVector(overhead?.62:1.36+.225*(j%5)));
             }else if(pyre&&j%2==0){
                 Put("SBankEWSpire1",Pos(beyond),yaw,FVector(5,5,overhead?1.7:5.4+3.2*FMath::Sin(3.71*j)));
             }
@@ -236,6 +275,7 @@ void SurvivalWorld(){
             wall(p,b.w<b.d,FMath::Max(b.w,b.d),false);
             continue;
         }
+        if(WardenForeground(p,.79f*FMath::Max(b.d,b.w)))continue;
         const FVector s(b.d,b.w,overhead?FMath::Min(1.06f,b.h):b.h);
         const auto at=Pos(p);
         if(abbey){
@@ -260,6 +300,11 @@ void SurvivalWorld(){
             const FVector size(b.d/3,b.w/3,b.h/6);
             const bool ash=(p-Sim::RootHeart).length()<7.f;
             if(WardenForeground(p,(ash?.6f:1.6f)*FMath::Max(b.d,b.w)))continue;
+            if(Glade.Ready&&!ash){
+                GladeTree(at,(i%4)*90.f,size,i&1,!Fast&&within(p,21.f));
+                Put("EWSpores",at,FRotator(0,(i%4)*90,0),size);
+                continue;
+            }
             Put(ash?"EWSplitAsh":i&1?"EWYew1":"EWYew0",at,FRotator(0,(i%4)*90,0),size);
             // Weighted gusts stop at the trunk and move the leaf tips
             // independently. Both the cutaway camera and the ash retain

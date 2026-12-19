@@ -172,14 +172,14 @@ void SBKeeperStrike(int i){
         return k.hostile&&(boss||seat==k.aggressor)&&G.party[seat].hp>0;
     };
     const auto hit=[&](int seat){return hunted(seat)&&G.inKeeperBlow(k,boss,G.party[seat].p);};
-    const bool shared=CouchView();
-    const bool friendly=!hunted(Seat)&&!(shared&&hunted(1-Seat));
+    const bool onCouch=CouchView();
+    const bool friendly=!hunted(Seat)&&!(onCouch&&hunted(1-Seat));
     const float duration=boss?1.6f:1.12f;
     const float after=(Sim::RootContact-k.windup)*duration;
     auto& mark=SBThreats.Tree[i];
     mark.Update(G,k.rake?FMarkedArea::Rake:FMarkedArea::Bough,i);
     const float phase=(1-k.windup)/(1-Sim::RootContact);
-    SBForecast(mark,phase,after,hit(Seat)||(shared&&hit(1-Seat)),friendly);
+    SBForecast(mark,phase,after,hit(Seat)||(onCouch&&hit(1-Seat)),friendly);
     if(!k.rake)return;
     // The split visibly advances from the hand toward the target before
     // the thorns break through. Keep the last instant aligned to fellBlow.
@@ -223,6 +223,16 @@ void SBReview(int number){
     for(auto& enemy:G.dead)enemy={};
     auto& wizard=G.party[0];
     wizard.dir={0,-1};
+    if(number>=156){
+        G.placeDragon(4,1);G.dragon.hp=0;G.dragonPhase(11,2.15f);
+        wizard.p={8,7};
+        if(number==156)G.advanceDragon(.358f*2.15f);
+        else{
+            G.advanceDragon(2.15f);
+            G.advanceDragon((number==157?.283f:.49f)*3.6f);
+        }
+        Bearing=Yaw(wizard.dir);Look=7;return;
+    }
     if(number<=153){
         G.placeDragon(3,1);
         auto& d=G.dragon;

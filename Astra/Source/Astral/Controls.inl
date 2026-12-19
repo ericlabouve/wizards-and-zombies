@@ -261,7 +261,7 @@ void ResetButtons(){
 }
 void Input(float dt){
     if(Preview==TEXT("padprobe")){ControllerReview();return;}
-    if(Test>=152&&Test<=155){
+    if(Test>=152&&Test<=158){
         if(Test==155)SBStampedeStep();
         return;
     }

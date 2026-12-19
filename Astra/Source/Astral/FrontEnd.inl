@@ -6,8 +6,8 @@ enum Action {
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
-    HandStyle,OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,
-    Destination=80,ChooseHero=100,ChooseSpell=200,LockRoster=400,LeaveRoom,BeginMatch,RoomReady,UseQuick,KickYes,KickIndex
+    HandStyle,OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,OpenVault,PrevCreation,NextCreation,RankDown,RankUp,SetInGame,GodLimit,
+    Destination=80,ChooseHero=100,ChooseSpell=200,LockRoster=400,LeaveRoom,BeginMatch,RoomReady,UseQuick,KickYes,KickIndex,PickCreation=500
 };
 Screen Page=Screen::Home;
 struct Hit {int Id;float X,Y,W,H;};
@@ -29,6 +29,10 @@ FVector2D PreviousMouse{-1,-1};
 FIntPoint LastStep{0,0};
 #include "PlayMenu.inl"
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
+bool ShowVault=false;
+int GalleryRank=9;
+bool InGallery()const{return ShowVault&&Reading();}
+#include "Vault.inl"
 bool LiveFirst()const{return Reading()?BookFirst:!SharedRun()&&First;}
 // Native Astra defaults to assisted focus. Manual aim remains an explicit choice.
 bool Trackpad=false,PadMenu=false;
@@ -79,6 +83,7 @@ void Preferences(bool Save){
     }
     flag(TEXT("Trackpad"),Trackpad);BindPreferences(Save,Section);
     flag(TEXT("SoloGod"),SoloGod);
+    num(TEXT("GodLimit"),LimitTier);LimitTier=FMath::Clamp(LimitTier,0,9);
     flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
     num(TEXT("StickSpeed"),StickSpeed);StickSpeed=FMath::Clamp(StickSpeed,1,12);
     flag(TEXT("SoundEnabled"),SoundEnabled);
@@ -149,6 +154,7 @@ bool FieldLearned(int Index)const{
     return InGamePanel&&!InDraw()&&PreviewHero==G.party[p].type&&(G.player(p).learned&(1<<Index));
 }
 void Demonstrate(bool Restore=false){
+    if(!Restore)VaultExtent.Init();
     G.start(PreviewHero,4,113,true);
     G.configureParty(1,false,(PreviewHero+1)%4,false);
     G.training=true;G.pending=G.living=0;G.learned=1023;G.invulnerable=20;
@@ -157,6 +163,7 @@ void Demonstrate(bool Restore=false){
     G.party[0].p={0,4};G.party[0].dir={0,-1};
     const auto Kind=G.spell(Spell).kind;
     if(Kind==Night::heal||Kind==Night::sanctuary||Kind==Night::drain)G.party[0].hp=40;
+    if(InGallery())G.party[0].hp=40;
     DemoBaseHP=G.party[0].hp;
     DemoRest=Restore?.84f:0.f;
     DemoHitMask=0;
@@ -170,12 +177,20 @@ void Practice(float DT){
     // Keep every hit visible until the current effect ends. A sentry can
     // fire long after the five-second blast preview would normally reset.
     const bool Firing=G.spell(Spell).kind==Night::sentry&&G.living&&G.sentryAmmo(0)>0;
-    if(DemoTime>FMath::Max(5.5f,G.spell(Spell).duration+1.5f)&&(!Firing||DemoTime>24.f))
+    const auto* custom=InGallery()&&LocalSpells.IsValidIndex(LocalIndex)?&LocalSpells[LocalIndex].Tiers[GalleryRank]:nullptr;
+    const float duration=InGallery()?(custom?custom->duration:0.f):G.spell(Spell).duration;
+    if((!InGallery()||custom)&&DemoTime>FMath::Max(5.5f,duration+1.5f)&&(InGallery()||!Firing||DemoTime>24.f))
         Demonstrate(true);
     if(DemoRest>0){DemoRest=FMath::Max(0.f,DemoRest-DT);return;}
     Acc+=DT;
     while(Acc>=1.f/60){
-        G.step(1.f/60,{},V{0,-1},0,DemoTime<.015f?Spell:-1,false,false,false,false,{},false,false);
+        if(custom&&DemoTime==0){
+            if(!CastLocalSpell())Note=TEXT("This spell could not be previewed.");
+            else if(Preview.StartsWith(TEXT("vault"))){
+                UE_LOG(LogTemp,Display,TEXT("ASTRA VAULT cast tier %d mana %d steps %d"),GalleryRank,custom->mana,custom->count);
+            }
+        }
+        G.step(1.f/60,{},V{0,-1},0,!InGallery()&&DemoTime<.015f?Spell:-1,false,false,false,false,{},false,false);
         for(int i=0;i<DemoTargets;i++){
             const auto& Walker=G.dead[i];
             if(Walker.hp<Walker.maxHp||Walker.stun>0||Walker.hex>0)DemoHitMask|=1<<i;
@@ -210,6 +225,7 @@ void SubmitIdea(){
 }
 void Activate(int Id){
     if(FinishAction(Id)||PanelAction(Id))return;
+    if(Reading()&&VaultAction(Id))return;
     if(Page==Screen::Controls&&GuideAction(Id))return;
     if(InWaitingRoom()&&GatherAction(Id))return;
     if(PartyActive()&&!InGamePanel&&!Gathering()){
@@ -280,7 +296,7 @@ void Activate(int Id){
         Go(Screen::Shards,Destination+(GuideMap==4?0:GuideMap+1));break;
     case ShardPage:ShardRewards=!ShardRewards;return;
     case ReplayDemo:if(Reading())Demonstrate();return;
-    case Book: PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
+    case Book: ShowVault=false;PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
     case NameField:case IdeaField:Editing=Id;Note.Reset();break;
     case Category:GroupIndex=(GroupIndex+1)%4;break;
     case Subject:SubjectIndex=(SubjectIndex+1)%5;break;
@@ -335,6 +351,11 @@ void OpenFront(){
        FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL")).StartsWith(TEXT("ws://127.0.0.1:"))){
         Alias=Preview;Activate(Online);Activate(Launch);return;
     }
+    if(Preview.StartsWith(TEXT("vault"))){
+        Activate(Guides);Activate(Book);Activate(OpenVault);
+        if(Preview==TEXT("vault1")){GalleryRank=0;Activate(ReplayDemo);}
+        if(Preview==TEXT("vaultfirst"))Activate(View);
+    }
     if(Preview==TEXT("adventure")){Activate(Adventure);Activate(ChooseHero+2);Activate(Selected=Destination+1);}
     if(Preview.StartsWith(TEXT("shards"))){
         Activate(Guides);Activate(Shards);
@@ -343,7 +364,7 @@ void OpenFront(){
     }
     if(Preview==TEXT("choose")){Activate(Endless);Activate(ChooseHero);}
     if(Preview==TEXT("join"))Activate(Online);
-    if(Preview==TEXT("quad")||Preview==TEXT("room")){
+    if(Preview==TEXT("quad")||Preview==TEXT("room")||Preview==TEXT("portraits")){
         Activate(Online);
         Waiting.Count=4;Waiting.Local=0;Waiting.Host=1;PartyOn=true;
         const TCHAR* names[]={TEXT("Ash"),TEXT("Ivy"),TEXT("Lucien"),TEXT("Mira")};
@@ -448,6 +469,19 @@ void MenuInput(float DT){
                 FPlatformMisc::RequestExit(false);return;
             }
             CastFrame=0;++CastPage;
+        }
+        return;
+    }
+    if(Preview==TEXT("portraits")){
+        // Render all combinations on a single test connection without contacting a server.
+        static constexpr int Masks[]={12,3,5,9,6,10,7,11,13,14,15,1,2,4,8};
+        if(ReviewFrame<150){
+            const int mask=Masks[ReviewFrame/10];
+            Waiting.Count=0;Waiting.Step=TEXT("choose");Waiting.Map=3;Waiting.Chapter=2;
+            for(int i=0;i<4;i++)if(mask&(1<<i))Waiting.Guests[Waiting.Count++].School=i;
+            Hero=Waiting.Guests[0].School;
+            if(ReviewFrame%10==8)Plate(TEXT("partyArt"),mask);
+            ++ReviewFrame;
         }
         return;
     }

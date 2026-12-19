@@ -20,6 +20,51 @@ def tint(c,k):
 
 def adorn(m,w,head,portrait):
     verts,faces,colors=m
+    if not head and w==1:
+        # Fold the high red collar down under the nape. In the authored
+        # scan it cuts through long locks when Orren turns to either side.
+        for i,(x,y,z) in enumerate(verts):
+            t=min(1,max(0,(z-.69)*8.2))*min(1,max(0,-(y+.04)*18))
+            t=t*t*(3-2*t)
+            verts[i]=(x,y+.055*t,z-.048*t)
+    if not head and w!=1:
+        from visage import smooth,schools,pigment
+        from groom import groups
+        retint=set()
+        skin=pigment(schools[w][4])
+        clavicle=(.70794,.75445,.73365,.69)[w]
+        for i,(x,y,z) in enumerate(verts[:len(portrait[2])]):
+            h=z-clavicle
+            t=smooth(-.071,-.039,h)*smooth(.047,.085,y)*smooth(.069,.029,abs(x))
+            if t<.001:continue
+            sine=cos(179*(x+h*.08))
+            light=.46+(.16+.059*sine)*smooth(.009,-.034,h)
+            colors[i]=tuple(Vector(colors[i]).lerp(skin*light,t))
+            retint.add(i)
+    if head and w==2:
+        # Pleat the back of Ivara's cowl beneath her flowering braids.
+        for i,(x,y,z) in enumerate(verts[:len(portrait[2])]):
+            if y<-.00001 and z<.236 and abs(x)<.204:
+                t=min(1,-y*24)*min(1,max(0,(.227-z)*19))
+                q=cos(145*x/(1-.93*z)+2*z)
+                verts[i]=(x,y-.009*t*q*min(1,max(0,z*20)),z)
+                colors[i]=tuple(col*(1-t)+base*(.73+.29*q)*t for col,base in zip(colors[i],(.021,.126,.082)))
+        portrait[2][:]=colors[:len(portrait[2])]
+    if not head and w==2:
+        for i,(x,y,z) in enumerate(verts[:len(portrait[2])]):
+            t=min(1,max(0,(z-.659)*23))*min(1,max(0,(-y+.016)*29))
+            if not t:continue
+            q=cos(145*x/(1-.93*(z-.73365))+2*(z-.73365))
+            colors[i]=tuple(col*(1-t)+base*(.73+.29*q)*t for col,base in zip(colors[i],(.021,.126,.082)))
+            retint.add(i)
+    if not head and w!=1:
+        # Keep UV islands intact. Splitting the vertex mask mid-triangle
+        # samples an unrelated part of the atlas across the jawline.
+        for island in groups(m,len(portrait[2])):
+            if not retint.isdisjoint(island):
+                for k in island:
+                    portrait[2][k]=colors[k]
+                    portrait[1][k]=-1
     garment=BVHTree.FromPolygons(verts,faces)
     front=False
     offset=0
@@ -98,6 +143,14 @@ def adorn(m,w,head,portrait):
             prev=(row,p.y)
 
     if head:
+        # Paired ear cuffs catch the rim light just above the hanging curls.
+        if w!=3:
+            for s in (-1,1):
+                x,z,y=((8.94,11.65,10.42),(9.36,9.61,8.11),(9.43,9.75,10.1))[w]
+                x=s*x+(-.62,-1.58,.15)[w]
+                gem(x,z,.49,.52,gold,y=y)
+                cord([Vector((x,y,z)),Vector((x+s*.23,y+.47,z-1.82))],.086,flax)
+                gem(x+s*.23,z-1.96,.49,.84,(azure,amber,jade)[w],y=y+.46,star=w==0)
         if w==0:
             # Cool pinpricks across the bent, indigo crown.
             for x,z in [(-5,31),(1,37),(6,43),(10,45),(16,43),(20,40)]:
@@ -115,13 +168,29 @@ def adorn(m,w,head,portrait):
                     z=22+3*i
                     leaf(x,z,s*(5+i),8-i,2.15,jade,s*2,y=1)
                     leaf(x,z,s*(8+i),2-i,1.4,gold,s,y=1)
+                # Paired bracts trail from the headpiece. The taller
+                # central stalk forks around the silver seed.
+                line(lambda t:(s*(1.2+10*t),22-19*t*t),.2,gold,19)
+                for i in range(5):
+                    t=(i+1)/6
+                    x,z=s*(1.1+10*t),22-19*t*t
+                    leaf(x,z,s*3.75,-5.25,1.36,(.065,.331,.106),s*1.03,lift=.63)
+                    leaf(x,z,-s*1.7,-5.4,1.22,(.019,.24,.15),-.69*s,lift=.51)
                 gem(s*23,21,1.25,3,jade,y=1)
                 cord([Vector((s*23,1,27)),Vector((s*23,1,21))],.33,gold)
+            line(lambda t:(0,20-16*t),.18,gold,16)
+            gem(0,13,1.6,3.8,gold,1.11)
+            gem(0,13,1.22,2.9,jade,2.15)
+            for i in range(3):gem(0,8-i*2,.43,.58,ivory)
         else:
             for s in (-1,1):
                 line(lambda t:(s*(1+15*t),26-20*t*t),.45,silver)
                 for i in range(3):
                     gem(s*(4+i*4),21-i*4,1,2.4,violet,.7,True)
+                line(lambda t:(s*(1.2+12*t),24-18*t*t),.16,(.52,.31,.66),20)
+                line(lambda t:(s*(4*sin(pi*t)),15-13*t),.14,silver,18)
+            line(lambda t:(0,27-26*t),.22,silver,18)
+            gem(0,4,.91,1.91,violet,.54,True)
             gem(0,16,2.5,5,silver)
             gem(0,16,1.7,4,violet,2)
         return
@@ -212,6 +281,13 @@ def adorn(m,w,head,portrait):
                 leaf(s*(12+i*2),10-i*2,s*(13-2*i),12-i,1.25,gold if i%2 else amber,s*2,1)
         gem(0,15,2.3,4,amber,1.6)
     elif w==2:
+        # The trailing scales of her leather cowl overlap the seam and
+        # sit above the collar, beneath the raised antler ornament.
+        for i in range(-6,7):
+            x=i*2.53
+            z=71.31+abs(i)*.21
+            leaf(x,z,.14*i,-6.38+abs(i)*.45,1.79,(.038,.206,.077),lift=.91)
+        line(lambda t:(-15.1+30.2*t,71.38+1.29*abs(2*t-1)),.31,gold,26)
         for s in (-1,1):
             line(lambda t:(s*(6+15*sin(t*pi)),48-55*t),.68,gold,46)
             for i in range(9):
@@ -244,6 +320,38 @@ def adorn(m,w,head,portrait):
     # Filigree at the collar and front hem, following the original open seams.
     offset=0
     front=True
+    # Wrapped underscarf with bias-cut ridges. A single front-panel silhouette
+    # traced on the moving torso to keep the neckline independent of head yaw.
+    clavicle=(70.794,75.445,73.365,69)[w]
+    def band(u,t):
+        a=2*u-1
+        x=a*((8.7,11.4,9.8,8.4)[w]+(1.6,4.0,3.2,.97)[w]*t)
+        z=clavicle-((3.81,3.8,4.1,3.07)[w]+(10.7,11.25,9.92,7.6)[w]*t)*(1-.68*a*a)+.22*sin(5*a+3*t)-.54
+        ridge=.5+.5*sin((5*t-.15*a+.11*a*a)*pi)
+        point=stitch(x,z,.64+.26*ridge)
+        return point,ridge
+    last=None
+    for j in range(17):
+        row=[]
+        t=j/16
+        for i in range(25):
+            p,r=band(i/24,t)
+            row.append(vertex(p,tint(silk,.53+.74*r+.13*cos(6*t))) if p else None)
+        if last:
+            for i in range(24):
+                quad=last[i],last[i+1],row[i+1],row[i]
+                if None not in quad:faces.append(quad)
+        last=row
+    for t,r in ((0,.24),(.87,.14),(1,.31)):
+        cord([band(i/24,t)[0] for i in range(25)],r,trim,4)
+    z=clavicle-(9.2,9.3,8.7,6.65)[w]
+    support=max(p.y for p in (band(.5,t)[0] for t in (.45,.54,.63)) if p)
+    gem(0,z,1.83,2.65,trim,y=support+.12)
+    gem(0,z,1.36,2.07,(azure,amber,jade,violet)[w],y=support+1.25)
+    for s in (-1,1):
+        for i in range(4):
+            p,_=band(.5+s*(i+1)*.086,.53)
+            if p:gem(p.x,p.z,.44,.84,trim,y=p.y+.37,star=w in(0,3))
     for s in (-1,1):
         for j in range(7):
             t=.32+j*.104

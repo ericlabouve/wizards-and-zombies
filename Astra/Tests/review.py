@@ -6,6 +6,7 @@ exe=output/'Astral.app/Contents/MacOS/Astral'
 for key in sys.argv[1:] or ['scene','cast']:
     args,n,success={'horde':(['-Trial=94'],504,'ASTRA HORDE three styles passed'),
                     'duel':(['-Trial=93'],360,'ASTRA DUELS four schools passed'),
+                    'portrait':(['-Trial=92','-PortraitReview'],12,'ASTRA PORTRAIT 12 views passed'),
                     'turn':(['-Trial=92','-TurnReview'],480,'ASTRA TRAVEL four wizards passed'),
                     'stride':(['-Trial=92'],480,'ASTRA TRAVEL four wizards passed'),
                     'scene':(['-Trial=91'],26,'ASTRA REVIEW 26 shots'),

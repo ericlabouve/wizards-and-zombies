@@ -63,8 +63,13 @@ void Camera(float dt){
     const auto& a=G.party[Seat];
     const auto& ps=G.player(Seat);
     FVector target=Pos(a.p,1.95f+ps.jumpHeight+WizardLift(Seat)+G.riderLift(Seat)+G.mantaLift(G.manta[Seat].left));
-    Lantern->SetWorldLocation((target+FVector(0,0,.5))*100);
-    Lantern->SetLightColor(Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
+    // The high lantern leaves a nearly black band under Elara's wide brim.
+    // Bring the existing light forward to eye level on foot. Preserve the
+    // overhead falloff for first-person hands, shared views and movie rigs.
+    const bool faceFill=!LiveFirst()&&!CouchView()&&!Cinema()&&!InSky()&&!InDraw()&&a.hp>0;
+    const FVector bounce=faceFill?FVector(-.83*a.dir.z+.15*a.dir.x,.83*a.dir.x+.15*a.dir.z,-.076):FVector(0,0,.5);
+    Lantern->SetWorldLocation((target+bounce)*100);
+    Lantern->SetLightColor(faceFill?FLinearColor(1,.87f,.78f):Menu?FLinearColor(1,.79f,.61f):FLinearColor(.48f,.76f,1));
     Lantern->SetIntensity(280.f);
     if(InSky()&&!Sky.flying()){
         Lantern->SetWorldLocation((BlackFoot+FVector(-1.9,1.25,3.3))*100);
@@ -92,6 +97,8 @@ void Camera(float dt){
         const float angle=-66.f-33.f*phase;
         eye=target-FRotator(-11.f,angle,0).Vector()*(brute?7.48f:4.92f);
         rot=(target-eye).Rotation();fov=58;
+    }else if(PortraitStudy.Active){
+        PortraitStudy.Compose(eye,rot,fov);
     }else if(Test==92){
         const float phase=FMath::Clamp((TravelFrame-1)%120/119.f,0.f,1.f);
         const float angle=TurnReview?160.f:Hero%2==0?58.f-49.f*phase: -71.f+46.f*phase;
@@ -164,11 +171,12 @@ void Camera(float dt){
         // Compose around the centre of the uncovered half. Pull back
         // for wide spells so the book can't hide one of the two summons.
         if(!LiveFirst()){
-            const bool wide=G.spell(Spell).radius>4.f||Spell==9;
+            const bool wide=InGallery()||G.spell(Spell).radius>4.f||Spell==9;
             eye=Pos({-2.35f,wide?11.6f:10.2f},wide?4.55f:3.75f);
             rot=(Pos({0,1.4f},1.19f)-eye).Rotation();
         }
         fov=LiveFirst()?92:79;
+        if(InGallery())FrameVault(eye,rot,fov);
         rot.Yaw-=FMath::RadiansToDegrees(FMath::Atan(.52f*FMath::Tan(FMath::DegreesToRadians(fov*.5f))));
     }
     Lens->SetActorLocationAndRotation(eye*100,rot);Lens->GetCameraComponent()->SetFieldOfView(fov);
