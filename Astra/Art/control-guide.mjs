@@ -14,8 +14,8 @@ const font=readFileSync(dir+'Barlow.ttf').toString('base64')
 const view=await build({entryPoints:[root+'Web/controlsView.js'],bundle:true,write:false,format:'iife',globalName:'Guide'})
 // Native actions in ControlGuide.inl order. Do not label unbound browser keys.
 const keyboard=['KeyW KeyA KeyS KeyD','Space','ShiftLeft','ArrowUp ArrowRight ArrowDown ArrowLeft','WheelFocus ControlLeft','KeyV','Mouse0 KeyZ','Mouse2 KeyX','MouseBoth Mouse1 KeyC','KeyQ KeyE','KeyF','Tab','Escape KeyP','KeyG','KeyT']
-const gamepad=['Pad10','Pad0','Pad10','Pad11','Pad6','Pad11','Pad7','Pad1','Pad3','Pad4 Pad5','Pad2','Pad13','Pad9','Pad12','']
-const groups=['motion','motion','motion','aim','aim','aim','magic','magic','magic','magic','utility','utility','utility','utility','aim']
+const gamepad=['Pad10','Pad0','Pad10','Pad11','Pad6','Pad11','Pad7','Pad4','Pad5','Pad14 Pad15','Pad2','Pad8','Pad9','','','Pad3','Pad12 Pad13']
+const groups=['motion','motion','motion','aim','aim','aim','magic','magic','magic','magic','utility','utility','utility','utility','aim','magic','magic']
 const browser=await chromium.launch()
 try{
   const page=await browser.newPage({viewport:{width:720,height:360},deviceScaleFactor:2})
@@ -84,7 +84,7 @@ try{
       return hits
     },{id,groups,slots:index===2?gamepad:keyboard})
     const present=new Set(hits.map(r=>r[0]))
-    assert.equal(present.size,index===2?14:15)
+    assert.deepEqual([...present].sort((a,b)=>a-b),(index===2?gamepad:keyboard).flatMap((codes,i)=>codes?[i]:[]))
     rows.push(...hits.map(h=>'{'+[index,...h].join(',')+'},'))
     await page.screenshot({path:dir+'device'+index+'.png',omitBackground:true})
     console.log(id,hits.length)

@@ -20,7 +20,9 @@
         return map==4&&!training&&mounted(i)&&party[i].hp>0&&orrery.surf[i]>0;
     }
     V tideHeading()const{
-        // The first shore teaches four bearings. Beneath the sea, turn
+        // Native breakers wash in from the southern strand toward the Crown.
+        if(nativeShore&&!crossing.depth)return {0,-1};
+        // The browser shore teaches four bearings. Beneath the sea, turn
         // through the eight points of the compass. The Engine skips two
         // points per turn. The Strand reverses the original procession.
         constexpr float d=.70710678f;
@@ -131,6 +133,7 @@
                 }
             }
             else{
+                if(nativeShore&&!crossing.depth){t.outcome[i]=-3;continue;}
                 const float hp=a.hp;
                 wound(i,a.p-dir*2,low(30,15+1.5f*wave));
                 t.outcome[i]=a.hp<hp?-1:-3;

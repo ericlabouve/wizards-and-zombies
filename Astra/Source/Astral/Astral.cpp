@@ -1,4 +1,5 @@
 #include "Astral.h"
+#include "ProceduralMeshComponent.h"
 #include "Modules/ModuleManager.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/SkeletalMesh.h"
@@ -70,6 +71,9 @@ struct FExpedition {
     #include "Bank.inl"
     #include "Witnesses.inl"
     #include "Shore.inl"
+    #include "Water.inl"
+    #include "LocalSpells.inl"
+    #include "LocalArt.inl"
     #include "Court.inl"
     #include "Actors.inl"
     #include "Audio.inl"
@@ -90,18 +94,43 @@ struct FExpedition {
         Lens->GetCameraComponent()->bConstrainAspectRatio=false;
         FParse::Value(FCommandLine::Get(),TEXT("Trial="),Test);
         if(Test==90)Friends=false;
-        SetLights(); LoadArt(); Start();
-        if(Test){Menu=false;Fixture(Test);}
-        else { Menu=true; OpenFront(); }
+        SetLights(); LoadArt();LoadSurfaces(); Start();
+        if(Test){Menu=false;
+            if(Test>=50&&Test<=59){
+                G.invulnerable=120;G.spawn=999;
+                if(Test==50){G.wave=2;G.callNacre();G.nacre.introduction-=1.7f;}
+                else if(Test==51||Test==52){
+                    Bearing=180;Look=-10;First=Test==52;
+                    G.party[0].p={0,3};G.orrery.serial=1;G.orrery.speed=8;G.orrery.time=.90f;
+                }else if(Test>=53&&Test<=56){
+                    Hero=Test-53;Start();G.training=true;G.spawn=999;G.invulnerable=60;
+                    G.addDead(G.party[0].p+G.party[0].dir*6.f,2);
+                }else if(Test==57){Bearing=180;Look=-12;G.party[0].p={0,5};}
+            }else if(Test>=70&&Test<=79){
+                SoloGod=true;Friends=false;Start();G.spawn=999;G.invulnerable=90;G.training=true;
+                G.castMana=G.maxMana=200;
+                if(LoadLocalSpells()&&!LocalSpells.IsEmpty()){
+                    LocalIndex=0;for(int i=70;i<Test;i++)CycleLocalSpell(1);
+                    if(!CastLocalSpell())UE_LOG(LogTemp,Error,TEXT("Local spell cast failed"));
+                }else UE_LOG(LogTemp,Error,TEXT("No test spells loaded"));
+            }else Fixture(Test);
+        }
+        else { Menu=true; OpenFront();if(SoloGod&&!QA())LoadLocalSpells(); }
         UE_LOG(LogTemp,Display,TEXT("ASTRA READY | trial %d | %d assemblies"),Test,Batches.Num());
     }
-    bool RenderedWorld=false;
+    bool RenderedWorld=false,ShowFPS=false;
+    int FramesSeen=0,DisplayFPS=0;
+    float FpsSpan=0;
     void Frame(float dt){
+        FpsSpan+=dt;++FramesSeen;
+        if(FpsSpan>=.5f){DisplayFPS=FMath::RoundToInt(FramesSeen/FpsSpan);FramesSeen=0;FpsSpan=0;}
+        if(!Menu&&!InGamePanel&&Tap(EKeys::F3))ShowFPS=!ShowFPS;
         dt=FMath::Min(dt,.10f);
         Input(dt); SyncPointer(); Story(); Sound(dt,SpeechKey);
         if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(Volume*.1f);
         if(Menu&&!Reading()){
             if(RenderedWorld){
+                SeaSurface.Commit();Plasma.Commit();Irises.Commit();
                 for(auto& kv:Batches)kv.Value.Flush();
                 Pet->SetVisibility(false);
                 RenderedWorld=false;
@@ -123,6 +152,8 @@ struct FExpedition {
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;
         Camera(dt);
+        if(Reversal()||G.won||G.descending())DivineArt.Commit();
+        SeaSurface.Commit();Plasma.Commit();Irises.Commit();
         if(Test&&GFrameCounter%90==0)UE_LOG(LogTemp,Display,TEXT("ASTRA BENCH t=%.2f living=%d boss=%.0f mana=%.0f"),Time,G.living,G.dragon.hp,G.castMana);
 
         const FVector Eye=Lens->GetActorLocation();

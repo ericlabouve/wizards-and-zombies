@@ -87,6 +87,7 @@ void CourtBody(int Id,FVector Foot,float Heading,bool Returned,float Size,
             Turn=Turn*Rewind;
         }
         Put(Piece.Mesh,Origin,Turn.Rotator(),Scaled);
+        if(Id==10&&Piece.Joint==0&&FCStringAnsi::Strcmp(Piece.Mesh,"C100B0")==0)NacreEyes(Origin,Turn,Scaled);
         if(hostile){
             if(const auto* batch=Batches.Find(FName(Piece.Mesh))){
                 const auto bounds=batch->Component->GetStaticMesh()->GetBoundingBox();

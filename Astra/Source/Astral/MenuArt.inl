@@ -184,7 +184,9 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         if(Joining){
             Button(NameField,X,Y+419,Half,58,Editing==NameField?Alias+TEXT("|"):Alias.IsEmpty()?TEXT("Enter name"):Alias);
             Button(PartySize,X+Half+12,Y+419,Half,58,FString::Printf(TEXT("Players  ·  %d"),PartyCount));
-            Text(X,Y+518,TEXT("Private relay   /   Each wizard needs a native client."),20,Fog);
+            Button(Controls,X,Y+492,Half,54,TEXT("My controls"));
+            Button(Settings,X+Half+12,Y+492,Half,54,TEXT("Settings"));
+            if(Note.IsEmpty())Text(X,Y+582,TEXT("Private relay   /   Each wizard needs a native client."),20,Fog);
         }else{
             Button(FriendsToggle,X,Y+419,Half,58,Friends?TEXT("CPU allies  ·  On"):TEXT("CPU allies  ·  Off"));
             Button(View,X+Half+12,Y+419,Half,58,First?TEXT("First person"):TEXT("Third person"));
@@ -213,18 +215,19 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     if(Page==Screen::Settings){
         Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
-            const float Top=Y+128+Index*43;
-            Key(Id,X,Top,Width,38);
+            const float Top=Y+126+Index*39;
+            Key(Id,X,Top,Width,35);
             Text(X+16,Top+19,Label,21,White);
             Text(X+Width-117,Top+19,Value,20,Selected==Id?Ivory:Blue,false,true,208);
         };
         Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
-        Setting(Lock,1,TEXT("Focus lock"),Auto?TEXT("On"):TEXT("Off"));
+        Setting(Lock,1,TEXT("Focus lock  ·  Auto aim"),AimLabel());
         Setting(Quality,2,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
         Setting(DimFlashes,3,TEXT("Reduce flashes"),ReduceFlashes?TEXT("On"):TEXT("Off"));
         Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
         Setting(FlipY,5,TEXT("Right stick  ·  Vertical (Y)"),InvertStickY?TEXT("Inverted"):TEXT("Normal"));
         Setting(FlipX,6,TEXT("Right stick  ·  Horizontal (X)"),InvertStickX?TEXT("Inverted"):TEXT("Normal"));
+        Setting(LocalGod,7,TEXT("God Mode  ·  Saved spells"),SoloGod?TEXT("Solo only"):TEXT("Off"));
         auto Slider=[&](int Id,float Top,const TCHAR* Name,const FString& Value){
             const float L=X+TrackLeft,Len=Width-TrackLeft-TrackRight,Mid=Top+21;
             const float U=float(ScaleValue(Id)-ScaleMin(Id))/(ScaleMax(Id)-ScaleMin(Id)),Knob=L+U*Len;
@@ -236,16 +239,22 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(Knob-6,Mid-11,12,22,Accent);Rect(Knob-1,Mid-7,2,14,C(.01,.035,.065));
             Text(X+Width-46,Mid,Value,21,Accent,false,true,70);
         };
-        Slider(MouseScale,Y+435,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
+        Slider(MouseScale,Y+440,TEXT("Mouse / trackpad"),FString::Printf(TEXT("%.1f×"),MouseGain/.13f));
         Slider(PadScale,Y+484,TEXT("Right stick speed"),FString::Printf(TEXT("%.2f×"),StickSpeed*.25f));
         Slider(VolumeScale,Y+533,TEXT("Volume"),FString::Printf(TEXT("%d%%"),Volume*10));
-        const TCHAR* Hint=Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
+        const TCHAR* Hint=Selected==Lock?
+            (AimMode==0?TEXT("Default locks only in shared overhead view. Use Always on for solo or online."):
+             AimMode==1?TEXT("Focus with LT or the mouse wheel to lock on in first or third person."):
+             TEXT("Focus narrows your view while you aim manually.")):
+            Selected==LocalGod?(SoloGod&&LocalSpells.IsEmpty()?TEXT("No saved spells found. Create one in the personal launcher."):TEXT("Solo only. Switch with D-pad up or down and tap Y to cast.")):
+            Selected==Controls?TEXT("See bindings for keyboard, mouse, trackpad and Xbox."):
+            Selected==DimFlashes?TEXT("Softens bright effects and removes health bar flashes."):
             Selected==SteadyCamera?TEXT("Steadier cutscenes, less zoom and no motion blur."):
             Selected==FlipY?TEXT("Normal looks up when you push the right stick up."):
             Selected==FlipX?TEXT("Normal looks right when you push the right stick right."):
             TEXT("Drag a slider or use left and right to adjust.");
-        Text(X+166,Y+646,Hint,19,Fog,false,false,Width-166);
-        Footer();return;
+        Text(X,Y+597,Hint,19,Fog,false,false,Width);
+        Footer(Controls,TEXT("Controls"));return;
     }
     if(Page==Screen::Request){
         Heading(TEXT("Feature Request"),TEXT("NIGHTWARD    /    LOCAL FEEDBACK"));
@@ -281,9 +290,8 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             }
         }
         Heading(TEXT("Guides"),TEXT("NIGHTWARD    /    ASTRA'S WORLD"));
-        Button(Book,X,Y+195,Width,78,TEXT("Spellbook"),true);
-        Button(Controls,X,Y+291,Width,69,TEXT("Controls"));
-        Button(Shards,X,Y+376,Width,69,TEXT("Shard guide"));
+        Button(Book,X,Y+241,Width,78,TEXT("Spellbook"),true);
+        Button(Shards,X,Y+337,Width,69,TEXT("Shard guide"));
         Footer();return;
     }
     if(Page==Screen::Book){
@@ -328,18 +336,18 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     }
     Heading(TEXT("Shard guide"),TEXT("GUIDES    /    ASTRA'S WORLD"));
     int RowIndex=0;
-    auto Row=[&](const TCHAR* Label,const TCHAR* Value){
+    auto Row=[&](const TCHAR* Label,const FString& Value){
         float Top=Y+156+RowIndex++*44;
         Text(X,Top,Label,21,Blue);Text(X+219,Top,Value,21,White,false,false,Width-220);
     };
     {
         Row(TEXT("Common drowned"),TEXT("0 or 1 shard"));
         Row(TEXT("Brute"),TEXT("4 or 5 shards"));
-        Row(TEXT("Manta Quay"),TEXT("25 shards"));
-        Row(TEXT("Star Archive"),TEXT("30 shards"));
-        Row(TEXT("The Well"),TEXT("30 shards"));
-        Row(TEXT("Crown"),TEXT("75 shards"));
-        Row(TEXT("Spell chest"),TEXT("400 shards"));
+        Row(TEXT("Manta Quay"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[4]));
+        Row(TEXT("Star Archive"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[2]));
+        Row(TEXT("The Well"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[3]));
+        Row(TEXT("Crown of Noon"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[5]));
+        Row(TEXT("Spell chest"),TEXT("400 shards or one ivory key"));
         Text(X,Y+514,TEXT("Collect pointed shards to unlock gates and spells."),21,Fog,false,false,Width);
         Text(X,Y+548,TEXT("Round blue orbs restore mana."),21,Fog);
     }

@@ -1,4 +1,4 @@
-struct FFlare {Night::Event E; float StartAt,Span,Force;};
+struct FFlare {Night::Event E; float StartAt,Span,Force; FVector Origin;};
 TArray<FFlare> Flares;
 FString Message;float HideAt=0;
 int OldMask=0;
@@ -27,7 +27,7 @@ void Circle(V a,float r,int dye,float thickness=1){
 using FWeave=TWeave<FExpedition>;
 FWeave Weave{this};
 float PlantStep=0.f;
-void ResetFX(){PlantStep=0.f;Weave=FWeave{this};Flares.Reset();HideAt=0;OldMask=0;}
+void ResetFX(){if(DivineArt.Mesh)DivineArt.Commit();PlantStep=0.f;Weave=FWeave{this};Flares.Reset();HideAt=0;OldMask=0;}
 void Notify(FString text){Message=text;HideAt=Time+3.2f;}
 void AfterStep(){
     // A frame can receive zero, one or several canonical simulation ticks.
@@ -54,7 +54,7 @@ void AfterStep(){
         if(e.slot>0&&!counter&&!pod&&(e.type==Night::Beam||e.type==Night::Mark||e.type==Night::Pulse||e.type==Night::Strike))continue;
         const bool primary=e.type==Night::Beam&&e.slot==0&&e.who>=0&&e.who<G.localPlayers;
         const float force=primary?ChargeForce(G.player(e.who).shotCharge):0.f;
-        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.24f+.18f*force:.57f,force});
+        if(Flares.Num()<180)Flares.Add({e,Time,e.type==Night::LevelUp?1.35f:e.type==Night::Beam?.29f+.13f*force:.57f,force,primary?WandPoint[e.who]:FVector::ZeroVector});
     }
 }
 void Magic(float dt){
@@ -101,17 +101,7 @@ void Magic(float dt){
         Band(Pos(ring.p,8),ring.radius,k?5:0,FRotator(90,Yaw(G.party[Seat].p-ring.p),0),3);
         Band(Pos(ring.p,6),ring.radius,k?5:0);
     }
-    const auto& tide=G.orrery;
-    if(tide.serial&&tide.time>0&&!Cinema()){
-        V heading=G.tideHeading(),side={heading.z,-heading.x},origin=heading*G.tideFront();
-        for(int j=-32;j<32;j++){
-            V p=origin+side*float(j);
-            if(FMath::Abs(p.x)>23||FMath::Abs(p.z)>23)continue;
-            Ray(Pos(p,.12),Pos(p+side,.12),0,2);
-            Ray(Pos(p,.37+.17*FMath::Sin(t*5+j)),Pos(p+side,.37+.17*FMath::Sin(t*5+j+1)),6,1.3f);
-            Put("LD0",Pos(p,.27),spin,FVector(.16,.15,.35));
-        }
-    }
+    Ocean();
     for(int i=0;i<G.shardPileCount;i++){
         auto& pile=G.shardPiles[i];
         const V p=pile.p;
@@ -154,6 +144,7 @@ void Magic(float dt){
         }
     }
     for(int i=0;i<G.localPlayers;i++)GatherLight(i);
+    if(!Menu&&!PartyActive()&&!G.descending())DrawLocalSpells();
     Warnings();
     for(int i=Flares.Num()-1;i>=0;--i){
         const auto& fx=Flares[i];const auto& e=fx.E;float u=(t-fx.StartAt)/fx.Span;
@@ -164,7 +155,8 @@ void Magic(float dt){
         if(e.type==Night::Beam||e.type==Night::SeedShot){
             FVector a=actor&&e.type==Night::Beam?WandPoint[e.who]:Pos(e.a,1.26f);
             FVector b=Pos(e.b,1.24f);
-            if(fx.Force>0){
+            if(actor&&e.who<G.localPlayers&&e.type==Night::Beam&&e.slot==0){
+                if(!fx.Origin.IsNearlyZero())a=fx.Origin;
                 ChargedShot(a,b,dye,e.who,fx.Force,u);
                 continue;
             }

@@ -35,6 +35,8 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     with log.open('w') as f:
         subprocess.run(args,stdout=f,stderr=subprocess.STDOUT,timeout=200,check=True)
     lines=log.read_text(errors='replace')
+    if 70<=stage<=79:
+        assert 'ASTRA LOCAL cast slot ' in lines and 'ASTRA LOCAL spells loaded ' in lines,key
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 131 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines

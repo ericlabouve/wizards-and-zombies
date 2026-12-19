@@ -278,8 +278,15 @@ struct Simulation : PlayerState {
         return from>=0&&!(opened&(1<<from))?from:-1;
     }
     bool sealed(int row,int hole)const{return destination(row,hole)>=0;}
+    // Native Astra opens both beaches. The four remaining purchases total
+    // about three waves of pickups. The Crown must stay the costliest seal
+    // because resetDragon uses it to place the Bell Prior.
+    static constexpr int ShoreCost[]={0,0,6,6,4,14};
     void rebuildMap(){
         activeMap=meadowActive?meadowArena:arenas[map];
+        if(nativeShore&&map==4){
+            for(int i=0;i<6;i++)activeMap.seals[i].cost=ShoreCost[i];
+        }
         if(map==4)rebuildShore();
         for(int i=0;i<arena().roomCount;i++){
             const auto& gate=activeMap.seals[i];
@@ -546,10 +553,14 @@ struct Simulation : PlayerState {
         }
         return nullptr;
     }
+    static constexpr int waveBudget(int number){return 10+number*5;}
+    bool heavyArrival()const{
+        return (wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);
+    }
     void nextWave(){
         // The dragon can still down a player during the intermission.
         revivePartnerOnClear();
-        wave++; pending=10+wave*5; spawn=nativeShore?arrivalInterval():.5f;
+        wave++; pending=waveBudget(wave); spawn=nativeShore?arrivalInterval():.5f;
         emit(Round,0,party[0].p,{},float(wave));
         if(dragon.state==10&&wave>=dragon.returnWave)relocateDragon();
         if(map==4)wakeNewt();
@@ -758,6 +769,13 @@ struct Simulation : PlayerState {
         if(count)unlock(pool[roll(count)],who);
         else {ps.powerScale+=0.15f;emit(Purchase,who,arena().chest,{},ps.powerScale);}
     }
+    // The twins share a health pool but either body may be the only one
+    // visible under the reticle. Use the same body for turning and firing.
+    V focusPoint(int who,int id)const{
+        const auto& a=party[who];
+        if(nativeShore&&id==MaxDead&&moonInSight(a.p,a.dir))return court.twin;
+        return targetPoint(id);
+    }
     // Keep a lock through strafing and crossing enemies. Reacquire only
     // after losing sight, range or the enemy, or releasing focus.
     int lockTarget(int who)const{
@@ -765,21 +783,23 @@ struct Simulation : PlayerState {
         const auto& actor=party[who];
         const V p=actor.p;
         auto visible=[&](int id){
-            return id>=MaxDead?clear(p,targetPoint(id)):visibleEnemy(p,dead[id]);
+            return id>=MaxDead?clear(p,focusPoint(who,id)):visibleEnemy(p,dead[id]);
         };
         if(ps.autoLocked && ps.target>=0 && targetAlive(ps.target) &&
-           (targetPoint(ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
+           (focusPoint(who,ps.target)-p).length()<=36.f && visible(ps.target))return ps.target;
         float best=1e6f;
         int chosen=-1;
         for(int id=0;id<=MaxDead+(inForest()?4:0);++id){
             if(id>MaxDead?!treeHostile(id):!targetAlive(id))continue;
-            const V delta=targetPoint(id)-p;
+            const V delta=focusPoint(who,id)-p;
             const float distance=delta.length();
             if(distance>36.f)continue;
-            // Prefer nearby threats in the aiming direction, with a fallback
-            // behind the caster when surrounded or running away.
             const float alignment=actor.dir.dot(delta)/high(.01f,distance);
-            const float score=distance+(1.f-alignment)*8.f;
+            // Native first and chase cameras turn with the lock. Prefer the
+            // sight line and never spin to a fresh target behind the player.
+            // Keep the browser's overhead fallback for threats on all sides.
+            if(nativeShore&&alignment<.309f)continue;
+            const float score=distance+(1.f-alignment)*(nativeShore?96.f:8.f);
             if(score<best && visible(id)){best=score;chosen=id;}
         }
         return chosen;
@@ -964,7 +984,7 @@ struct Simulation : PlayerState {
         ps.lock=slot==0?.075f:.15f;
         V p=a.p, dir=a.dir;
         V point;
-        if(ps.target==MaxDead&&!ps.autoLocked&&moonInSight(p,dir))point=court.twin;
+        if(ps.target==MaxDead&&(nativeShore||!ps.autoLocked)&&moonInSight(p,dir))point=court.twin;
         else if(ps.target>=0)point=targetPoint(ps.target);
         else if(mounted(who)&&riderSight.dir.dot(riderSight.dir)>.9f){
             // Project the crosshair to the ground, then measure the spell's
@@ -1165,7 +1185,7 @@ struct Simulation : PlayerState {
         ps.target=autoAim?lockTarget(who):aim(hero.p,hero.dir,pitch,focus,mounted(who)?ray:AimRay{},who);
         ps.autoLocked=autoAim&&ps.target>=0;
         if(ps.autoLocked){
-            const V delta=targetPoint(ps.target)-hero.p;
+            const V delta=focusPoint(who,ps.target)-hero.p;
             if(delta.dot(delta)>.0001f)hero.dir=delta.unit();
         }
         if(!adventure)workOnWard(dt,wardHeld,who);
@@ -1358,7 +1378,7 @@ struct Simulation : PlayerState {
         if(pending>0&&living<waveCapacity()){
             spawn-=dt;
             if(spawn<=0){
-                const bool heavy=(wave>=3&&pending%13==0)||(map==4&&pending==9&&wave<=2);
+                const bool heavy=heavyArrival();
                 const int kind=heavy?2:wave>=10&&roll(100)<30?1:0;
                 if(spawnSurvivorWaveEnemy(kind))--pending;
                 spawn=arrivalInterval();

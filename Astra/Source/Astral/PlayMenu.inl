@@ -36,7 +36,8 @@ bool PanelAction(int Id){
     else if(Page==Screen::ExitCheck)Go(Screen::Vigil,QuitRun);
     else if(Page==Screen::Settings||Page==Screen::Guides)
         Go(Screen::Vigil,Page==Screen::Settings?Settings:Guides);
-    else Go(Screen::Guides,Page==Screen::Book?Book:Page==Screen::Controls?Controls:Shards);
+    else if(Page==Screen::Controls)Go(Screen::Settings,Controls);
+    else Go(Screen::Guides,Page==Screen::Book?Book:Shards);
     return true;
 }
 bool IsScale(int Id)const{return Id==MouseScale||Id==PadScale||Id==VolumeScale;}

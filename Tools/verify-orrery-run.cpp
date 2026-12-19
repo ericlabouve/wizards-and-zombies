@@ -3,6 +3,8 @@
 // with full map awareness. These runs test whether a clear is possible.
 // clang++ -std=c++17 -O2 Tools/verify-orrery-run.cpp -o .web-build/verify-orrery-run
 // Defaults to fresh Sable, seed 113, Crown rush vs early relic or shield.
+// --native  Unreal expedition prices, pacing and tap attacks
+// --both    continue to the second Last Hour and require a world heal
 // --alone   play without any CPU allies
 // --sweep   four heroes x four seeds per route (48 runs by default)
 // --late    add a Crown rush that collects both offerings in Dead Engine
@@ -217,24 +219,25 @@ struct Result {
 
 // Timing includes the introductions, descents, intermissions and daybreak.
 // A guardian's fight clock begins when it first becomes targetable.
-Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,float gate,bool fill){
-    const bool after=more>0;
+Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,float gate,bool fill,bool native,bool both){
+    const bool after=more>0||both;
     static Simulation g;
-    g.start(hero,4,seed);
+    g.start(hero,4,seed,native);
     g.configureParty(1,fill,0,false);
     Pilot pilot{route,gate};
     Controls c;
     Result r;
-    int lastWave=0,impacts=0;
+    int lastWave=0,impacts=0,lastGuardian=0;
     float elapsed=0;
     if(trace)std::printf("\n%s, %s, seed %u\n",roster[hero].name,routes[route],seed);
-    for(int frame=0;frame<Hz*Timeout&&!g.over;frame++){
+    for(int frame=0;frame<Hz*(both?2*Timeout:Timeout)&&!g.over;frame++){
         if(frame%think==0)c=pilot.think(g);
         const bool crossed=g.orrery.crossed&1;
         const int oldDepth=g.crossing.depth;
         // Same input path as the solo Web bridge, with Endless auto aim
         // enabled when focusing. Jump and interact are single button presses.
         g.step(1.f/Hz,c.move,c.face,c.pitch,c.slot,c.jump,c.use,c.focus,!c.focus,{},false,c.focus);
+        if(native&&c.slot==0)c.slot=-1;
         c.jump=c.use=false;
         elapsed=float(frame+1)/Hz;
         if(!r.clear){r.time=elapsed;r.wave=g.wave;r.kills=g.kills;}
@@ -244,6 +247,10 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
             else ++r.hits;
         }
         const auto& d=g.dragon;
+        const int ordinal=g.crossing.revolutions*6+d.round;
+        if(trace&&g.dragonTarget()&&ordinal>6&&ordinal>lastGuardian)
+            std::printf(" %6.1fs w%02d L%02d G%d return engaged (%5.0f hp)\n",elapsed,g.wave,g.characterLevel,d.round,d.hp);
+        if(g.dragonTarget())lastGuardian=ordinal;
         const bool engage=g.dragonTarget()&&r.started[d.round-1]==0;
         if(engage)r.started[d.round-1]=elapsed;
         const bool defeat=g.dragonsSlain()>r.slain;
@@ -272,7 +279,8 @@ Result run(unsigned seed,Route route,int hero,int think,bool trace,int more,floa
         }
         // Count complete waves only, starting after the landing wave.
         if(g.onStrand()&&!r.landed)r.landed=g.wave;
-        if(r.clear&&r.landed&&g.wave>=r.landed+more&&g.pause>0&&!g.over){
+        if(both&&g.won){r.continued=true;note="World healed";}
+        else if(!both&&after&&!r.continued&&r.clear&&r.landed&&g.wave>=r.landed+more&&g.pause>0&&!g.over){
             r.continued=true;
             note=g.crossing.revolutions?"Second cycle wave cleared":"Strand wave cleared";
         }
@@ -317,11 +325,13 @@ struct Sample {
 }
 
 int main(int argc,char** argv){
-    bool fill=true,sweep=false,trace=false,late=false,after=false;
+    bool fill=true,native=false,both=false,sweep=false,trace=false,late=false,after=false;
     int think=Hz/10,waves=1;
     float gate=0;
     for(int i=1;i<argc;i++){
-        if(!std::strcmp(argv[i],"--late"))late=true;
+        if(!std::strcmp(argv[i],"--native"))native=true;
+        else if(!std::strcmp(argv[i],"--both"))both=after=true;
+        else if(!std::strcmp(argv[i],"--late"))late=true;
         else if(!std::strcmp(argv[i],"--alone"))fill=false;
         else if(!std::strcmp(argv[i],"--after"))after=true;
         else if(!std::strcmp(argv[i],"--six")){after=true;waves=6;}
@@ -331,7 +341,7 @@ int main(int argc,char** argv){
         else if(!std::strcmp(argv[i],"--sweep"))sweep=true;
         else if(!std::strcmp(argv[i],"--steady"))think=Hz/5;
         else{
-            std::fprintf(stderr,"usage: %s [--sweep] [--alone] [--steady] [--trace] [--late] [--after] [--six] [--rapid|--apex]\n",argv[0]);
+            std::fprintf(stderr,"usage: %s [--native] [--both] [--sweep] [--alone] [--steady] [--trace] [--late] [--after] [--six] [--rapid|--apex]\n",argv[0]);
             return 2;
         }
     }
@@ -343,7 +353,7 @@ int main(int argc,char** argv){
         auto& sample=samples[route];
         for(unsigned seed:{7u,113u,441u,908u})for(int hero=0;hero<4;hero++){
             if(!sweep&&(seed!=113||hero!=3))continue;
-            const Result r=run(seed,route,hero,think,trace,after?waves:0,gate,fill);
+            const Result r=run(seed,route,hero,think,trace,after?waves:0,gate,fill,native,both);
             ++sample.count;
             if(r.clear){
                 sample.wins.push_back(r);

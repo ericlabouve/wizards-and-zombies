@@ -113,7 +113,7 @@ void Draw(UCanvas* canvas){
         static const FSpeech lines[]={
 #include "Lines.inl"
         };
-        float y=Cinema()?h-80:h-193;
+        float y=Cinema()?h-80:h-202;
         for(const auto& line:lines)if(SpeechKey==line.Id){
             if(!Cinema())box(m-363,y-6,726,65,ink);
             say(m,y,line.Who,17,gold,true);
@@ -181,9 +181,13 @@ void Draw(UCanvas* canvas){
             Quest=TEXT("Stand on a brass dial for shards + mana");
             Hue=ice;
         }
+        if(Goal==5&&!G.crossing.depth&&!(G.blessings&2)&&G.orrery.serial&&G.orrery.time>0&&G.wave>1){
+            box(24,145,338,31,ink);say(36,151,TEXT("Star Archive relic    +50% spell damage"),16,ice,false,314);
+        }
         if(!Quest.IsEmpty()){box(24,111,338,33,ink);say(36,118,Quest,17,Hue,false,314);}
     }
-    const bool Expanded=Down(EKeys::Tab)||Down(EKeys::Gamepad_DPad_Down);
+    if(ShowFPS)say(w-86,7,FString::Printf(TEXT("%d FPS"),DisplayFPS),15,paper,true);
+    const bool Expanded=Down(EKeys::Tab)||Down(EKeys::Gamepad_Special_Left);
     // Keep the telegraph readable even with a held map on a 4:3 display.
     const float r=Expanded?FMath::Min(248.f,(m-284.f)*.5f):87.f;
     float cx=w-r-30,cy=r+30,unit=r/27.f;
@@ -226,11 +230,15 @@ void Draw(UCanvas* canvas){
     if(Expanded&&!InFlight){
         say(cx-r*.48f,cy+r+4,Goal>=0?TEXT("Gold   /   Goal"):TEXT("Red   /   Foes"),16,Goal>=0?gold:rose,true);
         say(cx+r*.48f,cy+r+4,TEXT("Blue   /   Dials"),16,ice,true);
-    }else say(cx,cy+r+4,TEXT("Tab / D-pad down    Map"),15,paper,true,2*r-8);
+    }else say(cx,cy+r+4,TEXT("Tab / View    Map"),15,paper,true,2*r-8);
+    int openCount=0;
+    for(int room=0;room<map.roomCount;room++)if(G.opened&(1<<room))++openCount;
+    box(cx-r,cy+r+24,2*r,23,ink);
+    say(cx,cy+r+26,FString::Printf(TEXT("%d / %d areas open"),openCount,map.roomCount),16,gold,true);
     if(G.nacre.serial){
         int count=0;for(int mask=G.nacre.mask;mask;mask>>=1)count+=mask&1;
-        box(cx-88,cy+r+25,176,25,ink);
-        say(cx,cy+r+29,FString::Printf(TEXT("%d / 7    Pearls"),count),16,ice,true);
+        box(cx-88,cy+r+47,176,25,ink);
+        say(cx,cy+r+51,FString::Printf(TEXT("%d / 7    Pearls"),count),16,ice,true);
     }
     const bool Crossed=(G.orrery.crossed&(1<<Seat))!=0;
     if(!Crossed)DialSerial=-1;
@@ -238,7 +246,7 @@ void Draw(UCanvas* canvas){
         const float remaining=(a.p.dot(G.tideHeading())-G.tideFront())/G.orrery.speed;
         if(remaining>0&&remaining<=2.75f&&!G.soaring(Seat)){
             box(m-146,131,292,32,ink);
-            say(m,137,G.resonatorAt(a.p)>=0?TEXT("Tide   /   Hold the dial"):remaining<=Sim::JumpLead?TEXT("Tide   /   Jump now"):TEXT("Tide   /   Watch the crest"),18,ice,true);
+            say(m,137,G.resonatorAt(a.p)>=0?TEXT("Tide   /   Hold the dial"):!G.crossing.depth?TEXT("Shore wash   ·   No damage"):remaining<=Sim::JumpLead?TEXT("Tide   /   Jump now"):TEXT("Tide   /   Watch the crest"),18,ice,true);
             meter(m-146,161,292,remaining/2.75f,ice,3);
         }
     }
@@ -253,47 +261,76 @@ void Draw(UCanvas* canvas){
             else say(m,137,FString::Printf(TEXT("Dial ×%d   ·   +%d shard%s"),Gain,Gain,Gain==1?TEXT(""):TEXT("s")),18,ice,true,274);
         }
     }
-    if(!G.soaring(Seat))box(m-2,h*.5-2,4,4,p.target>=0?gold:paper);
-    if(!InFlight&&!Cinema()&&a.hp>0&&p.primaryCharge>=Sim::ChargeStart){
-        const float Seconds=G.affordableCharge(Seat,p.primaryCharge);
-        const bool Limited=Seconds+.001f<p.primaryCharge;
-        const bool Full=Seconds>=Sim::MaxCharge-.001f;
-        const C Hue=Limited?rose:Full?gold:ice;
-        const float Y=h*.5f+45;
-        box(m-140,Y,280,50,ink);
-        say(m,Y+8,p.castMana<G.primaryCost(0)?FString(TEXT("Not enough mana")):FString::Printf(TEXT("%s    ·    %.1f×    ·    %d mana"),
-            Full?TEXT("Full charge"):Limited?TEXT("Mana limit"):*FString::Printf(TEXT("%.1f s"),Seconds),
-            G.primaryMultiplier(Seat,Seconds),G.primaryCost(Seconds)),19,Hue,true,256);
-        meter(m-126,Y+35,252,Seconds/Sim::MaxCharge,Hue,5);
-        for(int i=1;i<5;i++)box(m-126+252*i/5.f,Y+35,2,5,ink);
+    if(!InFlight){
+        const bool locked=Focus&&AimMode==1&&p.autoLocked&&G.targetAlive(p.target);
+        box(m-2,h*.5-2,4,4,locked?gold:paper);
+        if(locked){
+            for(int s:{-1,1}){
+                box(m+s*13-1,h*.5-6,2,12,gold);
+                box(m-6,h*.5+s*13-1,12,2,gold);
+            }
+        }
     }
-    box(24,h-126,305,104,ink);
-    say(39,h-117,FString::Printf(TEXT("%s    /    Lv %d    /    %d shards"),UTF8_TO_TCHAR(Night::roster[a.type].name),p.characterLevel,p.mana),19,gold,false,275);
-    meter(39,h-82,209,a.hp/a.maxHp,rose,9);meter(39,h-60,209,p.castMana/p.maxMana,ice,9);
-    meter(39,h-36,270,p.nextLevelXP?float(p.levelXP)/p.nextLevelXP:1,gold,3);
-    say(259,h-89,FString::FromInt(FMath::CeilToInt(a.hp)),17,paper);
-    say(259,h-67,FString::FromInt(int(p.castMana)),17,paper);
+    // Same eye path as Web/hud.js. Keep the personal balance on the XP
+    // baseline, separate from both the quest shortfall and the mana bar.
+    constexpr float width=310;
+    box(22,h-133,width+28,117,ink);
+    say(36,h-125,FString::Printf(TEXT("%s   ·   %d"),UTF8_TO_TCHAR(Night::roster[a.type].name),p.characterLevel),21,gold,false,159);
+    const int hp=FMath::RoundToInt(a.maxHp);
+    say(279,h-123,FString::Printf(TEXT("%d / %d HP"),FMath::Min(hp,FMath::CeilToInt(a.hp)),hp),17,paper,true,128);
+    if(a.shield>0&&a.shieldTime>0)meter(36,h-101,width,a.shield/a.maxHp,ice,3);
+    meter(36,h-96,width,a.hp/a.maxHp,rose,8);
+    say(36,h-84,FString::Printf(TEXT("%d / %d mana"),int(p.castMana),FMath::RoundToInt(p.maxMana)),17,ice);
+    if(a.shield>0&&a.shieldTime>0)say(280,h-84,FString::Printf(TEXT("%d shield"),FMath::CeilToInt(a.shield)),16,ice,true,124);
+    meter(36,h-63,width,p.castMana/p.maxMana,ice,6);
+    const float progress=p.nextLevelXP?float(p.levelXP)/p.nextLevelXP:1;
+    meter(36,h-52,width,progress,gold,3);
+    FString xp=!p.nextLevelXP?TEXT("Mastery reached"):p.nextLevelXP>=100000?
+        FString::Printf(TEXT("%d%% to next level"),FMath::Min(99,int(progress*100))):
+        FString::Printf(TEXT("%d / %d XP"),p.levelXP,p.nextLevelXP);
+    say(36,h-44,FString::Printf(TEXT("Level %d  ·  %s"),p.characterLevel,*xp),16,paper,false,191);
+    const C teal(.23f,1,.87f);
+    for(int i=-6;i<=6;i++){
+        int half=1+(6-FMath::Abs(i))*2/3;
+        box(241-half,h-35+i,half*2,1,teal);
+    }
+    say(254,h-45,FString::Printf(TEXT("%d shard%s"),p.mana,p.mana==1?TEXT(""):TEXT("s")),18,teal,false,93);
+    const C palette[]={ice,C(1,.46,.18),C(.22,.92,.49),C(.8,.43,1)};
     int row=0;
     for(int i=0;i<G.partySize();i++)if(i!=Seat){
-        float y=h-155-row++*25;
-        box(24,y-2,258,24,ink);
-        say(37,y,PartyNames[i].IsEmpty()?fmt(Night::roster[G.party[i].type].name):PartyNames[i],16,paper,false,104);
-        meter(150,y+8,120,G.party[i].hp/G.party[i].maxHp,ice,4);
+        const auto& friendActor=G.party[i];
+        const C hue=palette[friendActor.type&3];
+        float y=h-140-(G.partySize()-1-row++)*25;
+        box(22,y-2,267,25,ink);
+        say(36,y,PartyNames[i].IsEmpty()?fmt(Night::roster[friendActor.type].name):PartyNames[i],16,hue,false,104);
+        if(friendActor.hp>0)meter(150,y+8,123,friendActor.hp/friendActor.maxHp,hue,5);
+        else say(150,y,i<G.localPlayers?FString::Printf(TEXT("Down  ·  %d m"),FMath::CeilToInt((a.p-friendActor.p).length())):
+            FString::Printf(TEXT("Reviving  %ds"),FMath::CeilToInt(friendActor.returnTime)),15,gold,false,130);
     }
+    say(m,h-124,TEXT("Q / E    ·    D-pad left / right     Change spell"),16,paper,true,460);
     for(int j=0;j<3;j++){
         int k=j<2?j:Slot;
         float x=m-267+j*180;
         box(x,h-100,174,78,ink);
-        const TCHAR* keys[]={TEXT("Left  /  RT"),TEXT("Right  /  B"),TEXT("Both  /  Y")};
-        say(x+87,h-91,fmt(G.spell(k,Seat).name),19,paper,true,162);
-        const int Cost=Night::spellManaCost(k);
-        say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):FString(keys[j]),16,p.cooldown[k]>0?rose:gold,true,78);
-        say(x+131,h-60,FString::Printf(TEXT("%d mana"),Cost),16,p.castMana<Cost?rose:ice,true,76);
-        meter(x,h-25,174,1-p.cooldown[k]/G.spell(k,Seat).cooldown,ice,3);
+        const TCHAR* keys[]={TEXT("Left  /  RT"),TEXT("Right  /  LB"),TEXT("Both  /  RB")};
+        const auto& spell=G.spell(k,Seat);
+        const int seeds=spell.kind==Night::sentry?G.sentryAmmo(Seat):0;
+        say(x+87,h-91,fmt(spell.name),19,paper,true,162);
+        const int cost=Night::spellManaCost(k);
+        if(seeds>0)say(x+87,h-60,FString::Printf(TEXT("%d seeds left"),seeds),16,ice,true);
+        else{
+            say(x+46,h-60,p.cooldown[k]>.01f?FString::Printf(TEXT("%.1f s"),p.cooldown[k]):FString(keys[j]),16,p.cooldown[k]>0?rose:gold,true,80);
+            say(x+131,h-60,FString::Printf(TEXT("%d mana"),cost),16,p.castMana<cost?rose:ice,true,76);
+        }
+        meter(x,h-25,174,seeds>0?seeds/100.f:1-p.cooldown[k]/spell.cooldown,palette[a.type&3],3);
+    }
+    if(SoloGod&&!PartyActive()&&!LocalSpells.IsEmpty()){
+        box(w-305,h-142,281,39,ink);
+        say(w-294,h-133,TEXT("Y / H   ")+LocalSpellLabel(),17,teal,false,260);
     }
     box(w-267,h-100,243,78,ink);
-    say(w-252,h-94,TEXT("Q E / LB RB    Cycle"),16,paper);
-    say(w-252,h-71,TEXT("G / D-pad up    Graphics"),16,paper);
+    say(w-252,h-94,TEXT("Space / A    Jump"),16,paper);
+    say(w-252,h-71,Focus&&AimMode==1?(p.autoLocked?TEXT("Focus locked"):TEXT("Seeking target")):TEXT("Ctrl / LT    Focus"),16,Focus?gold:paper);
     say(w-252,h-48,PartyActive()?TEXT("Esc / Menu    Party menu"):TEXT("Esc / Menu    Pause"),16,paper,false,216);
     int id=G.nearby(Seat);
     FString hint;
@@ -304,9 +341,11 @@ void Draw(UCanvas* canvas){
         const auto& gate=map.seals[id==13?5:id-1];
         hint=fmt(gate.name)+FString::Printf(TEXT("   /   %d shards"),gate.cost);
     }else if(id==6)hint=TEXT("Shield the party");
-    else if(id==7)hint=TEXT("Strengthen spells");
+    else if(id==7)hint=TEXT("Claim relic   ·   +50% spell damage");
     else if(id==9||id==10)hint=id==9?TEXT("Mount"):TEXT("Dismount");
     else if(id==12)hint=TEXT("Revive ally");
+    else if(G.aimedEntry(Seat)>=0&&G.entryWards[G.aimedEntry(Seat)].hp>0)
+        hint=FString::Printf(TEXT("Ward integrity   %d%%"),FMath::CeilToInt(G.entryWards[G.aimedEntry(Seat)].hp*100));
     else if(G.wardSite(Seat)>=0)hint=TEXT("Hold to seal breach");
     if(!hint.IsEmpty()&&id>=0)hint=TEXT("F  /  X     ")+hint;
     else if(id<0&&G.wardSite(Seat)>=0)hint=TEXT("Hold F / X to seal breach");

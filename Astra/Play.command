@@ -27,4 +27,13 @@ if ! app=$(latest_build); then
     app=$(latest_build)
 fi
 if [[ ${1:-} == --print-app ]]; then printf '%s\n' "$app"; exit 0; fi
-/usr/bin/open "$app" --args -windowed -ResX=1440 -ResY=830 -nosplash
+# Only the local launcher makes this owner's approved God Mode library
+# available. A missing Node installation or invalid file never blocks play.
+library=""
+if [[ -s "$HOME/.nightward/god-mode-spells.json" ]]; then
+    node=$(PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" command -v node || true)
+    if [[ -x "$node" ]] && "$node" Astra/Art/local-spells.mjs && [[ -s "$HOME/.nightward/native-spells.json" ]]; then
+        library="$HOME/.nightward/native-spells.json"
+    fi
+fi
+/usr/bin/open --env "NIGHTWARD_LOCAL_SPELLS=$library" "$app" --args -windowed -ResX=1440 -ResY=830 -nosplash

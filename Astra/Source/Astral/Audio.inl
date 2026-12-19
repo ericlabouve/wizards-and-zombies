@@ -74,10 +74,13 @@ struct FSoundStage {
     USoundWaveProcedural* Stream=nullptr;
     TArray<uint8> Samples;
     TMap<FString,FSoundTake> Clips;
-    FScorePair Song,Out;
+    // These hold read cursors into the same bank, never extra PCM copies.
+    FScorePair Song,Out,Next,Tail;
     FSoundTake Line,Effects[14]{};
     FString ScoreKey,Spoken;
-    int32 Fade=0;
+    static constexpr int32 TrackSamples=180*Rate,LongFade=4*Rate,SceneFade=Rate/4;
+    int32 Played=0,Fade=0,FadeLength=SceneFade;
+    float TailWeight=0;
     float ScoreGain=0,EffectsGain=0;
     bool Tried=false,Suspended=false,LastMenu=true,LastTransition=false;
     int LastPearls=0,LastRings=0;
@@ -121,18 +124,55 @@ struct FSoundStage {
         }
         if(Free){*Free=*Item;Free->Gain=Gain;}
     }
-    void StartMusic(const FString& Key,bool Loop){
-        if(Key==ScoreKey)return;
-        Out=Song;
-        Fade=6000;
-        ScoreKey=Key;
-        Song={};
-        Song.Theme=Clips.FindRef(Key);
-        Song.Theme.Loop=Loop;
+    FScorePair Arrangement(const FString& Key,bool Loop){
+        FScorePair Pair;
+        Pair.Theme=Clips.FindRef(Key);
+        Pair.Theme.Loop=Loop;
         if(Loop){
-            Song.Drums=Clips.FindRef(FString(TEXT("pulse"))+Key);
-            Song.Drums.Loop=true;
+            Pair.Drums=Clips.FindRef(FString(TEXT("pulse"))+Key);
+            Pair.Drums.Loop=true;
         }
+        return Pair;
+    }
+    void StartMusic(const FString& Key,bool Loop,const FString& Alternate={}){
+        if(Key==ScoreKey)return;
+        // A boss or cinematic cue can interrupt a slow crossfade. Carry both
+        // outgoing layers at their current gains for the short scene cut.
+        TailWeight=FadeLength==LongFade?float(Fade)/FadeLength:0.f;
+        if(TailWeight>0)Tail=Out;
+        Out=Song;
+        Fade=FadeLength=SceneFade;
+        Played=0;
+        ScoreKey=Key;
+        Song=Arrangement(Key,Loop);
+        Next=Loop&&!Alternate.IsEmpty()?Arrangement(Alternate,true):FScorePair{};
+    }
+    static float Blend(float In,float Previous,float Weight){
+        // Approximate constant-power fade between unrelated movements.
+        const float W=1.f-Weight;
+        return In*W*(1.f+.76f*Weight)+Previous*Weight*(1.f+.76f*W);
+    }
+    float ReadScore(float Pressure){
+        // Count mixed samples, independent of frame rate, pause and network
+        // stalls. Swap arrangements on the 180-second boundary, keeping the
+        // region / boss and current pressure even across many rotations.
+        if(Next.Theme.Count&&Played==TrackSamples){
+            Out=Song;
+            Song=Next;
+            Song.Drive=Out.Drive;
+            Next=Out;
+            Next.Theme.Index=Next.Drums.Index=0;
+            Fade=FadeLength=LongFade;
+            TailWeight=0;
+            Played=0;
+        }
+        if(Next.Theme.Count)++Played;
+        Song.Drive+=(Pressure-Song.Drive)*(Pressure>Song.Drive?.00016f:.000034f);
+        const float Music=Song.Read();
+        if(!Fade)return Music;
+        float Before=Out.Read();
+        if(TailWeight>0)Before=Blend(Before,Tail.Read(),TailWeight);
+        return Blend(Music,Before,float(Fade--)/FadeLength);
     }
     void Speak(const FString& Key,int Echo){
         if(Key==Spoken)return;
@@ -149,15 +189,7 @@ struct FSoundStage {
         if(Count<=0)return;
         int16 PCM[SamplesQueued];
         for(int i=0;i<Count;i++){
-            // Ramp up over a stroke, decay across a longer phrase.
-            Song.Drive+=(Pressure-Song.Drive)*(Pressure>Song.Drive?.00016f:.000034f);
-            float Music=Song.Read();
-            if(Fade){
-                const float Weight=float(Fade--)/6000.f;
-                // Approximate constant-power fade between unrelated movements.
-                const float In=1.f-Weight;
-                Music=Music*In*(1.f+.76f*Weight)+Out.Read()*Weight*(1.f+.76f*In);
-            }
+            const float Music=ReadScore(Pressure);
             const bool Speaking=Line.Live();
             ScoreGain+=.00094f*(Level*(Speaking?.39f:1.f)-ScoreGain);
             EffectsGain+=.0012f*((Speaking?.43f:1.f)-EffectsGain);
@@ -253,6 +285,7 @@ void Sound(float dt,const FString& DialogueKey){
     if(Paused)return;
     const bool Crossing=!Menu && G.descending();
     if(S.LastMenu!=Menu||G.age<S.GameAge){
+        if(S.LastMenu!=Menu)S.ScoreKey.Empty();
         S.LastMenu=Menu;S.LastPearls=0;S.LastRings=0;S.LastTide=-100.f;
         S.LastTransition=false;S.Steps=0.f;S.Spoken.Empty();
         S.Line={};S.ChargeVoice={};
@@ -284,14 +317,16 @@ void Sound(float dt,const FString& DialogueKey){
     const int Phase=G.dragon.state;
     const bool InCourt=Stage>=1&&Stage<=6&&Phase>=2&&Phase<=6;
     const bool Release=Stage>=1&&Stage<=6&&(Phase==7||Phase==9);
-    if(Menu)S.StartMusic(TEXT("shore00"),true);
-    else if(G.won)S.StartMusic(TEXT("noon"),true);
+    if(Menu)S.StartMusic(TEXT("shore00"),true,TEXT("shore10"));
+    else if(G.won)S.StartMusic(TEXT("noon"),true,TEXT("shore00"));
     else if(Crossing)
         S.StartMusic(FString::Printf(TEXT("film%d"),G.crossing.destination),false);
-    else if(InCourt)S.StartMusic(FString::Printf(TEXT("court%d%d"),Echo,Stage),true);
+    else if(InCourt)S.StartMusic(FString::Printf(TEXT("court%d%d"),Echo,Stage),true,
+                                FString::Printf(TEXT("court%d%d"),1-Echo,Stage));
     else if(Release)S.StartMusic(FString::Printf(TEXT("clear%d%d"),Echo,Stage),false);
     else if(G.soaring(Seat))S.StartMusic(TEXT("flight"),false);
-    else S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,G.crossing.depth),true);
+    else S.StartMusic(FString::Printf(TEXT("shore%d%d"),Echo,G.crossing.depth),true,
+                      FString::Printf(TEXT("shore%d%d"),1-Echo,G.crossing.depth));
     S.Speak(Menu?FString():DialogueKey,Echo);
     float Pressure=0.f;
     if(!Menu&&!G.over&&!G.won&&!Crossing&&!Release){

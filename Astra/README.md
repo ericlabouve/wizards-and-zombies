@@ -13,32 +13,39 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 | Back | Escape | B |
 | Change allies or view during selection | C or V | X or Y |
 | Enter | Enter or click | A |
-| Change rendering preset | G | D-pad up |
+| Change rendering preset | G | Settings |
 | Move, look | WASD, mouse | Left stick, right stick |
 | Adjust look sensitivity | Settings or [ / ] | Settings → Right stick speed |
 | Sprint, jump | Left Shift, Space | Press left stick, A |
-| Attack, defense, selected spell | Left, right, both or middle click. Keyboard alternatives Z, X, C | RT, B, Y |
-| Change equipped spell | Q / E | LB / RB |
+| Attack, defense, selected spell | Left, right, both or middle click. Keyboard alternatives Z, X, C | RT, LB, RB |
+| Change equipped spell | Q / E | D-pad left / right |
 | Focus | Wheel forward / back or hold left Ctrl | LT |
-| Toggle lock when focusing | T | Use keyboard |
+| Cycle focus lock | T | Settings → Focus lock |
 | Gate, revive, chest, mount, hold to seal a breach | F | X |
 | Change view during combat | V | Press right stick |
-| Hold for map | Tab | D-pad down |
+| Hold for map | Tab | View |
+| Switch saved God Mode spell | Page Up / Page Down | D-pad up / down |
+| Cast saved God Mode spell | H | Y |
+| Toggle frame rate | F3 | — |
 | Open the in-game menu | Esc or P | Menu |
 | Resume | Select Resume, P, or Esc at the pause screen | Select Resume, Menu, or B at the pause screen |
 | End a run | Select Main menu or Leave party, then confirm | Same |
 
-**Guides → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Select an action to highlight the controls or click a key to inspect it. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
+**Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Select an action to highlight the controls or click a key to inspect it. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
+
+**Settings → Focus lock · Auto aim** defaults to manual aim for individual cameras. Set **Always on** to track a visible enemy while focusing in either view. **Always off** keeps aim manual. The browser default assists a shared overhead camera, which the native client does not yet have.
+
+**Settings → God Mode · Saved spells** is off by default. The Nightward launcher uses Node to cache the local owner's accepted personal spells at launch. Enable the option for solo casting. This library is shared by users of the same macOS account. Geometry and textures are approximated in Unreal. Voice creation, revisions and online casting stay in the browser.
 
 In solo play, opening the menu freezes the fight and cancels charging. In a party, the match continues while you browse. The in-game spellbook lets you inspect all spells and equip a learned one without replacing your current run with a demonstration.
 
 ### Charging a primary spell
 
-Tap left click, Z or RT for a regular shot. Hold for at least 0.2 seconds and release to fire one stronger shot. The meter shows the current damage multiplier and mana cost. A chime signals full charge at five seconds. The cost starts at 3 mana and rises by 3 per second, rounded to whole mana, up to 18. Charge is limited by available mana.
+Tap left click, Z or RT for a regular shot. Hold for at least 0.2 seconds and release to fire one stronger shot. The translucent sphere at the wand tip grows with the charge. A chime signals full charge at five seconds. The cost starts at 3 mana and rises by 3 per second, rounded to whole mana, up to 18. Charge is limited by available mana.
 
 The damage multiplier is `1 + 1.25 × shots per second × charged seconds`. The game measures the wizard’s cooldown in simulation ticks. For example, Orren fires twice a second in solo play, so his one-second blast hits for 3.5 regular shots and his five-second blast hits for 13.5.
 
-Go north toward the eclipse to open the Crown of Noon for 75 shards. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. Jump the incoming tide or stand on a dial to absorb it. Nacre reveals optional pearls after the second wave. Guides in the pause menu shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
+Go north toward the eclipse to open the Crown of Noon for 14 shards. [Gate costs and guardian pacing](Economy.md) cover detours, expected drops and return visits. The two side beaches start open. Their outer gates lead to power and protection. Keep moving or casting to share in CPU kill XP. The opening beach tide washes harmlessly in from the southern coastline. Catch it on a dial for bonuses, or jump it to ride when eligible. Below the shore, dodge damaging tides. Nacre reveals optional pearls after the second wave. Guides in the pause menu shows clues, then each witness’s memory as you collect their pearl. Enter the southern arch after finding all seven. On the ray, follow either ring on the map and press jump to dive. On salt, press jump again at the apex for Salt Break. The second crossing preserves your progress and changes the court. Defeat the Last Hour again to heal the world.
 
 ### Escaping a pack
 
@@ -51,6 +58,8 @@ In the Inverted Sea, follow the blue streaks and paired shells along the eastern
 Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dead Engine and on the salt moon. The next wave still requires every kill. At the final moon, use the open loop around the central dial to recover. Jump the tide as it approaches. The Last Hour begins after the landing wave and the following two waves have been cleared.
 
 ## Menus
+
+See the [browser menu checklist](MenuParity.md) for the port status, including pause screens.
 
 - **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins. Leave the app open during brief outages so your seat can reconnect and replay missed frames. The fight keeps going.
 - **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
@@ -93,12 +102,14 @@ node Astra/Art/audio.mjs
 node Astra/Art/lines.mjs
 ```
 
-The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py, Art/squall.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
+The native materials and imported textures are checked in. To edit them, use the material editor or run `Art/finishes.py` in the Unreal editor with the Python and Editor Scripting plugins enabled. It rebuilds the original material graphs in /Game/AstralArt. Run Art/tidelight.py, Art/squall.py, Art/spray.py and Art/portrait.py in the same editor for the newer finishes and character maps. The portrait import expects the original JPEG atlases under Content/Data. Changes to the story also require review of the recordings and the seven witness lines in Memories.inl.
 
 ## Verification
 
 ```sh
 python3 Astra/inventory.py
+node --test Astra/Tests/local-spells.test.mjs
+for name in Focus Charge Economy; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test

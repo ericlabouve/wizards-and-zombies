@@ -5,7 +5,7 @@ enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,Classic,Web,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
-    ResumeRun,QuitRun,EndRun,EquipSpell,
+    ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -14,6 +14,7 @@ TArray<Hit> Buttons;
 FString Alias,Idea,Note,Preview;
 bool ReduceFlashes=false,ReduceMotion=false;
 bool Joining=false,Picked=false,Pointer=false,BookFirst=false;
+int SetupLink=0; // Return to the same party draft after Settings or My controls.
 int Selected=Endless,Editing=0,Volume=8,BestWave=0,BestBoss=0,Reached=0;
 int Chapter=1,ClassicMap=0;
 int SubjectIndex=0,GroupIndex=0,GroundIndex=0,Spell=0,PreviewHero=0;
@@ -23,6 +24,13 @@ FIntPoint LastStep{0,0};
 #include "PlayMenu.inl"
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
 bool LiveFirst()const{return Reading()?BookFirst:First;}
+// Keep browser order. Default locks only for shared overhead play.
+bool SoloGod=false;
+int AimMode=0;
+const TCHAR* AimLabel()const{
+    return AimMode==1?TEXT("Always on"):AimMode==2?TEXT("Always off"):TEXT("Default");
+}
+void CycleAim(){AimMode=(AimMode+1)%3;Preferences(true);}
 bool QA()const{return Test||!Preview.IsEmpty();}
 void Preferences(bool Save){
     if(QA())return;
@@ -36,10 +44,18 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
+    flag(TEXT("SoloGod"),SoloGod);
     flag(TEXT("InvertStickX"),InvertStickX);flag(TEXT("InvertStickY"),InvertStickY);
     num(TEXT("StickSpeed"),StickSpeed);StickSpeed=FMath::Clamp(StickSpeed,1,12);
     num(TEXT("Volume"),Volume);Volume=FMath::Clamp(Volume,0,10);
-    flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);flag(TEXT("AutoAim"),Auto);
+    flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);
+    if(!Save&&!GConfig->GetInt(Section,TEXT("AimMode"),AimMode,GGameUserSettingsIni)){
+        bool OldLock=false;
+        flag(TEXT("AutoAim"),OldLock);
+        AimMode=OldLock?1:0;
+    }
+    AimMode=FMath::Clamp(AimMode,0,2);
+    if(Save)num(TEXT("AimMode"),AimMode);
     flag(TEXT("ReduceFlashes"),ReduceFlashes);
     flag(TEXT("ReduceMotion"),ReduceMotion);
     bool Perf=Fast;flag(TEXT("Performance"),Perf);
@@ -66,7 +82,7 @@ void Go(Screen Target,int Id){
     Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
-    PartyStop();Start();Menu=true;Joining=Picked=false;Go(Screen::Home,Endless);
+    PartyStop();Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
 }
 void Demonstrate(){
     G.start(PreviewHero,4,113,true);
@@ -140,13 +156,16 @@ void Activate(int Id){
         return;
     }
     if(Id>=ChooseSpell&&Id<ChooseSpell+10){Spell=Id-ChooseSpell;Demonstrate();return;}
+    if(Page==Screen::Choose&&Joining&&(Id==Settings||Id==Controls))SetupLink=Id;
     switch(Id){
     case Back:
         if(Editing){Editing=0;break;}
-        if(Page==Screen::Classic)Go(Screen::Choose,Classic);
-        else if(Page==Screen::Book||Page==Screen::Controls||Page==Screen::Shards){
-            int Parent=Page==Screen::Book?Book:Page==Screen::Controls?Controls:Shards;
-            Go(Screen::Guides,Parent);
+        if(SetupLink&&((Page==Screen::Controls&&SetupLink==Controls)||Page==Screen::Settings)){
+            Go(Screen::Choose,SetupLink);SetupLink=0;
+        }else if(Page==Screen::Classic)Go(Screen::Choose,Classic);
+        else if(Page==Screen::Controls)Go(Screen::Settings,Controls);
+        else if(Page==Screen::Book||Page==Screen::Shards){
+            Go(Screen::Guides,Page==Screen::Book?Book:Shards);
         }else if(Page!=Screen::Home){
             int Parent=Page==Screen::Settings?Settings:Page==Screen::Request?Request:Page==Screen::Guides?Guides:Page==Screen::Adventure?Adventure:Joining?Online:Endless;
             ReturnHome();Selected=Parent;
@@ -178,7 +197,11 @@ void Activate(int Id){
     case Quality:Picture();break;
     case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
     case SteadyCamera:ReduceMotion=!ReduceMotion;break;
-    case Lock:Auto=!Auto;break;
+    case LocalGod:
+        SoloGod=!SoloGod;
+        if(SoloGod&&LocalSpells.IsEmpty()&&!QA())LoadLocalSpells();
+        Preferences(true);return;
+    case Lock:CycleAim();return;
     case FlipX:InvertStickX=!InvertStickX;break;
     case FlipY:InvertStickY=!InvertStickY;break;
     default:return;
@@ -201,7 +224,7 @@ void OpenFront(){
     if(Preview==TEXT("settings"))Activate(Settings);
     if(Preview==TEXT("controls")){
         FParse::Value(FCommandLine::Get(),TEXT("Sample="),GuideDevice);
-        GuideDevice=FMath::Clamp(GuideDevice,0,2);Activate(Controls);
+        GuideDevice=FMath::Clamp(GuideDevice,0,2);Activate(Settings);Activate(Controls);
     }
     if(Preview==TEXT("pause")||Preview==TEXT("fieldbook")||Preview==TEXT("pause_settings")){
         Start();OpenPanel();
@@ -305,7 +328,10 @@ void MenuInput(float DT){
         Navigate(Dir);Repeat=Dir!=LastStep?.36f:.14f;
     }
     LastStep=Dir;
-    if(Confirm){Activate(Selected);return;}
+    if(Confirm){
+        if(Selected==Controls&&Tap(EKeys::Gamepad_FaceButton_Bottom))GuideDevice=2;
+        Activate(Selected);return;
+    }
     if(PartyActive())return;
     if(Page==Screen::Choose||Reading()){
         if(Tap(EKeys::V)||Tap(EKeys::Gamepad_FaceButton_Top))Activate(View);
@@ -342,7 +368,9 @@ void NavigationProbe(){
     case 6: Navigate({-1,0});Verify(Selected==Settings);Activate(Selected);break;
     case 7:
         Activate(View);Activate(View);
-        Downward();Verify(Selected==Lock);Downward();Verify(Selected==Quality);
+        Downward();Verify(Selected==Lock&&AimMode==0);
+        Activate(Selected);Verify(AimMode==1);Activate(Selected);Verify(AimMode==2);
+        Activate(Selected);Verify(AimMode==0);Downward();Verify(Selected==Quality);
         Downward();Verify(Selected==DimFlashes);Activate(Selected);Verify(ReduceFlashes);
         Downward();Verify(Selected==SteadyCamera);Activate(Selected);Verify(ReduceMotion);
         Navigate({0,-1});Activate(Selected);Downward();Activate(Selected);
@@ -350,6 +378,7 @@ void NavigationProbe(){
         Downward();Verify(Selected==FlipY);Activate(Selected);
         Verify(StickLook(1,InvertStickY)==-1&&StickLook(1,InvertStickX)==1);
         Activate(Selected);Downward();Verify(Selected==FlipX);
+        Downward();Verify(Selected==LocalGod);Activate(Selected);Verify(SoloGod);Activate(Selected);
         Downward();Verify(Selected==MouseScale);Right();Verify(ScaleValue(MouseScale)==9);
         Downward();Verify(Selected==PadScale);Right();Verify(StickSpeed==5);
         Downward();Verify(Selected==VolumeScale);Navigate({-1,0});Verify(Volume==7);
@@ -357,8 +386,16 @@ void NavigationProbe(){
             DragScale(B,B.X+TrackLeft);Verify(Volume==0);
             DragScale(B,B.X+B.W-TrackRight);Verify(Volume==10);
         }
-        Downward();Verify(Selected==Back);Activate(Selected);break;
-    case 8: Navigate({0,-1});Verify(Selected==Online);Navigate({0,-1});Verify(Selected==Endless);Activate(Selected);break;
+        Downward();Verify(Selected==Controls);Activate(Selected);
+        Verify(Page==Screen::Controls);Activate(Back);Verify(Page==Screen::Settings&&Selected==Controls);
+        Activate(Back);break;
+    case 8:
+        Navigate({0,-1});Verify(Selected==Online);Navigate({0,-1});Verify(Selected==Endless);
+        Activate(Online);Activate(ChooseHero);Activate(Settings);Activate(Controls);Activate(Back);
+        Verify(Page==Screen::Settings&&Selected==Controls);Activate(Back);
+        Verify(Page==Screen::Choose&&Joining&&Picked&&Selected==Settings);Activate(Controls);Activate(Back);
+        Verify(Page==Screen::Choose&&Joining&&Picked&&Selected==Controls);
+        Activate(Back);Activate(Endless);break;
     case 9: Activate(Launch);Verify(Menu&&!Picked);Right();Activate(Selected);Verify(Hero==1&&Picked);
         Downward();Downward();Downward();if(Selected==Back)Right();
         Verify(Selected==Launch);Activate(Selected);
@@ -370,10 +407,11 @@ void NavigationProbe(){
     case 11:
         Activate(Book);Activate(ChooseHero+3);Activate(ChooseSpell+8);Activate(Back);
         Verify(!Reading()&&!G.training&&G.party[0].type==1&&G.player(0).mana==57);
-        Activate(Controls);break;
+        Activate(Back);Activate(Settings);Activate(Controls);break;
     case 12:
         Verify(Page==Screen::Controls&&Buttons.Num()>3);
-        Activate(Back);Activate(Back);Activate(Settings);Activate(FlipY);Activate(Back);
+        Activate(Back);Verify(Page==Screen::Settings&&Selected==Controls);
+        Activate(FlipY);Activate(Back);
         Activate(QuitRun);Verify(Selected==Back);Activate(Back);Activate(ResumeRun);
         Verify(!Paused&&!InGamePanel&&!Menu&&G.player(0).mana==57&&InvertStickY);
         UE_LOG(LogTemp,Display,TEXT("ASTRA FRONT navigation passed with 40 spells"));break;

@@ -22,117 +22,91 @@ static int ChargeAccent(int school){
     static const int tones[]={6,5,5,3};
     return tones[school&3];
 }
-void GatherLight(int who){
-    const float seconds=ChargeHeld(who);
-    const float pose=ChargePose(seconds);
-    if(pose<.015f)return;
-    const int school=G.party[who].type;
-    const bool fp=who==Eyes;
-    const FVector tip=WandPoint[who];
-    const FVector forward=fp?FRotator(Look,Bearing,0).Vector():FRotator(0,Yaw(G.party[who].dir),0).Vector();
-    const FVector lateral=FVector::CrossProduct(FVector::UpVector,forward).GetSafeNormal();
-    const FVector up=FVector::CrossProduct(forward,lateral);
-    const float q=FMath::Clamp(seconds/Sim::MaxCharge,0.f,1.f);
-    const float pulse=ReduceFlashes?1.f:1.f+.048f*FMath::Sin(6*Time);
-    const float r=(fp?(Focus?.040f:.062f):.23f)*pose*pulse;
-    const float phase=(ReduceMotion?.38f:1.f)*(Time*1.9f+seconds*seconds*.37f);
-    const int accent=ChargeAccent(school);
-    const FRotator plane=FRotationMatrix::MakeFromZ(forward).Rotator();
-    const auto radial=[&](float theta){return lateral*FMath::Cos(theta)+up*FMath::Sin(theta);};
-    const int count=school==0?6:school==1?9:school==2?7:10;
-    const float dim=ReduceFlashes?.64f:1.f;
-    const bool full=q>=.9999f;
-    Put(Gems(school),tip,FRotator(0,Time*83.f,Time*127.f),FVector(r*.63f*dim));
-    if(!ReduceFlashes||full)Band(tip,r,school,plane,r*.84f);
-    if(full)Band(tip+forward*(r*.14f),r*1.31f,5,plane,r*.9f);
-    // Six crystalline axes, an ember vortex, a bud opening, or the
-    // tapering dark blades and bright inner rim of an eclipsed moon.
-    for(int j=0;j<count;j++){
-        const float f=float(j)/count;
-        const float theta=phase+2*PI*f;
-        const FVector spoke=radial(theta);
-        const FVector tangent=radial(theta+PI*.5f);
-        FVector direction=spoke;
-        float size=.44f,spread=.81f;
-        if(school==1){
-            direction=tangent+spoke*.46f+forward*.32f;
-            size=.46f+.19f*FMath::Sin(theta*2+Time*3);
-        }else if(school==2){
-            direction=spoke*(.18f+q)+forward*(.95f-q*.65f);
-            size=.66f;spread=.49f+.16f*q;
-        }else if(school==3){
-            size=.21f+.64f*FMath::Sin(f*PI);
-            direction=tangent+spoke*.3f;spread=.96f;
+// Two translucent hemispheres. At grazing angles a bright coloured rim
+// separates the ball from the sky. The crystal stays visible inside it.
+FLinearColor SparkColour(int school)const{
+    const FLinearColor tints[]={{.075,.59,1},{1,.205,.029},{.09,.88,.37},{.57,.17,1}};
+    return tints[school&3];
+}
+void Orb(FVector centre,float radius,int school,float opacity){
+    if(radius<.003f)return;
+    const FVector eye=Lens->GetActorLocation()*.01;
+    const FVector normal=(eye-centre).GetSafeNormal();
+    FVector x,y;normal.FindBestAxisVectors(x,y);
+    const int steps=Fast?20:32;
+    const FLinearColor dye=SparkColour(school);
+    float speed=Time*(ReduceMotion?.65f:2.4f);
+    for(int i=0;i<=16;i++){
+        const float lat=i*PI/16,depth=-FMath::Cos(lat),r=FMath::Sin(lat);
+        for(int j=0;j<=steps;j++){
+            float theta=j*2*PI/steps;
+            const float a=r*FMath::Cos(theta),b=r*FMath::Sin(theta);
+            const float eddy=.5f+.5f*FMath::Sin(3*theta+lat*8+speed*1.6f+1.25f*FMath::Sin(2*theta-speed));
+            const float gleam=depth>0?FMath::Max(0.f,1.f-7.f*(FMath::Square(a-.46f)+FMath::Square(b-.50f))):0;
+            FLinearColor tint=FMath::Lerp(dye,FLinearColor::White,gleam*.87f+.18f*eddy);
+            tint.A=opacity*(.073f+.11f*eddy*eddy+.64f*FMath::Pow(r,21.f)+.46f*gleam);
+            Plasma.Vertex(centre+(x*a+y*b+normal*depth)*radius,tint);
         }
-        const FVector centre=tip+spoke*(r*spread);
-        const auto turn=FRotationMatrix::MakeFromZX(direction,spoke+tangent*.52f+forward*.23f).Rotator();
-        Put(ChargePetal(school),centre,turn,FVector(school==2?.31f:.16f,.19f,size)*r*dim);
-        if(school==0&&q>.46f){
-            for(int side:{-1,1})Ray(centre,centre+(spoke+tangent*side)*r*.21f,0,r*.26f);
-        }
-        if(school==3||school==2)
-            Put(Gems(school==2?5:3),centre+spoke*(r*size*.56f),turn,FVector(r*.11f*dim));
-    }
-    // Pull motes into the crystal. A shrinking spiral lets the player
-    // see the draw rate without covering the aiming lane or a floor cue.
-    const int sparks=ReduceFlashes?4:who==Seat?12:7;
-    for(int j=0;j<sparks;j++){
-        const float travel=FMath::Frac(Time*.91f+j*.618f);
-        const float life=FMath::Sin(PI*travel);
-        if(life<.03f)continue;
-        const float theta=j*2.4f-phase+travel*2.35f;
-        const float span=(1.f-travel)*(fp?1.9f:3.1f);
-        const FVector p=tip+(radial(theta)*(.78f+span)+forward*(span*.44f))*r;
-        const FVector axis=tip-p+radial(theta+PI*.5f)*r;
-        Put(Gems(j%3?school:accent),p,FRotationMatrix::MakeFromZ(axis).Rotator(),FVector(.067,.067,.21)*r*life*dim);
+        if(i)Plasma.Row(steps+1);
     }
 }
-// Windowed trail and a fan of school-specific debris. The beam and endpoint
-// come from the authoritative cast event even if aim changes during recovery.
+void GatherLight(int who){
+    const float seconds=ChargeHeld(who);
+    if(seconds<Sim::ChargeStart)return;
+    const float q=FMath::Clamp(seconds/Sim::MaxCharge,0.f,1.f);
+    const bool fp=who==Eyes;
+    const float pulse=ReduceFlashes?1.f:1.f+.021f*FMath::Sin(6.f*Time);
+    const float radius=(fp?(Focus?.052f:.076f):.33f)*(.19f+.81f*q)*pulse;
+    Orb(WandPoint[who],radius,G.party[who].type,(ReduceFlashes?.61f:.92f)*FMath::SmoothStep(.19f,.33f,seconds));
+}
+// The same cast travels from the original wand socket to the resolved hit
+// even during recoil. Narrow the helix at both ends, then vent on impact.
 void ChargedShot(const FVector& source,const FVector& target,int school,int who,float force,float u){
     const FVector delta=target-source;
     const double distance=delta.Size();
     if(distance<.02)return;
     const FVector axis=delta/distance;
-    FVector right,up;
-    axis.FindBestAxisVectors(right,up);
-    const FRotator plane=FRotationMatrix::MakeFromZ(axis).Rotator();
-    const float strength=force*(ReduceFlashes?.52f:1.f);
-    const float fade=1.f-u;
-    const float width=(.09f+.19f*strength)*fade;
-    const int accent=ChargeAccent(school);
-    const bool fp=who==Eyes;
-    const auto radial=[&](float theta){return right*FMath::Cos(theta)+up*FMath::Sin(theta);};
-    if(u<.68f){
-        const float front=1.f-u/.68f;
-        const float scale=front*(fp?.44f:1.f);
-        Ray(source,target,school,(2.f+3.f*strength)*scale);
-        const float head=FMath::Min(1.f,u*3.4f);
-        // Sable's threads siphon backwards along the cast; Ivara's leaves
-        // sprout in pairs along the thorn, like fins along an arrow.
-        const int n=ReduceFlashes?6:12;
-        for(int i=0;i<n;i++){
-            const float x=(i+.5f)/n;
-            const float theta=x*PI*4+u*7;
-            const FVector angle=radial(theta);
-            const float w=width*FMath::Sin(PI*x)*front;
-            const FVector p=source+delta*x+angle*w;
-            const FVector along=axis*(school==3?-1.f:1.f);
-            const FRotator spin=FRotationMatrix::MakeFromZ(along+angle*(school==2?1.2f:.18f)).Rotator();
-            Put(ChargePetal(school),p,spin,FVector(.38,.38,1.5)*w);
-            if(school==3||school==2)Ray(p,p+along*w,school,w*3.2f);
+    FVector right,up;axis.FindBestAxisVectors(right,up);
+    const auto radial=[&](float a){return right*FMath::Cos(a)+up*FMath::Sin(a);};
+    const float strength=.34f+.66f*force;
+    const float dim=(ReduceFlashes?.63f:1.f)*(who==Eyes?.80f:1.f);
+    const float at=FMath::Min(1.f,u/.48f),fly=1.f-FMath::SmoothStep(.46f,.65f,u);
+    const float width=(.055f+.134f*strength)*dim;
+    const float distanceFraction=FMath::Min(.92f,float((3.f+4.f*strength)/distance));
+    const float seed=school==3?-1.f:1.f;
+    const auto face=FRotationMatrix::MakeFromZ(axis).Rotator();
+    if(fly>.01f){
+        FVector head=source+delta*at;
+        const float r=width*fly*(.42f+.58f*FMath::Min(at*4.f,1.f));
+        Orb(head,r*1.7f,school,dim);
+        Put(Gems(school),head,face,FVector(r*.61,r*.61,r*2.15));
+        const float tail=FMath::Max(0.f,at-distanceFraction*fly);
+        Ray(source+delta*tail,head,school,dim*fly*(.55f+strength));
+        for(int strand=0;strand<(school==0?3:2);strand++){
+            FVector prev=head;
+            for(int j=1;j<=10;j++){
+                float v=j*.1f;
+                float theta=strand*2*PI/(school==0?3:2)+seed*(v*4.6f-u*13.f);
+                const FVector side=radial(theta);
+                const float curl=school==0?.52f:school==2?1.2f:1.56f;
+                FVector knot=head-delta*((at-tail)*v)+side*(curl*r*FMath::Sin(PI*v));
+                Ray(prev,knot,school,dim*fly*(.46f+strength)*(1.06f-v));
+                if((j&1)&&(!ReduceFlashes||j==3)){
+                    auto turn=FRotationMatrix::MakeFromZ(axis+side*(school==2?1.46:.33)).Rotator();
+                    Put(ChargePetal(school),knot,turn,FVector(.22,.22,school==1?1.38:.72)*r*(1.1f-v));
+                }
+                prev=knot;
+            }
         }
-        const FVector core=source+delta*(school==3?1-head:head);
-        Put(Gems(accent),core,plane,FVector(.57,.57,1.65)*width*scale);
     }
-    // The strike bloom is small and vertical, not a new damage radius.
-    const float bloom=.21f+.92f*u;
-    const int shards=ReduceFlashes?6:12;
-    for(int i=0;i<shards;i++){
-        const float theta=i*2.4f+.63f;
-        const FVector kick=radial(theta)-axis*(.28f+.2f*FMath::Cos(i*4.f));
-        const FVector p=target+kick*(bloom*(.54f+.72f*strength))+FVector(0,0,(school==1?1.f:.42f)*u-.6f*u*u);
-        Put(i%3?ChargePetal(school):Gems(accent),p,FRotationMatrix::MakeFromZ(kick).Rotator(),
-            FVector(.32,.32,1.22)*width);
+    if(u<.46f)return;
+    const float v=(u-.46f)/.54f,fade=1-v;
+    const float blast=(1-fade*fade)*(.36f+strength*.62f);
+    Band(target,.06f+blast,school,face,fade*dim);
+    for(int i=0;i<(Fast?7:13);i++){
+        const FVector kick=radial(i*2.40f+v*seed*.39f)-axis*(.28f+.2f*FMath::Cos(i*4.f));
+        const FVector pos=target+kick*(blast*(.58f+.48f*FMath::Sin(9.f*i)))+FVector(0,0,(school==1?.61f:.28f)*v-.41f*v*v);
+        Put(i%4?ChargePetal(school):Gems(ChargeAccent(school)),pos,
+            FRotationMatrix::MakeFromZ(kick).Rotator(),FVector(.29,.29,1.02)*fade*width);
     }
 }

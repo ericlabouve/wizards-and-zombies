@@ -134,6 +134,9 @@ void Shore()
         if(G.submerged(i)) continue;
         const auto& B=Night::arenas[4].walls[i];
         const bool Upright=B.d>B.w;
+        // The southern lip is a low breakwater. The seal remains visible
+        // above the water, with a clear horizon behind it.
+        const bool Strand=Depth==0&&B.z>=11.9f;
         if(B.h>=4)
         {
             const auto At=Pos({B.x,B.z});
@@ -149,7 +152,7 @@ void Shore()
         {
             const float t=((k+.5f)/Segments-.5f)*Width;
             V2 P{B.x+(Upright?0:t),B.z+(Upright?t:0)};
-            Put("SFence",Pos(P),Facing,FVector(1.,Width/Segments,1.));
+            Put("SFence",Pos(P),Facing,FVector(1.,Width/Segments,Strand?.29:1.));
         }
     }
     for(int i=0;i<G.arena().roomCount;i++)
@@ -166,9 +169,9 @@ void Shore()
                 const float u=(k+.5f)/Teeth-.5f,t=u*H.w;
                 V2 P{H.x+(H.vertical?0:t),H.z+(H.vertical?t:0)};
                 const float Pulse=.05f*FMath::Sin(k*.67f+T*2.f);
-                Put("STooth",Pos(P),Facing,FVector(1.,H.w/Teeth, .86f+.47f*FMath::Abs(u)+Pulse));
+                Put("STooth",Pos(P),Facing,FVector(1.,H.w/Teeth, (Depth==0&&i==4?.48f:1.f)*(.86f+.47f*FMath::Abs(u)+Pulse)));
             }
-            const auto Medallion=Pos({H.x,H.z},1.51f);
+            const auto Medallion=Pos({H.x,H.z},Depth==0&&i==4?.88f:1.51f);
             Put("SLock",Medallion,Facing);
             Put("SKey",Medallion,Facing,FVector(1.+.015*FMath::Sin(T*2.f)));
         }
