@@ -72,6 +72,12 @@ void PrepareRealm(){
 }
 void DrawAdventure(){if(InSky())DrawSky();else if(InDraw())DrawBout();else AdventureWorld();}
 bool RealmFixture(int number){
+    if(number>=152&&number<=155){
+        Friends=false;First=false;
+        Activate(Endless);Activate(ChooseHero+2);
+        Activate(Destination+(number<=153?2:number==154?3:1));Activate(Launch);
+        SBReview(number);return true;
+    }
     if(number==151){
         Friends=false;First=false;
         Activate(Endless);Activate(ChooseHero);Activate(Destination+2);Activate(Launch);

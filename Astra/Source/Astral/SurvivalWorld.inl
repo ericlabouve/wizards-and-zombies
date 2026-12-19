@@ -105,6 +105,8 @@ void SurvivalVolcano(){
     }
 }
 
+#include "SurvivalSky.inl"
+
 void SurvivalWorld(){
     SurvivalPaint();
     const auto& layout=Night::arenas[G.map]; // Excludes temporary blockers and galleries.
@@ -135,6 +137,7 @@ void SurvivalWorld(){
         Put("EWStars",zero,FRotator(0,ReduceMotion?0.f:t*.15f,0));
         const FVector moon=abbey?FVector(160,-65,56):FVector(120,123,87);
         Put("EWMoon",moon,moon.Rotation()+FRotator(90,0,0),FVector(abbey?11:9));
+        if(abbey&&!overhead)EWAbbeyFlight(moon);
     }
     if(abbey){
         Put("SFloorEWGrout",zero);
@@ -162,6 +165,7 @@ void SurvivalWorld(){
         const FVector distant(84,-29,-8.2);
         Put("EWVolcano",distant);
         Put("EWRivers",distant);
+        if(!overhead)EWVolcanicPlume(distant+FVector(0,0,25.9));
         for(int j=0;j<9;j++){
             const float a=j*2.4f;
             Put("EWFlare",distant+FVector(FMath::Sin(a)*4,FMath::Cos(a)*4,23.9),
@@ -183,7 +187,7 @@ void SurvivalWorld(){
             Put("EWGrass",Pos(d),FRotator(0,i*43+j*71,0));
         }
     }
-    if(!pyre)Put("EWCompass",Pos(G.dragon.lair,.026f),FRotator::ZeroRotator,FVector(1.23));
+    SurvivalTreasure();
 
     // The wall span is measured in the simulation plane, including the
     // irregular junctions around the summit. Segmenting lets it follow slopes.
@@ -257,6 +261,14 @@ void SurvivalWorld(){
             const bool ash=(p-Sim::RootHeart).length()<7.f;
             if(WardenForeground(p,(ash?.6f:1.6f)*FMath::Max(b.d,b.w)))continue;
             Put(ash?"EWSplitAsh":i&1?"EWYew1":"EWYew0",at,FRotator(0,(i%4)*90,0),size);
+            // Weighted gusts stop at the trunk and move the leaf tips
+            // independently. Both the cutaway camera and the ash retain
+            // a clear line of sight through to the Guardian.
+            if(!ash&&within(p,Fast?8.f:15.f)){
+                const float wind=ReduceMotion?0:(.78f*FMath::Sin(1.3f*t+p.x*.38f)+
+                    .31f*FMath::Cos(2.13f*t+p.z*.6f)+.19f*FMath::Cos(6.32f*t+i));
+                Put(i&1?"EWDiadem1":"EWDiadem0",at,FRotator(wind*.43f,(i%4)*90+wind,.32f*wind),size);
+            }
             if(!Fast&&within(p,19.f))Put("EWFerns",at,FRotator(0,(i%4)*90,0),size);
             Put("EWSpores",at,FRotator(0,(i%4)*90,0),size);
         }

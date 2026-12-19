@@ -66,7 +66,12 @@ FVector EnemyContact(int id)const{
 }
 FVector FocusImpact(V at,float defaultHeight,int Caster=-1)const{
     const auto& d=G.dragon;
-    if((G.adventure||d.round>0)&&d.state>=2&&d.state<=7&&((at-d.p).length()<1.6f||
+    // A grove strike records the keeper's ground position. The trunk can
+    // already have advanced by one simulation tick when a cast is drawn.
+    const int keeper=KeeperAtImpact(at);
+    if(keeper>=0)return SurvivalKeeperContact(keeper);
+    if((G.adventure||d.round>0)&&((d.state>=2&&d.state<=7)||
+       (G.map<3&&(d.state==13||d.state==14)))&&((at-d.p).length()<1.6f||
        (G.twinsApart()&&(at-G.court.twin).length()<1.6f)))return BossContact(at,Caster>=0&&Caster<G.localPlayers?G.player(Caster).weakPoint:0);
     if(G.ink.slot>0&&(at-G.dead[G.ink.slot-1].p).length()<.9f)return EnemyContact(G.ink.slot-1);
     if(G.newt.slot>0&&(at-G.newt.point).length()<.9f)return EnemyContact(G.newt.slot-1);

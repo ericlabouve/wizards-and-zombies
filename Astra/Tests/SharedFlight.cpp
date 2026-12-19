@@ -79,6 +79,39 @@ static void independent(){
     sky.target.y=5;a.y=0;b.y=7;
     assert(Lens::alignY(sky,0)==1&&!Lens::alignY(sky,1));
 }
+static void watchParty(){
+    Race sky;
+    for(int seats=2;seats<5;seats++){
+        sky.start(seats,false);
+        sky.step(0,nullptr,true);
+        for(int mask=0;mask<(1<<seats);mask++){
+            int count=0;float expected=0;
+            for(int i=0;i<seats;i++){
+                auto& p=sky.players[i];
+                p.hp=(mask&(1<<i))?p.maxHp:0;
+                p.speed=38.f+1.5f*i;
+                if(p.hp>0){expected+=p.speed;count++;}
+            }
+            sky.target.penalty=5;
+            const float progress=Lens::gain(sky);
+            assert(std::fabs(progress-(count?expected/count+5-Race::ChaseSpeed:0.f))<.001f);
+            for(int i=0;i<seats;i++){
+                const auto seat=Lens::watch(sky,i);
+                assert(seat>=0&&seat<seats);
+                if(sky.players[i].hp>0||!count)assert(seat==i);
+                else assert(sky.players[seat].hp>0);
+                assert(seat==Lens::watch(sky,i));
+            }
+        }
+    }
+    sky.start(2,false);sky.step(0,nullptr,true);
+    for(auto& c:sky.clouds)c={};
+    auto& c=sky.clouds[0];const auto& p=sky.players[0];
+    c.active=true;c.r=2.35f;c.x=p.x;c.y=p.y+1.5f;
+    c.d=30;assert(!Lens::inCloudPath(sky,0));
+    c.d=12;assert(Lens::inCloudPath(sky,0)&&!Lens::inCloudPath(sky,1));
+    c.d=-2;assert(!Lens::inCloudPath(sky,0));
+}
 static void survivor(){
     Race sky=summit(2,3);
     auto& a=sky.players[0];auto& b=sky.players[1];
@@ -131,7 +164,7 @@ static void campaign(int hero,int partner,float aspect,float dt){
     assert(raced&&battled&&dragon&&sky.stage==Race::Victory);
 }
 int main(){
-    edges();independent();survivor();
+    edges();independent();survivor();watchParty();
     for(int i=0;i<4;++i)for(int j=0;j<4;++j)if(i!=j){
         campaign(i,j,1.6f,1.f/30);
         campaign(i,j,16.f/9,1.f/60);

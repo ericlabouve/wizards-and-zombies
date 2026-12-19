@@ -109,6 +109,7 @@ void SBBind(const FSBJoint* joints,FSBFrame* bones,int count,const FVector& root
         b.Q=(p<0?rotation:bones[p].Q)*SBQuat(b.R);
     }
 }
+#include "SurvivalGesture.inl"
 void SBShow(const FSBJoint* joints,const FSBFrame* bones,int count,float size,bool dark=false){
     const float range=(Fast?12.f:22.f)*size;
     const bool close=Lens&&(Lens->GetActorLocation()*.01-bones[0].P).SizeSquared()<range*range;
@@ -116,7 +117,10 @@ void SBShow(const FSBJoint* joints,const FSBFrame* bones,int count,float size,bo
         const auto& b=bones[i];const auto& joint=joints[i];
         if(joint.Matte)Emit(joint.Matte,b.P,b.Q,size);
         if(close&&joint.Detail)Emit(joint.Detail,b.P,b.Q,size);
-        if(joint.Glow&&!dark)Emit(joint.Glow,b.P,b.Q,size);
+        if(joint.Glow&&!dark){
+            const bool lids=count==20&&i==3&&SBFaceNear(b.P,size);
+            if(!lids)Emit(joint.Glow,b.P,b.Q,size);
+        }
     }
 }
 void SBDeform(const FSBFrame* bones,float size,int species){
@@ -210,11 +214,12 @@ void SBImpact(FVector origin,float age,float mass,int dye,bool wood){
         Put(part,pt,FRotator(410*u,k*137,261*u),FVector(diameter*(glowing?.27:1.)));
     }
 }
+#include "SurvivalThreats.inl"
 // Wind-up embers and a three-dimensional blast follow the animated mouth.
 // The footprint, unlike the mouth, matches the exact damage test in inFire().
 void SBBreath(const FVector& muzzle,int dye){
     const auto& d=G.dragon;
-    const V start=d.p+d.aim*(2.2f*d.scale),cross={-d.aim.z,d.aim.x};
+    const V cross={-d.aim.z,d.aim.x};
     const float length=d.breathLength,t=d.elapsed;
     const bool inhale=d.state==4;
     if(length<.05f)return;
@@ -223,14 +228,10 @@ void SBBreath(const FVector& muzzle,int dye){
         dye==5?FLinearColor(1,.52f,.05f):FLinearColor(1,.12f,.013f);
     const FLinearColor core=dye==2?FLinearColor(.85f,1,.62f):FLinearColor(1,.85f,.39f);
     auto rim=[&](float u,float side){
-        return Pos(start+d.aim*(length*u)+cross*(side*(.93f*d.scale+.23f*length*u)),.094f);
+        return Pos(SBThreats.Lane.At(u,side),.094f);
     };
-    for(int i=0;i<12;i++)for(float s:{-1.f,1.f})
-        Ray(rim(i/12.f,s),rim((i+.68f)/12.f,s),dye,1.26f);
     if(inhale){
         const float p=d.phase;
-        for(float s:{-1.f,1.f})
-            Ray(rim(FMath::Max(0.f,p-.11f),s),rim(p,0),dye,1.83f);
         const int n=Fast?12:27;
         for(int i=0;i<n;i++){
             const float f=FMath::Frac(i*.7481f+t*1.66f),r=(1-f)*d.scale;
@@ -245,29 +246,59 @@ void SBBreath(const FVector& muzzle,int dye){
     // Layered, helical tongues collapse against the floor and fray into
     // travelling cinders. Stable strip dimensions avoid per-frame allocations.
     const FVector side(-cross.z,cross.x,0);
-    const int bands=Fast?6:11,rows=Fast?14:26;
+    const int bands=Fast?5:8,rows=Fast?21:39;
+    const FLinearColor smoke=dye==2?FLinearColor(.014f,.061f,.034f):FLinearColor(.17f,.026f,.008f);
+    const float bloom=1.f-SBEase(2.95f,8.7f,(G.party[Seat].p-d.p).length());
+    const float detail=opacity*(1.f-.27f*bloom);
     for(int k=0;k<bands;k++){
         const float spread=(k-(bands-1)*.5f)*2.f/(bands-1);
         for(int row=0;row<=rows;row++){
             const float u=float(row)/rows;
             const float angle=k*5.27f+u*15.f-t*13.4f;
             const float wave=.52f+.48f*FMath::Sin(angle*.83f+k);
-            const float flare=.93f*d.scale+.23f*length*u;
+            const float flare=G.fireHalfWidth(length*u);
             const float reach=SBEase(0,.64f,u);
-            const float lateral=.87f*spread+.13f*FMath::Sin(angle);
-            const float lift=.24f+(.16f+.58f*wave)*flare;
+            const float lateral=.75f*spread+.19f*FMath::Sin(angle*.77f);
+            const float lift=.17f+(.13f+.47f*wave)*flare;
             const FVector floor=rim(u,lateral);
             const FVector center=FMath::Lerp(muzzle,floor+FVector::UpVector*lift,SBEase(0,.52f,u))+
                 FVector(-d.aim.z,d.aim.x,0)*(length*u*(1.f-SBEase(0,.52f,u)));
-            const float width=(.15f+.17f*wave)*flare*(.33f+.67f*reach);
+            const float ripple=.5f+.5f*FMath::Sin(38*u-15*t+2.4f*k+angle*.52f);
+            const float width=(.14f+.17f*ripple)*flare*(.36f+.64f*reach);
             const FVector across=side*(.68f+.32f*FMath::Cos(angle))+FVector::UpVector*FMath::Sin(angle);
             for(int j=-2;j<=2;j++){
                 const float edge=j*.5f;
-                auto color=FMath::Lerp(core,tint,FMath::Clamp(.85f*u+.22f*FMath::Abs(edge)+.14f*wave,0.f,1.f));
-                color.A=opacity*(1.f-edge*edge)*(.47f+.29f*wave)*(1.f-SBEase(.76f,1.f,u));
-                Plasma.Vertex(center+across*(edge*width*1.65f),color);
+                auto color=FMath::Lerp(core,tint,FMath::Clamp(u+.67f*FMath::Abs(edge)+.32f*(1-wave),0.f,1.f));
+                color=FMath::Lerp(color,smoke,.69f*(1-ripple)*reach);
+                color.A=detail*(1.f-edge*edge)*(.19f+.32f*wave)*(1.f-SBEase(.72f,1.f,u));
+                Plasma.Vertex(center+across*(edge*width*1.32f),color);
             }
             if(row)Plasma.Row(5);
+        }
+    }
+    // Narrow, upward hooks break the sheet into individual hot tongues.
+    // Anchor them to the clipped contact lane. Cool and taper each end
+    // independently so the whole jet does not pulse as a single flash.
+    for(int j=0;j<(Fast?8:21);j++){
+        const float life=FMath::Frac(t*(1.82f+.156f*(j%4))+.618034f*j);
+        const float weight=FMath::Sin(PI*life);
+        const float flutter=j*2.4f+life*4.9f;
+        const float base=.23f+.51f*FMath::Frac(j*.38197f)+.16f*life;
+        const float lateral=.66f*FMath::Sin(3.29f*j);
+        const float size=G.fireHalfWidth(length*base);
+        const float height=(.34f+.25f*weight+.05f*(j%5))*size;
+        for(int k=0;k<=10;k++){
+            const float u=k*.1f;
+            const float curl=.14f*FMath::Sin(flutter+u*7)*u;
+            const auto point=rim(base+.087f*u,lateral+curl)+FVector::UpVector*(.12f+height*u);
+            const float breadth=(.08f+.053f*weight)*size*(1-u*u);
+            const auto right=side*breadth;
+            auto ink=FMath::Lerp(core,tint,SBEase(.13f,.89f,u));
+            ink=FMath::Lerp(ink,smoke,SBEase(.71f,1,u));
+            ink.A=0;Plasma.Vertex(point-right,ink);
+            ink.A=.85f*weight*detail*(1-u);Plasma.Vertex(point,ink);
+            ink.A=0;Plasma.Vertex(point+right,ink);
+            if(k)Plasma.Row(3);
         }
     }
     for(int j=0;j<(Fast?12:27);j++){
@@ -277,18 +308,24 @@ void SBBreath(const FVector& muzzle,int dye){
         Put(Gems(j%5?dye:5),p,FRotator(f*208,j*53,0),FVector(.08*d.scale*(1.f-f*.71f)));
     }
 }
-void SBSwipe(bool whip){
+void SBSwipe(bool whip,const FSBFrame* bones){
     const auto& d=G.dragon;
-    const float p=d.phase,r=whip?8.5f:4.9f*G.dragonPace();
+    const float p=d.phase,r=whip?Sim::TailRadius:G.clawRadius();
+    const float contact=whip?Sim::TailContact:Sim::ClawContact;
+    auto& cue=SBThreats.Melee;
+    cue.Update(G,whip?FMarkedArea::Tail:FMarkedArea::Claw);
+    const auto hit=[&](int seat){
+        const auto& hero=G.party[seat];
+        return hero.hp>0&&(whip?G.inDragonTail(hero.p):G.inDragonClaw(hero.p));
+    };
+    SBForecast(cue,p/contact,(p-contact)*d.duration,hit(Seat)||(CouchView()&&hit(1-Seat)));
+    SBClawTrail(whip,bones,contact);
     const float reach=whip?180.f:94.f,angle=Yaw(d.aim);
     auto arc=[&](float u,float size,float up){
         return Pos(d.p+Forward(angle+(u*2.f-1.f)*reach)*size,up);
     };
-    if(p<(whip?.58f:.55f)){
-        for(int j=0;j<30;j++)Ray(arc(j/30.f,r,.12f),arc((j+.67f)/30.f,r,.12f),4,1.5f);
-    }
     if(p<=.39f||p>.83f)return;
-    const float head=SBEase(.39f,.7f,p),fade=1.f-SBEase(.62f,.83f,p);
+    const float head=SBEase(contact-.16f,contact+.16f,p),fade=1.f-SBEase(.62f,.83f,p);
     for(int k=0;k<(whip?1:3);k++){
         for(int j=0;j<=23;j++){
             const float u=j/23.f,s=FMath::Max(0.f,head-u*.46f);
@@ -308,7 +345,7 @@ void SBDragon(float dt){
     const auto& d=G.dragon;
     const int state=d.state;
     if(!d.round||state==10){ SBPrev=-1;return; }
-    const bool fresh=SBPrev<0||SBMap!=G.map||SBStage!=d.round||dt<=0.f;
+    const bool fresh=SBPrev<0||SBMap!=G.map||SBStage!=d.round;
     const float p=d.phase,size=d.scale;
     const float stride=d.walked/(size*1.72f);
     const bool inAir=state==9||state==12||state==15;
@@ -347,7 +384,9 @@ void SBDragon(float dt){
     const float look=(1-asleep)*(1-death)*FMath::Clamp(FMath::DegreesToRadians(
         FMath::FindDeltaAngleDegrees(SBHeading,Yaw(gaze))),-.49f,.49f);
     SBTracking=fresh?look:FMath::Lerp(SBTracking,look,1-FMath::Exp(-dt*4.3f));
-    const float track=SBTracking;
+    // Euler channels use the Blender rig's clockwise Y, whereas
+    // Yaw() increases counterclockwise in world coordinates.
+    const float track=-SBTracking;
     SBPrev=state;SBMap=G.map;SBStage=d.round;
     const V path=SBDragonPoint();
     const FVector origin(-path.z,path.x,Height(d.p)+d.height);
@@ -368,6 +407,17 @@ void SBDragon(float dt){
                 .20*stagger+.13*death-.084*hurt,track*.32+.21*asleep,.055*stagger+.17*death};
     bones[4].R.X=.010+(1-asleep)*(.020+.039*(idle+1))+.45*inhale+.50*exhale+
                  roar*(.66+.046*FMath::Sin(p*32))+.18*stagger+.2*death;
+    if(state==5){
+        const float next=FMath::Clamp(d.biteTimer,0.f,Sim::BiteCadence);
+        const float strike=1-SBEase(.02f,.158f,Sim::BiteCadence-next);
+        const float pull=(1-SBEase(.079f,.237f,next))*SBEase(0,.087f,next);
+        // Lead with the snout, then close and release on the damage beat.
+        const float bite=FMath::Max(strike,1-SBEase(0,.072f,next));
+        bones[4].R.X+=.15*pull-.42*bite;
+        bones[3].R.X+=.17*bite-.08*pull;
+        bones[2].R.X+=.14*bite-.045*pull;
+        bones[1].R.X+=.066*bite-.035*pull;
+    }
     for(int j=1;j<=3;j++){
         auto& tail=bones[4+j].R;
         tail.Y=(.031+.018*j)*FMath::Sin(Time*(.92f+.06f*j)-.61f*j+G.map)*(1-death)+
@@ -430,6 +480,7 @@ void SBDragon(float dt){
         bones[k+1].R.Z+=side*(-.19*brake+.135*settle-.12*release);
         bones[k+2].R.X-=.33*brake;
     }
+    SBFollowThrough(bones,p,coil,air,asleep,death,react);
     if(G.map==1&&grounded>.01f){
         // Align the rib cage with the slope before planting individual paws.
         auto incline=[&](FVector direction){
@@ -444,6 +495,10 @@ void SBDragon(float dt){
     const float swipe=state==13?SBEase(0,.16f,p)*(1-SBEase(.73f,1,p)):0.f;
     if(grounded>.001f)SBPlant(bones,origin,turn,size,stride,SBWalk,grounded,swipe,asleep+death);
     SBShow(joints,bones,20,size,death>.94f);SBDeform(bones,size,G.map);
+    const float beatEye=FMath::Frac(Time*(.193f+.018f*G.map)+.426f);
+    const float blink=SBEase(.93f,.961f,beatEye)*(1-SBEase(.961f,1,beatEye));
+    const float closed=FMath::Max(FMath::Max(death,asleep),FMath::Max(blink,.46f*react));
+    SBEyesAndJaw(bones,size,G.map,closed,SBTracking,FMath::Max(roar,FMath::Max(inhale,exhale)));
     SBChest=bones[1].P;SBChestAt=d.p;SBChestTime=Time;
     if(d.round>=4){
         const bool father=d.round==5;
@@ -456,6 +511,7 @@ void SBDragon(float dt){
     const int dye=d.round==5?4:G.map==1?1:G.map==2?2:5;
     SBImpact(SBStance,age,2.46f*size,dye,G.map==2);
     const auto muzzle=bones[4].P+(bones[3].Q*SBQuat(bones[4].R*.44)).RotateVector(FVector(.645,0,.007)*size);
+    SBThroat(state==4,state==5);
     if(state==4||state==5)SBBreath(muzzle,dye);
     // Heat leaves both nostrils before the guardian wakes. Use separate
     // exhalation cycles, allowing the two columns to drift apart in air.
@@ -473,7 +529,7 @@ void SBDragon(float dt){
             }
         }
     }
-    if(state==13||state==14)SBSwipe(state==14);
+    if(state==13||state==14)SBSwipe(state==14,bones);
     if(state==9)for(int i=d.lootLanded;i<d.lootCount;i++){
         V point{};float h;
         if(G.flyingShard(i,point,h))Put(Gems(5),Pos(point,h),FRotator(24,Time*220+i*31,0),FVector(.205));
@@ -489,11 +545,17 @@ struct FSBKeeperMotion{
     FVector Heart=FVector::ZeroVector;
     float At=-100;
     V Last{};
+    int Strikes=0;
+    float Landed=-100;
+    V StrikePoint{};
+    bool Raked=false;
 } SBKeeper[4];
 FVector SurvivalKeeperContact(int i)const{
     if(i<0||i>=4)return FVector::ZeroVector;
     const auto& pose=SBKeeper[i];
     const auto& tree=G.trees[i];
+    if(i==3&&G.grovePhase==Sim::Sapling)
+        return Pos(tree.p,.45f+3*G.groveTime/Sim::SaplingTime);
     return Time>=pose.At&&Time-pose.At<.12f&&(pose.Last-tree.p).length()<1.5f?
         pose.Heart:Pos(tree.p,i==3?5.7f:2.69f);
 }
@@ -605,6 +667,7 @@ void SBGrove(float dt){
         const float fall=alive?0.f:1.f-SBEase(.63f,2.f,tree.fall);
         const float size=(boss?height:1+i*.047f)*(alive?1.f:SBEase(0,.49f,tree.fall));
         if(size<.002f)continue;
+        SBFallTimber(i);
         auto& move=SBKeeper[i];
         const float aim=Yaw(tree.dir);
         const float travel=(tree.p-move.Last).length();
@@ -692,28 +755,22 @@ void SBGrove(float dt){
             const V point=tree.p+tree.aim*1.35f;
             for(auto key:{walls[i],flowers[i]})Put(key,Pos(point),FRotator(0,Yaw(tree.aim),0),FVector(1,1,h));
         }
-        if(tree.windup<=0)continue;
-        if(tree.hostile)Circle(tree.rake?tree.aim:tree.p,tree.rake?2.75f:boss?5.4f:3.f,4,1.28f);
-        if(tree.rake&&tree.windup<.4f){
-            const float h=1.42f*SBEase(0,.14f,tree.windup)*(1-SBEase(.27f,.4f,tree.windup));
-            for(auto key:{"SBThorns","SBThornsG"})Put(key,Pos(tree.aim),FRotator::ZeroRotator,FVector(1.72,1.72,h));
-        }
-        if(tree.windup<.28f){
-            const float t=1-tree.windup/.28f;
-            const V impact=tree.rake?tree.aim:tree.p+tree.dir*(boss?3.5f:1.93f);
-            for(int k=0;k<(Fast?8:20);k++){
-                const V point=impact+Forward(k*137.5f)*(t*(boss?2.66f:1.53f));
-                Put(Gems(k%3==1?5:boss?4:2),Pos(point,.2f+FMath::Sin(PI*t)*(1+.43f*FMath::Cos(k*24.f))),
-                    FRotator(77,t*180,k*31),FVector(.16*size*(1-t)));
-            }
-        }
+        if(tree.windup>0)SBKeeperStrike(i);
     }
 }
 void SurvivalBosses(){
     if(G.adventure||G.training||G.map<0||G.map>2)return;
-    const float dt=FMath::Clamp(Time-SBLast,0.f,.1f);SBLast=Time;
+    // Drawing a paused frame must preserve the step and landing pose.
+    // Only discard the previous gait on a clock discontinuity.
+    const float elapsed=Time-SBLast;
+    if(elapsed<0.f||elapsed>.25f){
+        SBPrev=-1;SBThreats={};
+        for(auto& pose:SBKeeper)pose={};
+    }
+    const float dt=FMath::Clamp(elapsed,0.f,.1f);SBLast=Time;
     SBDragon(dt);
     if(G.inForest())SBGrove(dt);
+    SBBurstArmor();
 }
 
 // Stormflight calls this with the flight target, not the ground projection.
@@ -743,6 +800,7 @@ void DrawSkyDragon(FVector origin,FRotator rotation,float scale,float hurt,float
     const auto turn=rotation.Quaternion();
     SBBind(SBD3,bones,20,origin-turn.RotateVector(FVector(0,0,2.08)*scale),turn,scale);
     SBShow(SBD3,bones,20,scale);SBDeform(bones,scale,3);
+    SBEyesAndJaw(bones,scale,3,.44f*hit,.16f*bank,roar);
     // Electrical arcs begin at the wrists and terminate at moving spars.
     // Vary each branch continuously so distant highlights do not strobe.
     const float energy=ReduceFlashes?.59f:1.f;

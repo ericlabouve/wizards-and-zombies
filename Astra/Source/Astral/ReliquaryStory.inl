@@ -4,6 +4,15 @@ struct FTrailMemory {
     FString Heading,Caption;
     float Since=0,Length=0;
     int Beat=0;
+    int Seal=-1;
+    bool Outdoor=false;
+    float Unlatched=0;
+    void open(int gate,bool meadow,float time){
+        Seal=gate;Outdoor=meadow;Unlatched=time;
+    }
+    float sealTime(int gate,bool meadow,float time)const{
+        return gate==Seal&&meadow==Outdoor?time-Unlatched:2.f;
+    }
     float Started=0;
     void card(float time,FString name,FString text,float span=3.1f){
         Heading=name;Caption=text;Since=time;Length=span;
@@ -18,10 +27,12 @@ void TrailEvent(const Night::Event& e){
             FString(TEXT("Enter the cave under the ruined arch."));
         QuestCard.card(Time,TEXT("The path is clear"),detail);
     }else if(e.type==Night::MeadowOpened&&index>=1&&index<=3){
+        QuestCard.open(index-1,true,Time);
         QuestCard.card(Time,UTF8_TO_TCHAR(Night::meadowArena.seals[index-1].name),TEXT("The path is open."),2.35f);
     }else if(e.type==Night::DungeonEntered){
         QuestCard.card(Time,TEXT("The Flooded Vestibule"),TEXT("Find Aster before the drowned bell tolls."));
     }else if(e.type==Night::AdventureRoom&&index>0){
+        QuestCard.open(index-1,false,Time);
         QuestCard.card(Time,AdventurePlace(),TEXT("The broken seal restores 35 health."));
     }else if(e.type==Night::AdventureClue){
         static constexpr const TCHAR* clues[]={

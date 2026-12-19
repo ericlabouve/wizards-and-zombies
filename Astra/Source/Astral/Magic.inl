@@ -260,6 +260,8 @@ void Magic(float dt){
         const FQuat view=FRotator(Look,Bearing,0).Quaternion();
         const FVector origin=Pos(caster.p,1.67f+state.jumpHeight+WizardLift(Seat)+G.riderLift(Seat));
         const auto beat=CastingBeat(Seat);
+        if(InkVisible())PrepareInk(caster.type);
+        const bool painted=InkVisible()&&HandDye.IsValid();
         const float draw=FMath::Min(beat.Gather,ChargePose(ChargeHeld(Seat)));
         const float pull=beat.Gather-draw;
         const float thrust=beat.Fire;
@@ -286,13 +288,21 @@ void Magic(float dt){
                 ((Reading()?-.26:-.118)-.049*(1-state.handsReady)+breath+arc+.04*beat.Echo+.062*pull+.03*thrust+(side?-.106:.046)*draw-.027*recoil)*framing));
             const FQuat turn=view*FRotator(3*step*dir-6*sail+14*pull+12*beat.Echo-24*thrust+(side?6.f:13.f)*draw-5*recoil,
                 dir*(-9*thrust+5*pull+8*draw),dir*(4*step+11*sail+5*pull+.6*breath-9*draw+cut*170+unfold*108)).Quaternion();
-            for(int k=0;k<2;k++){
+            if(painted){
+                // Let the off hand lead a guard while the wand whips forward on release.
+                const float lift=state.gestureSlot==1&&!side?thrust*.11f:0.f;
+                auto& pose=InkWrist[side];
+                pose.Roll=dir*(.014f*step+.05f*sail-.15f*pull+.09f*draw-.19f*thrust+.08f*recoil+cut+unfold);
+                pose.DX=dir*(.014f*step+.02f*sail+.052f*pull-.076f*thrust+.034f*draw);
+                pose.DY=.33f*(1-state.handsReady)-2*breath+.055f*pull+.062f*draw-.045f*thrust-.024f*beat.Echo-lift;
+                pose.Glow=(ReduceFlashes?.45f:1.f)*(.65f*draw+.85f*thrust+.2f*pull);
+            }else for(int k=0;k<2;k++){
                 char key[]="Grip00";key[4]+=(char)hand;key[5]+=(char)k;
                 Put(key,wrist,turn.Rotator(),FVector(framing));
             }
-            const FVector crystal=wrist+turn.RotateVector((side?FVector(.37,-.516,.786)*.315:FVector(.175,.005,.977)*.139)*framing);
+            const FVector crystal=painted?InkPoint(caster.type,side,origin,view):wrist+turn.RotateVector((side?FVector(.37,-.516,.786)*.315:FVector(.175,.005,.977)*.139)*framing);
             if(side)WandPoint[Seat]=crystal;
-            if(sail>.03f&&!ReduceMotion){
+            if(!painted&&sail>.03f&&!ReduceMotion){
                 // Sparks peel off the outside of each glove, leaving the
                 // reticle and the charge crystal unobstructed.
                 for(int j=0;j<3;j++){

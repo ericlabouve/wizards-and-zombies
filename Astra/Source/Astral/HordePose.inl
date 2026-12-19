@@ -1,4 +1,4 @@
-// Native undead use the ten rigid sections of their Blender rigs. Attack pose
+// Native undead use the twelve articulated sections of their Blender rigs. Attack pose
 // keys are timed to the simulation contact tick, independent of frame rate.
 void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
                float scale,float anim,float variation,float climb,
@@ -46,6 +46,11 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
     const float swing=FMath::Sin(cycle)*walk*travel.Ahead;
     const float load=FMath::Cos(cycle)*walk;
     const float transfer=(brute?.056f:runner?.018f:.036f)*load;
+    // The leading shoulder tugs the looser joints on a delay. A single
+    // late recoil gives ordinary walkers a hitch while the heavy guard
+    // nods into its leading step. Suppress these details during telegraphs.
+    const float trailing=FMath::Sin(cycle-.64f)*walk*travel.Ahead;
+    const float hitch=FMath::Square(FMath::Max(0.f,trailing))*(1-stagger);
     const float gather=prepare*(overhead?-.065f:-.045f);
     const float drive=reach*(runner?.26f:brute?(second?.255f:.128f):.19f);
     const float advance=gather+drive+.05f*push+.069f*kickX*skid+.043f*brake;
@@ -53,7 +58,7 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
     const float fold=.094f*land*intensity+.056f*brake+.025f*FMath::Abs(sideways)+.135f*stagger+.082f*force*low+.039f*toll+
         prepare*(overhead?-.016f:runner?.09f:.043f)+reach*(overhead?.116f:brute?.184f:.049f);
     const float lean=(runner?-15.f:brute?-6.f:-11.f)+(runner?-15.f:brute?-5.f:-7.f)*walk*travel.Ahead
-        +breath*1.52f+FMath::Abs(load)*3.f-37.f*stagger-14.f*toll-24.f*climb
+        +breath*1.52f+FMath::Abs(load)*3.f-(brute?3.1f:runner?1.9f:5.8f)*hitch-37.f*stagger-14.f*toll-24.f*climb
         +(overhead?18.f:runner?-6.f:9.f)*prepare-(overhead?33.f:brute?27.f:runner?14.f:16.f)*reach
         -(19.f+high*6.f)*push-9.f*low*force-15.f*kickX*skid-7.f*brake;
     const float twist=lead*((overhead?5.f:brute?46.f:36.f)*prepare
@@ -76,92 +81,93 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
     const FQuat torso=Rotary(lean-31*grade-4.7f*dragBeat,twist+3.1f*dragBeat,roll+36*crossGrade);
     const FQuat chest=facing*torso;
 
-    // Place the heel/toe along a near-linear ground stroke. Only the return
-    // stroke lifts. Solve the shorter leg first by lowering the entire pelvis
-    // until both boots can reach the sampled bank, then bend both knees.
-    const float stride=travel.Stride*(1-attack)*(1-stagger);
+    // Feet follow a linear support stroke and an eased return on the same
+    // clock as the arms. The limp affects toe lift, head and weight, never
+    // the speed of the contact patch against the floor.
     const float ground=Height(a.p);
-    // Support vertices measured at the sole of each actors.bank shin.
-    // The boot is rigidly joined to the shin, so the chain ends at the
-    // toe while trailing and rolls over the heel on the leading step.
-    const float toe=brute?.220f:runner?.175f:.177f;
-    const float heel=brute?-.057f:runner?-.028f:-.025f;
-    const float bootDepth=brute?.4681f:runner?.4233f:.4382f;
-    float pelvis=-fold-.014f+.005f*breath-(runner?.045f:.016f)*load*load;
-    float target[2],across[2],sole[2];
-    bool banked=false;
+    const auto terrain=[&](float x,float y){
+        const FVector delta=facing.RotateVector(FVector(x,y,0)*scale);
+        const Night::V sample={a.p.x+float(delta.Y),a.p.z-float(delta.X)};
+        return FMath::Clamp((Height(sample)-ground)/scale,-.24f,.24f);
+    };
+    const float slopeX=terrain(.28f,0)-terrain(-.28f,0);
+    const float slopeY=terrain(0,.24f)-terrain(0,-.24f);
+    const bool banked=FMath::Abs(slopeX)+FMath::Abs(slopeY)>.0001f;
+    const float pitch=banked?FMath::RadiansToDegrees(FMath::Atan2(slopeX,.56f)):0.f;
+    const float bankAngle=banked?FMath::RadiansToDegrees(FMath::Atan2(-slopeY,.48f)):0.f;
+    // A low crouch absorbs the impact. Reduce the recovery leg's roll so
+    // the trailing boot lifts from its toe and presents the heel first.
+    const float transferZ=(load*load-.5f*walk)*(runner?-.028f:.018f);
+    float pelvis=-fold-.028f+.005f*breath-.053f*walk+transferZ-
+        .28f*(FMath::Abs(slopeX)+FMath::Abs(slopeY));
+    float target[2],across[2],ankle[2],femur[2];
+    FQuat boots[2],thigh[2],shin[2];
+    FVector jointKnee[2];
+    const FWizardSteps steps{travel.Duty,travel.Stride,0};
+    const float stride=travel.Stride*FMath::SmoothStep(0.f,.23f,walk)*(1-attack)*(1-stagger);
     for(int k=0;k<2;++k){
         const float side=k?-1.f:1.f;
         const int leg=6+2*k;
-        const float u=FMath::Frac((cycle+PI*.5f)/(2*PI)+.5f*k);
-        const float trail=u<.5f?1.f-4.f*u:2.f*FMath::SmoothStep(.5f,1.f,u)-1.f;
-        const float knee=u>.5f?FMath::Sin(PI*2.f*(u-.5f)):0.f;
+        const auto gait=steps.At(phase,k);
         const float planted=side*(.066f+.032f*variation+.032f*stagger);
         const bool catches=side*(FMath::Abs(kickY)>.12f?kickY:kickX)>0;
         const float stumble=catches?.25f*land-.102f*brace:-.17f*brace;
         const float catchLift=catches?.145f*brace:.094f*land;
-        const float reachStep=trail*stride*FMath::SmoothStep(0.f,.28f,walk);
+        const float reachStep=gait.Stroke*stride;
         const float foot=reachStep*travel.Ahead+(1-walk)*planted+kickX*stumble;
-        // No crossing the shin on a tight lateral shuffle. Include the
-        // lateral contact in the bank height probe and the reach solve.
-        const float lateralStep=reachStep*travel.Across+side*.047f*FMath::Abs(sideways)+kickY*stumble;
-        const float sideFoot=side*FMath::Max(.101f,side*(float(b[leg+1].Y)+lateralStep));
-        const float lift=knee*knee*walk*(runner?.205f:brute?.111f:k?.067f:.119f)
+        const float stance=(brute?.217f:runner?.157f:.148f)+.09f*FMath::Abs(sideways);
+        const float lateralStep=reachStep*travel.Across+kickY*stumble;
+        const float sideFoot=side*FMath::Max(brute?.125f:.087f,stance+side*lateralStep);
+        const float lift=gait.Clearance*walk*(runner?.188f:brute?.106f:k?.061f:.117f)
             +climb*(k?.122f:.39f)+catchLift*intensity
-            +knee*knee*(.42f*FMath::Max(0.f,grade)+.19f*FMath::Max(0.f,side*crossGrade));
-        const FVector delta=facing.RotateVector(FVector(foot,sideFoot,0)*scale);
-        const Night::V sample={a.p.x+float(delta.Y),a.p.z-float(delta.X)};
+            +gait.Clearance*(.42f*FMath::Max(0.f,grade)+.19f*FMath::Max(0.f,side*crossGrade));
         target[k]=foot-advance;
-        across[k]=sideFoot-float(b[leg+1].Y)-lateral;
-        const float slope=FMath::Clamp(Height(sample)-ground,-.18f,.18f);
-        banked|=FMath::Abs(slope)>.001f;
-        sole[k]=lift+slope/scale;
-        const float len=float(b[leg].Z-b[leg+1].Z)+bootDepth;
-        const float limit=FMath::Sqrt(FMath::Max(.01f,len*len-target[k]*target[k]-across[k]*across[k]))-len;
-        pelvis=FMath::Min(pelvis,sole[k]+limit-.006f);
+        across[k]=sideFoot-float(b[leg].Y)-lateral;
+
+        // The two points beneath the tread in drowned.salt_boot fit to
+        // the hill. Reuse the flat ground result for a stationary foot.
+        const float curl=(runner?42.f:brute?21.f:30.f)*gait.Roll*walk;
+        boots[k]=Rotary(pitch-curl-17.f*catchLift*intensity,0,bankAngle);
+        float seat=.116f;
+        if(curl!=0||banked||catchLift*intensity>0){
+            seat=-1;
+            for(float edge:{brute?-.069f:-.03f,brute?.228f:.18f}){
+                const auto q=boots[k].RotateVector(FVector(edge,0,-.116f));
+                const float floor=banked?terrain(foot+float(q.X),sideFoot+float(q.Y)):0.f;
+                seat=FMath::Max(seat,floor-float(q.Z));
+            }
+        }
+        ankle[k]=.002f+seat+lift;
+        femur[k]=float((b[leg+1]-b[leg]).Size());
+        const float len=femur[k]+float(b[leg+1].Z)-HordeAnkle;
+        const float limit=FMath::Sqrt(FMath::Max(.01f,len*len-target[k]*target[k]-across[k]*across[k]));
+        pelvis=FMath::Min(pelvis,ankle[k]+limit-float(b[leg].Z)-.003f);
     }
-    FQuat thigh[2],shin[2];
-    FVector jointKnee[2];
-    float settleHeight=-1.f;
     for(int k=0;k<2;++k){
         const int j=6+2*k;
-        const float femur=float(b[j].Z-b[j+1].Z);
-        const float down=FMath::Max(.14f,float(b[j].Z)+pelvis-sole[k]);
-        const float dx=target[k];
+        const float down=FMath::Max(.122f,float(b[j].Z)+pelvis-ankle[k]);
+        const float dx=target[k],length=float(b[j+1].Z)-HordeAnkle;
         const float span=FMath::Sqrt(down*down+across[k]*across[k]);
         const float aim=FMath::Atan2(dx,span);
-        const float bend=FMath::Acos(FMath::Clamp((dx*dx+span*span-femur*femur-bootDepth*bootDepth)/(2*femur*bootDepth),-1.f,1.f));
-        const float hip=aim+FMath::Atan2(bootDepth*FMath::Sin(bend),femur+bootDepth*FMath::Cos(bend));
+        const float bend=FMath::Acos(FMath::Clamp((dx*dx+span*span-femur[k]*femur[k]-length*length)/(2*femur[k]*length),-1.f,1.f));
+        const float hip=aim+FMath::Atan2(length*FMath::Sin(bend),femur[k]+length*FMath::Cos(bend));
         const FQuat bank=Rotary(0,0,FMath::RadiansToDegrees(FMath::Atan2(-across[k],down)));
-        thigh[k]=bank*Rotary(FMath::RadiansToDegrees(hip));
+        // The source femurs splay differently. Rotate each leg into its
+        // bend plane before fitting it to the target on the bank.
+        const FVector bone=b[j+1]-b[j];
+        const float splay=FMath::RadiansToDegrees(FMath::Atan2(float(bone.Y),-float(bone.Z)));
+        thigh[k]=bank*Rotary(FMath::RadiansToDegrees(hip))*Rotary(0,0,splay);
         shin[k]=bank*Rotary(FMath::RadiansToDegrees(hip-bend));
-        // Roll onto the toe as the shin rotates back. Applying this after
-        // solving the ankle avoids switching between two different knee
-        // solutions mid-step, which would cause a sudden snap at heel strike.
-        jointKnee[k]=b[j]+thigh[k].RotateVector(b[j+1]-b[j]);
-        const auto seat=[&](float edge){
-            const FVector shoe=jointKnee[k]+shin[k].RotateVector(FVector(edge,0,-bootDepth));
-            float slope=0;
-            if(banked){
-                const FVector delta=facing.RotateVector((shoe+FVector(advance,lateral,0))*scale);
-                slope=FMath::Clamp(Height({a.p.x+float(delta.Y),a.p.z-float(delta.X)})-ground,-.22f,.22f)/scale;
-            }
-            settleHeight=FMath::Max(settleHeight,slope-pelvis-float(shoe.Z));
-        };
-        // On a bank the high end of a rigid shoe can be the one in
-        // contact. Flat terrain only requires the lower edge.
-        seat(hip<bend?toe:heel);
-        if(banked)seat(hip<bend?heel:toe);
+        jointKnee[k]=b[j]+thigh[k].RotateVector(bone);
     }
-    pelvis+=FMath::Max(0.f,settleHeight);
     const FVector root=Pos(a.p,a.entryLift-Weave.WhirlpoolDepth(G,a)+scale*pelvis);
     const FVector offset(advance,lateral,0);
     const auto world=[&](const FVector& local){return root+facing.RotateVector((local+offset)*scale);};
     const auto upper=[&](int j){return world(b[0]+torso.RotateVector(b[j]-b[0]));};
     EmitHorde(slot,0,Part[model][0],world(b[0]),chest,scale);
     const float lookAround=a.mind.victim<0?FMath::Sin(anim*1.13f)*17.f:load*2.f;
-    const FQuat head=chest*Rotary(-lean*.68f-35.f*stagger+breath*2.f-high*push*25.f+grade*36+5*dragBeat,
-        -twist*.73f+lookAround+high*spill*22.f+turn*12.f,-roll*.5f+variation*7.f+spill*high*15.f);
+    const FQuat head=chest*Rotary(-lean*.68f-35.f*stagger+breath*2.f-high*push*25.f+grade*36+5*dragBeat-4.f*hitch-4.1f*brake,
+        -twist*.73f+lookAround+high*spill*22.f+turn*12.f,-roll*.5f+variation*7.f+spill*high*15.f+(runner?1.7f:brute?2.f:5.8f)*trailing);
     const FVector crown=upper(1);
     EnemyCrown[slot]=crown+FVector(0,0,scale*(diver?.77:.52));
     EmitHorde(slot,1,Part[model][1],crown,head,scale);
@@ -178,11 +184,14 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
         EmitHorde(slot,j,Part[model][j],world(b[j]),facing*thigh[k],scale);
         EmitHorde(slot,j+1,Part[model][j+1],world(jointKnee[k]),facing*shin[k],scale);
 
+        const auto shoe=jointKnee[k]+shin[k].RotateVector(FVector(0,0,HordeAnkle-b[j+1].Z));
+        EmitHorde(slot,10+k,DeathBoots[model-4][k],world(shoe),facing*boots[k],scale);
+
         // Wind up on one side, pass through centre on contact, carry momentum
         // across the ribs. The opposite arm counterbalances the striking hand.
         const int armIndex=2+2*k;
         const bool strike=overhead||side==lead;
-        const float swingArm=side*swing*(runner?46.f:brute?23.f:16.f);
+        const float swingArm=side*(.64f*swing+.36f*trailing)*(runner?46.f:brute?23.f:k?14.f:22.f);
         const float rest=(runner?29.f:brute?13.f:k?30.f:53.f)+variation*side*10.f+breath*2.5f;
         const float liftArm=overhead?147.f:strike?(brute?76.f:runner?42.f:94.f):42.f;
         const float releaseArm=overhead?89.f:strike?(brute?88.f:102.f):12.f;
@@ -191,7 +200,7 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
         const float shoulder=rest*(1-attack)+swingArm+prepare*liftArm+cut*releaseArm+recoil*settle
             +toll*55.f+climb*42.f-stagger*31.f+force*10.f-wound*27.f-grade*47+side*11*dragBeat;
         const float elbow=(runner?61.f:brute?24.f:33.f)*(1-attack)+prepare*(strike?39.f:57.f)
-            +cut*(strike?3.f:32.f)+recoil*22.f+load*side*5.f+force*low*31.f-wound*12.f;
+            +cut*(strike?3.f:32.f)+recoil*22.f+load*side*5.f+(runner?18.f:brute?6.f:10.f)*FMath::Max(0.f,side*trailing)+force*low*31.f-wound*12.f;
         const float outward=(runner?7.f:brute?13.f:10.f)*(1-attack)+force*18.f+wound*23.f+
             (overhead?6.f:24.f)*prepare+(strike?5.f:19.f)*reach
             +FMath::Abs(sideways)*(side*sideways>0?18.f:8.f)+21.f*intensity*brace+12.f*brake

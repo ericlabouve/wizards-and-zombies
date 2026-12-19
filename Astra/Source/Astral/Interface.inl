@@ -81,6 +81,7 @@ void Draw(UCanvas* canvas){
         say(m,h-45,FString(TEXT("Soulbound to "))+UTF8_TO_TCHAR(Night::roster[G.party[Soul.Host].type].name),24,gold,true);
         return;
     }
+    DrawInk(canvas);
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
     if(InSky()){SkyHUD(w,h,box,say,meter);return;}
     if(InDraw()){DrawBoutHUD(w,h,box,say,meter);return;}
@@ -337,9 +338,10 @@ void Draw(UCanvas* canvas){
             for(float t=0;t<v.length();t+=Expanded?.54f:1.26f)
                 dot(Trail.Point[k-1]+v.unit()*t,Expanded?4:2,gold);
         }
-        const V goal=(Trail.Point[1]-a.p).length()<.9f?
+        const V guideOrigin=Trail.Point[0];
+        const V goal=(Trail.Point[1]-guideOrigin).length()<.9f?
             (Trail.Count>2?Trail.Point[2]:Trail.End):Trail.Point[1];
-        const float turn=FMath::FindDeltaAngleDegrees(Bearing,Yaw(goal-a.p));
+        const float turn=FMath::FindDeltaAngleDegrees(Bearing,Yaw(goal-guideOrigin));
         if(FMath::Abs(turn)>38.f&&Trail.Length>1.3f){
             const float x=turn<0?46.f:w-46.f;
             const float y=h*.49f;
@@ -587,6 +589,10 @@ void Draw(UCanvas* canvas){
         say(m,h-219,CounterResult,21,gold,true,306);
         if(execute)say(m,h-194,hint,16,paper,true);
         return;
+    }
+    if(id==10&&!hint.IsEmpty()){
+        box(w-246,h-233,222,35,ink);say(w-135,h-226,hint,18,gold,true,213);
+        hint.Reset();
     }
     if(!PartyNotice.IsEmpty())hint=PartyNotice;
     if(!hint.IsEmpty()||Time<HideAt){

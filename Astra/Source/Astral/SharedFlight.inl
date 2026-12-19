@@ -33,6 +33,35 @@ struct FSharedFlight{
         // might otherwise disappear below the bottom edge of a wide TV.
         range=Night::high(desired.range,range+(desired.range-range)*(1.f-std::exp(-dt*1.8f)));
     }
+    // A defeated rider watches the next living seat until the next battle
+    // revives their wizard. Seat ownership and the relay inputs never change.
+    static int watch(const Night::Stormflight& sky,int seat){
+        if(!sky.flying())return seat;
+        for(int step=0;step<sky.count;step++){
+            const int at=(seat+step)%sky.count;
+            if(sky.players[at].hp>0)return at;
+        }
+        return seat;
+    }
+    static float gain(const Night::Stormflight& sky){
+        float sum=0;
+        int alive=0;
+        for(int i=0;i<sky.count;i++)if(sky.players[i].hp>0){
+            sum+=sky.players[i].speed;
+            ++alive;
+        }
+        return alive?sum/alive+sky.target.penalty-Night::Stormflight::ChaseSpeed:0.f;
+    }
+    static bool inCloudPath(const Night::Stormflight& sky,int i){
+        const auto& p=sky.players[i];
+        if(p.hp<=0)return false;
+        for(const auto& c:sky.clouds){
+            if(!c.active||c.d<0||c.d>p.speed*.86f)continue;
+            const float x=p.x-c.x,y=p.y+1.5f-c.y;
+            if(x*x+y*y<(c.r+.62f)*(c.r+.62f))return true;
+        }
+        return false;
+    }
     static bool danger(const Night::Stormflight& sky,int i){
         const auto& rider=sky.players[i];
         for(const auto& b:sky.bolts)if(b.active){

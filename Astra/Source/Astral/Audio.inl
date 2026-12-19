@@ -445,7 +445,7 @@ void UpdateTransport(float dt,const FString& DialogueKey){
             if(flying&&!S.Gliding&&S.LiftTone<=0){S.CueLocked(TEXT("srift"),.13f);S.LiftTone=1.f;}
             S.Gliding=flying;
             S.Steps-=dt;
-            if(!flying&&G.party[Seat].moving>.03f&&S.Steps<=0){
+            if(!flying&&!G.mounted(Seat)&&G.party[Seat].moving>.03f&&S.Steps<=0){
                 S.CueLocked(TEXT("sstep"),.076f);S.Steps=G.party[Seat].moving<.64f?.41f:.295f;
             }
         }

@@ -1,48 +1,5 @@
 // clang++ -std=c++17 -O2 Astra/Tests/WizardSteps.cpp -o .web-build/steps && .web-build/steps
-// Exercise the shipping IK against the exported pivots without a renderer.
-// Small stand-ins below reproduce the Unreal rotation conventions in metres.
-#include "../../Source/Nightward/Simulation.h"
-#include <algorithm>
-#include <cassert>
-#include <cmath>
-#include <cstdio>
-constexpr float PI=3.14159265359f;
-struct FMath {
-    static float Sin(float a){return std::sin(a);}
-    static float Cos(float a){return std::cos(a);}
-    static float Acos(float a){return std::acos(a);}
-    static float Abs(float a){return std::abs(a);}
-    static float Sqrt(float a){return std::sqrt(a);}
-    static float Frac(float a){return a-std::trunc(a);}
-    static float Min(float a,float b){return std::min(a,b);}
-    static float Max(float a,float b){return std::max(a,b);}
-    static float Atan2(float y,float x){return std::atan2(y,x);}
-    static float RadiansToDegrees(float x){return x*180.f/PI;}
-    static float Clamp(float x,float a,float b){return std::clamp(x,a,b);}
-};
-struct FVector {
-    double X,Y,Z;
-    FVector(double x=0,double y=0,double z=0):X(x),Y(y),Z(z){}
-    static const FVector ZeroVector;
-    FVector operator+(FVector p)const{return {X+p.X,Y+p.Y,Z+p.Z};}
-    FVector operator-(FVector p)const{return {X-p.X,Y-p.Y,Z-p.Z};}
-    FVector operator*(double s)const{return {X*s,Y*s,Z*s};}
-};
-const FVector FVector::ZeroVector{};
-struct FQuat {
-    FVector x{1,0,0},y{0,1,0},z{0,0,1};
-    FVector RotateVector(FVector p)const{return x*p.X+y*p.Y+z*p.Z;}
-    FQuat operator*(const FQuat& other)const{
-        return {RotateVector(other.x),RotateVector(other.y),RotateVector(other.z)};
-    }
-};
-FQuat Rotary(double pitch,double yaw=0,double roll=0){
-    const double p=pitch*PI/180,y=yaw*PI/180,r=roll*PI/180;
-    const FQuat turn{{cos(y),sin(y),0},{-sin(y),cos(y),0},{0,0,1}};
-    const FQuat tilt{{cos(p),0,sin(p)},{0,1,0},{-sin(p),0,cos(p)}};
-    const FQuat bank{{1,0,0},{0,cos(r),-sin(r)},{0,sin(r),cos(r)}};
-    return turn*tilt*bank;
-}
+#include "RigMath.h"
 struct Rig {
     using V=Night::V;
     struct State {float Ahead=1,Lateral=0,Brake=0,Touch=0;} WizardMotion[4];

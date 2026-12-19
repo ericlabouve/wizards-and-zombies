@@ -7,7 +7,58 @@ using Sim=Simulation;
 #include "../Source/Astral/BeaconRoute.inl"
 static Sim game;
 
+static void adventure(){
+    game.start(0,3,113,true);
+    int routes=0;
+    auto follow=[&](int goal){
+        assert(goal>=0||FGoldenTrail::StoryGoal(game)==goal);
+        auto path=[&](V p){
+            FGoldenTrail trail;
+            trail.Gate=goal;trail.Mask=game.opened;
+            trail.Find(game,p,goal);
+            if(trail.Count<2)std::fprintf(stderr,"No route for %d from %.2f %.2f in %s %d\n",goal,p.x,p.z,
+                game.meadowActive?"meadow":"dungeon",game.meadowActive?game.meadowStage:game.chapter);
+            assert(trail.Count>=2&&trail.StoryRoute(game)==(goal<0));
+            for(int i=1;i<trail.Count;i++)
+                assert(game.clear(trail.Point[i-1],trail.Point[i],.409f));
+            routes++;
+            return trail.Point[trail.Count-1];
+        };
+        for(float x=-22;x<=22;x+=4)for(float z=-22;z<=22;z+=4){
+            const V p{x,z};
+            if(game.accessible(p)&&game.clear(p,p,.41f))path(p);
+        }
+        auto& who=game.party[0];
+        who.p=path(who.p);
+        if(goal>=0)assert(game.nearby()==goal+1);
+    };
+    follow(FGoldenTrail::LeaveCamp);
+    game.advanceMeadow(0);assert(game.meadowStarted);
+    for(int i=0;i<3;i++){
+        game.pending=0;game.finishEncounter();
+        follow(i);game.player(0).buyDelay=0;game.interact(0,i+1);
+        follow(FGoldenTrail::BeyondSeal);
+        game.advanceMeadow(0);assert(game.meadowStarted);
+    }
+    game.pending=0;game.finishEncounter();
+    follow(FGoldenTrail::CaveMouth);
+    assert(game.nearby()==11);
+    game.player(0).buyDelay=0;game.interact(0,11);
+    assert(!game.meadowActive&&game.chapter==0);
+    for(int i=0;i<5;i++){
+        game.pending=0;game.finishEncounter();
+        follow(i);game.player(0).buyDelay=0;game.interact(0,i+1);
+        follow(FGoldenTrail::BeyondSeal);
+        game.advanceAdventure(0);assert(!game.awaitingRoom);
+    }
+    game.pending=0;game.finishEncounter();
+    follow(FGoldenTrail::SpeakToAster);assert(game.nearby()==8);
+    game.player(0).buyDelay=0;game.interact(0,8);
+    assert(game.dialogue&&FGoldenTrail::StoryGoal(game)==-1);
+    printf("Drowned Reliquary: %d routes to camp exit, seals, threshold crossings, cave and Aster.\n",routes);
+}
 int main(){
+    adventure();
     for(int ground=0;ground<3;++ground){
         game.start(0,ground,113,true);
         assert(game.nativeCombat&&!game.nativeShore);

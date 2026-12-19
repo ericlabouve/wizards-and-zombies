@@ -132,8 +132,8 @@ for i,m in enumerate(data):
 print('Parts:',len(records),flush=True)
 from meshbank import Bank
 from regalia import adorn, outfit_rowan
-from tailor import tailor_boot, sleeve
-from drowned import rig, bell
+from tailor import tailor_boot, sleeve, articulation
+from drowned import rig, bell, salt_boot, soldier
 bank=Bank('actors')
 ink=(.015,.018,.038)
 copper=(.31,.103,.038)
@@ -198,6 +198,9 @@ for name,v,t,a,portrait in records:
         m,boot,shoe_dye,length=tailor_boot(m,portrait,j,piv.z,cloth[i],gold,patch,ball)
         bank.add('AShoe%d_%d'%(i,(j-7)//2),*boot,portrait=shoe_dye).location=position(i)+piv-V((0,0,length))
         portrait=None
+    if 4<=i<7 and j in (7,9):
+        m,portrait,boot,shoe_dye,length=salt_boot(m,portrait,piv.z,ball)
+        bank.add('ABoot%d_%d'%(i,(j-7)//2),*boot,portrait=shoe_dye).location=position(i)+piv-V((0,0,length))
     # Collared overlapping joints keep the shoulders, elbows, knees and neck
     # joined through the full gait. Knee cuffs are recessed inside the boots.
     if i<7:
@@ -205,12 +208,14 @@ for name,v,t,a,portrait in records:
             r=(.071 if j==1 else .08 if j in (2,4) else .06 if j in (3,5) else .068)
             r*=1.42 if i==6 else 1.13 if i==1 else 1.
             if i<4:
-                ball(m,(0,0,0),(r,r,r*1.23),cloth[i])
+                if j in (3,5,7,9):
+                    ball(m,(0,0,0),(r,r,r*1.23),shade(cloth[i],.24))
+                    articulation(m,i,j,patch,cloth[i],gold)
+                else:
+                    ball(m,(0,0,0),(r,r,r*1.23),cloth[i])
             else:
                 # Covered interior caps, outside patches carry the fine detail.
                 ball(m,(0,0,0),(r,r,r*1.1),(.074,.044,.032),7,4)
-            if i<4 and j in (3,5):
-                hoop(m,(0,0,-.028),r*.997,.009,gold if i<4 else brass,n=16)
         if j==0 and i<4:
             ball(m,(0,0,.14),(.146,.12,.22),cloth[i])
     elif j in (1,5,7,9,11):
@@ -226,7 +231,7 @@ for i in range(4):
     for j in (6,8):
         m=begin()
         vector=skeletons[i][j+1]-skeletons[i][j]
-        ball(m,vector*.51,(.084,.089,-vector.z*.62),cloth[i])
+        ball(m,vector*.51,(.084,.089,-vector.z*.62),shade(cloth[i],.26))
         add(f'A{i}_{j}',m).location=position(i)+skeletons[i][j]
     # Inset jewel and a floating gyroscope of orbiting celestial fragments.
     m=begin()
@@ -337,4 +342,10 @@ for sign in (-1,1):
         return (sign*(.006+.152*u*sin(pi*t)**1.6+.104*t*t),-1.48-.96*t,.08+.153*t+.064*sin(5*t+u))
     patch(m,6,21,streamer,lambda u,t:gold if u>.96 else shade(glass,.49+.26*sin(8*t+u)),sign>0)
 add('ARayTail',m).location=(0,-7,1)
+# Two halves share a bind point at the shoulder. The bottom edge drops
+# away along the cracked seam when the guard has taken enough damage.
+for broken,key in enumerate(('AGorget','AFallplate')):
+    m=begin()
+    soldier(m,broken)
+    bank.add(key,*m,finish='metal').location=position(4)+skeletons[4][2]
 bank.save()

@@ -59,7 +59,7 @@ FLastDraw::Command LocalDrawInput(float dt,int i){
     state.held=cmd.hold;state.left=left;
     cmd.move={held(EKeys::D)-held(EKeys::A)+axis(EKeys::Gamepad_LeftX),
               held(EKeys::S)-held(EKeys::W)-axis(EKeys::Gamepad_LeftY)};
-    cmd.guard=pressed(EKeys::Gamepad_LeftShoulder)||pressed(EKeys::RightMouseButton)||pressed(EKeys::X);
+    cmd.guard=pressed(EKeys::Gamepad_LeftShoulder)||pressed(EKeys::RightMouseButton)||pressed(EKeys::X)||(Trackpad&&pressed(EKeys::Q));
     cmd.infuse=held(EKeys::Gamepad_RightShoulder)||held(EKeys::C)||held(EKeys::E)||held(EKeys::MiddleMouseButton);
     cmd.skip=pressed(EKeys::Gamepad_FaceButton_Bottom)||pressed(EKeys::Enter)||pressed(EKeys::SpaceBar);
     float dx=0,dy=0;
@@ -75,7 +75,7 @@ FLastDraw::Command LocalDrawInput(float dt,int i){
 void ApplyDrawInputs(FLastDraw::Command* cmd,float dt){
     using D=FLastDraw;
     Bout.advance(dt,cmd,[this](D::Signal cue){
-        if((G.online&&PartyQueue.Num()>8)||!SoundEnabled||!SoundStage.Player)return;
+        if(PartyReplay||(G.online&&PartyQueue.Num()>8)||!SoundEnabled||!SoundStage.Player)return;
         const TCHAR* clips[]={TEXT(""),TEXT("srift"),TEXT("xpuff"),TEXT("stoll"),TEXT("xring"),TEXT("slevel"),TEXT("shurt"),TEXT("sburst"),TEXT("scrack"),TEXT("xstrike"),TEXT("skey"),TEXT("xglove"),TEXT("stoll")};
         SoundStage.Cue(clips[int(cue)],cue==D::Jab?.25f:.43f);
     });
@@ -508,12 +508,18 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         TEXT("I may be out of magic. But let me introduce you to Lefty and Righty!"),
         TEXT("You can’t catch smoke. I’ll see you beyond the veil.")
     };
-    const FString cast=ShortKey(GameplayKey(EKeys::Gamepad_RightTrigger))+TEXT(" / ")+ShortKey(GameplayKey(EKeys::LeftMouseButton));
+    const auto key=[&](FKey keyboard,FKey pad){
+        if(!SharedDraw())return KeyPair(keyboard,pad);
+        auto local=[&](int i){return ShortKey(LocalMouse(i)?GameplayKey(keyboard):PadBinding(i,pad));};
+        const auto a=local(0),b=local(1);
+        return a==b?a:a+TEXT(" / ")+b;
+    };
+    const FString cast=key(EKeys::LeftMouseButton,EKeys::Gamepad_RightTrigger);
     if(d.stage<=D::Smoke||d.stage==D::Split){
         title(d.memory()?TEXT("Starling College   ·   Years earlier"):TEXT("The Last Draw"));
         subtitle(d.stage==D::Split?TEXT("One soul. Three bodies!"):dialogue[int(d.stage)]);
         say(x,h-116,TEXT("Aster"),18,gold,true);
-        say(w-97,36,TEXT("A / Enter   Skip"),17,paper,true);
+        say(w-97,36,key(EKeys::Enter,EKeys::Gamepad_FaceButton_Bottom)+TEXT("    Skip"),17,paper,true,177);
         if(d.stage==D::Smoke)box(0,0,w,h,C(.62f,.66f,.73f,FMath::SmoothStep(4.42f,6.29f,t)));
     }else if(d.stage==D::Escape){
         box(0,0,w,h,C(.62f,.66f,.73f,1-FMath::SmoothStep(0.f,1.6f,t)));
@@ -521,7 +527,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
     }else if(d.stage==D::Trail||d.stage==D::End){
         const int found=(d.mask&1)+((d.mask>>1)&1)+((d.mask>>2)&1);
         title(FString::Printf(TEXT("Beyond the Veil   ·   %d / 3 echoes"),found));
-        subtitle(TEXT("Move with the left stick or WASD. Gather Aster’s three echoes."));
+        subtitle(TEXT("Gather Aster’s three echoes with the left stick or ")+SkySteer()+TEXT("."));
     }else if(d.boxing()){
         title(TEXT("Lefty & Righty   ·   First to 300"));
         for(int j=0;j<2;j++){
@@ -533,7 +539,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         }
         if(d.stage==D::Knockout)subtitle(TEXT("Knockout"),gold);
         else if(d.stage==D::BoxingMiss)subtitle(TEXT("Aster got there first. Punch to try again."),red);
-        else subtitle(TEXT("Tap LT and RT or both mouse buttons to punch. Each press counts."));
+        else subtitle(key(EKeys::RightMouseButton,EKeys::Gamepad_LeftTrigger)+TEXT("   Left punch       ")+cast+TEXT("   Right punch       Every press counts"));
     }else if(d.fighting()){
         const TCHAR* names[]={TEXT("Crown of Comets"),TEXT("Bloom of Glass"),TEXT("The Hollow Sun")};
         const int count=d.opponents();
@@ -544,7 +550,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
             say(left+139,31,FString::Printf(TEXT("%s   %d"),j?TEXT("Shadow"):TEXT("Aster"),int(e.life)),18,paper,true);
             meter(left+12,60,254,e.life/e.max,j?gold:red);
         }
-        if(d.stage==D::Fallen){subtitle(TEXT("You fell. Press RT or click to retry this duel."),red);return;}
+        if(d.stage==D::Fallen){subtitle(cast+TEXT("    Retry the duel"),red);return;}
         if(d.stage==D::DuelReady){subtitle(cast+TEXT("    Begin the duel"),gold);return;}
         if(!SharedDraw()&&local.health<=0){
             subtitle(TEXT("Watching your party. Rejoin at the next phase."),gold);
@@ -565,13 +571,15 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
             }else say(left+14,h-68,TEXT("Rejoin at the next phase"),16,red);
         }
         box(x-281,h-89,562,65,shade);
-        say(x,h-82,TEXT("Aim with right stick or mouse    ·    Hold RT / click to draw"),18,paper,true);
-        say(x,h-58,TEXT("Release to fire     ·     RB / C   Infuse     ·     LB / X   Ward"),17,gold,true);
+        say(x,h-82,TEXT("Aim with right stick or mouse    ·    Hold ")+cast+TEXT(" to draw"),18,paper,true,545);
+        say(x,h-58,TEXT("Release to fire    ·    ")+key(Trackpad?EKeys::E:EKeys::C,EKeys::Gamepad_RightShoulder)+
+            TEXT("   Infuse    ·    ")+key(Trackpad?EKeys::Q:EKeys::X,EKeys::Gamepad_LeftShoulder)+TEXT("   Ward"),17,gold,true,545);
 
     }else{
         const TCHAR* names[]={TEXT("Hold the flame"),TEXT("Rapid puffs"),TEXT("Smoke tunnel")};
-        const TCHAR* rules[]={TEXT("Hold RT or left click. Release just after Aster’s flame goes out."),
-            TEXT("Tap RT or left click more than 60 times in ten seconds."),TEXT("Press RT or click. Steer left and right inside the tunnel for 16 of 18 seconds.")};
+        const FString rules[]={TEXT("Hold ")+cast+TEXT(". Release just after Aster’s flame goes out."),
+            TEXT("Tap ")+cast+TEXT(" more than 60 times in ten seconds."),
+            TEXT("Press ")+cast+TEXT(". Stay inside the smoke tunnel for 16 of 18 seconds.")};
         title(FString::Printf(TEXT("%d / 3    ·    %s"),d.round+1,names[d.round]));
         if(d.stage==D::Ready&&local.ready&&!SharedDraw())subtitle(!d.round?TEXT("Keep holding while the others get ready."):TEXT("Ready. Waiting for the party…"),gold);
         else if(d.stage==D::Ready)subtitle(rules[d.round]);
@@ -584,7 +592,7 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
             const int score=SharedDraw()?FMath::Max(local.taps,d.wizardAt(1).taps):local.taps;
             subtitle(FString::Printf(TEXT("%s   %d      ·      %.1f s left      ·      Aster   %d"),SharedDraw()?TEXT("Best"):TEXT("You"),score,10.f-t,d.rivalTaps),score>d.rivalTaps?jade:gold);
             meter(x-406,h-43,812,score/61.f,jade);
-        }else if(d.stage==D::Inhale)subtitle(TEXT("Get ready to steer with the left stick or A and D."),gold);
+        }else if(d.stage==D::Inhale)subtitle(TEXT("Steer with the left stick or ")+KeyPair(EKeys::A,EKeys::D)+TEXT("."),gold);
         else if(d.stage==D::Tunnel){
             if(SharedDraw()){
                 for(int i=0;i<2;i++){

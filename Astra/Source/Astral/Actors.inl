@@ -158,6 +158,7 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
 
 #include "WizardGait.inl"
 #include "HordeTravel.inl"
+#include "CentaurPass.inl"
 
 void Actors(){
     const float dt=FMath::Clamp(Time-LastCastTime,0.f,.1f);
@@ -165,47 +166,13 @@ void Actors(){
     LastCastTime=Time;
 
     DrawHordeFalls();
-    // Rowan's gallop has a short contact phase, then the leading foreleg
-    // folds before the opposing hind leg extends. The rider follows the saddle.
-    float saddleBob=0.f;
     const bool passage=Passage();
-    if(!passage&&(G.centaurVisible()||G.centaur.riding)){
-        const bool ridden=G.centaur.riding&&G.mountOwner>=0&&G.mountOwner<G.partySize();
-        const auto where=G.centaurPosition();
-        const float pace=ridden?G.party[G.mountOwner].moving:0.f;
-        const float stride=G.age*13.1f;
-        const float sway=FMath::Sin(stride);
-        saddleBob=pace*(.039f+.047f*sway);
-        const FVector* b=Bind[7];
-        const FQuat facing=Rotary(0,Yaw(G.centaur.dir));
-        const FVector foot=Pos(where,saddleBob+(ridden?G.player(G.mountOwner).jumpHeight:0.f));
-        const auto pivot=[&](int j){return foot+facing.RotateVector(b[j]);};
-        const FQuat chest=Rotary(-3.-pace*(3.+3.*sway),0,pace*2.*FMath::Cos(stride));
-        const float glance=FMath::Clamp(FMath::FindDeltaAngleDegrees(Yaw(G.centaur.dir),Yaw(G.party[0].p-where)),-34.f,34.f);
-        Emit(Part[7][0],pivot(0),facing);
-        Emit(Part[7][3],pivot(3),facing*chest);
-        Emit(Part[7][1],pivot(3)+facing.RotateVector(chest.RotateVector(b[1]-b[3])),
-             facing*Rotary(FMath::Sin(Time*1.6f)*3.f,(ridden?0.f:glance)+FMath::Sin(Time*.9f)*4.f));
-        Emit(Part[7][2],pivot(2),facing*Rotary(-12.*pace,10.*FMath::Sin(Time*2.f),4.*sway*pace));
-        for(int k=0;k<4;k++){
-            const int j=4+2*k;
-            const float cycle=stride+(k<2?.09f:2.89f)+(k%2?.86f:0.f);
-            const float drive=FMath::Sin(cycle)*pace;
-            const float lift=FMath::Max(0.f,FMath::Cos(cycle))*pace;
-            const float bend=k<2?1.f:-1.f;
-            const FQuat upper=Rotary(24.*drive+12.*lift*bend);
-            const FQuat lower=Rotary(16.*drive-39.*lift*bend);
-            const FVector knee=pivot(j)+facing.RotateVector(upper.RotateVector(b[j+1]-b[j]));
-            Emit(Part[7][j],pivot(j),facing*upper);
-            Emit(Part[7][j+1],knee,facing*lower);
-        }
-    }
-
+    const float saddleBob=CentaurPass(fresh,dt);
     for(int index=0;index<4+Night::MaxDead;index++){
         const bool walker=index>=4;
         if(passage&&walker)break;
         const int slot=index-4;
-        if((!walker&&(index>=G.partySize()||(InSky()&&G.party[index].hp<=0)))||(walker&&(G.dead[slot].hp<=0||Mini(slot)||(G.adventure&&AdventureFoe(slot))))){
+        if((!walker&&(index>=G.partySize()||(InSky()&&(index>=Sky.count||G.party[index].hp<=0))))||(walker&&(G.dead[slot].hp<=0||Mini(slot)||(G.adventure&&AdventureFoe(slot))))){
             CastLastModel[index]=0;
             if(!walker)WizardMotion[index]=FWizardMotion{};
             continue;
@@ -291,7 +258,7 @@ void Actors(){
         const float brace=!riding&&!soaring&&!surf&&jump<.01f&&air<.005f?
             (1-pace)*(charge+beat.Fire)*(model==1?15.f:9.f):0.f;
         const float jumpKnee=passage&&soaring?.26f:FMath::Clamp(jump*1.45f,0.f,1.f);
-        const float strideYaw=InSky()?SkyRotations[index].Yaw:riding?Yaw(G.centaur.dir):CastHeading[index];
+        const float strideYaw=InSky()?SkyRotations[index].Yaw:riding?Rowan.Heading:CastHeading[index];
         const FQuat facing=InSky()?SkyRotations[index].Quaternion():Rotary(fallen?-89:0,strideYaw);
         const FVector* b=Bind[model];
 
@@ -346,6 +313,17 @@ void Actors(){
                 drift-air*motion.Ahead*style.TrailLeg;
             const float low=riding?-24.f+rider.Heels+side*rider.Bank*4.8f:high-fold*(42.f+run*26)-1.37f*tuck-
                 2*brace-air*(k?33:17);
+            if(flight&&rider.Board.seated<1.f){
+                const float blend=rider.Board.seated;
+                const float step=side*rider.Board.walk;
+                const float swingLeg=step*31;
+                const float flex=FMath::Max(0.f,step)*42.f;
+                thigh[k]=Rotary(FMath::Lerp(swingLeg,high,blend),0,side*39.f*blend);
+                shin[k]=Rotary(FMath::Lerp(swingLeg-flex,low,blend),0,-side*4.f*blend);
+                shoe[k]=shin[k]*Rotary(11.f*blend);
+                knee[k]=b[j]+thigh[k].RotateVector(b[j+1]-b[j]);
+                continue;
+            }
             const float slip=air*motion.Lateral*29-cross;
             thigh[k]=Rotary(high,0,riding?side*39.f:slip+air*side*6);
             shin[k]=Rotary(low,0,riding?-side*4.f:slip+air*side*3);
@@ -359,7 +337,7 @@ void Actors(){
         }
         const double rise=fallen?.21:riding?1.515+saddleBob-b[0].Z+jump:
             lift+.004*breath*(1-plant);
-        FVector base=InSky()?SkyFeet[index]+facing.RotateVector(FVector(0,0,1.52+rider.Bounce-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+        FVector base=InSky()?SkyFeet[index]+facing.RotateVector(FVector(rider.Board.forward,rider.Board.across,(1.52-b[0].Z)*rider.Board.seated+rider.Bounce)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
         if(plant>0)base+=facing.RotateVector(footing.Offset*plant);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
         const float settle=ReduceMotion?.45f:1.f;
@@ -418,7 +396,8 @@ void Actors(){
             // through the wand strike, and let go for a ward or major cast.
             const float rein=flight&&k?1.f-rider.Shield:0.f;
             const float grip=rein*(1-rider.Special);
-            const float held=flight?(k?30.f:17.f)+rider.Grip+4.f*rider.Surge:0.f;
+            const float held=flight?((k?30.f:17.f)+rider.Grip+4.f*rider.Surge)*rider.Board.seated
+                -side*22.f*rider.Board.walk:0.f;
             const float shoulder=rest*(held+16.f+pump+sail+breath*1.8f+air*(k?-11.f:9.f))+charge*pre.Raise+beat.Fire*hit.Raise-beat.Echo*10;
             const float elbow=rest*(44.f+breath*3.f+pace*run*14.f+5.f*pass*side-air*(k?19.f:9.f))+charge*pre.Bend+beat.Fire*hit.Bend+beat.Echo*(k?13:30);
             const float spread=rest*(4.2f+wing+pace*run*6.f)+charge*pre.Out+beat.Fire*hit.Out+(soaring?22.f:0.f);

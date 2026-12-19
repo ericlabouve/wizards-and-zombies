@@ -106,7 +106,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Art(Home||Page==Screen::Request||Page==Screen::Settings||Page==Screen::LensOptions||Page==Screen::Guides?TEXT("title.jpg"):Page==Screen::Adventure?TEXT("level3.jpg"):TEXT("level4.jpg"),0,0,W,H,C::White,true);
         for(int I=0;I<160;I++)Rect(W*I/220,0,W/220,H,C(.001,.004,.012,.78f*(1-I/160.f)));
     }
-    if(Page==Screen::Controls&&(!PartyActive()||InGamePanel)){
+    if(Page==Screen::Controls&&(!PartyActive()||InGamePanel||Gathering())){
         DrawControls(W,H,Rect,Frame,Art,Text,Key,Button);return;
     }
     if(InGamePanel&&(Page==Screen::Vigil||Page==Screen::ExitCheck)){
@@ -127,13 +127,13 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         }
         const TCHAR* Regions[]={TEXT("THE SALT WAKE"),TEXT("THE INVERTED SEA"),TEXT("THE DEAD ENGINE"),TEXT("ASTRA'S WORLD")};
         Text(M,T+43,G.adventure?FString(AdventureTitle(RunChapter)):G.map!=4?FString(RealmName(G.map)):FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
-        Text(M,T+99,Exit?(RestartingLevel?TEXT("Restart chapter?"):OnlineNow?TEXT("End the party?"):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):G.adventure?TEXT("Adventure paused"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
+        Text(M,T+99,Exit?(RestartingLevel?TEXT("Restart chapter?"):OnlineNow?(Waiting.Enabled?TEXT("End the match?"):TEXT("End the party?")):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):G.adventure?TEXT("Adventure paused"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
         Text(M,T+151,G.adventure?ChapterTask():FString::Printf(TEXT("Wave %02d      ·      %d slain      ·      %d XP"),G.wave,G.kills,Player.xp),G.adventure?20:24,White,false,true,PanelW-48);
         Rect(L+45,T+187,PanelW-90,1,C(.9,.68,.36,.4));
         if(Exit){
-            Text(M,T+221,RestartingLevel?TEXT("You’ll return to the start of this chapter."):OnlineNow?TEXT("Leaving ends the run for everyone."):TEXT("Your current run will end."),22,Fog,false,true);
+            Text(M,T+221,RestartingLevel?TEXT("You’ll return to the start of this chapter."):OnlineNow?Waiting.Enabled&&Waiting.Lead()?TEXT("Everyone returns to the party."):TEXT("Leaving ends the run for everyone."):TEXT("Your current run will end."),22,Fog,false,true);
             Button(Back,L+42,T+264,215,59,TEXT("Cancel"),true);
-            Button(RestartingLevel?ConfirmRestart:EndRun,L+281,T+264,215,59,RestartingLevel?TEXT("Restart"):OnlineNow?TEXT("End party"):TEXT("Main menu"));return;
+            Button(RestartingLevel?ConfirmRestart:EndRun,L+281,T+264,215,59,RestartingLevel?TEXT("Restart"):OnlineNow?Waiting.Enabled?(Waiting.Lead()?TEXT("End match"):TEXT("Leave party")):TEXT("End party"):TEXT("Main menu"));return;
         }
         const float A=L+45,B=PanelW-90;
         if(OnlineNow){
@@ -152,8 +152,8 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Button(Guides,A,T+394,Half,47,TEXT("Guides"));
             Button(Settings,A+Half+16,T+394,Half,47,TEXT("Settings"));
             Button(Controls,A,T+451,Half,47,TEXT("My controls"));
-            Button(QuitRun,A+Half+16,T+451,Half,47,TEXT("Leave party"));
-            Text(M,T+514,TEXT("The fight continues. Leaving ends the run for everyone."),17,Gold,false,true,PanelW-46);
+            Button(QuitRun,A+Half+16,T+451,Half,47,Waiting.Enabled&&Waiting.Lead()?TEXT("End match"):TEXT("Leave party"));
+            Text(M,T+514,Waiting.Enabled&&Waiting.Lead()?TEXT("End match returns everyone to mode selection."):TEXT("The fight continues. Leaving ends the run for everyone."),17,Gold,false,true,PanelW-46);
             return;
         }
         Button(ResumeRun,A,T+216,B,65,TEXT("Resume"),true);
@@ -200,16 +200,26 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     }
     float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
     const bool DuoDraft=CouchPair&&(Choose||Page==Screen::Adventure)&&!PartyActive();
-    if(DuoDraft&&Picked&&SecondPicked){
-        const FString pair=FString::Printf(TEXT("duo%d%d.png"),FMath::Min(Hero,CouchHero),FMath::Max(Hero,CouchHero));
+    if((DuoDraft&&Picked&&SecondPicked)||(InWaitingRoom()&&Waiting.Count>0)){
+        const FString pair=InWaitingRoom()?Waiting.Picture():FString::Printf(TEXT("duo%d%d.png"),FMath::Min(Hero,CouchHero),FMath::Max(Hero,CouchHero));
         if(!Gallery.Contains(pair)){
             if(auto* image=FImageUtils::ImportFileAsTexture2D(DataDir()/TEXT("Menu")/pair))
                 Gallery.Add(pair,TStrongObjectPtr<UTexture2D>(image));
         }
         if(auto* image=Gallery.Find(pair)){
             const float ratio=float(image->Get()->GetSizeX())/image->Get()->GetSizeY();
-            const float height=FMath::Min(H*.99f,W*.79f/ratio);
-            Art(pair,W*.745f-height*ratio*.5f,H-height,height*ratio,height);
+            // Frame the faces in the exposed space. The paired paintings
+            // are wider than the trio and quartet and have asymmetric poses.
+            const float left=X+Width+34,available=W-left;
+            float span=.78f,mid=.5f;
+            if(pair==TEXT("duo01.png")){span=.66f;mid=.487f;}
+            else if(pair==TEXT("duo02.png")){span=.47f;mid=.56f;}
+            else if(pair==TEXT("duo03.png")){span=.58f;mid=.535f;}
+            else if(pair==TEXT("duo12.png")){span=.72f;mid=.515f;}
+            else if(pair==TEXT("duo13.png")){span=.46f;mid=.5f;}
+            else if(pair==TEXT("duo23.png")){span=.57f;mid=.443f;}
+            const float height=FMath::Min(H*.99f,available/(span*ratio));
+            Art(pair,left+available*.5f-height*ratio*mid,H-height,height*ratio,height);
         }
     }else if((Choose||Page==Screen::Adventure)&&(Picked||(DuoDraft&&SecondPicked))&&!PartyActive()){
         float Tall=FMath::Min(H*1.14f,W*.72f);
@@ -232,7 +242,10 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             WizardCard(ChooseHero+I,I,X+I*(CW+10),Top,CW,Small,Small?I==PreviewHero:Picked&&Hero==I);
         }
     };
-    if(PartyActive()&&!InGamePanel){
+    if(InWaitingRoom()){
+        DrawGather(X,Y,Width,Heading,Rect,Text,Button,Key,WizardCard);return;
+    }
+    if(PartyActive()&&!InGamePanel&&!Gathering()){
         Heading(TEXT("Online Party"),TEXT("NIGHTWARD    /    PRIVATE RELAY"));
         Text(X,Y+215,PartyStatus,25,PartyFailed?Gold:Blue,false,false,Width);Footer();return;
     }
@@ -323,7 +336,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
     if(Page==Screen::Settings||Page==Screen::LensOptions){
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
             const bool CameraPage=Page==Screen::LensOptions;
-            const float Top=Y+(CameraPage?322+Index*46.f:120+Index*27.f);
+            const float Top=Y+(CameraPage?319+Index*42.f:120+Index*27.f);
             Key(Id,X,Top,Width,CameraPage?38:25);
             Text(X+16,Top+(CameraPage?19:13),Label,20,White);
             Text(X+Width-117,Top+(CameraPage?19:13),Value,20,Selected==Id?Ivory:Blue,false,true,208);
@@ -350,6 +363,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Setting(LeftSide,2,TEXT("Casting shoulder"),LeftRig?TEXT("Left"):TEXT("Right"));
             Setting(HelpFrame,3,TEXT("Combat framing"),Framing?TEXT("On"):TEXT("Off"));
             Setting(SteadyCamera,4,TEXT("Reduce camera motion"),ReduceMotion?TEXT("On"):TEXT("Off"));
+            Setting(HandStyle,5,TEXT("First-person hands"),IllustratedHands?TEXT("Illustrated"):TEXT("Modeled"));
             Text(X,Y+587,ReduceMotion?TEXT("Reduced motion overrides shake, blur, dynamic zoom and execution cuts."):
                 TEXT("Follow distance, shoulder and combat framing affect third person."),19,Fog,false,false,Width);
             Footer();return;

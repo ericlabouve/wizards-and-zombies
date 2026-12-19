@@ -261,6 +261,10 @@ void ResetButtons(){
 }
 void Input(float dt){
     if(Preview==TEXT("padprobe")){ControllerReview();return;}
+    if(Test>=152&&Test<=155){
+        if(Test==155)SBStampedeStep();
+        return;
+    }
     if(Test==90){Tour();return;}
     if(Test==91){Storyboard();return;}
     if(Test==92){TravelReview();return;}

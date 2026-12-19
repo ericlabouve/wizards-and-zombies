@@ -38,6 +38,7 @@ void PartyDropSocket(int32 Code=1000){
     PartyQueue.Reset(); PartyFragment.Reset();
 }
 void PartyStop(){
+    Waiting={};PartyCount=FMath::Clamp(PartyCount,2,4);
     if(PartyPlaying&&PartySocket.IsValid()&&PartySocket->IsConnected())PartySocket->Send(TEXT("{\"t\":\"leave\"}"));
     PartyDropSocket(PartyComplete?4002:PartyPlaying?4001:1000);
     PartyOn=PartyPlaying=false;
@@ -80,9 +81,12 @@ void PartyMessage(const FString& Line){
         PartyReplayEnd=Through;
         return;
     }
-    if(Kind==TEXT("error")||Kind==TEXT("expired")){
+    if(Kind==TEXT("error")||Kind==TEXT("expired")||Kind==TEXT("kicked")){
         FString Error=TEXT("Party ended");
         Msg->TryGetStringField(TEXT("message"),Error);
+        if(Waiting.Enabled&&Kind==TEXT("error")&&Waiting.Count&&PartyRun==0){
+            Note=Error.Left(90);return;
+        }
         return PartyFail(Error);
     }
     if(Kind==TEXT("repair")||Kind==TEXT("desync"))return PartyFail(TEXT("Simulation mismatch. Check that all players have the same build."));
@@ -92,6 +96,7 @@ void PartyMessage(const FString& Line){
     if(!Msg->TryGetStringField(TEXT("phase"),Phase)||!Msg->TryGetArrayField(TEXT("players"),Players)||
         Players->Num()>4||!PartyID)return PartyFail(TEXT("Invalid party roster"));
     if(Phase==TEXT("lobby")){
+        if(Waiting.Enabled){GatherMessage(Msg,*Players);return;}
         if(PartyRun){
             FString Reason;
             Msg->TryGetStringField(TEXT("reason"),Reason);
@@ -107,6 +112,7 @@ void PartyMessage(const FString& Line){
         return PartyFail(TEXT("Invalid party configuration"));
     if(Phase==TEXT("loading")){
         if(PartyRun==Run)return;
+        if(Waiting.Enabled){Waiting.Loading=true;Go(Screen::Gather,LeaveRoom);SetupLink=0;}
         RunGround=Map;InitialChapter=RunChapter=StartChapter;
         FollowPortal=false;
         PartyStatus=FString(TEXT("Entering "))+(Map==3?AdventureTitle(RunChapter):RealmName(Map));
@@ -200,7 +206,7 @@ bool PartyDial(FString Name,int Wish){
     PartySocket->OnConnected().AddLambda([this,Name,Wish](){
         auto Msg=MakeShared<FJsonObject>();
         if(PartyRetryAt>0||PartyFailed)return;
-        Msg->SetStringField(TEXT("t"),PartyReplay?TEXT("resume"):TEXT("join"));
+        Msg->SetStringField(TEXT("t"),PartyReplay?TEXT("resume"):Waiting.Enabled?TEXT("gather"):TEXT("join"));
         if(PartyReplay){
             Msg->SetStringField(TEXT("token"),PartyToken);
             Msg->SetNumberField(TEXT("tick"),PartyFrame);
@@ -221,7 +227,7 @@ bool PartyDial(FString Name,int Wish){
     PartySocket->OnClosed().AddLambda([this](int32,const FString&,bool){PartyLost();});
     PartySocket->OnMessage().AddLambda([this](const FString& Line){PartyMessage(Line);});
     PartySocket->OnBinaryMessage().AddLambda([this](const void* Data,SIZE_T Size,bool Last){
-        if(!PartyOn||PartyFailed||PartyRetryAt>0)return;
+        if(!PartyOn||PartyFailed||PartyRetryAt>0||PartyComplete||(Waiting.Enabled&&!PartyRun))return;
         // Keep a bounded backlog through initial Metal pipeline creation.
         // The relay retains digest history for 300 ticks. Never skip a tick.
         if(Size>44||PartyFragment.Num()+int(Size)>44||PartyQueue.Num()>=300)
@@ -321,6 +327,9 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
         if(!(PartyFrame%150)){
             const unsigned Hash=InSky()?FSkyWire::Check(Sky):InDraw()?LastDrawHash():FAstraWire::Check(G);
             PartyCheckpoint=Hash;
+            if(GatherProbeActive()&&PartyFrame==300&&GatherProbeRound==0&&Waiting.Lead()){
+                OpenPanel();Activate(QuitRun);Activate(EndRun);
+            }
             UE_LOG(LogTemp,Display,TEXT("ASTRA PARTY | frame %u | state %08x"),PartyFrame,Hash);
             if(FParse::Param(FCommandLine::Get(),TEXT("PartyExercise"))){
                 FString capture;
@@ -337,7 +346,11 @@ void PartyTick(float Dt, Sim::PlayerInput In,bool Third){
             // Keep the final HUD and let the relay close the connection
             // once slower clients have consumed this same terminal frame.
             PartySocket->Send(FString::Printf(TEXT("{\"t\":\"finished\",\"run\":%d}"),PartyRun));
-            PartyComplete=true;PartyOn=PartyPlaying=false;
+            PartyComplete=true;PartyPlaying=false;
+            if(Waiting.Enabled){
+                Waiting.Loading=true;PartyStatus=TEXT("Finishing the run together");
+                Menu=true;Go(Screen::Gather,LeaveRoom);
+            }else PartyOn=false;
             PartyQueue.Reset();
             return;
         }

@@ -10,6 +10,7 @@ from mathutils import Vector,noise
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from meshbank import Bank
 from relief import relief
+from sky_court import massif,fronds
 
 bank=Bank("survival")
 rng=random.Random(557131)
@@ -130,33 +131,27 @@ stone=(.224,.259,.327);basalt=(.094,.073,.078);moss=(.08,.168,.079)
 bark=(.125,.084,.070);dusk=(.042,.053,.082)
 # Dawn beyond the abbey, copper storm on Pyre, aurora above the wood.
 for ix,(horizon,mid,zenith) in enumerate([
-    ((.56,.70,.91),(.13,.22,.414),(.009,.017,.071)),
-    ((1,.278,.067),(.42,.081,.035),(.032,.009,.046)),
+    ((.319,.46,.68),(.063,.121,.274),(.009,.017,.071)),
+    ((1,.294,.073),(.258,.047,.022),(.032,.009,.046)),
     ((.58,.69,.47),(.038,.223,.203),(.008,.014,.066))]):
-    for j in range(44):
-        a=-.36+1.933*j/43
+    for j in range(54):
+        a=-.36+1.933*j/53
         ring=[]
-        for i in range(112):
-            p=arc(i*tau/112,cos(a),sin(a))
+        for i in range(180):
+            p=arc(i*tau/180,cos(a),sin(a))
             sh=cloud(3*p.x,3*p.y,9*p.z)+.47*cloud(7*p.x,7*p.y,22*p.z)+.16*cloud(34*p.x,34*p.y,45*p.z)
             col=lerp(lerp(horizon,mid,p.z*3.6),zenith,(p.z-.27)/.51)
             col=scale(col,max(.21,.79+sh*.95))
             if ix==2:
-                ripple=abs(.51+.085*sin(i*tau*4/112)+.05*sin(i*tau*7/112)-p.z)
+                ripple=abs(.51+.085*sin(i*tau*4/180)+.05*sin(i*tau*7/180)-p.z)
                 col=lerp(col,(.124,.72,.484),.39*exp(-ripple*17)*(.91+sh))
             ring.append(dot(p*241,col))
         if j:connect(ring,prev)
         prev=ring
     save("EWVault"+str(ix),"sky")
-    for j in range(3):
-        for i in range(104):
-            a=i*tau/104
-            r=129-27*j
-            peak=(13+8*cos(9*a)+7*sin(7*a+.2)+U(1,8))*(1.35 if ix==1 else .84)
-            c=lerp(mid,zenith,.44+.23*j)
-            p=arc(a,r)
-            lathe(p+Vector((0,0,-6)),[(0,20,.22),(peak*.64+3,13,.65),
-                  (peak*.91+4,6,1),(peak+5,U(.15,3),1.2)],c,6,rough=.3,turn=a)
+    massif(ix,cloud,dot,faces)
+    # Keep the legacy random sequence for the rest of the landscape.
+    for _ in range(3*104*8):rng.random()
     # High co-op views look down behind the walls, where the playable
     # mesh ends. Continue into the existing skyline batch: harbour water
     # for Vesper, shadowed lava fields and mossy forest skirts.
@@ -489,6 +484,7 @@ for variant in range(3):
         save("EWSplitAsh")
         rng.setstate(state)
         continue
+    branches=[]
     for i in range(8):
         a=tau*i/8
         h=U(2.27,4.1)
@@ -497,13 +493,17 @@ for variant in range(3):
         twig=arc(a+.31,2.82,h+2.44)
         path([stem[2],arc(a+.34,2.1,h+1.55),twig],[.23,.144,.029],scale(bark,.93))
         for p in (stem[-1],twig,stem[3]):
-            canopy(p,U(.75,1.61),lerp((.029,.142,.088),(.455,.437,.061),U(.05,.66)))
+            crown=(p,U(.75,1.61),lerp((.019,.125,.061),(.317,.354,.071),U(.05,.66)))
+            canopy(*crown)
+            branches.append(crown)
         if i%2==0:
             p=stem[3]
             for k in range(4):
                 q=p+arc(a+k,.344)
                 path([q,q+Vector((.11,.16,-.716)),q+Vector((-.03,.02,-U(.82,1.5)))],[.04,.036,.002],moss,5)
     save("EWYew"+str(variant))
+    fronds(variant,branches,dot,faces)
+    save("EWDiadem"+str(variant))
 for i in range(17):
     a=i*tau/17
     for j in range(4):
@@ -651,7 +651,8 @@ save("EWChoir")
 for i,petal in enumerate(petals):
     mid=sum(petal,Vector((0,0,0)))/6
     for j in range(6):
-        tint=lerp((.033,.081,.239),(.42,.115,.017),((i*31+j*7)%6)/5)
+        pigment=[(.003,.093,.324),(.37,.021,.008),(.042,.009,.318),(.31,.108,.013)]
+        tint=scale(pigment[i%4],.52+((i*31+j*7)%6)*.097)
         faces.append(tuple(dot(q,tint) for q in (petal[j],petal[j-1],mid)))
 save("EWRose","glow")
 lathe((0,0,0),[(-1.71,.82,.67),(-1.62,.84,.98),(-1.55,.79,1.18),

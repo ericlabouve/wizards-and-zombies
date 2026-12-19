@@ -9,9 +9,10 @@ struct FPickupMotion {
 } PickupMotion;
 
 void LoadPickupArt(){Bank(TEXT("pickups"));}
-void ResetPickupArt(){PickupMotion={};Threshold={};}
+void ResetPickupArt(){PickupMotion={};Threshold={};ResetSurvivalMotion();}
 
 void PickupEvent(const Night::Event& e){
+    if(!Menu&&!G.training&&G.map<3)SBRecordContact(e);
     if(Menu||G.map==4||G.training||e.who<0||e.who>=G.localPlayers)return;
     if(e.type==Night::BlinkTravel)CrossThreshold(e);
     if(e.type==Night::Learned)PickupMotion.Learned[e.who]=Time;

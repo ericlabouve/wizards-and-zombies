@@ -162,8 +162,8 @@ def rig(m,model,j,portrait):
             path=(.22,.075) if brute else (.18,.107)
             radius=(.102,.057) if brute else (.079,.035)
         else:
-            path=(.32,.086) if brute else (.28,.028)
-            radius=(.162,.112) if brute else (.078,.054)
+            path=(.32,0) if brute else (.274,0)
+            radius=(.162,.095) if brute else (.078,.053)
         def wrap(u,w):
             t=tau*u
             r=(1-w)*radius[0]+w*radius[1]
@@ -234,3 +234,116 @@ def bell(shell,light):
     grid(8,16,lambda u,w:(.062*(1-w*w)*cos(tau*u),.408+.062*(1-w*w)*sin(tau*u),-.309+.094*w),wear)
     pipe(lambda u:(.06*cos(tau*u),.408+.06*sin(tau*u),-.306),.009,brass,18)
     stud((0,.408,-.315),.036,iron)
+
+def salt_boot(m,portrait,knee,ball):
+    """Retain each drowned actor's atlas and bias around the ankle. Align
+    the old outward-splayed bindings with a straight lower-leg pivot.
+    Reverse this splay in the pose solver, so the boot sole plants flat."""
+    import numpy as np
+    model,uv,tint=portrait
+    brute=model==6
+    length=round(knee,6)-.12
+    p,faces,paint=map(np.asarray,m)
+    z=p[:,2].copy()
+    seam=(z < -.24)&(z>-.34)
+    axis=.5*(p[seam,0].max()+p[seam,0].min())
+    p[:,0]-=axis*np.clip(-z/(length-.01),0,1)
+    # Keep one row of overlaid triangles under the rim of the boot.
+    minimum=z[faces].min(axis=1)
+    def section(keep,offset):
+        ids,new=np.unique(faces[keep].ravel(),return_inverse=True)
+        points=p[ids].copy()
+        points[:,2]+=offset
+        return (points.tolist(),new.reshape((-1,3)).tolist(),paint[ids].tolist()),(model,uv[ids],tint[ids])
+    calf,legUV=section(minimum>-length-.018,0)
+    boot,soleUV=section(minimum<-length+.025,length)
+    assert max(a[2] for a in boot[0])<.116
+    assert min(a[2] for a in calf[0]) < -length+.041
+    grid,pipe,stud,_=work(boot)
+    radius=.106 if brute else .058
+    # The leather collar conceals the open rings in the source meshes even
+    # where the runner's foot folds sharply at the peak of the return stroke.
+    ball(boot,(0,0,.011),(radius,radius,radius*.95),shade(iron,.57),9,5)
+    def rim(u,t):
+        a=tau*u
+        width=radius*(1.05-.12*t)
+        return width*cos(a),width*sin(a),.048*t
+    grid(1,10,rim,lambda u,w:shade(rust,.48+.29*cos(6*pi*u)+.31*w))
+    pipe(lambda u:rim(u,1),.007 if brute else .005,brass,10,3)
+    # Seal the open sole with a leather tread. Dimensions also drive
+    # HordePose's lower support points in the game.
+    side=1 if axis>0 else -1
+    rear,front,width=(-.069,.228,.094) if brute else (-.03,.18,.059)
+    def tread(u,t):
+        a=tau*u
+        return side*(.037 if brute else .027)+width*cos(a),rear+(front-rear)*(.5+.5*sin(a)),-.116+.027*t
+    grid(1,12,tread,lambda u,w:shade(iron,.31+.37*w))
+    grid(1,12,lambda u,w:(tread(u,0)[0]*(1-w*.96),tread(u,0)[1]*(1-w*.96),-.116),shade(iron,.24),flip=True)
+    return calf,legUV,boot,soleUV,length
+
+def soldier(m,lower):
+    """Cracked nautilus pauldrons for the drowned guard. Two shells meet
+    along the same fracture. Both rotate about the arm before separation."""
+    grid,pipe,stud,_=work(m)
+    rand=Random(6502+lower)
+    blue=(.064,.171,.192)
+    mica=(.54,.83,.72)
+    bronze=(.51,.24,.066)
+    # Shared jagged line. Three teeth key the shoulder to the hanging plate.
+    def split(u):
+        return (.48+.103*abs(2*u-1)+.047*sin(tau*3*u+.37)+.062*cos(tau*6*u))
+    def shell(u,w,dist=0):
+        a=2.95*(u-.5)
+        r=(.031+.115*sin(min(1,2.24*w+.04)*pi*.5)+.016*w*w)
+        r+=.007*sin(19*pi*u)**2+dist
+        x=.022+.037*w+r*cos(a)
+        y=r*sin(a)
+        z=.125-.272*w+.031*sin(a)**2*w-.06*w*w*cos(a)**7
+        z+=.005*sin(u*tau*5)*w**5
+        return x,y,z
+    def section(u,t):
+        bound=split(u)
+        return shell(u,bound+(1-bound)*t if lower else bound*t)
+    def enamel(u,t):
+        k=rand.uniform(.55,1.18)
+        if lower:k*=.79-.25*t
+        return shade(rand.choice((blue,blue,iron,blue,tarnish)),k)
+    grid(5 if not lower else 4,18,section,enamel,False,True)
+    # Exposed, oxidized break. The dark inner bevel is visible after a hit.
+    def seam(u,t):
+        x,y,z=shell(u,split(u),-.024*t)
+        return x,y,z+(.011 if lower else -.011)*t
+    grid(1,18,seam,lambda u,t:deep if t else shade(rust,1.35),False,not lower)
+    for u in (0,1):
+        pipe(lambda t:section(u,t),.005,brass,5,3)
+    # Shallow sea-green flutes pressed into the blue iron, with tarnish
+    # caught in one lip. They line up again only in the intact state.
+    for index in (-3,-2,-1,1,2,3):
+        def channel(u,t):
+            v=.63+.27*t if lower else .18+.26*t
+            a=.5+.112*index + .022*u-.012
+            a+=.014*sin(3*v*pi+index)
+            return shell(a,v,.002+.0015*cos(pi*(u-.5)))
+        grid(3,1,channel,lambda u,w:shade(tarnish if u else blue,.58+.55*rand.random()),False,True)
+    if lower:
+        # A pair of ribs continue the shell's curvature over the outer rim.
+        pipe(lambda u:shell(u,.973,.003),.007,bronze,18,4)
+        for j in (-1,1):
+            pipe(lambda w:shell(.5+j*(.026+.293*w),.65+.225*w,.005),.004,brass,6,3)
+        pipe(lambda w:shell(.5,.65+.29*w,.008),.005,brass,4,3)
+        for i in range(9):
+            stud(shell((i+.5)/9,.912,.006),.007,mica if i%2==0 else brass)
+    else:
+        def crown(u,t):
+            x,y,z=shell(u,0)
+            return x*(1-t)-.034*t,y,z-.012*t
+        grid(1,8,crown,lambda u,w:shade(tarnish,.62+.38*cos(tau*u*6)),False)
+        pipe(lambda u:shell(u,.145,.005),.006,brass,14,3)
+        # Coiled spiral relief, with a broken final turn.
+        def spiral(t):
+            angle=1.57+9.43*t
+            return shell(.5+.123*t*cos(angle),.326+.174*t*sin(angle),.008)
+        pipe(spiral,.006,bronze,18,4)
+        stud(shell(.5,.326,.018),.022,mica)
+        for u in (.106,.259,.741,.894):
+            stud(shell(u,.33,.009),.011,bronze)

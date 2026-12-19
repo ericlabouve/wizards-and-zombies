@@ -65,12 +65,12 @@ void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float 
         if(mounted){
             if(InSky()){
                 const auto& pilot=Sky.players[who];
-                const float flying=Sky.stage==FFlight::Summit?FMath::SmoothStep(7.5f,10.f,Sky.age):
-                    (Sky.stage==FFlight::Portal||Sky.stage==FFlight::Crash||Sky.stage==FFlight::Victory?0.f:1.f);
+                const auto stroke=FStormMotion::sample(Sky,who,ReduceMotion);
+                const float flying=stroke.wind;
                 // Each mount has its own altitude, wing phase and slip.
                 // A bank pulls the loose edge outside the turn. Brief
                 // low-pressure pulses chase the downstroke through the hem.
-                const float beat=Time*6.f+1.31f*who;
+                const float beat=stroke.phase;
                 const float buffet=FMath::Sin(beat-.95f);
                 const float pitch=FMath::Clamp(pilot.vy*.125f,-1.f,1.f);
                 const float slip=FMath::Clamp(pilot.vx/14.f,-1.f,1.f);
@@ -80,8 +80,8 @@ void Dress(int who,int model,float dt,bool reset,bool fallen,bool mounted,float 
                 wind=flying*FMath::Min(speed,1.f);
                 forward=flying*(.77f*speed+.13f*turbo+.071f*buffet);
                 air=flying*(.33f+.36f*speed+.088f*turbo-.105f*pitch+.094f*buffet);
-                side=flying*(-bank*.42f-slip*.34f+.071f*FMath::Sin(beat-.41f));
-                rhythm=wind*(.68f*buffet+.22f*FMath::Sin(Time*8.f+who)+.2f*slip);
+                side=flying*(-bank*.459f-slip*.36f+.071f*FMath::Sin(beat-.41f));
+                rhythm=wind*(.68f*buffet+.22f*FMath::Sin(stroke.stride-.21f)+.2f*slip);
             }else if(G.mounted(who)){
                 // Follow Rowan's gallop, but let a parked rider's cloak settle.
                 wind=FMath::Clamp(G.party[who].moving,0.f,1.f);

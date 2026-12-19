@@ -10,6 +10,24 @@ FVector AirAt(float x,float y,float d)const{
 }
 #include "SharedFlight.inl"
 FSharedFlight SkyRig;
+template<class TAction>
+void SkyCastInput(FFlight::Input& input,TAction&& pressed){
+    // Only a two-button mouse chord maps to a special. Blocking while
+    // holding RT must not consume the player's equipped spell on a pad.
+    const bool primary=pressed(EKeys::LeftMouseButton);
+    const bool secondary=!Trackpad&&pressed(EKeys::RightMouseButton);
+    const bool chord=primary&&secondary;
+    input.cast=(primary&&!chord)||pressed(EKeys::Gamepad_RightTrigger)||pressed(EKeys::Z);
+    input.guard=(secondary&&!chord)||pressed(EKeys::Gamepad_LeftShoulder)||pressed(EKeys::X)||(Trackpad&&pressed(EKeys::Q));
+    input.special=chord||pressed(EKeys::Gamepad_RightShoulder)||(Trackpad?pressed(EKeys::E):
+        pressed(EKeys::MiddleMouseButton)||pressed(EKeys::C));
+}
+template<class TTap>
+int SkyCycle(TTap&& pressed){
+    const bool left=pressed(Trackpad?EKeys::T:EKeys::Q)||pressed(EKeys::Gamepad_DPad_Left);
+    const bool right=pressed(Trackpad?EKeys::R:EKeys::E)||pressed(EKeys::Gamepad_DPad_Right)||(Trackpad&&pressed(EKeys::Tab));
+    return int(right)-int(left);
+}
 FFlight::Input SharedSkyControl(int i,bool& skip){
     auto held=[&](FKey key){return LocalHeld(i,key);};
     auto tapped=[&](FKey key){return LocalPressed(i,key);};
@@ -17,16 +35,12 @@ FFlight::Input SharedSkyControl(int i,bool& skip){
     FFlight::Input input;
     auto& rider=Sky.players[i];
     if(CouchSlots[i]>=2&&rider.knows(CouchSlots[i]))rider.equipped=CouchSlots[i];
-    if(tapped(EKeys::Q)||tapped(EKeys::Gamepad_DPad_Left))rider.cycle(-1);
-    if(tapped(EKeys::E)||tapped(EKeys::Gamepad_DPad_Right))rider.cycle(1);
+    if(const int turn=SkyCycle(tapped))rider.cycle(turn);
     CouchSlots[i]=rider.equipped;
     input.x=held(EKeys::D)-held(EKeys::A)+LocalAxis(i,EKeys::Gamepad_LeftX);
     input.y=held(EKeys::W)-held(EKeys::S)+LocalAxis(i,EKeys::Gamepad_LeftY);
     input.drift=held(EKeys::LeftShift)||held(EKeys::Gamepad_FaceButton_Left);
-    input.cast=action(EKeys::LeftMouseButton)||action(EKeys::Gamepad_RightTrigger)||action(EKeys::Z);
-    input.guard=action(EKeys::RightMouseButton)||action(EKeys::Gamepad_LeftShoulder)||action(EKeys::X);
-    input.special=action(EKeys::MiddleMouseButton)||action(EKeys::Gamepad_RightShoulder)||action(EKeys::C);
-    if(input.guard&&input.cast){input.special=true;input.guard=input.cast=false;}
+    SkyCastInput(input,action);
     skip|=tapped(EKeys::Enter)||tapped(EKeys::SpaceBar)||tapped(EKeys::Gamepad_FaceButton_Bottom);
     return input;
 }
@@ -55,10 +69,15 @@ float SkyAspect()const{
 
 void SkyReview(int trial){
     int seats=0;
-    if(!G.online&&FParse::Value(FCommandLine::Get(),TEXT("FlightReviewSeats="),seats)&&seats==2){
-        G.configureParty(2,false,(Hero+1)%4,true);
-        for(int i=0;i<2;i++){G.restoreProgress(Night::totalXPForLevel(2),0,i);CouchSlots[i]=2;}
-        Sky.start(2,false,&G);
+    if(!G.online&&FParse::Value(FCommandLine::Get(),TEXT("FlightReviewSeats="),seats)&&seats>=2&&seats<=4){
+        if(seats==2)G.configureParty(2,false,(Hero+1)%4,true);
+        G.localPlayers=seats;
+        for(int i=0;i<seats;i++){
+            if(seats>2)G.prepareHuman(i,(Hero+i)%4);
+            G.restoreProgress(Night::totalXPForLevel(2),0,i);
+            if(i<2)CouchSlots[i]=2;
+        }
+        Sky.start(seats,false,&G);
     }
     auto& p=Sky.players[0];
     First=trial==124&&!SharedRun();
@@ -84,13 +103,12 @@ void SkyReview(int trial){
     if(trial==128){Sky.time=149;Sky.gap=200;}
     if(trial==129){Sky.stage=FFlight::Crash;Sky.age=8.95f;}
     G.invulnerable=3;
-    p.hp=p.maxHp;
+    p.hp=seats>2&&FParse::Param(FCommandLine::Get(),TEXT("FlightReviewSpectator"))?0:p.maxHp;
 }
 void SkyInput(float dt){
     if(SharedRun()){SharedSkyInput(dt);return;}
     if(GameTap(EKeys::V)||GameTap(EKeys::Gamepad_RightThumbstick))First=!First;
-    if(GameTap(EKeys::Q)||GameTap(EKeys::Gamepad_DPad_Left))Change(-1);
-    if(GameTap(EKeys::E)||GameTap(EKeys::Gamepad_DPad_Right))Change(1);
+    if(const int turn=SkyCycle([&](FKey key){return GameTap(key);}))Change(turn);
     if(!G.online)Sky.players[0].equipped=Slot;
     const bool skip=GameTap(EKeys::Enter)||GameTap(EKeys::SpaceBar)||GameTap(EKeys::Gamepad_FaceButton_Bottom);
     FFlight::Input controls[4]{};
@@ -99,10 +117,7 @@ void SkyInput(float dt){
     in.y=GameHeld(EKeys::W)-GameHeld(EKeys::S)+Axis(EKeys::Gamepad_LeftY);
     auto held=[&](FKey key){return GameHeld(key)||GameTap(key);};
     in.drift=GameHeld(EKeys::LeftShift)||GameHeld(EKeys::Gamepad_FaceButton_Left);
-    in.cast=held(EKeys::LeftMouseButton)||held(EKeys::Gamepad_RightTrigger)||held(EKeys::Z);
-    in.guard=held(EKeys::RightMouseButton)||held(EKeys::Gamepad_LeftShoulder)||held(EKeys::X);
-    in.special=held(EKeys::MiddleMouseButton)||held(EKeys::Gamepad_RightShoulder)||held(EKeys::C);
-    if(in.guard&&in.cast){in.special=true;in.guard=in.cast=false;}
+    SkyCastInput(in,held);
     if(Test>=121&&Test<=124){in.cast=true;in.x=.16f*FMath::Cos(Time*1.1f);}
     if(G.online){
         const bool exercise=FParse::Param(FCommandLine::Get(),TEXT("PartyExercise"))&&PartyURL.StartsWith(TEXT("ws://127.0.0.1:"));
@@ -126,18 +141,22 @@ void AdvanceSky(float dt,const FFlight::Input* controls,bool skip){
         if(Sky.age<=dt*1.01f||before!=Sky.stage)SkyRig={};
         SkyRig.follow(FSharedFlight::frame(Sky,SkyAspect()),dt);
     }
-    if(before!=Sky.stage){
-        ResetButtons();
-        if(Sky.stage==FFlight::Race)SoundStage.Cue(TEXT("srift"),.45f);
-        if(Sky.stage==FFlight::Summon)SoundStage.Cue(TEXT("sbreath"),.6f);
-        if(Sky.stage==FFlight::Crash)SoundStage.Cue(TEXT("sburst"),.75f);
+    if(before!=Sky.stage)ResetButtons();
+    if(!PartyReplay){
+        // RealmAudio owns timed cinematic cues, including the opening
+        // portal, first wing beat and the mount hitting the summit.
+        if(before!=Sky.stage){
+            if(Sky.stage==FFlight::Race)SoundStage.Cue(TEXT("srift"),.45f);
+            if(Sky.stage==FFlight::Summon)SoundStage.Cue(TEXT("sbreath"),.6f);
+            if(Sky.stage==FFlight::Crash)SoundStage.Cue(TEXT("sburst"),.75f);
+        }
+        if(rider.cast>cast){
+            static const TCHAR* names[]={TEXT("scast0"),TEXT("scast1"),TEXT("scast2"),TEXT("scast3")};
+            SoundStage.Cue(names[rider.wizard&3],.52f);
+        }
+        if(Sky.target.hit>impact)SoundStage.Cue(TEXT("sburst"),.25f);
+        if(rider.hit>hurt)SoundStage.Cue(TEXT("sburst"),.56f);
     }
-    if(rider.cast>cast){
-        static const TCHAR* names[]={TEXT("scast0"),TEXT("scast1"),TEXT("scast2"),TEXT("scast3")};
-        SoundStage.Cue(names[Hero],.52f);
-    }
-    if(Sky.target.hit>impact)SoundStage.Cue(TEXT("sburst"),.25f);
-    if(rider.hit>hurt)SoundStage.Cue(TEXT("sburst"),.56f);
     for(int i=0;i<Sky.count;++i){
         auto& actor=G.party[i];const auto& source=Sky.players[i];
         actor.hp=source.hp;actor.casting=source.cast*2;actor.hurt=source.hit*.25f;
@@ -262,118 +281,99 @@ void SkyObstacles(){
     }
 }
 
-void SkyPortalAt(FVector center,float opacity){
-    for(int ring=0;ring<6;ring++){
-        const float a=Time*(ring%2?1.4f:-1.4f)+ring*1.07f;
-        const float r=(1.22f+.13f*ring)*opacity;
-        Band(center,r,ring%2?5:0,FRotator(90+3*FMath::Sin(a),5*FMath::Cos(a),0),1.f);
-        for(int k=0;k<9;++k){
-            float b=k*.69813f+a;
-            Put(Gems(ring%2?5:0),center+FVector(.21*FMath::Cos(b*4),FMath::Cos(b)*r,FMath::Sin(b)*r),
-                FRotator(0,0,b*57),FVector(.07,.064,.18)*opacity);
-        }
-    }
-}
+#include "StormGate.inl"
+#include "StormScenes.inl"
 void DrawSky(){
+    if(Sky.stage==FFlight::Portal){SkyPursuit();return;}
     SkyBackdrop();
     const auto phase=Sky.stage;
     const float t=Sky.age;
-    const bool summit=phase==FFlight::Summit,portal=phase==FFlight::Portal;
+    const bool summit=phase==FFlight::Summit;
     const bool crash=phase==FFlight::Crash;
-    const float launch=portal||crash?0.f:summit?FMath::SmoothStep(7.5f,10.f,t):1.f;
-    const float drift=ReduceMotion?.28f:1.f;
+    const float landing=crash?1-FMath::SmoothStep(3.8f,6.25f,t):0.f;
+    const float launch=crash?landing:summit?FMath::SmoothStep(7.5f,10.f,t):1.f;
+    FStormMotion::Beat strokes[4]{};
     for(int i=0;i<Sky.count;i++){
         const auto& rider=Sky.players[i];
-        const float rhythm=Time*6.f+1.31f*i;
-        auto& foot=SkyFeet[i];auto& tilt=SkyRotations[i];
-        foot=FVector(0,rider.x,rider.y*launch+.085*FMath::Sin(rhythm)*launch);
-        if(SharedRun()&&Sky.flying()&&Sky.players[0].hp>0&&Sky.players[1].hp>0){
-            // Riders who share a lane fly in tandem. This is a visual stagger
-            // only, so both players can still aim at the centre of the lane.
-            const float dx=Sky.players[0].x-Sky.players[1].x,dy=Sky.players[0].y-Sky.players[1].y;
-            foot.X+=(i?1.12f:-1.12f)*(1-FMath::SmoothStep(.3f,2.15f,FMath::Sqrt(dx*dx+dy*dy)));
-        }
-        if(crash)foot=FVector(-2-i*.65,1.15+i*2.9,0);
-        tilt=FRotator(launch*(rider.vy*1.1f+2*FMath::Sin(rhythm)),rider.vx*.72f,launch*rider.bank*27.f*drift);
+        auto& stroke=strokes[i];
+        stroke=FStormMotion::sample(Sky,i,ReduceMotion);
+        auto& foot=SkyFeet[i];
+        foot=FVector(stroke.stagger,rider.x,rider.y*launch+stroke.lift);
+        if(crash)foot=FVector(-.14-15*landing,rider.x,5.24*landing);
+        SkyRotations[i]=FRotator(stroke.pitch,stroke.yaw,stroke.roll);
     }
     for(int i=0;i<Sky.count;i++){
         if(Sky.players[i].hp>0&&(Eyes!=i||Sky.flying()))
-            DrawUnicorn(SkyFeet[i],SkyRotations[i],false,launch,Time*6.f+1.31f*i,Time*8+i,i);
+            DrawUnicorn(SkyFeet[i],SkyRotations[i],false,launch,strokes[i].phase,strokes[i].stride,i);
     }
     SkyFoot=SharedRun()?(SkyFeet[0]+SkyFeet[1])*.5:SkyFeet[Seat];
-    if(portal){
-        SkyPortalAt(FVector(3.8,0,1.5),FMath::SmoothStep(.2f,2.4f,t));
-        for(int i=0;i<18;i++){
-            const float a=i*.349f+Time;
-            Ray(FVector(0,0,2.35),FVector(3.7,FMath::Sin(a)*1.6,1.7+FMath::Cos(a)*1.6),Hero,.32f);
-        }
-        return;
-    }
-    if(summit){
-        float lift=FMath::SmoothStep(2.5f,5.8f,t);
-        float roar=FMath::SmoothStep(4.9f,8.4f,t);
-        BlackFoot=FVector(4+roar*52,-2.5+lift*2,1.5*lift+roar*15);
-        DrawUnicorn(BlackFoot,FRotator(lift*19-18*roar,0,-4*lift),true,lift,Time*7,Time*10);
-        DrawAster({float(BlackFoot.Y),float(-BlackFoot.X)},{0,-1},1,0,.8f*(1-roar),0,0,0,0,.63f+float(BlackFoot.Z));
-        const float gate=1-FMath::SmoothStep(.2f,2.2f,t);
-        if(gate>0)SkyPortalAt(FVector(-2.1,0,1.4),gate);
-        if(roar>0)for(int i=0;i<7;i++)Ray(BlackFoot+FVector(0,(i-3)*.13,1),FVector(4,-1.3+(i-3)*.34,.17),3,.75f);
-        return;
-    }
-    if(crash){
-        const float hit=FMath::SmoothStep(0.f,3.25f,t);
-        const float tumble=FMath::SmoothStep(3.25f,4.62f,t);
-        BlackFoot=FVector(-4+hit*9+tumble*2.5,-1.6,11*(1-hit)+tumble*.65);
-        DrawUnicorn(BlackFoot,FRotator(-32+hit*32,18*tumble,tumble*88),true,1-hit,Time*8,Time*10);
-        const float fall=FMath::SmoothStep(3.f,5.35f,t);
-        const float h=FMath::Max(0.f,float(BlackFoot.Z)+.65f+2.21f*FMath::Sin(PI*fall)-1.3f*fall);
-        DrawAster({-1.6f+2*fall,float(-BlackFoot.X)-fall*3},{0,1},1,.38f*fall,.2f,tumble*(1-fall),0,0,0,h);
-        if(t<4.5f)DrawSkyDragon(FVector(6+hit*8,7,13-15*hit),FRotator(-41,0,t*110),1.34f,1,0);
-        if(t>3.15f&&t<5.5f)for(int i=0;i<34;i++){
-            const float a=i*2.4f,u=(t-3.15f)/2.35f;
-            Put(Gems(i%3?5:6),FVector(5+u*5*FMath::Cos(a),-1+u*5*FMath::Sin(a),FMath::Sin(u*PI)*(i%5+.3)),FRotator(t*99,a*68,0),FVector(.14*(1-u)));
-        }
-        return;
-    }
+    if(summit){SkyDeparture(t);return;}
+    if(crash){SkyImpact(t);return;}
     SkyCourse();
     const auto& b=Sky.target;
     const float lost=phase==FFlight::Lost?FMath::SmoothStep(0.f,4.f,t):0.f;
     const bool summon=phase==FFlight::Summon;
     BlackFoot=AirAt(b.x,b.y,b.d)+FVector(lost*67,0,lost*17);
+    if(summon){VyrArrival();return;}
     float attack=0;
     for(auto& bolt:Sky.bolts)if(bolt.active)attack=FMath::Max(attack,bolt.warning);
     if(phase!=FFlight::Dragon){
         DrawUnicorn(BlackFoot,FRotator(4,0,FMath::Sin(Time*2)*13),true,1,Time*6.6f,Time*9);
-        DrawAster({float(BlackFoot.Y),float(-BlackFoot.X)},{0,attack>0?1.f:-1.f},1.05f,0,summon?1.f:attack,b.hit,0,0,0,.68f+float(BlackFoot.Z));
+        DrawAster({float(BlackFoot.Y),float(-BlackFoot.X)},{0,attack>0?1.f:-1.f},1.05f,0,attack,b.hit,0,0,0,.68f+float(BlackFoot.Z));
         if(b.slow>0)Band(BlackFoot+FVector(0,0,1.1),2,0,FRotator(0,Time*60,26));
-    }
-    if(summon||phase==FFlight::Dragon){
-        const float u=summon?FMath::SmoothStep(1.12f,4.5f,t):1.f;
-        const auto pt=BlackFoot+FVector(0,0,1.5+8*(1-u)+.4*FMath::Cos(Time*3));
-        if(summon)SkyPortalAt(pt,2.3f*FMath::Sin(PI*t/4.5f));
-        if(u>.02f)DrawSkyDragon(pt,FRotator(-7,180,FMath::Sin(Time*1.2)*11),1.56f*u,b.hit,attack);
+    }else{
+        const auto pt=BlackFoot+FVector(0,0,1.5+.4*FMath::Cos(Time*3));
+        DrawSkyDragon(pt,FRotator(-7,180,FMath::Sin(Time*1.2)*11),1.56f,b.hit,attack);
     }
     if(Sky.flying())SkyObstacles();
 }
 void SkyLens(FVector& eye,FVector& target,float& fov)const{
     const float t=Sky.age;
-    const auto& p=Sky.players[Seat];
+    const int watched=FSharedFlight::watch(Sky,Seat);
+    const auto& p=Sky.players[watched];
     fov=74;
-    if(Sky.stage==FFlight::Portal){eye={-3.8,-4.5,3.68};target={2,0,1.85};return;}
+    if(Sky.stage==FFlight::Portal){
+        const float travel=FMath::SmoothStep(1.94f,4.4f,t);
+        eye=SkyFoot+FVector(-(Sky.count>2?4.89:3.25)+4.07*travel,-2.52+2.4*travel,2.42-.72*travel);
+        target=SkyFoot+FVector(2.4+1.14*travel,0,1.26);
+        fov=Sky.count>2?84:69;return;
+    }
     if(Sky.stage==FFlight::Summit){
-        const float u=FMath::SmoothStep(3.7f,8.6f,t);
-        eye=FMath::Lerp(FVector(7,-6,2.6),SkyFoot+FVector(-6.4,.28,4.5),u);
-        target=FMath::Lerp(BlackFoot+FVector(0,0,1.9),SkyFoot+FVector(6,0,1.68),u);
+        if(t<1.85f){
+            eye=SkyFoot+FVector(3.38,-6.1,3.6);
+            target=SkyFoot+FVector(-2,0,1.33);
+            if(Sky.count>2){eye=FVector(-10.4,.3,5.13);target=FVector(-1.,0.,1.3);}
+        }else if(t<5.15f){
+            const float u=FMath::SmoothStep(2.8f,5.15f,t);
+            eye=FVector(7.15+5*u,-7.07,2.24+3.1*u);
+            target=BlackFoot+FVector(0,-.54,1.7);
+            fov=57+14*u;
+        }else{
+            const float u=FMath::SmoothStep(5.17f,8.64f,t);
+            const FVector side=SkyFoot+FVector(2.06,-5.26,2.17);
+            const FVector back=SkyFoot+FVector(-7.5,.14,4.44);
+            eye=FMath::Lerp(side,back,u);
+            target=SkyFoot+FVector(1.92*u,-.74*(1-u),1.38);
+            fov=58+25*u;
+            if(Sky.count>2)eye.X-=3.18*(1-u);
+        }
         return;
     }
     if(Sky.stage==FFlight::Crash){
-        const float u=FMath::SmoothStep(3.25f,8.f,t);
-        eye=FMath::Lerp(FVector(1,-9,4.3),FVector(6,3,2.5),u);
-        target=FMath::Lerp(BlackFoot+FVector(0,0,1),FVector(10,.35,1.44),u);return;
+        const float u=FMath::SmoothStep(3.46f,7.9f,t);
+        const float shock=ReduceMotion?0.f:.092f*FMath::Sin(57*t)*FMath::SmoothStep(2.29f,2.35f,t)*(1-FMath::SmoothStep(2.4f,3.02f,t));
+        eye=FMath::Lerp(FVector(1,-9,4.3+shock),FVector(6,2.83,1.76),u);
+        target=FMath::Lerp(BlackFoot+FVector(0,0,1),FVector(10.49,.35,1.38),u);
+        fov=73-23*u;return;
     }
     if(Sky.stage==FFlight::Summon){
-        eye=BlackFoot+FVector(-10,-7,3);
-        target=BlackFoot+FVector(0,0,3+3*FMath::Sin(t*.69f));return;
+        const auto call=FStormMotion::call(t);
+        const float u=FMath::SmoothStep(.16f,1.61f,t);
+        const float lunge=FMath::SmoothStep(2.39f,3.45f,t);
+        eye=BlackFoot+FVector(-4.96-8.8*u,-3.38-2.43*u+4.8*lunge,2.6+2*u);
+        target=BlackFoot+FVector(1.79*u,1.14*u,1.88+3.38*u-3.29*call.pass);
+        fov=45+29*u-4*call.roar;
+        return;
     }
     if(SharedRun()){
         const auto rig=SkyRig.range>0?SkyRig:FSharedFlight::frame(Sky,SkyAspect());
@@ -384,12 +384,16 @@ void SkyLens(FVector& eye,FVector& target,float& fov)const{
         return;
     }
     const float rush=ReduceMotion?0.f:FMath::Min(1.f,p.turbo);
-    const bool fp=First&&Sky.flying();
+    const bool fp=First&&Sky.flying()&&watched==Seat;
     fov=(fp?90:83)+7*rush;
-    eye=fp?FVector(-.08,p.x,2.87+p.y):FVector(-7.5-.77*rush,p.x*.95,p.y+4.44);
+    // Let the observer ride at the same saddle when teammates pass close.
+    const double tandem=SkyFeet[watched].X;
+    const double heave=ReduceMotion?0.:.32*(SkyFeet[watched].Z-p.y);
+    eye=fp?FVector(tandem-.08,p.x,2.87+p.y+heave):FVector(tandem-7.5-.77*rush,p.x*.95,p.y+4.44);
     target=AirAt(p.x*.88f,fp?p.y+1.16f:p.y+.15f,16.f);
 }
 
+#include "StormHud.inl"
 template<typename TBox,typename TSay,typename TMeter>
 void SharedSkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
     using C=FLinearColor;
@@ -424,8 +428,8 @@ void SharedSkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         const C accent=hues[i];
         const FString name=UTF8_TO_TCHAR(Night::roster[p.wizard].name);
         const float edge=i?w-332:23;
-        const auto keyName=[&](FKey keyboard,FKey pad){return ShortKey(GameplayKey(LocalMouse(i)?keyboard:pad));};
-        const bool danger=FSharedFlight::danger(Sky,i);
+        const auto keyName=[&](FKey keyboard,FKey pad){return SkyKeys(i,keyboard,pad);};
+        const bool danger=FSharedFlight::danger(Sky,i)||FSharedFlight::inCloudPath(Sky,i);
         const int dx=FSharedFlight::alignX(Sky,i),dy=FSharedFlight::alignY(Sky,i);
         const auto align=dx>0?TEXT("Steer right"):dx<0?TEXT("Steer left"):dy>0?TEXT("Climb"):TEXT("Dive");
         const auto prompt=p.hp<=0?TEXT("Fallen"):danger?TEXT("Dodge!"):p.locked?TEXT("Locked"):align;
@@ -445,6 +449,7 @@ void SharedSkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         const auto label=p.turbo>0?TEXT("Boosting"):p.drift>.25f?TEXT("Release"):TEXT("Drift into turns");
         say(edge+126,63,keyName(EKeys::LeftShift,EKeys::Gamepad_FaceButton_Left)+TEXT("   ")+label,16,p.drift>.25f?accent:paper,false,172);
         meter(edge+16,91,278,p.turbo>0?p.turbo/1.2f:p.drift,accent,5);
+        if(p.turbo<=0)box(edge+85,88,2,11,paper);
         // Label each rider at the saddle, offsetting converging nameplates.
         FVector2D tag;
         if(project(SkyFeet[i]+FVector(0,0,3.58),tag)){
@@ -462,23 +467,17 @@ void SharedSkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         meter(left+89,h-102,118,p.hp/p.maxHp,red,7);
         say(left+226,h-109,FString::Printf(TEXT("%.0f MP"),p.mana),16,blue);
         meter(left+301,h-102,117,p.mana/p.maxMana,blue,7);
-        for(int j=0;j<3;j++){
-            const int slot=j==2?p.equipped:j;
-            const float x=left+75+j*144;
-            const FString labelSpell=UTF8_TO_TCHAR(p.spell(slot).name);
-            say(x,h-81,labelSpell,17,paper,true,137);
-            FString key=j==0?keyName(EKeys::LeftMouseButton,EKeys::Gamepad_RightTrigger):
-                j==1?keyName(EKeys::RightMouseButton,EKeys::Gamepad_LeftShoulder):
-                keyName(EKeys::MiddleMouseButton,EKeys::Gamepad_RightShoulder);
-            if(p.cooldown[slot]>.05f)key=FString::Printf(TEXT("%.1fs"),p.cooldown[slot]);
-            say(x,h-54,key,15,p.mana<Night::spellManaCost(slot)?red:accent,true,130);
+        for(int j=0;j<3;j++)SkySpellCard(i,j,left+75+j*144,h-80,133,accent,box,say,meter);
+        if(p.guard>0||p.shield>0){
+            box(left,h-149,133,27,ink);
+            say(left+67,h-146,SkyGuard(p),17,blue,true,121);
         }
     }
     box(m-164,h-94,328,67,ink);
-    const FString switchKeys=ShortKey(GameplayKey(EKeys::Gamepad_DPad_Left))+TEXT(" ")+ShortKey(GameplayKey(EKeys::Gamepad_DPad_Right));
-    const FString allKeys=LocalMouse(0)?ShortKey(GameplayKey(EKeys::Q))+TEXT(" ")+ShortKey(GameplayKey(EKeys::E))+TEXT(" / ")+switchKeys:switchKeys;
-    say(m,h-84,LocalMouse(0)?TEXT("WASD / Left stick    Steer"):TEXT("Left stick    Steer"),17,paper,true,308);
-    say(m,h-58,allKeys+TEXT("    Change spell"),16,paper,true,308);
+    const auto a=SkySelect(0),b=SkySelect(1);
+    const auto keys=a==b?a:a+TEXT(" / ")+b;
+    say(m,h-84,LocalMouse(0)?SkySteer()+TEXT(" / Left stick    Steer"):FString(TEXT("Left stick    Steer")),17,paper,true,308);
+    say(m,h-58,keys+TEXT("    Change spell"),16,paper,true,308);
 }
 
 template<typename TBox,typename TSay,typename TMeter>
@@ -508,36 +507,33 @@ void SkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
         say(w-188,h-49,KeyPair(EKeys::Enter,EKeys::Gamepad_FaceButton_Bottom)+TEXT("   Skip"),17,sky);
         return;
     }
-    const bool racing=Sky.stage==FFlight::Race;
-    if(!SharedRun()){
-        box(26,26,255,86,ink);
-        say(44,39,TEXT("S T O R M F L I G H T"),17,gold);
-        say(44,65,FString::Printf(TEXT("%d km/h     %s"),FMath::RoundToInt(p.speed*3.6f),p.turbo>0?TEXT("Boost"):p.drift>.25f?TEXT("Release"):TEXT("Drift")),22,white);
-        meter(44,96,216,p.drift,p.drift>.25f?gold:sky);
-    }
-    box(m-231,24,462,73,ink);
-    if(racing){
-        const int sec=FMath::Max(0,FMath::CeilToInt(FFlight::ChaseSeconds-Sky.time));
-        say(m,37,FString::Printf(TEXT("Close the gap     %d m      %d:%02d"),FMath::CeilToInt(Sky.gap),sec/60,sec%60),23,sec<20?blood:white,true);
-        meter(m-212,76,424,1-Sky.gap/FFlight::StartingGap,gold);
-    }else{
-        say(m,37,Sky.stage==FFlight::Aster?TEXT("Aster"):TEXT("The Storm Dragon"),25,gold,true);
-        meter(m-212,76,424,Sky.target.hp/Sky.target.maxHp,blood);
-    }
-    if(Sky.target.slow>0)say(m,103,TEXT("Slowed"),20,sky,true);
+    SkyPursuitCard(m,box,say,meter);
     if(SharedRun()){SharedSkyHUD(w,h,box,say,meter);return;}
+    const int watched=FSharedFlight::watch(Sky,Seat);
+    const bool alive=p.hp>0;
+    const auto& looking=Sky.players[watched];
+    const bool boost=looking.turbo>0;
+    const auto status=boost?TEXT("Boost"):looking.drift>=.25f?TEXT("Release"):looking.haste>0?TEXT("Haste"):TEXT("Drift");
+    box(26,24,259,83,ink);
+    say(44,34,TEXT("S T O R M F L I G H T"),17,gold);
+    say(44,58,FString::Printf(TEXT("%d km/h     %s"),FMath::RoundToInt(looking.speed*3.6f),status),20,white);
+    meter(44,88,217,boost?looking.turbo/1.2f:looking.drift,looking.drift>=.25f?gold:sky);
+    if(!boost)box(98,85,2,12,white);
+    int32 sx,sy;PC->GetViewportSize(sx,sy);
     FVector2D pixel;
     if(PC->ProjectWorldLocationToScreen((BlackFoot+FVector(0,0,1.6))*100,pixel,true)){
-        int32 sx,sy;PC->GetViewportSize(sx,sy);
         if(sx>0&&sy>0){
             float x=pixel.X*w/sx,y=pixel.Y*h/sy;
-            if(y>124&&y<h-120&&x>40&&x<w-40){
-                C hue=p.locked?gold:sky;
+            if(y>169&&y<h-180&&x>40&&x<w-40){
+                C hue=looking.locked?gold:sky;
                 for(int sign:{-1,1}){
                     box(x+sign*31-2,y-8,4,16,hue);
                     box(x-8,y+sign*31-2,16,4,hue);
                 }
-                say(x,y+42,p.locked?TEXT("Locked"):TEXT("Line up"),16,hue,true);
+                const int dx=FSharedFlight::alignX(Sky,watched),dy=FSharedFlight::alignY(Sky,watched);
+                const auto prompt=looking.locked?TEXT("Locked"):dx<0?TEXT("Steer left"):dx>0?TEXT("Steer right"):dy>0?TEXT("Climb"):TEXT("Dive");
+                box(x-51,y+38,102,24,ink);
+                say(x,y+42,prompt,16,hue,true,99);
             }
         }
     }
@@ -547,31 +543,61 @@ void SkyHUD(float w,float h,TBox& box,TSay& say,TMeter& meter){
     }
     if(Sky.count>1){
         int row=0;
+        FVector2D names[4]{};
+        int n=0;
         for(int i=0;i<Sky.count;i++)if(i!=Seat){
             const auto& ally=Sky.players[i];
-            const float y=146.f+row++*47;
-            box(24,y,221,42,ink);
-            const FString name=PartyNames[i].IsEmpty()?FString(UTF8_TO_TCHAR(Night::roster[ally.wizard].name)):PartyNames[i];
-            say(37,y+5,name,17,ally.hp>0?white:blood,false,190);
-            meter(37,y+30,194,ally.hp/ally.maxHp,FlightPigment(ally.wizard),5);
+            const float y=132.f+row++*47;
+            const auto color=FlightPigment(ally.wizard);
+            box(24,y,229,42,ink);
+            const FString name=SkyName(i);
+            say(37,y+5,name,17,ally.hp>0?white:blood,false,128);
+            const FString statusText=i==watched?FString(TEXT("Watching")):
+                ally.hp>0?FString::Printf(TEXT("%d HP"),FMath::CeilToInt(ally.hp)):FString(TEXT("Down"));
+            say(207,y+5,statusText,15,ally.hp>0?sky:blood,true,76);
+            meter(37,y+30,201,ally.hp/ally.maxHp,color,5);
+            FVector2D tag;
+            if(sx<=0||sy<=0||ally.hp<=0||i==watched||
+                !PC->ProjectWorldLocationToScreen((SkyFeet[i]+FVector(0,0,3.61))*100,tag,true))continue;
+            tag.X*=w/sx;tag.Y*=h/sy;
+            for(int k=0;k<n;k++)if(FMath::Abs(tag.X-names[k].X)<148&&FMath::Abs(tag.Y-names[k].Y)<27)tag.Y-=27;
+            if(tag.X<82||tag.X>w-82||tag.Y<155||tag.Y>h-170||(tag.X<327&&tag.Y<292))continue;
+            names[n++]=tag;
+            box(tag.X-72,tag.Y-11,144,23,ink);
+            say(tag.X,tag.Y-9,name,16,white,true,134);
+            box(tag.X-72,tag.Y+11,144,2,color);
         }
-        if(p.hp<=0)say(m,h-137,TEXT("Your party flies on   ·   Return at the next battle"),19,gold,true);
+    }
+    if(!alive){
+        box(m-243,h-109,486,67,ink);
+        say(m,h-101,TEXT("Watching  ")+SkyName(watched),21,gold,true,462);
+        say(m,h-72,TEXT("Return at the next battle"),17,white,true);
+        return;
+    }
+    const bool danger=FSharedFlight::danger(Sky,Seat),cloud=FSharedFlight::inCloudPath(Sky,Seat);
+    const bool race=Sky.stage==FFlight::Race;
+    FString tip;
+    if(danger)tip=Sky.stage==FFlight::Dragon?TEXT("Dodge the fire!"):TEXT("Dodge the lightning!");
+    else if(cloud)tip=TEXT("Dodge the poison cloud!");
+    else if(FMath::Abs(p.x)>8.2f)tip=TEXT("Steer off the rail to regain speed");
+    else if(race&&Sky.time<6.f)tip=TEXT("Your unicorn accelerates automatically");
+    else if(race&&Sky.time<15.f)tip=TEXT("Hold drift into a turn, then release past the mark");
+    else if(!race&&Sky.age<6.f)tip=TEXT("Line up the target and hold your attack");
+    if(!tip.IsEmpty()){
+        box(m-224,h-139,448,33,ink);
+        say(m,h-132,tip,18,danger||cloud?blood:gold,true,433);
     }
     box(24,h-111,290,86,ink);
-    say(41,h-98,FString::Printf(TEXT("%s    /    %.0f HP"),UTF8_TO_TCHAR(Night::roster[Hero].name),p.hp),19,white);
-    meter(41,h-68,254,p.hp/p.maxHp,blood,8);
-    meter(41,h-48,254,p.mana/p.maxMana,sky,8);
+    say(41,h-100,SkyName(Seat),18,white,false,107);
+    say(204,h-100,SkyGuard(p),17,sky,true,126);
+    say(41,h-72,FString::Printf(TEXT("%d HP"),FMath::CeilToInt(p.hp)),16,white);
+    say(41,h-49,FString::Printf(TEXT("%d MP"),FMath::FloorToInt(p.mana)),16,white);
+    meter(112,h-68,185,p.hp/p.maxHp,blood,8);
+    meter(112,h-45,185,p.mana/p.maxMana,sky,8);
     box(m-263,h-98,526,73,ink);
-    for(int i=0;i<3;i++){
-        const int slot=i==2?p.equipped:i;
-        const float x=m+(i-1)*172;
-        say(x,h-87,UTF8_TO_TCHAR(p.spell(slot).name),18,white,true,165);
-        FString key=i==0?TEXT("LMB / RT"):i==1?TEXT("RMB / LB"):TEXT("MMB / RB");
-        if(p.cooldown[slot]>.05f)key=FString::Printf(TEXT("%.1fs"),p.cooldown[slot]);
-        say(x,h-58,key,16,p.mana<Night::spellManaCost(slot)?blood:gold,true,158);
-    }
+    for(int i=0;i<3;i++)SkySpellCard(Seat,i,m+(i-1)*172,h-86,159,gold,box,say,meter);
     box(w-304,h-111,280,86,ink);
-    say(w-289,h-99,TEXT("WASD / Stick     Steer"),17,white);
-    say(w-289,h-75,TEXT("Shift / X     Drift into turns"),17,white);
-    say(w-289,h-51,TEXT("Q E / D-pad     Change spell"),17,white);
+    say(w-289,h-99,SkySteer()+TEXT(" / Stick    Steer"),17,white,false,255);
+    say(w-289,h-75,KeyPair(EKeys::LeftShift,EKeys::Gamepad_FaceButton_Left)+TEXT("    Drift into turns"),17,white,false,255);
+    say(w-289,h-51,SkySelect(Seat)+TEXT("    Change spell"),17,white,false,255);
 }

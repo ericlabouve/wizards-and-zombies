@@ -2,6 +2,7 @@
 // and a Playwright Chromium install. No external requests or Unreal editor.
 import assert from 'node:assert/strict'
 import {copyFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs'
+import {execFileSync} from 'node:child_process'
 import {fileURLToPath} from 'node:url'
 import {inflateSync} from 'node:zlib'
 import {chromium} from 'playwright'
@@ -10,6 +11,15 @@ const root = fileURLToPath(new URL('../../', import.meta.url))
 const output = root + 'Astra/Content/AstraData/Menu/'
 mkdirSync(output, {recursive:true})
 copyFileSync(root+'Content/Data/title.jpg', output+'title.jpg')
+for(let i=0;i<4;i++){
+  const copy=name=>copyFileSync(root+'Content/Data/'+name,output+name)
+  copy('grip'+i+'.png')
+  for(let j=i+1;j<4;j++)copyFileSync(root+'Content/Data/Selection/duo'+i+j+'.png',output+'duo'+i+j+'.png')
+}
+
+for(const name of ['trio012','trio013','trio023','trio123','quartet']){
+  execFileSync('/usr/bin/sips',['-s','format','png',root+'Web/Art/Selection/'+name+'.webp','--out',output+name+'.png'])
+}
 
 // Restore sfnt tables from the same Latin WOFF files the web build ships.
 // Keeping the original fonts avoids making Typography depend on the OS.

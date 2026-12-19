@@ -1,13 +1,13 @@
 // Each visible control contributes its rectangle to the same hit map used by
 // the mouse, D-pad, left stick and arrow keys. No second navigation layout.
-enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Vigil, ExitCheck, LensOptions, ResetStory };
+enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Vigil, ExitCheck, LensOptions, Gather, ResetStory };
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
-    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,
-    Destination=80,ChooseHero=100,ChooseSpell=200
+    HandStyle,OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,
+    Destination=80,ChooseHero=100,ChooseSpell=200,LockRoster=400,LeaveRoom,BeginMatch,RoomReady,UseQuick,KickYes,KickIndex
 };
 Screen Page=Screen::Home;
 struct Hit {int Id;float X,Y,W,H;};
@@ -56,6 +56,8 @@ void Preferences(bool Save){
         if(Save)GConfig->SetBool(Section,Key,Value,GGameUserSettingsIni);
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
+    if(Save)GConfig->SetString(Section,TEXT("PartyName"),*Alias,GGameUserSettingsIni);
+    else GConfig->GetString(Section,TEXT("PartyName"),Alias,GGameUserSettingsIni);
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
     for(int i=0;i<3;i++){
         auto& record=LocalRecords[i];
@@ -82,7 +84,7 @@ void Preferences(bool Save){
     flag(TEXT("SoundEnabled"),SoundEnabled);
     num(TEXT("MusicMode"),MusicMode);MusicMode=FMath::Clamp(MusicMode,0,2);
     num(TEXT("Volume"),Volume);Volume=FMath::Clamp(Volume,0,10);
-    flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);
+    flag(TEXT("Allies"),Friends);flag(TEXT("FirstPerson"),First);flag(TEXT("IllustratedHands"),IllustratedHands);
     if(!Save&&!GConfig->GetInt(Section,TEXT("AimMode"),AimMode,GGameUserSettingsIni)){
         bool OldLock=false;
         flag(TEXT("AutoAim"),OldLock);
@@ -209,7 +211,8 @@ void SubmitIdea(){
 void Activate(int Id){
     if(FinishAction(Id)||PanelAction(Id))return;
     if(Page==Screen::Controls&&GuideAction(Id))return;
-    if(PartyActive()&&!InGamePanel){
+    if(InWaitingRoom()&&GatherAction(Id))return;
+    if(PartyActive()&&!InGamePanel&&!Gathering()){
         if(Id==Back)ReturnHome();
         return;
     }
@@ -236,7 +239,7 @@ void Activate(int Id){
         if(Editing){Editing=0;break;}
         if(Page==Screen::LensOptions){Go(Screen::Settings,OpenLens);return;}
         if(SetupLink&&((Page==Screen::Controls&&SetupLink==Controls)||Page==Screen::Settings)){
-            Go(Screen::Choose,SetupLink);SetupLink=0;
+            Go(Gathering()?Screen::Gather:Screen::Choose,SetupLink);SetupLink=0;
         }
         else if(Page==Screen::Controls)Go(Screen::Settings,Controls);
         else if(Page==Screen::Book||Page==Screen::Shards){
@@ -246,7 +249,8 @@ void Activate(int Id){
             ReturnHome();Selected=Parent;
         }
         break;
-    case Online: case Endless: Joining=Id==Online;Picked=false;Go(Screen::Choose,ChooseHero+Hero);break;
+    case Online:OpenGather();return;
+    case Endless:Joining=false;Picked=false;Go(Screen::Choose,ChooseHero+Hero);break;
     case Adventure: Picked=false;Go(Screen::Adventure,ChooseHero+Hero);break;
     case ResetProgress:if(Menu&&!SetupLink&&!Joining)Go(Screen::ResetStory,Back);return;
     case ConfirmReset:
@@ -256,6 +260,7 @@ void Activate(int Id){
         }
         return;
     case Guides: Go(Screen::Guides,Book);break;
+    case HandStyle:IllustratedHands=!IllustratedHands;Preferences(true);return;
     case OpenLens:Go(Screen::LensOptions,DistanceScale);return;
     case AutoFOV:DynamicField=!DynamicField;Preferences(true);return;
     case CineFinish:ExecutionView=!ExecutionView;Preferences(true);return;
@@ -304,7 +309,7 @@ void Activate(int Id){
             Start();
         }
         break;
-    case View:if(Reading()){BookFirst=!BookFirst;Demonstrate();return;}First=!First;break;
+    case View:if(SharedRun()){Note=TEXT("Two local players share an overhead view.");return;}if(Reading()){BookFirst=!BookFirst;Demonstrate();return;}First=!First;break;
     case FriendsToggle:Friends=!Friends;break;
     case Quality:Picture();break;
     case DimFlashes:ReduceFlashes=!ReduceFlashes;break;
@@ -324,8 +329,12 @@ void Activate(int Id){
 }
 void OpenFront(){
     FParse::Value(FCommandLine::Get(),TEXT("MenuTrial="),Preview);
-    Preferences(false);LoadGallery();SyncPointer();
+    Preferences(false);IllustratedHands|=FParse::Param(FCommandLine::Get(),TEXT("InkHands"));LoadGallery();SyncPointer();
     if(PartyBoot()){Selected=Back;return;}
+    if((Preview==TEXT("ash")||Preview==TEXT("ivy"))&&
+       FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL")).StartsWith(TEXT("ws://127.0.0.1:"))){
+        Alias=Preview;Activate(Online);Activate(Launch);return;
+    }
     if(Preview==TEXT("adventure")){Activate(Adventure);Activate(ChooseHero+2);Activate(Selected=Destination+1);}
     if(Preview.StartsWith(TEXT("shards"))){
         Activate(Guides);Activate(Shards);
@@ -334,6 +343,15 @@ void OpenFront(){
     }
     if(Preview==TEXT("choose")){Activate(Endless);Activate(ChooseHero);}
     if(Preview==TEXT("join"))Activate(Online);
+    if(Preview==TEXT("quad")||Preview==TEXT("room")){
+        Activate(Online);
+        Waiting.Count=4;Waiting.Local=0;Waiting.Host=1;PartyOn=true;
+        const TCHAR* names[]={TEXT("Ash"),TEXT("Ivy"),TEXT("Lucien"),TEXT("Mira")};
+        for(int i=0;i<4;i++)Waiting.Guests[i]={i+1,i,i!=2,names[i]};
+        Alias=names[0];
+        if(Preview==TEXT("quad"))Waiting.Step=TEXT("choose");
+        Selected=Preview==TEXT("quad")?BeginMatch:LockRoster;
+    }
     if(Preview==TEXT("duo")||Preview==TEXT("duorun")||Preview==TEXT("duocave")){
         Activate(Preview==TEXT("duocave")?Adventure:Endless);Activate(CouchToggle);
         Activate(ChooseHero);Activate(ChooseHero+1);CouchID[1]=37;Selected=Launch;
@@ -341,7 +359,7 @@ void OpenFront(){
     }
     if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&
        FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL")).StartsWith(TEXT("ws://127.0.0.1:"))){
-        Activate(Online);Activate(ChooseHero+int(Preview==TEXT("ben")));
+        Activate(Online);Activate(UseQuick);Activate(ChooseHero+int(Preview==TEXT("ben")));
         int sample=4;
         if(FParse::Value(FCommandLine::Get(),TEXT("PartyMap="),sample)&&sample>=0&&sample<=3){
             if(sample==3){
@@ -433,6 +451,7 @@ void MenuInput(float DT){
         }
         return;
     }
+    if(GatherProbeActive()){RunGatherProbe();return;}
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
     if(Page==Screen::Controls&&BindingActive()){CaptureBinding();return;}
@@ -562,7 +581,7 @@ void NavigationProbe(){
         Activate(Back);break;
     case 8:
         Navigate({0,-1});Verify(Selected==Online);Navigate({0,-1});Verify(Selected==Endless);
-        Activate(Online);Activate(ChooseHero);Activate(Settings);Activate(Controls);Activate(Back);
+        Activate(Online);Verify(InWaitingRoom());Activate(UseQuick);Activate(ChooseHero);Activate(Settings);Activate(Controls);Activate(Back);
         Verify(Page==Screen::Settings&&Selected==Controls);Activate(Back);
         Verify(Page==Screen::Choose&&Joining&&Picked&&Selected==Settings);Activate(Controls);Activate(Back);
         Verify(Page==Screen::Choose&&Joining&&Picked&&Selected==Controls);

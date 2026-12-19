@@ -20,8 +20,8 @@ def sleeve(m,hero,part,portrait,cloth,school,gold):
     lining=tuple(.44*a+.56*b for a,b in zip(silk,cloth))
     for panel in range(2):
         outer=panel==0
-        length=(.248,.172,.258,.301)[hero]*(1 if outer else .72)
-        span=(.054,.052,.056,.041)[hero]*(1 if outer else .87)
+        length=(.288,.224,.293,.346)[hero]*(1 if outer else .72)
+        span=(.069,.062,.066,.058)[hero]*(1 if outer else .87)
         last=None
         for j in range(11):
             t=j*.1
@@ -33,7 +33,7 @@ def sleeve(m,hero,part,portrait,cloth,school,gold):
             row=[]
             for i,u in enumerate((-1.,-.82,-.12,.12,.82,1.)):
                 width=u*span*w
-                x=side*((.036 if outer else .013)+(.095 if outer else .067)*t+.013*sin(2*pi*t)*wave)
+                x=side*((.049 if outer else .026)+(.132 if outer else .088)*t+.013*sin(2*pi*t)*wave)
                 x+=width*.47*side
                 y=-.018-length*t
                 z=-.023-.062*t+.037*sin(t*3.6)*wave+width*.85
@@ -78,22 +78,65 @@ def tailor_boot(m,portrait,part,knee,cloth,gold,patch,ball):
     boot=(points,remap.reshape((-1,3)).tolist(),np.asarray(c)[ids].tolist())
     assert max(p[2]for p in points)<.124
     # The socket remains inside the overlapping lower leg.
-    leather=tuple(.47*x+.53*y for x,y in zip(cloth,(.078,.041,.035)))
+    leather=tuple(.115*x+.31*y for x,y in zip(cloth,(.078,.041,.035)))
     ball(boot,(0,0,.019),(.053,.056,.075),leather,12,8)
     boot_uv=(hero,uv[ids],tint[ids])
     # The knee ball is added later by the common limb rig.
     shin=([],[],[])
-    for j,(z0,z1,r0,r1,colour) in enumerate([
+    for z0,z1,r0,r1,colour in [
         (-length+.018,-length+.104,.057,.062,leather),
         (-length+.104,-.153,.062,.073,leather),
-        (-.153,-.058,.073,.061,cloth),
-        (-.059,.013,.062,.047,cloth),
+        (-.153,-.058,.073,.061,shade(cloth,.27)),
+        (-.059,.013,.062,.047,shade(cloth,.31)),
         (-length+.048,-length+.063,.063,.064,shade(gold,.57)),
         (-.161,-.146,.075,.075,shade(gold,.63)),
-        (-.187,-.172,.074,.074,shade(gold,.35))]):
+        (-.187,-.172,.074,.074,shade(gold,.35))]:
         def segment(u,t):
             a=u*tau
             radius=r0+(r1-r0)*t
             return cos(a)*radius,sin(a)*radius,z0+(z1-z0)*t
         patch(shin,12,1,segment,lambda u,t:shade(colour,.72+.18*t+.12*sin(tau*u)))
+    # A fitted boot facing hugs the shin. Ribs of bright and dark leather
+    # both soften the join at the ankle and catch light during the kick.
+    def vamp(u,t):
+        a=pi*u
+        r=.061+.012*t+.006*sin(5*a)**2
+        start=-length+.057
+        return cos(a)*r, sin(a)*r,start+(-.153-start)*t
+    patch(shin,12,3,vamp,lambda u,t:shade(leather,1.06+.76*sin(5*pi*u)**2))
     return shin,boot,boot_uv,length
+
+
+def articulation(m,hero,j,patch,cloth,gold):
+    """Inset a raised, fluted cap over the exposed ball at the knee or
+    elbow. Creases taper at each end so the two adjacent sections move
+    freely beneath. The inlaid lens on the outside faces the camera."""
+    side=1 if j in (3,7) else -1
+    knee=j in (7,9)
+    base=(.073 if knee else .064)*(1.12 if hero==1 else 1.)
+    under=shade(cloth,.26)
+    trim=shade(gold,.48)
+    def ring(u,v):
+        t=u*tau
+        q=(v-.5)*2
+        r=base*(1.012-.13*q*q+.053*sin(8*t+q))
+        return (r*cos(t),r*sin(t),base*(q*1.19+.098*cos(5*t)))
+    patch(m,16,6,ring,lambda u,v:shade(under,.57+.66*sin(tau*u*4+v)**2+.27*v))
+    for start in (.12,.79):
+        patch(m,16,1,lambda u,v:tuple(p*1.036 for p in ring(u,start+v*.068)),
+            lambda u,v:shade(trim,.65+.4*v))
+    # Raised diamond in a gold bezel. Deform a profile along the side
+    # axis to leave a polished ridge through the middle of each stone.
+    shade0=((.02,.176,.41),(.481,.055,.012),(.035,.236,.069),(.148,.031,.411))[hero]
+    last=None
+    for height,width,col in [(.76,.83,under),(1.088,.62,trim),(1.14,.47,shade0),(1.29,.08,shade(shade0,2))]:
+        row=[]
+        for i in range(8):
+            a=side*i*pi*.25
+            row.append(len(m[0]))
+            m[0].append((base*height*side,base*width*.73*cos(a),base*width*sin(a)))
+            m[2].append(shade(col,.87+.28*cos(a+1.9)))
+        if last:
+            for i in range(8):m[1].append((last[i-1],last[i],row[i],row[i-1]))
+        last=row
+    m[1].append(tuple(last))

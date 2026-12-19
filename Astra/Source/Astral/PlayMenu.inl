@@ -28,6 +28,9 @@ bool PanelAction(int Id){
         ClosePanel();FollowPortal=false;Start();return true;
     }
     if(Id==QuitRun){RestartingLevel=false;Go(Screen::ExitCheck,Back);return true;}
+    if(Id==EndRun&&PartyPlaying&&Waiting.Enabled&&Waiting.Lead()){
+        RoomSend(TEXT("end"));ClosePanel();return true;
+    }
     if(Id==EndRun){Test=0;ClosePanel();ReturnHome();return true;}
     if(Id==Book){
         PreviewHero=G.party[Seat].type;Spell=Slot;

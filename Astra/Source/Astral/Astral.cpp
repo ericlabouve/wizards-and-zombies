@@ -93,6 +93,7 @@ struct FExpedition {
     #include "HordePose.inl"
     #include "Audio.inl"
     #include "PickupArt.inl"
+    #include "Illustrated.inl"
     #include "Magic.inl"
     #include "Party.inl"
     #include "SoulFlight.inl"
@@ -100,6 +101,7 @@ struct FExpedition {
     #include "Controls.inl"
     #include "Lens.inl"
     #include "FrontEnd.inl"
+    #include "Gather.inl"
     #include "RunChart.inl"
     #include "ControlGuide.inl"
     #include "MenuArt.inl"
@@ -158,7 +160,7 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
-        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=150))dt=1.f/60;
+        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=155))dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
         for(auto& device:CouchDevices)device.Value.Pressed.Reset();
@@ -169,7 +171,7 @@ struct FExpedition {
         if(wasCrossing&&!Passage()&&!Menu&&!Reading()){
             Bearing=G.crossing.depth==2?0.f:Yaw(G.party[Seat].dir);Look=-5;ResetButtons();
         }
-        UpdateVaultLights();SyncPointer(); Story(); Sound(dt,SpeechKey);
+        UpdateVaultLights();UpdateBreathLight();SyncPointer(); Story(); Sound(dt,SpeechKey);
         if(SoundStage.Player)SoundStage.Player->SetVolumeMultiplier(SoundEnabled?Volume*.1f:0.f);
         if(Menu&&!Reading()){
             if(RenderedWorld){

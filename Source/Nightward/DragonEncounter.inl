@@ -228,15 +228,33 @@
         }
         return high(0,end-.06f);
     }
+    // Keep warning geometry and hit tests on the same units. These describe
+    // attack shapes before protection, invulnerability and counter windows.
+    static constexpr float TailContact=.58f,ClawContact=.55f,BiteCadence=.48f;
+    static constexpr float TailRadius=8.5f,ClawBack=.5f,FireFringe=.35f;
+    V fireMouth()const{return dragon.p+dragon.aim*(2.2f*dragon.scale);}
+    float fireHalfWidth(float along)const{return .93f*dragon.scale+.23f*along;}
+    float biteRadius()const{return 2.05f*dragonPace();}
+    float clawRadius()const{return 4.9f*dragonPace();}
+    bool inDragonBite(V p)const{
+        return (p-dragon.p).length()<biteRadius()&&clear(dragon.p,p);
+    }
+    bool inDragonTail(V p)const{
+        return (p-dragon.p).length()<=TailRadius&&clear(dragon.p,p,.04f);
+    }
+    bool inDragonClaw(V p)const{
+        const V gap=p-dragon.p;
+        return gap.length()<=clawRadius()&&gap.dot(dragon.aim)>-ClawBack&&clear(dragon.p,p,.03f);
+    }
     bool inFire(V p)const{
-        const V mouth=dragon.p+dragon.aim*(2.2f*dragon.scale), d=p-mouth;
+        const V mouth=fireMouth(), d=p-mouth;
         const float along=d.dot(dragon.aim);
-        if(along<-.35f||along>dragon.breathLength+.35f||dragon.breathLength<.05f)return false;
+        if(along<-FireFringe||along>dragon.breathLength+FireFringe||dragon.breathLength<.05f)return false;
         const float side=absVal(d.x*dragon.aim.z-d.z*dragon.aim.x);
-        return side<=.93f*dragon.scale+.23f*along&&clear(dragon.p,p,.015f)&&clear(mouth,p,.015f);
+        return side<=fireHalfWidth(along)&&clear(dragon.p,p,.015f)&&clear(mouth,p,.015f);
     }
     void startInhale(){
-        dragon.aim=dragon.dir;dragon.breathLength=fireLength(dragon.p+dragon.aim*(2.2f*dragon.scale),dragon.aim);
+        dragon.aim=dragon.dir;dragon.breathLength=fireLength(fireMouth(),dragon.aim);
         constexpr float cue[]={1.5f,1.05f,1.3f,0,1.4f};
         dragonPhase(4,dragon.round==5?.8f:cue[map]);emit(DragonInhale,0,dragon.p,dragon.aim,dragon.duration,map);
     }
@@ -445,22 +463,21 @@
             return;
         }
         if(dragon.state==14){
-            if(!dragon.volley&&dragon.phase>=.58f){
+            if(!dragon.volley&&dragon.phase>=TailContact){
                 dragon.volley=1;
                 for(int i=0;i<partySize();i++)
-                    if((party[i].p-dragon.p).length()<=8.5f&&clear(dragon.p,party[i].p,.04f))
+                    if(inDragonTail(party[i].p))
                         knockAway(i,dragon.p,9.f*dragon.power,3.6f);
             }
             if(dragon.phase>=1){dragon.clawRest=.4f;dragonPhase(3,.28f);}
             return;
         }
         if(dragon.state==13){
-            if(!dragon.volley&&dragon.phase>=.55f){
+            if(!dragon.volley&&dragon.phase>=ClawContact){
                 dragon.volley=1;
                 for(int i=0;i<partySize();++i){
                     const Actor& ally=party[i];
-                    const V gap=ally.p-dragon.p;
-                    if(ally.hp>0&&gap.length()<=4.9f*dragonPace()&&gap.dot(dragon.aim)>-.5f&&clear(dragon.p,ally.p,.03f))
+                    if(ally.hp>0&&inDragonClaw(ally.p))
                         wound(i,dragon.p,14.f*dragon.power);
                 }
             }
@@ -508,9 +525,9 @@
             }
             dragon.biteTimer-=dt;
             if(dragon.biteTimer<=0){
-                dragon.biteTimer+=.48f;
+                dragon.biteTimer+=BiteCadence;
                 // A wizard standing directly beneath the jaw can still be bitten.
-                for(int i=0;i<localPlayers;i++)if((party[i].p-dragon.p).length()<2.05f*dragonPace()&&clear(dragon.p,party[i].p))wound(i,dragon.p,12*dragon.power);
+                for(int i=0;i<localPlayers;i++)if(inDragonBite(party[i].p))wound(i,dragon.p,12*dragon.power);
             }
         }
         if(dragon.phase<1)return;

@@ -95,6 +95,13 @@
             root.hp=root.maxHp=1380.f*3*4.5f;
         }
     }
+    static constexpr float RootContact=.28f,RootBack=.4f,RakeRadius=2.75f;
+    static constexpr float boughRadius(bool boss){return boss?5.4f:3.f;}
+    bool inKeeperBlow(const GroveKeeper& k,bool boss,V p)const{
+        if(k.rake)return (p-k.aim).length()<RakeRadius&&clear(k.p,p);
+        const V d=p-k.p;
+        return d.length()<boughRadius(boss)&&d.dot(k.dir)>-RootBack&&clear(k.p,p);
+    }
     void fellBlow(GroveKeeper& k,bool boss){
         // A strike may land between render frames. The serial distinguishes
         // real impacts from interrupted attacks (a warning or a death).
@@ -102,11 +109,7 @@
         if(k.hostile){
             for(int i=0;i<localPlayers;i++){
                 if(party[i].hp<=0||(!boss&&i!=k.aggressor))continue;
-                const V p=party[i].p, d=p-k.p;
-                if(k.rake){
-                    if((p-k.aim).length()<2.75f&&clear(k.p,p))wound(i,k.p,48);
-                }else if(d.length()<(boss?5.4f:3.f)&&d.dot(k.dir)>-.4f&&clear(k.p,p))
-                    wound(i,k.p,boss?63.f:24.f);
+                if(inKeeperBlow(k,boss,party[i].p))wound(i,k.p,k.rake?48.f:boss?63.f:24.f);
             }
         }
         if(!boss)for(auto& e:dead)if(e.hp>0&&!e.pact&&!e.entrySlot){
@@ -125,7 +128,7 @@
         if(k.windup>0){
             const float before=k.windup;
             k.windup=decay(k.windup,dt/(boss?1.6f:1.12f));
-            if(before>.28f&&k.windup<=.28f)fellBlow(k,boss);
+            if(before>RootContact&&k.windup<=RootContact)fellBlow(k,boss);
             return;
         }
         const bool hunting=k.hostile&&(boss||party[k.aggressor].hp>0)&&accessible(k.p);

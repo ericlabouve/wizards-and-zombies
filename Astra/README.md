@@ -45,7 +45,7 @@ The default solo Endless expedition includes three allies. The browser game, its
 
 **Transfer your soul** appears on defeat in solo Astra’s World runs with a living CPU teammate. Each surviving wizard has a card with their school icon and remaining health. Use the D-pad, left stick or arrow keys to highlight one and press A or Enter, or click a card to transfer directly. The closest visible ally is highlighted initially. You can choose any survivor, even one out of sight. The game pauses during the transfer. You inherit the new wizard’s position, spell school and health percentage, with two seconds of protection. You keep your wave, level, shards, mana and unlocked spell slots. Each transfer permanently reduces the party by one for this run, including after the rewind.
 
-**Settings → Focus lock · Auto aim** enables tracking while focused by default in both native views. Choose **Always off** for manual aim. Under **Settings → Camera** adjust combat framing, follow distance, smoothing, field of view changes and execution shots. Reduced motion is available.
+**Settings → Focus lock · Auto aim** enables tracking while focused by default in both native views. Choose **Always off** for manual aim. Under **Settings → Camera** choose modeled or illustrated first-person hands and adjust combat framing, follow distance, smoothing, field of view changes and execution shots. Reduced motion is available.
 
 **During combat**
 
@@ -115,11 +115,11 @@ Wave spawns stop at 16 active enemies in the first two regions and 12 in the Dea
 
 See the [browser menu checklist](MenuParity.md) for the port status, including pause screens.
 
-- **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Each player selects a different wizard, sets the same party size and can enter a name. The party departs when everyone joins. Leave the app open during brief outages so your seat can reconnect and replay missed frames. The fight keeps going.
+- **Online Party** connects to the [private native relay](Relay/README.md). Run it separately. Enter a name and join. The host locks the roster, chooses the game and starts when everyone is ready. The group can switch games without reconnecting. Leave the app open during brief outages so your seat can reconnect and replay missed frames. The fight keeps going.
 - **Guides → Spellbook** runs a temporary practice scene with seven targets. Select a wizard, then a spell. Select it again to replay, or switch views. Leaving the menu discards the practice session.
 - **Settings** saves camera, aim, performance, look sensitivity, reduced flashes, reduced camera motion and volume preferences on this Mac. The title records the best wave, furthest guardian and most guardians defeated in one native run across both crossings. Browser records stay separate.
 - **Feature Request** writes a text file under the game's local `Saved/FeatureRequests` directory. Click the text area, type the request, then press Enter to finish editing. The other fields are optional. No message is sent to a server.
-- **Endless Survival** runs Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest in Unreal. In an online party the first player chooses the ground. For co-op Adventure, change the mode in Online Party and choose the same chapter on all machines.
+- **Endless Survival** runs Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest in Unreal. In an online party the first player chooses the ground. In co-op Adventure the host selects the chapter for the group.
 - **Adventure** supports solo and native party starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil. Wizard level matches the starting chapter. In Stormflight, steer with WASD or the left stick, hold Shift or X to drift, and line up shots to slow Aster. Acceleration is automatic.
 
 The returning grounds use Blender scenes and export scripts under `Astra/Art`. The native music and dialogue bank is assembled by `Astra/Art/realms-audio.mjs`. The packaged client reads these assets locally.
@@ -177,7 +177,7 @@ python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 # The front camera checks turn response and recovery for each wizard.
 python3 Astra/Tests/review.py stride turn
-for name in HordeMoves Duels Counter Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in HordeMoves Duels Counter Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe WizardSteps HordeSteps SharedFlight FlightTiming LastDraw Reliquary ReliquaryMotion CouchFrame RealmContacts; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test

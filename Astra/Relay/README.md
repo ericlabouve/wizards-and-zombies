@@ -1,6 +1,6 @@
 # Private native parties
 
-Each relay supports one group of two to four native clients. Choose the same Endless ground on every machine. Astra’s World, Vesper Abbey, Mount Pyre and Cursed Elvin Forest are available. For Adventure, select **Online Party → Mode · Adventure** on each machine. Choose the same starting chapter, set the group size, pick a wizard and join. The group travels together through the remaining chapters. Each machine has its own camera. Chapter progress is saved on that machine.
+Each relay supports one group of two to four native clients. Choose an Endless arena or any of four Adventure chapters. A party travels together through the subsequent chapters, and each machine saves its own completion record.
 Each computer renders its own perspective and owns one controller or keyboard.
 Use the **same packaged build** for everyone. This listener reuses Nightward's
 `Room`, `Peer` and 30 Hz binary stream on a separate port. The browser lobby,
@@ -11,7 +11,12 @@ native clients cannot join the same run.
 
 Start the relay before joining. **Online Party** defaults to `ws://127.0.0.1:8488/online`. For a remote private relay set `ASTRA_PARTY_URL` to its trusted `wss://` endpoint and `ASTRA_PARTY_KEY` in the native process environment. The key is never part of the address or the menu. Only configure a host you trust with this key. The existing `-PartyURL` command line still connects directly.
 
-Choose an unclaimed wizard, enter a unique name or leave it blank for an automatic name, and set the same party size as the other players. Choose **Join party**. Press Escape or B to leave the waiting room.
+1. Choose **Online Party**, enter a unique name, and select **Join**. The first player hosts. While the room is open, the host can remove a player and anyone can update their name.
+2. Select **Lock party** when two to four people have joined. The host chooses **Endless Survival** or **Adventure**. Use **Party room** to reopen seats.
+3. Choose your wizard and select **Ready**. A ready wizard is reserved. The host chooses a ground or chapter. A destination change clears the votes. **Force start** skips voting. The server still waits for every game to finish loading.
+4. After a run, the roster stays connected at mode selection. The host can also choose **End match** from pause. Leaving a live match ends that run for the group. A lost connection has a short grace period in play.
+
+**Quick party** and direct command-line launches use the separate automatic join flow. Set the same party size and Adventure chapter on each client. It starts on the last join and closes after the run. A relay can serve only one of the two flows at once.
 
 ## Local test
 
@@ -19,7 +24,9 @@ From the repository root, install the project's npm dependencies if needed.
 Use Node 22 and a C++17 compiler for the integration test.
 
 ```sh
-node --test Astra/Relay/party.test.mjs
+node --test Astra/Relay/party.test.mjs Astra/Relay/gather.test.mjs
+# Also exercises two packaged clients when a Mac build is available
+node --test Astra/Relay/gather-probe.mjs
 node Astra/Relay/server.mjs
 ```
 

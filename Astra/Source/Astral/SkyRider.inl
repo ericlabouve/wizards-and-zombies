@@ -1,3 +1,4 @@
+#include "SkyMotion.inl"
 // The saddle follows the rigid mount exactly. The rider absorbs that motion
 // at the stirrups, waist, shoulders and finally neck, each at its own rate.
 // These springs drive the same pose for both local and remote riders.
@@ -9,6 +10,7 @@ FRiderMotion RiderMotion[4]{};
 
 struct FRiderPose {
     FCastingBeat Cast;
+    FStormMotion::Seat Board{};
     float Lean=0,Twist=0,Roll=0,Look=0,Level=0;
     float Bounce=0,Knee=0,Heels=0,Grip=0,Bank=0,Drive=0,Surge=0;
     float Shield=0,Special=0;
@@ -26,7 +28,8 @@ FRiderPose RideSky(int index,int model,float dt,bool reset){
     const float turbo=airborne*FMath::SmoothStep(0.f,.18f,p.turbo);
     const float drift=airborne*FMath::SmoothStep(.01f,.46f,p.drift);
     const float sway=ReduceMotion?.32f:1.f;
-    const float beat=Time*6.f+1.31f*index;
+    const auto stroke=FStormMotion::sample(Sky,index,ReduceMotion);
+    const float beat=stroke.phase;
     const float rise=airborne*FMath::Sin(beat-.79f)*sway;
     const float landing=airborne*FMath::Sin(beat-.09f)*sway;
     const float buffet=airborne*FMath::Sin(beat*1.61f+.56f*model)*sway;
@@ -70,10 +73,18 @@ FRiderPose RideSky(int index,int model,float dt,bool reset){
     pose.Roll=(6.f+7.f*drift)*bank+1.8f*rise-2.f*m.Slip.Value*sway;
     pose.Look=m.Turn.Value*16.f*sway-bank*5.f+1.7f*buffet;
     pose.Level=-bank*17.f-1.2f*rise;
-    pose.Bounce=.013f*landing+.014f*surge+.007f*velocity;
-    pose.Knee=2.1f*landing+2.7f*surge;
-    pose.Heels=3.f*rise-5.f*surge-2.f*buffet;
+    // The hips stay seated as the mount rises. Unweight the saddle at the
+    // catch and absorb the power stroke through the knees and heels.
+    const float stand=drift*std::fabs(bank);
+    pose.Bounce=.013f*landing+.014f*surge+.007f*velocity+.024f*stand;
+    pose.Knee=2.1f*landing+2.7f*surge+4.f*stand;
+    pose.Heels=3.f*rise-5.f*surge-2.f*buffet-3.6f*stand;
     pose.Grip=rise*3.f+1.6f*buffet;
     pose.Drive=velocity;pose.Surge=surge;pose.Bank=bank;
+    pose.Board=FStormMotion::board(Sky,index);
+    pose.Lean+=pose.Board.lean;
+    pose.Twist+=pose.Board.turn;
+    pose.Bounce+=pose.Board.bob;
+    pose.Cast.Fire=FMath::Max(pose.Cast.Fire,pose.Board.cast);
     return pose;
 }

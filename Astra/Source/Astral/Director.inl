@@ -113,11 +113,15 @@ void DirectFollow(float dt,FVector pivot,FVector& eye,FRotator& rot,float& fov){
     if(Focus)dist=steady?4.45f:3.81f;
     if(framing&&boss&&!steady)dist+=.62f+1.75f*close;
     dist=FMath::Max(2.35f,dist*(Boom*.1f)+1.18f*crowd+.49f*dodge-.58f*rig.Punch);
+    const bool seated=!first&&G.mounted(Seat);
+    // The saddle already raises the pivot. Leave room for the horse above
+    // the spell bar without tilting the reticle away from the line of fire.
+    if(seated)dist+=Focus?1.55f:3.05f;
     rig.Range+=(dist-rig.Range)*smooth;
     const float lateral=framing&&tracked?mirror*.97f:0.f;
     rig.Arm+=(lateral-rig.Arm)*smooth;
     rig.Bank+=((moving?-2.5f*stride.Lateral*air:0.f)-rig.Bank)*smooth;
-    const float rise=first?-.28f:.62f+crowd*.51f-air*.54f;
+    const float rise=first?-.28f:.62f+crowd*.51f-air*.54f+(seated?-.58f:0.f);
     rig.Lift+=(rise-rig.Lift)*(first?1.f:smooth);
     const float drift=rig.Thump*(steady?0.f:Rumble*.1f);
     const float beat=FMath::Sin(Time*72.f);

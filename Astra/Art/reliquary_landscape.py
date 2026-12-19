@@ -334,7 +334,19 @@ def landscapes(out,root):
         m=Mesh();m.hoop((0,0,0),1,.022,c,56);m.save(name+'Ring','glow')
     m=Mesh();m.orb((0,0,0),(1,1,.063),(.025,.006,.056),32,8);m.save('Doorway','sky')
     m=Mesh();m.box((0,0,.5),(1,1,1),(.03,.026,.04));m.save('Dark',smooth=False)
-    m=Mesh();m.turn((0,0,0),[(-.107,.083,.44),(-.021,.098,.88),(.053,.067,1),(.075,.026,.79),(.143,.021,1.31)],mint,12);m.save('Potion','glow')
+    # Keep the phial opaque enough to reveal its heel, narrow lip and the
+    # fingers surrounding it, even under the frontal dialogue fill light.
+    m=Mesh()
+    m.turn((0,0,0),[(-.079,.034,.24),(-.069,.052,.54),(-.042,.064,.81),(.002,.07,.94),
+                     (.033,.057,1),(.056,.029,1.36),(.071,.021,.79),(.136,.016,1)],(.011,.27,.124),16)
+    for z,d in [(-.073,.044),(-.056,.060),(.031,.059),(.068,.023),(.134,.021),(.141,.022)]:
+        m.hoop((0,0,z),d,.004,gilt,16)
+    for j in range(6):
+        t=tau*j/6
+        m.line((.052*sin(t),.052*cos(t),-.063),(.071*sin(t),.071*cos(t),-.013),.0034,brass,.0022)
+        m.line((.071*sin(t),.071*cos(t),-.013),(.056*sin(t),.056*cos(t),.033),.0022,gilt,.0039)
+        m.orb((.07*sin(t),.07*cos(t),-.013),(.006,.006,.009),mint,7,4)
+    m.save('Potion','metal')
     # Hand thrown dark briar with a carved brass heel. Local +X aims along
     # the stem. Let a visible bowl, rim and coals catch the warm shot light.
     m=Mesh()

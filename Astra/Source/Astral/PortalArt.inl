@@ -160,7 +160,7 @@ void SurvivalSeals(){
                 for(int s:{-1,1}){
                     if(s<0&&overhead)continue;
                     const auto hub=at+latch.RotateVector(FVector(.223*s,0,0));
-                    Band(hub,size,hue,FRotator(overhead?0:90,yaw.Yaw,Time*14*s),.42f);
+                    Band(hub,size,hue,FRotator(overhead?0:90,yaw.Yaw,0),.42f);
                 }
             }
         }
@@ -214,12 +214,50 @@ void MovingSilver(FVector center,FVector normal,FVector right,FVector up,int pai
     }
 }
 
+// A shallow pool of converging light and two arrows indicate which face
+// accepts walk-through travel, including when the camera is overhead.
+void MirrorPool(FVector base,FVector normal,FVector right,int pair,float opening,float blink){
+    const float t=Time*(ReduceMotion?.17f:.68f);
+    const float strength=opening*(ReduceFlashes?.69f:1.f);
+    const FLinearColor warm=pair?FLinearColor(1,.39f,.055f):FLinearColor(.038f,.52f,1);
+    const FLinearColor cool=pair?FLinearColor(.91f,.047f,.18f):FLinearColor(.36f,.082f,.97f);
+    constexpr int spans=30;
+    for(int ring=0;ring<4;ring++){
+        const bool fixed=ring==3;
+        const float u=fixed?.67f:1-FMath::Frac((ring+t)/3);
+        const float r=3.07f*u;
+        const float alpha=fixed?.44f:.24f*FMath::Sin(PI*u);
+        const float width=fixed?.042f:.36f*u;
+        for(int n=0;n<=spans;n++){
+            const float phi=n*PI/spans;
+            const auto dir=normal*FMath::Sin(phi)+right*FMath::Cos(phi);
+            auto col=FMath::Lerp(warm,cool,.5f+.5f*FMath::Cos(3*phi+t));
+            col.A=0;Plasma.Vertex(base+dir*(r-width),col);
+            col.A=strength*alpha*(1+.43f*blink);Plasma.Vertex(base+dir*r,col);
+            col.A=0;Plasma.Vertex(base+dir*(r+width),col);
+            if(n)Plasma.Row(3);
+        }
+    }
+    for(int arrow=0;arrow<2;arrow++){
+        FLinearColor light=FMath::Lerp(warm,FLinearColor(1,1,1),.38f);
+        const float pulse=.74f+.19f*FMath::Cos(2*PI*t+arrow*2);
+        for(int k=-1;k<=1;k++){
+            const FVector point=base+normal*(.55f+arrow*.44f+FMath::Abs(k)*.42f)+right*(k*.45f);
+            light.A=0;Plasma.Vertex(point-normal*.11,light);
+            light.A=strength*pulse;Plasma.Vertex(point,light);
+            light.A=0;Plasma.Vertex(point+normal*.11,light);
+            if(k!=-1)Plasma.Row(3);
+        }
+    }
+}
+
 void SurvivalMirrors(){
     StartThresholds();
     const bool overhead=CouchView();
     const float height=overhead?.34f:1.f;
     for(int i=0;i<4;i++){
         const auto& mirror=Sim::AbbeyPairs[i];
+        if(!(G.opened&(1<<mirror.room)))continue;
         const int rooms=(1<<mirror.room)|(1<<Sim::AbbeyPairs[i^1].room);
         const float yaw=Yaw(mirror.inward);
         const FVector at=Pos(mirror.center,1.79f*height);
@@ -237,7 +275,8 @@ void SurvivalMirrors(){
         if(live||nearby)MovingSilver(at,normal,right,FVector::UpVector*height,pair,opening,blink,nearby);
         if(opening<.001f)continue;
         const float angle=(i%2?1:-1)*Time*(ReduceMotion?12:59);
-        if(!overhead)Band(at+normal*.089f,1.73f*opening,pair?5:0,FRotator(90,yaw,angle*.45f),.48f);
+        if(nearby||overhead)MirrorPool(Pos(mirror.center,.036f),normal,right,pair,opening,blink);
+        if(!overhead)Band(at+normal*.089f,1.73f*opening,pair?5:0,FRotator(90,yaw,0),.48f);
         if(overhead)Put("EWPortal",Pos(mirror.center,.046f),
             FRotator(90,yaw-angle*.72f,0),FVector(.25,1,1)*opening);
         if(range<(Fast?144.f:361.f)){
@@ -261,4 +300,64 @@ void LairThreshold(V p){
     Put("PABreach",at);
     Put("PAMarks",at+FVector::UpVector*.089,FRotator(0,Time*(ReduceMotion?9:31),0));
     Band(at+FVector::UpVector*.12,.58f,3,FRotator::ZeroRotator,.33f);
+}
+
+// The nest is scenery, separate from fallen shards. Keep it anchored to
+// the original lair even as the guardian turns, takes off and pursues prey.
+void SurvivalTreasure(){
+    const auto& d=G.dragon;
+    if(!d.round||d.room<0||d.room>=G.arena().roomCount||G.craterOpen||WardenForeground(d.lair,2.24f))return;
+    const auto& site=Sim::dragonSites[G.map][d.room];
+    const V approach=(site.portal-site.nest).unit();
+    const V across{-approach.z,approach.x};
+    const auto center=d.lair;
+    const float tilt=FMath::RadiansToDegrees(FMath::Atan((Height(center+approach)-Height(center-approach))*.5f));
+    const float bank=FMath::RadiansToDegrees(FMath::Atan((Height(center-across)-Height(center+across))*.5f));
+    const FRotator face(tilt,Yaw(approach),bank);
+    const auto base=Pos(center,.032f);
+    const float distance=(Lens->GetActorLocation()*.01-base).SizeSquared();
+    if(distance>(Fast?529.f:1156.f))return;
+    const float seconds=Time*(ReduceMotion?.27f:1.f);
+    const bool detail=!Fast&&distance<256.f;
+    if(G.map==0){
+        Put("PAHoard",base,face);
+        const auto seat=base+face.RotateVector(FVector(.34,-1.44,.242));
+        Put("PACrown",seat,FRotator(0,face.Yaw,8));
+        if(!detail)return;
+        for(int j=0;j<6;j++){
+            const float age=FMath::Frac(.419f*seconds+j*.618f);
+            if(age>.081f)continue;
+            const auto coin=base+face.RotateVector(FVector(.27+.14*FMath::Sin(j*1.9),
+                (j%2?1.49:-1.5)+.117*FMath::Cos(j*2.7),.293));
+            const float size=.043f*FMath::Sin(PI*age/.081f);
+            Put(Gems(5),coin,FRotator(0,seconds*82,0),FVector(size,size,size*1.7));
+        }
+    }else if(G.map==1){
+        const auto anchor=base+face.RotateVector(FVector(-1.08,1.04,0));
+        Put("PAFurnace",anchor,face);
+        const float pulse=1+.063f*FMath::Sin(2.28f*seconds);
+        Put("PACoal",anchor+face.RotateVector(FVector(0,0,.75)),FRotator(7,43*seconds,26*seconds),FVector(.86f*pulse));
+        if(!detail)return;
+        for(int j=0;j<9;j++){
+            const float t=FMath::Frac(seconds*.61f+j*.618f);
+            const auto spark=anchor+FVector(.34*FMath::Cos(j*2.4f+t),.34*FMath::Sin(j*2.4f+t),.86+t);
+            Put(Gems(j%3?1:5),spark,FRotator(t*97,34*j,0),FVector(.029*FMath::Sin(t*PI)));
+        }
+    }else{
+        const auto nest=base+face.RotateVector(FVector(-.86,-1.09,0));
+        Put("PANest",nest,face);
+        for(int i=0;i<4;i++){
+            static const FVector clutch[]={{0,-.52,.127},{-.39,.16,.14},{.17,.61,.139},{.41,-.092,.17}};
+            static constexpr float shell[]={.87f,1.04f,.74f,.67f};
+            const auto p=nest+face.RotateVector(clutch[i]);
+            const float t=FMath::Frac(seconds*.156f+i*.231f);
+            const float rock=t<.087f?FMath::Sin(t*PI/.087f)*FMath::Sin(t*183)*6.f:0.f;
+            const float lean=i==0?-12.f:8.f+2*i;
+            Put("PAEgg",p,FRotator(5,face.Yaw,lean+rock),FVector(shell[i]));
+            if(detail&&t<.157f){
+                const float flash=.034f*FMath::Sin(PI*t/.157f);
+                Put(Gems(2),p+FVector(0,0,.83f*shell[i]+2.81f*t),FRotator(0,89*t,0),FVector(flash));
+            }
+        }
+    }
 }

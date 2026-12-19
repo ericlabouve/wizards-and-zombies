@@ -147,4 +147,8 @@ for j in range(12):
     m.line((.774*cos(a),.774*sin(a),0),(.702*cos(a+.086),.702*sin(a+.086),0),.012,(.125,.76,.958))
 m.hoop((0,0,0),.816,.015,(.516,.164,.99))
 save(m,'Marks','glow').location=(0,2,.1)
+from lair import treasury, furnace, nursery
+treasury(save)
+furnace(save)
+nursery(save,hook)
 bank.save()

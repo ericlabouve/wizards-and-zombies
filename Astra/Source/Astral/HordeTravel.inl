@@ -1,9 +1,12 @@
 // Presentation-only history. Heading tracks attention, which can be quite
 // different from travel when making space between swipes or hitting a wall.
+static constexpr float HordeAnkle=.120f;
+inline static constexpr const char* DeathBoots[][2]={
+    {"ABoot4_0","ABoot4_1"},{"ABoot5_0","ABoot5_1"},{"ABoot6_0","ABoot6_1"}};
 struct FHordeTravel {
     V Last{};
     float At=0,Phase=0,Speed=0,Weight=0,Heading=0,Turn=0,Brake=0;
-    float Ahead=1,Across=0,Stride=0;
+    float Ahead=1,Across=0,Stride=0,Duty=.5f;
     float ShoveAge=1,ShoveX=0,ShoveY=0;
 };
 FHordeTravel HordeTravel[Night::MaxDead]{};
@@ -67,13 +70,16 @@ void TrackHorde(int slot,const Night::Actor& a,bool reset,float dt,float heading
     const float speed=m.Speed/scale;
     const float sidestep=FMath::Abs(m.Across);
     m.Weight=FMath::Clamp(speed/(runner?1.42f:brute?.73f:1.19f)+.44f*sidestep*speed,0.f,1.f);
-    // A support stroke covers two stride radii per half cycle. Shorten it
-    // laterally to keep the boots apart, and cap cadence on fast slides.
-    const float cadence=(runner?11.4f:brute?5.8f:6.7f)+.47f*variation;
-    const float reach=FMath::Clamp(speed*PI/(2*cadence),.109f,runner?.368f:.387f);
-    const float width=runner?.117f:brute?.149f:.128f;
+    // The watcher limps, the runner briefly leaves the ground mid-stride
+    // and the brute plants both feet through its heavy weight transfer.
+    // Preserve the speed of the planted foot as cadence and reach change.
+    const float sprint=FMath::SmoothStep(1.22f,2.68f,speed);
+    m.Duty=runner?.508f-.14f*sprint:brute?.57f:.53f;
+    const float cadence=(runner?10.35f:brute?5.6f:6.85f)+.49f*variation;
+    const float reach=FMath::Clamp(speed*PI*m.Duty/cadence,.109f,brute?.292f:.285f);
+    const float width=runner?.124f:brute?.141f:.121f;
     m.Stride=FMath::Min(reach,width/FMath::Max(.01f,sidestep));
-    m.Phase+=FMath::Min(dt*(runner?20.f:brute?13.f:17.f),
-                         distance*PI/(2*scale*m.Stride));
+    m.Phase+=FMath::Min(dt*(runner?21.f:brute?14.f:19.f),
+                         distance*PI*m.Duty/(scale*m.Stride));
     if(m.Phase>=2*PI)m.Phase-=2*PI;
 }

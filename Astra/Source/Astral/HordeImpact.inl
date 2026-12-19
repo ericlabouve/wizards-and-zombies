@@ -1,12 +1,17 @@
+#include "TatterWind.inl"
+#include "GuardPlates.inl"
+
 // Local rendering history, intentionally separate from the recycled simulation
 // slots. Capture what was on screen, including a half-finished swing or climb.
 struct FDeadRig {
-    FQuat Joint[10]{};
+    FQuat Joint[12]{};
     FQuat Facing=FQuat::Identity;
     FVector Hips=FVector::ZeroVector;
     float Scale=1,SetAt=-1;
     int Model=0;
     bool Diver=false;
+    FTatterWind Wind;
+    FGuardPlates Plates;
 };
 struct FRecoil {
     FVector Travel=FVector::ZeroVector;
@@ -21,7 +26,9 @@ struct FFallPose {
 FDeadRig HordeLast[Night::MaxDead]{};
 FRecoil HordeHits[Night::MaxDead]{};
 TArray<FFallPose> Falls;
+#include "GuardWear.inl"
 void ResetHordeArt(){
+    LostGuards.Reset();
     Falls.Reset();
     for(auto& rig:HordeLast)rig.Model=0;
     for(auto& hit:HordeHits)hit=FRecoil{};
@@ -31,6 +38,20 @@ void EmitHorde(int slot,int joint,const char* mesh,const FVector& centre,const F
     if(joint==0)cache.Hips=centre;
     cache.Joint[joint]=rotation;
     Emit(mesh,centre,rotation,size);
+    if(joint<2){
+        if(joint==0){
+            auto& h=HordeTravel[slot];
+            const auto& a=G.dead[slot];
+            cache.Plates=FGuardPlates::Fit(slot,cache.Model,a.hp,a.maxHp);
+            const auto& hit=HordeHits[slot];
+            const float age=Time-hit.Start;
+            const float recoil=hit.Start<0?0.f:hit.Power*(1-FMath::SmoothStep(.05f,.45f,age));
+            const float wind=a.mind.swipeLeft>0?1.f-a.mind.swipeLeft/Sim::swipeWindup(a):0.f;
+            const float release=FMath::Clamp(a.casting/Sim::SwipeRecovery,0.f,1.f);
+            cache.Wind.Gather(h,cache.Model,CastStill[slot+4],wind,release,recoil);
+        }
+        DrownedCloth(cache.Model,joint,rotation,size,cache.Wind,0.f);
+    }else if(joint==2||joint==4)WearGuard(cache,(joint-2)/2,centre,rotation,size);
 }
 // Sample the struck body once, on the fixed step. The flare keeps this
 // point even when the victim moves, falls or the slot is reused.
@@ -61,6 +82,7 @@ void RecordHordeHits(){
         if(!(G.contactMask&(1ULL<<i)))continue;
         const auto& c=G.contacts[i];
         const FVector push=c.travel.length()>.01f?FVector(-c.travel.z,c.travel.x,0):-Rotary(0,Yaw(c.facing)).GetForwardVector();
+        ShedGuard(i,c,push);
         auto& hit=HordeHits[i];
         if(!c.fatal){
             hit={push,Time,c.strength,c.height,c.offset};
@@ -71,7 +93,7 @@ void RecordHordeHits(){
         CastLastModel[i+4]=0;
         const int model=4+FMath::Clamp(c.type,0,2);
         if(old.Model!=model||Time-old.SetAt>.2f||FVector::DistSquared2D(old.Hips,Pos(c.ground))>2.25){
-            old.Model=model;old.Facing=Rotary(0,Yaw(c.facing));old.Diver=false;
+            old.Plates={};old.Wind={};old.Model=model;old.Facing=Rotary(0,Yaw(c.facing));old.Diver=false;
             old.Scale=model==6?1.48f:model==5?.92f:1.f;
             old.Hips=Pos(c.ground,c.lift)+old.Facing.RotateVector(Bind[model][0])*old.Scale;
             for(auto& joint:old.Joint)joint=old.Facing;
@@ -88,7 +110,8 @@ void RecordHordeHits(){
     G.contactMask=0;
 }
 void DrawHordeFalls(){
-    if(Passage()){Falls.Reset();return;}
+    if(Passage()){Falls.Reset();LostGuards.Reset();return;}
+    GuardDebris();
     const FVector up=FVector::UpVector;
     for(int i=Falls.Num()-1;i>=0;--i){
         const auto& f=Falls[i];
@@ -117,9 +140,11 @@ void DrawHordeFalls(){
             +size*((runner?.13f:.046f)*FMath::Sin(PI*u)-fade*.74f);
         const auto anchor=[&](int j){return root+chest.RotateVector(b[j]-b[0])*size;};
         Emit(Part[model][0],root,chest,size);
+        DrownedCloth(model,0,chest,size,r.Wind,u);
         const FVector head=anchor(1);
         const FQuat neck=FQuat::Slerp(r.Joint[1],chest*Rotary(-7,34*f.Spin,11*bounce),sink);
         Emit(Part[model][1],head,neck,size);
+        DrownedCloth(model,1,neck,size,r.Wind,u);
         Emit(r.Diver?"ADiver":Crest[model-4],head,neck,size);
         if(u<.55f)Emit(r.Diver?"AToll":EyesOfDead[model-4],head,neck,size);
         for(int j=2;j<10;j+=2){
@@ -135,11 +160,11 @@ void DrawHordeFalls(){
                 // as the weight of the torso comes down, one leg trailing.
                 const float footSlide=FMath::SmoothStep(brute?.46f:.18f,1.f,u);
                 const float extension=brute?(side>0?.81f:.64f):runner?(side>0?.59f:.87f):.85f;
-                const float calf=b[j+1].Z;
+                const float calf=b[j+1].Z-HordeAnkle;
                 const float thigh=bone.Size();
                 const FVector boot=FMath::Lerp(r.Hips+r.Facing.RotateVector(b[j]-b[0])*size,
                     root+size*(out*.19-push*extension),footSlide);
-                const FVector delta=(FVector(boot.X,boot.Y,floor+.085*size)-joint)/size;
+                const FVector delta=(FVector(boot.X,boot.Y,floor+.118*size)-joint)/size;
                 const float span=FMath::Clamp(float(delta.Size()),.08f,calf+thigh-.0001f);
                 const FVector line=delta.GetSafeNormal();
                 const float along=(span*span+thigh*thigh-calf*calf)/(2*span);
@@ -151,7 +176,12 @@ void DrawHordeFalls(){
                 const float plant=FMath::SmoothStep(0.f,.38f,u);
                 const FQuat thighPose=FQuat::Slerp(r.Joint[j],hip,plant);
                 Emit(Part[model][j],joint,thighPose,size);
-                Emit(Part[model][j+1],joint+thighPose.RotateVector(bone)*size,FQuat::Slerp(r.Joint[j+1],ankle,plant),size);
+                const auto shinPose=FQuat::Slerp(r.Joint[j+1],ankle,plant);
+                const auto kneePoint=joint+thighPose.RotateVector(bone)*size;
+                Emit(Part[model][j+1],kneePoint,shinPose,size);
+                const int foot=(j-6)/2;
+                const auto toe=FQuat::Slerp(r.Joint[10+foot],shinPose,topple);
+                Emit(DeathBoots[model-4][foot],kneePoint+shinPose.RotateVector(FVector(0,0,-calf))*size,toe,size);
                 continue;
             }
             const FVector dir=out*.82+push*.28;
@@ -163,6 +193,7 @@ void DrawHordeFalls(){
             const FQuat last=FQuat::FindBetweenNormals(-up,end.GetSafeNormal())*r.Facing;
             const FQuat distal=FQuat::Slerp(r.Joint[j+1],last,FMath::SmoothStep(delay,.99f,u));
             Emit(Part[model][j],joint,rot,size);
+            WearGuard(r,(j-2)/2,joint,rot,size);
             Emit(Part[model][j+1],elbow,distal,size);
         }
         const float dust=(t-f.Duration+.025f)/.36f;

@@ -16,7 +16,15 @@ class Expedition extends Room {
     this.heldFlags = (this.heldFlags & ~64) | 16 // held primary, release is an explicit slot 0 cast
   }
   lobby(reason){
-    // Native runs end at the title, including a loading/grace timeout.
+    if(this.gathered){
+      clearTimeout(this.endTimer)
+      this.endTimer=null
+      for(const p of this.players)p.finished=false
+      super.lobby(reason)
+      if(!this.players.length)this.gathered=false
+      return
+    }
+    // Quick parties end at the title, including a loading/grace timeout.
     // Retire the full roster atomically. A delayed TCP close from the
     // previous run must not keep a seat or tear down the next group.
     clearTimeout(this.endTimer)
@@ -68,7 +76,34 @@ class Expedition extends Room {
       peer.send({t:'resumed',run:this.run,tick:this.tick})
       return
     }
+    // Interactive native parties share the browser's authoritative lobby
+    // transitions. Keep the quick-join protocol for direct launches/probes.
+    if(msg?.t==='gather'&&!peer.player){
+      if(msg.build!==build)return peer.reject('Different Astra build.')
+      if(this.players.length&&!this.gathered)return peer.reject('A quick party is already gathering.')
+      const name=typeof msg.name==='string'?msg.name.normalize('NFC').trim().replace(/ +/g,' '):''
+      if(!/^[\p{L}\p{M}\p{N} _.-]{1,20}$/u.test(name)||!/[\p{L}\p{N}]/u.test(name)||!this.nameAvailable(name))
+        return peer.reject('Choose a unique name with 1 to 20 letters or numbers.')
+      if(!this.players.length)this.gathered=true
+      super.command(peer,{t:'join',build,name})
+      if(peer.player)peer.player.canResume=msg.canResume===true
+      return
+    }
+    if(this.gathered&&peer.player){
+      if(this.phase==='lobby'&&['lock','back','kick','mode','pick','name','ready','start'].includes(msg?.t)){
+        if((msg.t==='lock'||msg.t==='start')&&this.players.length<2)
+          return peer.error('Invite at least one more player.')
+        super.command(peer,msg)
+        if(this.phase==='loading')this.scene=0
+        return
+      }
+      if(msg?.t==='end'&&this.phase!=='lobby')return super.command(peer,msg)
+      // Ignore already in-flight lobby actions after the host advances.
+      if(['name','lock','back','kick','pick','ready','mode','start','end','finished','check'].includes(msg?.t)
+        &&(this.phase==='lobby'||!['finished','check'].includes(msg.t)))return
+    }
     if(msg?.t==='join'&&!peer.player){
+      if(this.gathered&&this.players.length)return peer.reject('Join from Online Party to enter the waiting room.')
       if(msg.build!==build)return peer.reject('Different Astra build.')
       if(!Number.isInteger(msg.size)||msg.size<2||msg.size>4)return peer.reject('Choose 2 to 4 players.')
       if(this.players.length&&this.size!==msg.size)return peer.reject('Party size does not match the host.')

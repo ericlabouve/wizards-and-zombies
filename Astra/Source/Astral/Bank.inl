@@ -6,6 +6,7 @@ struct FBatch {
     TArray<uint8> FarLast;
     static constexpr int MotionWidth=12;
     TArray<float> Motion,FarMotion;
+    bool NearFabricOnly=false;
     static void SendMotion(UInstancedStaticMeshComponent* mesh,TArray<float>& values){
         if(values.IsEmpty())return;
         const int count=mesh->GetInstanceCount();
@@ -31,6 +32,8 @@ struct FBatch {
         Next.Reset();
     }
     void Flush(const FVector& Eye=FVector::ZeroVector,double Limit=0){
+        // Avoid reading unbound data when an incomplete pose was submitted.
+        if(!Motion.IsEmpty()&&!ensure(Motion.Num()==Next.Num()*MotionWidth))Motion.Reset();
         if(Distant){
             // Partition once, after the final camera pose (including cutscenes).
             // Keep instance order stable inside each batch. The overlap band
@@ -44,7 +47,9 @@ struct FBatch {
                 FarLast[i]=FVector::DistSquared(Eye,Pose.GetLocation())>Cut*Cut;
                 if(!Motion.IsEmpty()){
                     float* sample=Motion.GetData()+MotionWidth*i;
-                    if(FarLast[i])FarMotion.Append(sample,MotionWidth);
+                    if(FarLast[i]){
+                        if(!NearFabricOnly)FarMotion.Append(sample,MotionWidth);
+                    }
                     else if(i!=NearCount)FMemory::Memcpy(Motion.GetData()+MotionWidth*NearCount,sample,MotionWidth*sizeof(float));
                 }
                 if(FarLast[i]) FarTransforms.Add(Pose);
@@ -64,7 +69,7 @@ TSet<FName> Absent;
 UMaterialInterface* Fin[12]{};
 UMaterialInterface* Squall=nullptr;
 UMaterialInterface* Portraits[7]{};
-UMaterialInterface* Drape[4]{};
+UMaterialInterface* Drape[7]{};
 // Local positions are in centimetres relative to the head or belt pivot.
 // The same continuous field binds coincident trim, lining and cloth across
 // UV seams and both Blender detail meshes. A negative weight selects hair.
@@ -86,6 +91,17 @@ static float FabricWeight(int model,bool head,const FVector& point){
         default: return -.93f*tips*ramp(11,32,y); // Sable, outside the hood
     }
 }
+// Only the tatters below the belt and the untextured strands hanging
+// from the skull move. Keep the face, cervical collar and belt rigid.
+static float DrownedWeight(int model,bool head,const FVector& point,bool painted){
+    const float z=point.Z;
+    if(head){
+        if(painted||model==6||point.SizeSquared()<64.)return 0;
+        return -.88f*FMath::SmoothStep(0.f,23.f,17.f-z);
+    }
+    const float length=model==6?34.f:24.f;
+    return FMath::SmoothStep(0.f,length,1.5f-z);
+}
 void Bank(const FString& Label,bool Reduced=false) {
     TArray<uint8> bytes;
     if(!FFileHelper::LoadFileToArray(bytes,*(DataDir()/(Label+(Reduced?TEXT(".lod"):TEXT(".bank")))))){
@@ -105,9 +121,12 @@ void Bank(const FString& Label,bool Reduced=false) {
         }
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
-        const bool heroPart=portrait&&kind<9&&part.Len()==4&&part[0]=='A'&&part[2]=='_';
-        const bool sleeve=heroPart&&(part[3]=='3'||part[3]=='5');
-        const bool fabric=heroPart&&(part[3]=='0'||part[3]=='1'||sleeve)&&Drape[kind-5];
+        const bool actorPart=portrait&&part.Len()==4&&part[0]=='A'&&part[2]=='_';
+        const bool sleeve=actorPart&&kind<9&&(part[3]=='3'||part[3]=='5');
+        const bool drowned=actorPart&&kind>=9;
+        const bool mobile=drowned?!Reduced&&(part[3]=='0'||(kind!=11&&part[3]=='1')):
+            actorPart&&(part[3]=='0'||part[3]=='1'||sleeve);
+        const bool fabric=mobile&&Drape[kind-5];
         const bool vault=part.StartsWith(TEXT("SVault"));
         const bool inverted=part==TEXT("SVault1");
         int finish=kind;
@@ -146,6 +165,11 @@ void Bank(const FString& Label,bool Reduced=false) {
                     const float loose=silk?FMath::Clamp(-1.f-uv[1],0.f,1.f):0.f;
                     b.SetInstanceUV(id,{-34.f*loose,pt.Y},1);
                     b.SetInstanceUV(id,{-57.f*loose,loose},2);
+                }else if(fabric&&drowned){
+                    const float weight=DrownedWeight(kind-5,part[3]=='1',pt,c[3]!=0);
+                    // Compress the ripple wavelength to the shorter oilcloth.
+                    b.SetInstanceUV(id,{pt.X,pt.Y},1);
+                    b.SetInstanceUV(id,{pt.Z*2.5,weight},2);
                 }else if(fabric){
                     b.SetInstanceUV(id,{pt.X,pt.Y},1);
                     b.SetInstanceUV(id,{pt.Z,FabricWeight(kind-5,part[3]=='1',pt)},2);
@@ -186,8 +210,9 @@ void Bank(const FString& Label,bool Reduced=false) {
         C->SetMobility(EComponentMobility::Movable);
         C->SetCollisionEnabled(ECollisionEnabled::NoCollision); C->SetCanEverAffectNavigation(false);
         if(fabric){
-            m->SetPositiveBoundsExtension(FVector(92));
-            m->SetNegativeBoundsExtension(FVector(92));
+            const FVector extra(drowned?42:92);
+            m->SetPositiveBoundsExtension(extra);
+            m->SetNegativeBoundsExtension(extra);
             C->SetNumCustomDataFloats(FBatch::MotionWidth);
             C->SetEvaluateWorldPositionOffset(true);
         }
@@ -199,7 +224,10 @@ void Bank(const FString& Label,bool Reduced=false) {
             auto* Original=Batches.Find(FName(key));
             if(!Original){UE_LOG(LogTemp,Error,TEXT("Missing near mesh %s"),*part);return;}
             Original->Distant=C;
-        }else Batches.FindOrAdd(FName(key)).Component=C;
+        }else{
+            auto& batch=Batches.FindOrAdd(FName(key));
+            batch.Component=C;batch.NearFabricOnly=drowned&&fabric;
+        }
     }
     UE_LOG(LogTemp,Display,TEXT("ASTRA loaded %s: %u meshes"),*Label,count);
 }
@@ -235,8 +263,8 @@ void LoadArt(){
     if(!weave)UE_LOG(LogTemp,Error,TEXT("Missing fabric material"));
     for(int actor=0;actor<7;actor++){
         auto* cloth=UMaterialInstanceDynamic::Create(parent,Root);
-        auto* animated=actor<4&&weave?UMaterialInstanceDynamic::Create(weave,Root):nullptr;
-        if(actor<4)Drape[actor]=animated;
+        auto* animated=weave?UMaterialInstanceDynamic::Create(weave,Root):nullptr;
+        Drape[actor]=animated;
         for(const auto* suffix:{TEXT(""),TEXT("_normal")}){
             const auto path=FString::Printf(TEXT("/Game/AstralArt/actor%d%s.actor%d%s"),actor,suffix,actor,suffix);
             auto* atlas=LoadObject<UTexture2D>(nullptr,*path);

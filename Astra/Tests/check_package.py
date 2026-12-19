@@ -20,13 +20,13 @@ def check_queue():
     # their own Blender masters. Validate each bank independently so names
     # coinciding with an Orrery wildcard cannot silently mask a missing asset.
     new_banks = {
-        "mounts": ("MDA* MWH*", 30),
+        "mounts": ("MDA* MWH*", 36),
         "pickups": ("PK*", 18),
-        "portals": ("PA*", 8),
+        "portals": ("PA*", 14),
         "reliquary": ("R*", 118),
-        "skycourse": ("SK* SBankSK* SFloorSK*", 25),
+        "skycourse": ("SK* SBankSK* SFloorSK*", 26),
         "stormcell": ("Tempest*", 2),
-        "survival": ("EW* SFloorEW* SBankEW*", 68),
+        "survival": ("EW* SFloorEW* SBankEW*", 70),
         "survivalboss": ("SB*", 267),
     }
     for stem, (patterns, count) in new_banks.items():

@@ -11,7 +11,32 @@ void SkyBackdrop(){
     const float travelled=ground?0.f:Sky.distance;
     Put("SKDawn",zero);
     Put("SKSol",zero);
+    const float stormFront=FStormMotion::weather(Sky);
+    const float weatherAngle=ReduceMotion?0.f:FMath::Sin(t*.034f)*4.4f;
+    // The storm descends as the party catches Aster. Vyr eclipses the
+    // sun, which follows him back through the cloud deck on the crash.
+    Put("SKThunder",FVector(0,0,132*(1-stormFront)),FRotator(0,weatherAngle,0));
     Put("SKRidge",zero);
+    // Pale shafts behind the peaks. Keep these outside the central track
+    // corridor so they cannot be mistaken for the lightning telegraph.
+    const float shafts=(1-FMath::SmoothStep(.58f,.936f,stormFront))*(ReduceMotion?.48f:1.f);
+    if(!Fast&&shafts>.01f)for(int k=0;k<8;k++){
+        const float phase=k*2.399f;
+        const float wind=ReduceMotion?0.f:2.1f*FMath::Sin(t*.23f+phase);
+        const auto high=FVector(161,-79+k*2.4+wind,40+1.2*FMath::Cos(phase));
+        const auto low=FVector(112,-62-8.3*k,2-7*FMath::Cos(phase));
+        for(int j=0;j<=9;j++){
+            const float u=j/9.f;
+            const auto at=FMath::Lerp(high,low,u);
+            const FVector spread(0,((k%2)?1.94:3.64)*(1+u*2.82),0);
+            const FLinearColor clear(.92f,.52f,.235f,0);
+            const float gain=(.055f+.019f*FMath::Cos(phase))*FMath::Sin(PI*u);
+            Plasma.Vertex(at-spread,clear);
+            Plasma.Vertex(at,FLinearColor(.92f,.52f,.235f,gain*shafts));
+            Plasma.Vertex(at+spread,clear);
+            if(j)Plasma.Row(3);
+        }
+    }
     Put("SKSea",zero);
     if(ground){
         const FVector court(1.75,0,0);
@@ -46,7 +71,7 @@ void SkyBackdrop(){
             // axis open so those shapes cannot be mistaken for poison.
             const float open=j?FMath::SmoothStep(.46f,.72f,float(FMath::Abs(radial.Y))):1.f;
             if(open<.01f)continue;
-            const float w=open*((j?13:19)+5*FMath::Sin(i*3.761));
+            const float w=open*((j?13:17)+4.5*FMath::Sin(i*3.761));
             // Lit ridges and softer bank shadows share the baked sun. Keep
             // roll and yaw modest so each bank has the same warm rim.
             Put(i%3?"SKCloud0":"SKCloud1",at,FRotator(0,13*FMath::Sin(a*.01745f+i),4*FMath::Sin(i*3.1)),FVector(w,w*1.89,w*.91));
@@ -71,9 +96,9 @@ void SkyBackdrop(){
         const float phase=.025f*travelled+i*.92f;
         const float d=FMath::Fmod(i*66.f+travelled*.28f,192.f);
         const float x=(i%2?-1:1)*(14+8*FMath::Sin(i*19.3f));
-        const auto pt=AirAt(x,-24+3*FMath::Sin(phase),145-d);
+        const auto pt=AirAt(x,-27+3*FMath::Sin(phase),145-d);
         const float enter=FMath::SmoothStep(0.f,31.f,d)*(1-FMath::SmoothStep(169.f,192.f,d));
-        if(enter>.01f)Put("SKCloud0",pt,FRotator(0,18*FMath::Sin(i*5.7-t*.027),0),FVector(16,14,10)*enter);
+        if(enter>.01f)Put("SKCloud0",pt,FRotator(0,18*FMath::Sin(i*5.7-t*.027),0),FVector(16,14,8)*enter);
     }
     // Deterministic scenery cells glide down both sides. A bridge always
     // points away from the racing line, with its collapsed half behind it.
@@ -124,8 +149,9 @@ void SkyBackdrop(){
         Put("SKIce",foot,crown,FVector(1.85*scale));
     }
     if(!ReduceFlashes){
-        const int storm=FMath::FloorToInt(t/6.7f);
-        const float moment=FMath::Fmod(t,6.7f);
+        const float cycle=t/6.7f+Sky.distance/317.f;
+        const int storm=FMath::FloorToInt(cycle);
+        const float moment=FMath::Frac(cycle)*6.7f;
         if(moment>4.84f&&moment<5.06f){
             const FVector thunder(97,storm%2?-68:59,-13);
             Put(storm%2?"SKFork0":"SKFork1",thunder,FRotator(0,92,0),FVector(1.32));

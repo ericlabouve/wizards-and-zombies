@@ -84,11 +84,11 @@ slate=(.06,.071,.123)
 
 # Inner faces of the sky sphere. A single baked sun direction stays aligned to
 # the mountain shadowing, the airborne cloud banks, and the gradient.
-for j in range(74):
-    a=-1.569+3.138*j/73
+for j in range(58):
+    a=-1.569+3.138*j/57
     ring0=[]
-    for i in range(172):
-        ray=polar(i*tau/172,cos(a),sin(a))
+    for i in range(154):
+        ray=polar(i*tau/154,cos(a),sin(a))
         h=max(0,ray.z)
         delta=(ray-sun).length
         day=exp(-delta**2*2.71)
@@ -116,6 +116,35 @@ store('SKSol','glow')
 # Two separate glacial ridgelines. Use more skyline samples toward +Y
 # (the usual direction of flight) and at the broken snow line. A ridge is
 # continuous in azimuth, but descends from the peaks in narrow rocky spurs.
+# A storm moving in over the pass. The high banks are backlit and
+# wind-scoured. On the underside, ice and violet cloud shadows collect in
+# streaks around a storm-eye just above the course. This forms a lid that can
+# descend on the racers without tinting any of their gameplay effects.
+for j in range(26):
+    t=j/25
+    ring0=[]
+    for k in range(202):
+        a=k*tau/202
+        a+=.467*cos(a)
+        r=212*(1-t)+1
+        v=polar(a+1.56*t,r*.034,0)
+        cloud=chain(v)+.23*chain(2.79*v)
+        coil=sin(a*4+t*16+cloud*2.5)
+        ridge=abs(.55*cloud+.19*coil)
+        fold=sin(a*9+t*21+cloud*.93)
+        q=polar(a,r+9.4*cloud*(1-t),19+65*t+12*cloud-.91*fold+6*ridge+13*t**5)
+        flank=exp(-1.8*(q.normalized()-sun).length)
+        dark=mix((.003,.006,.026),(.048,.083,.211),.32+.29*coil+.55*ridge+.19*fold)
+        tint=mix(dark,(.151,.096,.208),.19+cloud*.43)
+        silver=mix((.168,.262,.53),(.93,.386,.15),flank)
+        glow=(1-max(0,min(1,t*4+.25*cloud)))**3
+        tint=mix(tint,silver,glow*(.39+.46*flank))
+        ring0.append(vertex(q,tint))
+    if j:tie(prev,ring0)
+    prev=ring0
+f.append(tuple(prev))
+store("SKThunder")
+
 ridge=[]
 for layer,(n,rows) in enumerate(((630,21),(384,14))):
     for j in range(rows):
@@ -180,45 +209,63 @@ for i,(layer,t,flute,gouge) in enumerate(ridge):
     dusk=mix((.151,.138,.366),(.588,.313,.311),glint)
     shade=mix(dusk,(.814,.466,.301),glint*.54)
     c[i]=mix(frost,shade,.35*layer+.6*fog)
-# Overlapping wind-scoured spurs run in the opposite direction. Their
-# broken terraces sit below the flight corridor against the distant haze.
-for side in (-1,1):
-    for layer in range(3 if side==1 else 2):
-        for j in range(6):
-            t=j/5
-            ring0=[]
-            for k in range(88):
-                u=k/87
-                a=pi*.5+side*(u*1.25+.029+layer*.138)
-                arc=a-.321*side*t
-                noise0=chain(polar(arc,7.4+t+layer*2.2,0))
-                ice=chain(polar(arc,18.5+t*3,0))
-                cap=-32+u*(68-layer*7+side*5)+10.2*noise0+4.8*ice-layer*5.6
-                q=polar(a,126+14*t-15*layer,cap-29*(1-t))
-                if not j or k in (0,87):q.z=-117
-                lip=min(1,max(0,(t-.68)*1.48+ice*.64))
-                rim=max(0,(t-.77)*4.31)
-                face=mix((.007,.011,.058),(.089,.136,.294),lip)
-                sunlight=exp(-2.13*(sun-q.normalized()).length)
-                snowwash=mix((.374,.462,.701),(.98,.469,.167),sunlight*1.24)
-                facet=max(0,.37+.68*ice+.41*noise0)
-                face=mix(face,snowwash,.12*facet+rim*facet)
-                face=mix(face,(.167,.156,.338),.19+.44*(1-t)-.081*layer)
-                face=mult(face,.88+.21*sin(.61*q.z-u*7.41+.41*noise0))
-                ring0.append(vertex(q*1.38,face))
-            if j:
-                for k in range(1,len(ring0)):
-                    f.append((prev[k-1],prev[k],ring0[k],ring0[k-1]))
-            prev=ring0
+# Asymmetric alpine faces across the near pass. Every face has a summit
+# and radiating ridges with broken quartz shelves below the snow line.
+# Shading is baked using the cross product of adjacent terrain samples to
+# reveal the relief without per-frame dynamic lighting or fog wash.
+for ix,(bearing,crest,width,dist,roll) in enumerate([
+     (-.25,21,.18,241,-.31),(.28,33,.171,224,.23),
+     (-.434,49,.19,208,-.14),(.522,58,.23,211,.22),
+     (-.81,78,.34,199,.18),(.94,93,.38,197,-.23),
+     (-1.42,80,.49,192,-.21),(1.56,88,.48,194,.07)]):
+    cols,rows=47,15
+    coord={}
+    for j in range(rows):
+        t=j/(rows-1)
+        ring0=[]
+        for k in range(cols):
+            u=2*k/(cols-1)-1
+            az=pi/2+bearing+width*(u+roll*t)
+            x=4*u+ix*11.7
+            source=Vector((x,t*2.6,ix*.491))
+            erode=chain(source)
+            spur=.61*abs(chain(source*2.2))+.13*abs(chain(source*6.9))
+            band=sin(t*27+u*2.67+1.41*erode)
+            peak=crest-(.74*crest+28)*abs(u)**.93+8.6*erode-10*spur
+            z=peak-(peak+57)*(1-t)+4.6*erode+2.56*band
+            if k==0 or k==cols-1 or j==0:z=-120
+            q=polar(az,dist+35*t-9*spur-3.8*erode+4.13*abs(u),z)
+            idx=vertex(q,stone)
+            coord[k,j]=(idx,q,erode,band,spur)
+            ring0.append(idx)
+        if j:
+            for k in range(1,cols):f.append((prev[k-1],prev[k],ring0[k],ring0[k-1]))
+        prev=ring0
+    for (k,j),(idx,q,erode,band,spur) in coord.items():
+        dx=coord[min(cols-1,k+1),j][1]-coord[max(0,k-1),j][1]
+        dy=coord[k,min(rows-1,j+1)][1]-coord[k,max(0,j-1)][1]
+        norm=dy.cross(dx).normalized()
+        if norm.z<0:norm=-norm
+        glint=exp(-2.1*(q.normalized()-sun).length)
+        sunward=max(0,norm.dot(sun))
+        edge=(j==rows-1)
+        slope=max(0,norm.z)
+        snowmask=slope*1.22+q.z*.009+.28*erode-.72*spur+.32*edge+.08*band
+        powder=mix((.22,.297,.536),(1,.667,.396),sunward+.3*glint)
+        dark=mix((.009,.019,.067),(.084,.116,.239),.27+.23*erode+.28*band+.44*slope)
+        facet=mix(dark,(.347,.187,.164),.61*sunward+.23*glint)
+        color=mix(facet,powder,(snowmask-.682)*3.81)
+        mist=mix((.07,.097,.236),(.426,.218,.257),glint)
+        c[idx]=mix(color,mist,.076+(dist-192)*.004+.41*max(0,1-j/11))
 store('SKRidge','sky')
 # Deep scalloped cloud sea and individually moving swells. A rig can look
 # behind either racer without revealing the edge of the backdrop.
-for j in range(57):
+for j in range(42):
     ring0=[]
     for i in range(142):
-        q=polar(i*tau/142,.05+j*3.5,0)
+        q=polar(i*tau/142,.05+j*4.83,0)
         v=chain(q*.052)
-        q.z=-42+9*v
+        q.z=-42+13*v
         ring0.append(vertex(q,mix((.025,.039,.155),(.347,.314,.585),v*.84+.27)))
     if j:tie(ring0,prev)
     else:f.append(tuple(ring0))
@@ -230,13 +277,13 @@ store('SKSea')
 cloud_seed=rng.getstate()
 for style in range(2):
     cloud=[]
-    for i in range(15):
+    for i in range(19):
         centre=polar(i*2.39,U(.16,.93),U(-.12,.29))
-        if i<6:
+        if i<4:
             r=U(.39,.64); steps,slices=10,14
         else:
-            r=U(.15,.34);steps,slices=6,9
-            centre.z+=.16
+            r=U(.142,.307);steps,slices=6,8
+            centre.z+=.18
         for j in range(steps):
             a=-1.55+3.1*j/(steps-1)
             ring0=[]
@@ -244,7 +291,7 @@ for style in range(2):
                 d=polar(k*tau/slices,cos(a),sin(a))
                 q=centre+r*d
                 v=chain(q*3.11)
-                q+=d*r*(.34*v+.097*chain(q*7.68))
+                q+=d*r*(.41*v+.157*chain(q*7.68))
                 q.z*=.83
                 cloud.append((q,d,v))
                 ring0.append(vertex(q,stone))
@@ -260,10 +307,10 @@ for style in range(2):
             visibility+=1/3 if dist is None else .13*dist
         light=max(0,d.dot(sun)+.04+.16*v)
         air=max(0,min(1,.255+point.z*.73+.21*d.z+.17*v))
-        blue=mix((.007,.009,.052),(.256,.268,.526) if not style else (.274,.098,.225),air)
+        blue=mix((.007,.009,.052),(.163,.192,.394) if not style else (.183,.066,.165),air)
         shade=mult(blue,.69+.51*visibility)
-        bubble=mix(shade,(.966,.616,.371),visibility*(.28*d.z+light*.91))
-        c[j]=mix(bubble,(1,.831,.642),visibility*(light**2+.24*max(0,d.z)))
+        bubble=mix(shade,(.966,.616,.371),visibility*(.17*d.z+light*.83))
+        c[j]=mix(bubble,(1,.831,.642),visibility*(light**2+.156*max(0,d.z)))
     store('SKCloud'+str(style))
 # Preserve the seed of the rocks and architecture independently of
 # later edits to the cloud silhouette.

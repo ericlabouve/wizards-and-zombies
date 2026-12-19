@@ -2,13 +2,14 @@
 FGoldenTrail Trail;
 void GuideLights(){
     auto& route=Trail;
-    const V p=G.party[Seat].p;
+    const int lead=SharedRun()&&G.party[0].hp<=0?1:Seat;
+    const V p=G.party[lead].p;
     const int seal=RealmGoal();
     const int gate=seal>=0?seal:FGoldenTrail::StoryGoal(G);
-    if(gate==-1||Test==92||Test==94||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
+    if(gate==-1||Test==92||Test==94||Cinema()||Reading()||G.soaring(lead)||G.party[lead].hp<=0){
         route.Count=0;route.Gate=-1;return;
     }
-    const float clearance=G.mounted(Seat)?Sim::MountedRadius:.41f;
+    const float clearance=G.mounted(lead)?Sim::MountedRadius:.41f;
     const bool reroute=route.Count>1&&!G.clear(p,route.Point[1],clearance-.001f);
     if(reroute||route.Mask!=G.opened||route.Depth!=G.crossing.depth||route.Gate!=gate||Time>=route.Next||Time<route.Next-.31f){
         route.Mask=G.opened;route.Depth=G.crossing.depth;route.Gate=gate;

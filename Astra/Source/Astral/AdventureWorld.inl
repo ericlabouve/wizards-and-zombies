@@ -223,7 +223,11 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     motion.tick(riding?2:1,echo,Time,position,Yaw(direction),stride,hurt,0,riding?1.f:0.f,cast);
     const bool vault=!InSky()&&!InDraw();
     const float draft=vault&&G.duelPhase==1?G.potionProgress:0.f;
-    const float kneel=FMath::SmoothStep(.0f,.15f,draft)*(1-FMath::SmoothStep(.22f,.46f,draft));
+    const bool crash=InSky()&&Sky.stage==FFlight::Crash;
+    const float tumble=crash?FMath::SmoothStep(2.33f,3.85f,Sky.age):0.f;
+    const float fallen=tumble*(1-FMath::SmoothStep(3.93f,5.45f,Sky.age));
+    const float landing=crash?FMath::SmoothStep(4.56f,5.25f,Sky.age)*(1-FMath::SmoothStep(5.42f,6.55f,Sky.age)):0.f;
+    const float kneel=landing+FMath::SmoothStep(.0f,.15f,draft)*(1-FMath::SmoothStep(.22f,.46f,draft));
     const float face=riding?Yaw(direction):motion.yaw;
     const float drag=FMath::Clamp(float(motion.pace*1.31f),0.f,1.f)*(1-boxing);
     const float turn=motion.turn;
@@ -317,8 +321,19 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
             r[14].Yaw-=15.f*attack;
         }
     }
+    if(crash){
+        const float fling=FMath::Sin(PI*tumble);
+        r[0].Pitch+=fallen*81;
+        r[0].Roll+=fling*22;
+        r[1].Pitch-=fling*22+landing*14;
+        r[2].Pitch-=fallen*27;
+        for(int k:{8,12}){
+            r[k].Pitch+=fling*64+landing*43+fallen*23;
+            r[k].Roll+=(k==8?-1:1)*(fling*34+fallen*17);
+        }
+    }
     const auto frame=Rotary(0,face);
-    const FVector at=Pos(position,mountLift)+frame.RotateVector(FVector(.038*attack-.04*flinch,.058*shift,.019*step-.026*heel-.017*flinch-.73*fall-.143*kneel))*size;
+    const FVector at=Pos(position,mountLift)+frame.RotateVector(FVector(.038*attack-.04*flinch,.058*shift,.019*step-.026*heel-.017*flinch-.73*fall-.64*fallen-.143*kneel))*size;
     ReliquaryPose(pose,AsterBind,at,face,size,boxing>.01f||InDraw()||mountLift>0,false,drink>.02f);
     if(mountLift<=0&&boxing<.5f){
         for(int i:{-1,1}){
@@ -355,6 +370,9 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
             const float high=.014f+.003f*breath+.005f*word*(i?.47f:1.f)-.003f*flinch;
             Emit("RBrow",socket+q.RotateVector(FVector(.001,0,high))*size,q*Rotary(0,0,-sign*(8+9*attack)),size);
         }
+    }
+    if(InSky()){
+        AsterSpark=pose.At[14]+pose.Rotation[14].RotateVector(FVector(.05,0,-.063))*size;
     }
     if(vault){
         AsterSpark=pose.At[14]+pose.Rotation[14].RotateVector(FVector(.312648,.029311,.376154))*size;
@@ -462,6 +480,7 @@ void AdventureSummit(bool beyond){
         Emit("RJade",Pos(p,h),Rotary(h*71,h*39),.009f+.012f*rng.FRand());
     }
 }
+#include "ReliquaryStory.inl"
 void AdventureGates(bool meadow){
     const bool overhead=CouchView();
     const auto& arena=G.arena();
@@ -469,17 +488,38 @@ void AdventureGates(bool meadow){
         const auto& hole=arena.seals[j].holes[0];
         const V p={hole.x,hole.z};
         const FRotator turn(0,hole.vertical?90:0,0);
-        const FVector scale(hole.w/4.4f,1,overhead?.21:meadow?.81:1);
+        const FVector scale(1,hole.w/4.4f,overhead?.21:meadow?.81:1);
         const bool open=(G.opened&(1<<j))!=0;
         const bool ready=!open&&j==(meadow?G.meadowStage:G.chapter)&&G.clueGiven;
         if(!overhead||!open)Put("RArc",Pos(p),turn,scale);
-        if(open)continue;
-        Put("RSeal",Pos(p,-.06f),turn,scale);
-        const auto latch=Pos(p,2.07f*scale.Z);
-        const FQuat ring=Rotary(90,turn.Yaw,Time*38);
-        Emit("RArmillary",latch,ring,.545f);
-        Emit(ready?"RJade":"RScarlet",latch,Rotary(0,Time*65),.267f);
-        if(ready)Emit("RJadeRing",latch,ring,.67f+.052f*FMath::Sin(Time*6));
+        // A released grate sinks below the sill and leaves a brief burst
+        // of embers. The locked state comes only from the simulated gate.
+        const float age=open?QuestCard.sealTime(j,meadow,Time):0.f;
+        if(age>1.31f||age<0.f)continue;
+        const float lowered=FMath::SmoothStep(0.f,ReduceMotion?.27f:.68f,age);
+        const float shrink=1.f-FMath::SmoothStep(0.f,.33f,age);
+        const float lift=2.07f*scale.Z;
+        if(lowered<1.f)
+            Put("RSeal",Pos(p,-.06f-5.56f*scale.Z*lowered),turn,scale);
+        if(shrink>.001f){
+            const auto latch=Pos(p,lift+.33f*(1-shrink));
+            const FQuat ring=Rotary(90,turn.Yaw,Time*38+(ReduceMotion?0.f:162.f*(1-shrink)));
+            Emit("RArmillary",latch,ring,.545f*shrink);
+            Emit(ready||open?"RJade":"RScarlet",latch,Rotary(0,Time*65),.267f*shrink);
+            if(ready||open)Emit("RJadeRing",latch,ring,(.67f+.052f*FMath::Sin(Time*6))*shrink);
+        }
+        if(open&&!ReduceMotion){
+            const V across=hole.vertical?V{0,1}:V{1,0};
+            for(int i=0;i<(Fast?14:27);i++){
+                const float t=(age-.01f*i)/1.04f;
+                if(t<0||t>1)continue;
+                const float seed=2.f*FMath::Frac(i*.618034f)-1.f;
+                const float fall=1.f-(1.f-t)*(1.f-t);
+                const float z=lift*(1-fall)+t*(1-t)*(1.3f+.62f*FMath::Sin(i*5.f));
+                const V point=p+across*(seed*hole.w*.5f*fall);
+                Emit(i%3?"RHoney":"RJade",Pos(point,z),Rotary(Time*158+i*17,i*13),.056f*(1-t));
+            }
+        }
     }
 }
 void StarlingGarden(){
@@ -597,7 +637,6 @@ void DrownedVault(){
 
 }
 
-#include "ReliquaryStory.inl"
 #include "ReliquaryCamera.inl"
 void AsterConversation(FVector& eye,FVector& target,float& fov)const{
     const auto shot=FReliquaryCamera::frame(G);
@@ -736,7 +775,7 @@ void DrawReliquaryDuel(){
         const float opening=FMath::SmoothStep(.42f,2.28f,escape)*(1-FMath::SmoothStep(Sim::PortalRunEnd+.3f,Sim::PortalEnd,escape));
         if(opening>.01f){
             const auto at=Pos(G.escapeGate,1.97f);
-            const auto axis=Rotary(90,Yaw(b.dir),Time*60);
+            const auto axis=Rotary(90,Yaw(b.dir))*Rotary(0,Time*60);
             Emit("RDoorway",at,axis,2.12f*opening);
             Emit("RAmethystRing",at,axis,2.12f*opening);
             Emit("RArmillary",at,axis,2.34f*opening);
@@ -779,7 +818,9 @@ void AdventureWorld(){
 
 UPointLightComponent* VaultLight[3]={};
 void UpdateVaultLights(){
-    const bool active=!Menu&&G.adventure&&!G.meadowActive&&!InSky();
+    const bool portal=InSky()&&Sky.stage==FFlight::Portal;
+    const bool skyScene=InSky()&&(Sky.stage==FFlight::Crash||Sky.stage==FFlight::Summon||Sky.stage==FFlight::Summit);
+    const bool active=!Menu&&G.adventure&&!G.meadowActive&&(!InSky()||portal||skyScene);
     if(!active){
         for(auto* light:VaultLight)if(light)light->SetVisibility(false);
         return;
@@ -792,7 +833,7 @@ void UpdateVaultLights(){
         }
         lamp->SetVisibility(true);
     }
-    const V hero=G.party[Seat].p;
+    const V hero=portal?V{16,15.6f}:G.party[Seat].p;
     const bool last=InDraw();
     const bool opponent=!last&&G.chapter==5;
     const V focus=last?V{0,-2}:opponent?G.dragon.p:hero;
@@ -804,6 +845,29 @@ void UpdateVaultLights(){
         VaultLight[i]->SetLightColor(dye);
         VaultLight[i]->SetIntensity(amount);
     };
+    if(skyScene){
+        // Reuse the three dialogue lamps, never allocate a racing light.
+        // In the crash shot the fallen mount casts blue back up the wall,
+        // while a low amber sunset catches Aster's eyes under the brow.
+        if(Sky.stage==FFlight::Crash){
+            const float impact=FMath::SmoothStep(2.29f,2.41f,Sky.age)*(1-FMath::SmoothStep(2.65f,3.71f,Sky.age));
+            key(0,{-1.37f,-8.38f},2.11f,FLinearColor(1,.56f,.32f),5700);
+            key(1,{1.97f,-10.67f},2.24f,FLinearColor(.17f,.48f,1),3690);
+            key(2,{-3.13f,-6.06f},1.26f,FLinearColor(.52f,.29f,1),1800+impact*(ReduceFlashes?0:2700));
+        }else if(Sky.stage==FFlight::Summon){
+            const auto mark=AirAt(Sky.target.x,Sky.target.y,Sky.target.d);
+            const float u=FStormMotion::call(Sky.age).open;
+            const V at={float(mark.Y),float(-mark.X)};
+            key(0,at+V{-1.63f,1.41f},float(mark.Z)+2.97f,FLinearColor(.93f,.45f,.17f),5400*(1-.93f*u));
+            key(1,at+V{1.6f,-2.8f},float(mark.Z)+7.06f,FLinearColor(.44f,.14f,1),u*14600);
+            key(2,at+V{2.67f,3.57f},float(mark.Z)+4.56f,FLinearColor(.13f,.64f,1),7900);
+        }else{
+            key(0,{-5.14f,-2.6f},2.47f,FLinearColor(1,.56f,.36f),4420);
+            key(1,{Sky.players[Seat].x-.68f,-2.13f},3.42f,FLinearColor(1,.72f,.53f),1910);
+            key(2,{Sky.players[Seat].x-1.01f,2.56f},2.84f,FLinearColor(.11f,.54f,1),3480);
+        }
+        return;
+    }
     const bool close=last&&(Bout.stage<=FLastDraw::Smoke||Bout.boxing());
     key(0,close?V{-.79f,Bout.boxing()?1.52f:-1.46f}:focus+front*2.4f+side*1.35f,top,FLinearColor(1,.654f,.451f),last?7400:opponent?5200:6400);
     key(1,focus-front*1.3f-side*1.6f,top,FLinearColor(.14f,.7f,1),1950);
