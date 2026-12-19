@@ -16,7 +16,26 @@ import inventory
 
 def check_queue():
     inventory.report()
-    names = {n for bank in inventory.DATA.glob("*.bank") for n, _, _ in inventory.sections(bank)}
+    # Keep the historical Orrery review order stable. The other grounds have
+    # their own Blender masters. Validate each bank independently so names
+    # coinciding with an Orrery wildcard cannot silently mask a missing asset.
+    new_banks = {
+        "mounts": ("MDA* MWH*", 30),
+        "pickups": ("PK*", 18),
+        "portals": ("PA*", 8),
+        "reliquary": ("R*", 118),
+        "skycourse": ("SK* SBankSK* SFloorSK*", 25),
+        "stormcell": ("Tempest*", 2),
+        "survival": ("EW* SFloorEW* SBankEW*", 68),
+        "survivalboss": ("SB*", 267),
+    }
+    for stem, (patterns, count) in new_banks.items():
+        meshes = {n for n, _, _ in inventory.sections(inventory.DATA / (stem + ".bank"))}
+        extra = {n for n in meshes if not any(fnmatch.fnmatchcase(n, p) for p in patterns.split())}
+        if len(meshes) != count or extra:
+            sys.exit(f"{stem} has {len(meshes)} sections, expected {count}. Unexpected names: {extra}")
+    names = {n for bank in inventory.DATA.glob("*.bank") if bank.stem not in new_banks
+             for n, _, _ in inventory.sections(bank)}
     rows, covered = [], set()
     for line in (ROOT / "Docs/Orrery/AssetQueue.md").read_text().splitlines():
         if not re.match(r"\| \d+ \|", line):
@@ -29,7 +48,7 @@ def check_queue():
         covered.update(matched)
     if rows != list(range(1, 68)) or covered != names:
         sys.exit(f"Expected 66 active rows and one retired row. Missing sections: {names - covered}")
-    print("All bank sections accounted for exactly once in 66 active rows and one retired row.")
+    print("All bank sections accounted for in the Orrery queue and eight additional world banks.")
 
 
 def files(directory, pattern="*"):

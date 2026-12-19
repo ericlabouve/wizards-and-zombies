@@ -251,12 +251,34 @@ void WingAura(const FSkyRider& p,int index,FVector root,const FQuat& q){
         if(!localView)for(int side:{-1,1})
             SkyCurl(center-nose*1.05,center+nose*1.53,.12f,1.35f,1.11f,turn+side*PI*.5f,4.4f,school,fade*.76f);
     }
-    if(p.cast>0){
-        const float k=1-p.cast/.15f;
-        const auto wand=localView?root+FVector(1.43,.54,2.42):
+    // The rider's wand settles before a bolt crosses the course. Retain
+    // its school-specific afterimage across that gap, even on a miss.
+    const int slot=p.lastSlot;
+    const float age=FMath::Max(0.f,p.spell(slot).cooldown-p.cooldown[slot]);
+    const float lifetime=slot?.5f:.36f;
+    if(p.cooldown[slot]>0&&age<lifetime){
+        const float k=age/lifetime;
+        const float fade=1-FMath::SmoothStep(.1f,1.f,k);
+        const auto wand=localView?root+FVector(1.43,.57,2.33):
             (WandPoint[index]-(root+up*2.16)).SizeSquared()<2.28?WandPoint[index]:root+up*2.51+right*.42+nose*.59;
-        for(int side:{-1,1})SkyCurl(wand,wand+nose*(.91+k*1.41),.11f,.025f,.32f*k,side*PI*.5f+k*4,
-            3.8f,school,(1-k)*(ReduceFlashes?.33f:.87f));
+        const float spread=(localView?.36f:1.f)*(slot?1.16f:.97f);
+        const float spin=(ReduceMotion?1.14f:3.7f)*k;
+        const float strength=fade*(ReduceFlashes?.33f:.87f);
+        const auto end=wand+nose*(.91+k*1.97);
+        for(int side:{-1,1})SkyCurl(wand,end,.16f*spread,.025f,.41f*spread*k,
+            side*PI*.5f+spin,3.8f,school,strength);
+        const int n=Fast?3:5;
+        for(int j=0;j<n;j++){
+            const float angle=2*PI*j/n+spin;
+            const auto ray=right*FMath::Cos(angle)+up*FMath::Sin(angle);
+            const auto at=wand+ray*spread*(.13+.48*k)+nose*(.15+k*(1.91-.22*j));
+            const auto look=FRotationMatrix::MakeFromZ(nose+ray*.32).Rotator();
+            const float r=spread*fade;
+            if(school==0)Put("FXGlacier",at,look,FVector(.18,.18,.34)*r);
+            if(school==1)Put(Gems(j%2?5:1),at,look,FVector(.069,.069,.24)*r);
+            if(school==2)Put("FXFrond",at,look,FVector(.35,.27,.38)*r);
+            if(school==3)Put("FXLuna",at,look,FVector(.19*r));
+        }
     }
     if(p.turbo>0||p.haste>0||p.drift>.18f){
         const bool active=p.turbo>0||p.haste>0;
@@ -334,7 +356,7 @@ void FlightMagic(){
         const auto tangent=AirAt(shot.x,shot.y,shot.d+1)-AirAt(shot.x,shot.y,shot.d);
         const auto dir=shot.tracking&&Sky.target.d-shot.d>.5f?(foe-at).GetSafeNormal():tangent.GetSafeNormal();
         const float nearFade=Eyes==i?FMath::SmoothStep(.85f,3.87f,shot.d):1.f;
-        const float size=(.56f+.017f*shot.d)*(shot.slot>0?1.35f:.85f)*nearFade;
+        const float size=(.56f+.022f*shot.d)*(shot.slot>0?1.35f:1.06f)*nearFade;
         if(size>.008f)WingSpell(at,dir,p.wizard,shot.slot,size,shot.d*.17f+i*1.56f+Sky.time*3.1f);
     }
 }

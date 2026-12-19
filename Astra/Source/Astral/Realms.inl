@@ -72,6 +72,28 @@ void PrepareRealm(){
 }
 void DrawAdventure(){if(InSky())DrawSky();else if(InDraw())DrawBout();else AdventureWorld();}
 bool RealmFixture(int number){
+    if(number==151){
+        Friends=false;First=false;
+        Activate(Endless);Activate(ChooseHero);Activate(Destination+2);Activate(Launch);
+        G.opened=1<<4;G.rebuildMap();G.spawn=60;G.invulnerable=30;
+        auto& who=G.party[0];who.p={0,16};who.dir={0,-1};
+        Bearing=Yaw(who.dir);Look=-5;
+        return true;
+    }
+    if(number>=148&&number<=150){
+        Friends=false;First=false;
+        Activate(Endless);Activate(ChooseHero+3);Activate(Destination+2);Activate(Launch);
+        G.opened=(1<<G.arena().roomCount)-1;G.rebuildMap();
+        G.invulnerable=30;G.spawn=60;G.living=0;G.pending=1;for(auto& e:G.dead)e={};
+        const V target=number==148?G.arena().chest:number==149?G.arena().altar:G.entry(0).sill;
+        auto& who=G.party[0];
+        who.dir=number==150?G.entry(0).inward*-1.f:V{.22f,-.98f}.unit();
+        who.p=target-who.dir*2.55f;
+        Bearing=Yaw(who.dir);Look=-14;
+        if(number==148)PickupMotion.Chest=.39f;
+        if(number==150)G.entryWards[0]={.85f,.34f};
+        return true;
+    }
     if(number>=140&&number<=147){
         const int map=number==140?0:number>=144?2:1;
         Friends=false;
@@ -94,6 +116,7 @@ bool RealmFixture(int number){
             auto& tree=G.trees[3];tree.hp=tree.maxHp=18630;
             tree.p=Sim::RootHeart;tree.dir={.6f,.8f};
             G.grovePhase=number==144?Sim::Sapling:number==145?Sim::Uprooting:Sim::Cursed;
+            if(number==145)G.groveTime=1.54f;
             tree.hostile=number>=146;tree.rest=4;
             if(number==147)First=true;
         }
@@ -127,6 +150,7 @@ bool RealmFixture(int number){
         Bearing=Yaw(G.party[0].dir);
     }else if(number>=117){
         G.enterDungeon();
+        if(number==117)ReliquaryReview();
         if(number>=118){
             G.opened=31;G.rebuildMap();G.enterChapter(5);
             G.party[0].p=G.dragon.p+V{0,-4};G.party[0].dir={0,1};Bearing=180;

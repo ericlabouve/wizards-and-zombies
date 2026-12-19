@@ -19,7 +19,9 @@ void Picture(){
 void Start(){
     Soul={};StepsTaken={};
     for(auto& name:PartyNames)name.Reset();
-    G.start(Hero,RunGround,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends&&!G.adventure,(Hero+1)%4,false);
+    G.start(Hero,RunGround,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(CouchPair?2:1,Friends&&!G.adventure,CouchPair?CouchHero:(Hero+1)%4,CouchPair);
+    CouchSlots[0]=CouchSlots[1]=2;
+    ClearLocalActions();
     PrepareRealm();
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;ClickSlot=0;Time=Acc=0;
     Menu=false;Paused=Focus=false;ResetButtons();ResetFX();
@@ -255,8 +257,10 @@ void ResetButtons(){
     ScrollFocus=Focus=false;
     PrimaryWasDown=Chord=BufferedPrimary=false;
     SuppressSpellInput=true;
+    ClearLocalActions();
 }
 void Input(float dt){
+    if(Preview==TEXT("padprobe")){ControllerReview();return;}
     if(Test==90){Tour();return;}
     if(Test==91){Storyboard();return;}
     if(Test==92){TravelReview();return;}
@@ -290,7 +294,7 @@ void Input(float dt){
         }
         return;
     }
-    const bool back=Tap(EKeys::Escape)||GameTap(EKeys::P)||GameTap(EKeys::Gamepad_Special_Right);
+    const bool back=Tap(EKeys::Escape)||GameTap(EKeys::P)||(SharedRun()?LocalPause():GameTap(EKeys::Gamepad_Special_Right));
     if(PartyActive()&&!PartyPlaying){
         if(back)ReturnHome();
         return;
@@ -301,6 +305,7 @@ void Input(float dt){
         return;
     }
     if(back){OpenPanel();return;}
+    if(SharedRun()&&!InSky()&&!InDraw()){CouchGround(dt);return;}
     if(InSky()){SkyInput(dt);return;}
     if(InDraw()){
         if(PartyPlaying)PartyTick(dt,LastDrawPartyInput(dt),!First);else DrawInput(dt);

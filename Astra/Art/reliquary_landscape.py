@@ -110,7 +110,27 @@ def landscapes(out,root):
         c=mix((.072,.214,.064),(.4,.532,.119),.48+.22*sin(.82*x+.76*z)+.18*cos(1.4*z-.55*x)+r(-.1,.1))
         c=mix(c,(.632,.4,.18),clamp((2.05-d+r(-.42,.42))*.78))
         return (x,-z,hill(x,z)-.012),tone(c,r(.81,1.15))
-    m.grid(126,126,grass);m.save('Meadow')
+    # Continue the playfield beyond the hedges. The overhead camera can
+    # see the roots of the trees outside the walking area. Append four
+    # cheap skirts to the existing draw rather than copying the meadow.
+    def border(mesh,meadow):
+        span=(25.56,25.92,26.,26.9,29.,32.,38.,48.,72.,111.) if meadow else (24.4,25.,26.,30.,64.,118.)
+        for side in range(4):
+            def edge(u,v):
+                k=round(v*(len(span)-1))
+                d=span[k]
+                x,y=d,(1.-2*u)*d
+                for _ in range(side):x,y=-y,x
+                patch=.5+.27*cos(.819*x-.72*y)+.23*sin(.48*x+.42*y)
+                if meadow:
+                    apron=clamp((d-26)/12)
+                    lift=hill(x,-y)+(-.33 if not k else -.064 if k==1 else .005)
+                    lift+=(1.66*patch-.39)*apron+.028*max(0,d-38)
+                    c=mix((.045,.121,.039),(.314,.487,.119),patch)
+                    return (x,y,lift),tone(c,1.-.61*clamp((d-26)/11))
+                return (x,y,-.052-.05*k-.32*max(0,k-1)),tone((.021,.032,.039),(.63+.5*patch)/(1+k*.56))
+            mesh.grid(64 if meadow else 16,len(span)-1,edge)
+    m.grid(126,126,grass);border(m,True);m.save('Meadow')
     m=Mesh()
     for i in range(3100):
         x=r(-24,24);z=r(-24,24);h=hill(x,z)-.033
@@ -189,7 +209,7 @@ def landscapes(out,root):
             for dx,dy in [(-1,-1),(1,-1),(1,1),(-1,1)]:
                 m.point((x+dx*.744,y+dy*.744,r(-.015,-.002)),tone(c,r(.81,1.25)))
             m.f.append((k,k+1,k+2,k+3))
-    m.box((0,0,-.177),(50,50,.3),(.016,.023,.032));m.save('VaultFloor',smooth=False)
+    m.box((0,0,-.177),(50,50,.3),(.016,.023,.032));border(m,False);m.save('VaultFloor',smooth=False)
     m=Mesh()
     for j in range(9):
         h=r(-.014,-.004)

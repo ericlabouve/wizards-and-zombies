@@ -3,8 +3,9 @@ FGoldenTrail Trail;
 void GuideLights(){
     auto& route=Trail;
     const V p=G.party[Seat].p;
-    const int gate=RealmGoal();
-    if(gate<0||Test==92||Test==94||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
+    const int seal=RealmGoal();
+    const int gate=seal>=0?seal:FGoldenTrail::StoryGoal(G);
+    if(gate==-1||Test==92||Test==94||Cinema()||Reading()||G.soaring(Seat)||G.party[Seat].hp<=0){
         route.Count=0;route.Gate=-1;return;
     }
     const float clearance=G.mounted(Seat)?Sim::MountedRadius:.41f;
@@ -43,6 +44,8 @@ void GuideLights(){
         }
         advance-=dist;
     }
+    // Entrance, birds and Aster already have distinct in-world markers.
+    if(gate<0)return;
     const FVector marker=Pos(route.End,3.7f+.16f*FMath::Sin(Time*2));
     Put(Gems(5),marker,FRotator(0,Time*41,0),FVector(.24,.24,.52));
     Band(marker,.57f,5,FRotator(0,Time*31,68));

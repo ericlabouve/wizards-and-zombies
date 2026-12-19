@@ -132,6 +132,7 @@ for i,m in enumerate(data):
 print('Parts:',len(records),flush=True)
 from meshbank import Bank
 from regalia import adorn, outfit_rowan
+from tailor import tailor_boot, sleeve
 from drowned import rig, bell
 bank=Bank('actors')
 ink=(.015,.018,.038)
@@ -193,6 +194,10 @@ for name,v,t,a,portrait in records:
     i,j=map(int,name[1:].split('_'))
     piv=skeletons[i][j]
     m=v,t,a
+    if i<4 and j in (7,9):
+        m,boot,shoe_dye,length=tailor_boot(m,portrait,j,piv.z,cloth[i],gold,patch,ball)
+        bank.add('AShoe%d_%d'%(i,(j-7)//2),*boot,portrait=shoe_dye).location=position(i)+piv-V((0,0,length))
+        portrait=None
     # Collared overlapping joints keep the shoulders, elbows, knees and neck
     # joined through the full gait. Knee cuffs are recessed inside the boots.
     if i<7:
@@ -210,6 +215,7 @@ for name,v,t,a,portrait in records:
             ball(m,(0,0,.14),(.146,.12,.22),cloth[i])
     elif j in (1,5,7,9,11):
         ball(m,(0,0,0),(.071,.08,.093),cloth[i])
+    if i<4 and j in (3,5): portrait=sleeve(m,i,j,portrait,cloth[i],school[i],gold)
     if i < 4 and j in (0,1): adorn(m,i,j,portrait)
     if i in (4,5,6): rig(m,i,j,portrait)
     if i==7: outfit_rowan(m,j)

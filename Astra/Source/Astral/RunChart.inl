@@ -65,7 +65,7 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
         const auto A=StepsTaken.Samples[(J+N-1)%N],B=StepsTaken.Samples[J];
         if((A-B).length()<3.f)Stroke(At(A),At(B),C(.43f,.83f,1,.62f),2);
     }
-    if(Trail.Gate>=0&&Trail.Gate<Map.roomCount&&G.destination(Trail.Gate,0)==Trail.Gate&&Trail.Count>1){
+    if(Trail.StoryRoute(G)||(Trail.Gate>=0&&Trail.Gate<Map.roomCount&&G.destination(Trail.Gate,0)==Trail.Gate&&Trail.Count>1)){
         for(int I=1;I<Trail.Count;++I)Stroke(At(Trail.Point[I-1]),At(Trail.Point[I]),Gilt,3);
         Ring(At(Trail.End),14,Gilt,2);
     }
@@ -199,4 +199,51 @@ void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Fr
     }
     Button(HomeAfterRun,L+46,T+461,446,55,TEXT("Main menu"),G.online);
     DrawChart(Canvas,L+566,T,K,Rect,Frame,Text);
+}
+
+FString ChapterTask()const{
+    if(InSky()){
+        using S=Night::Stormflight;
+        switch(Sky.stage){
+        case S::Race:return FString::Printf(TEXT("Close the gap    ·    %d m    ·    %d s left"),FMath::CeilToInt(Sky.gap),FMath::CeilToInt(S::ChaseSeconds-Sky.time));
+        case S::Aster:return TEXT("Defeat Aster in the air");
+        case S::Summon:case S::Dragon:return TEXT("Bring down the storm dragon");
+        case S::Lost:case S::Defeat:return TEXT("Aster slipped away");
+        case S::Crash:case S::Victory:return TEXT("Follow Aster to the crash site");
+        default:return TEXT("Mount a white unicorn and give chase");
+        }
+    }
+    if(InDraw()){
+        using D=FLastDraw;
+        if(RunChapter==4||Bout.stage>=D::Escape)return TEXT("Follow Aster beyond the veil");
+        if(Bout.stage>=D::BoxingReady)return FString::Printf(TEXT("First to %d     ·     Party %d     /     Aster %d"),D::Goal,Bout.punches,Bout.theirs);
+        if(Bout.stage>=D::DuelReady)return TEXT("Defeat Aster and his shadows");
+        if(Bout.stage==D::Tunnel||Bout.stage==D::Inhale)return TEXT("Stay in the smoke tunnel for 16 seconds");
+        if(Bout.stage==D::Puffs)return TEXT("Outpace Aster in ten seconds");
+        if(Bout.stage==D::Hold)return TEXT("Release just after Aster");
+        return TEXT("Accept Aster’s wager");
+    }
+    return AdventurePlace()+TEXT("    /    ")+AdventureTask();
+}
+
+template<class TRect,class TFrame,class TText>
+void DrawChapterChart(float l,float t,TRect& rect,TFrame& frame,TText& text)const{
+    using C=FLinearColor;
+    const C gold(.99,.68,.29),ice(.42,.87,1),paper(.9,.93,1),dim(.54,.63,.72);
+    rect(l,t,556,556,C(.002,.008,.016,.95));
+    frame(l,t,556,556,C(.63,.43,.2,.72),1.4f);
+    text(l+42,t+42,TEXT("A D V E N T U R E     /     JOURNEY"),18,gold);
+    for(int i=1;i<=4;i++){
+        const bool now=i==RunChapter;
+        const float y=t+64+i*82;
+        if(i<4)rect(l+64,y,2,82,C(.27,.31,.35));
+        if(now)rect(l+26,y-35,504,70,C(.036,.098,.147,.86));
+        rect(l+57,y-8,16,16,now?gold:dim);
+        text(l+96,y-11,AdventureTitle(i),26,now?gold:paper,true,false,400);
+        text(l+96,y+17,now?TEXT("Under way"):(ClearedChapters&(1<<(i-1)))?TEXT("Completed"):TEXT("Unfinished"),17,now?ice:dim);
+    }
+    rect(l+38,t+440,480,1,C(.65,.48,.2,.62));
+    const TCHAR* hint=InSky()?TEXT("Steer into turns. Spells slow Aster down."):
+        RunChapter==4?TEXT("Keep the trail in sight."):TEXT("Watch Aster for the cue to release.");
+    text(l+40,t+492,hint,20,ice,false,false,475);
 }

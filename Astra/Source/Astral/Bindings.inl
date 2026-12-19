@@ -37,7 +37,10 @@ const TArray<FKey>& Choices(int Device)const{
     static const TArray<FKey> Pad=[&](){TArray<FKey> Keys;for(auto& S:Layout(2))Keys.Add(S.Key);return Keys;}();
     return Device==2?Pad:Keyboard;
 }
-TMap<FKey,FKey> Overrides[3];
+TMap<FKey,FKey> Overrides[4];
+bool GuideSecondary=false;
+int ProfileLayout()const{return GuideDevice==2&&GuideSecondary?3:GuideDevice;}
+FKey PadBinding(int seat,FKey logical)const{return Bound(seat==1?3:2,logical);}
 FKey Bound(int D,FKey K)const{
     if(const auto* Found=Overrides[D].Find(K))return *Found;
     return K;
@@ -63,13 +66,14 @@ FString ShortKey(FKey K)const{
 }
 FString KeyPair(FKey A,FKey B)const{return ShortKey(GameplayKey(A))+TEXT(" / ")+ShortKey(GameplayKey(B));}
 void BindPreferences(bool Save,const TCHAR* Section){
-    for(int D=0;D<3;D++){
-        const FString Entry=FString::Printf(TEXT("LayoutV1_%d"),D);
+    for(int profile=0;profile<4;profile++){
+        const int D=FMath::Min(profile,2);
+        const FString Entry=FString::Printf(TEXT("LayoutV1_%d"),profile);
         FString Value;
         if(Save){
             for(auto& S:Layout(D)){
                 if(!Value.IsEmpty())Value+=TEXT("|");
-                Value+=Bound(D,S.Key).ToString();
+                Value+=Bound(profile,S.Key).ToString();
             }
             GConfig->SetString(Section,*Entry,*Value,GGameUserSettingsIni);
         }else if(GConfig->GetString(Section,*Entry,Value,GGameUserSettingsIni)){
@@ -87,13 +91,13 @@ void BindPreferences(bool Save,const TCHAR* Section){
                 }
             }
             if(Parts.Num()!=Layout(D).Num())continue;
-            Overrides[D].Reset();
+            Overrides[profile].Reset();
             TSet<FKey> Seen;
             for(int I=0;I<Parts.Num();I++){
                 FKey K{FName(*Parts[I])};
-                if(!Choices(D).Contains(K)||Seen.Contains(K)){Overrides[D].Reset();break;}
+                if(!Choices(D).Contains(K)||Seen.Contains(K)){Overrides[profile].Reset();break;}
                 Seen.Add(K);
-                if(Layout(D)[I].Key!=K)Overrides[D].Add(Layout(D)[I].Key,K);
+                if(Layout(D)[I].Key!=K)Overrides[profile].Add(Layout(D)[I].Key,K);
             }
         }
     }
@@ -112,11 +116,11 @@ FKey Proposal;
 bool BindingActive()const{return Rebinding>=0||RestoreLayout;}
 void CancelBinding(){RestoreLayout=ChoosingSlot=false;Rebinding=SwapOther=-1;Proposal=FKey();}
 void AcceptBinding(){
-    auto& Map=Overrides[GuideDevice];
+    auto& Map=Overrides[ProfileLayout()];
     if(RestoreLayout)Map.Reset();
     else{
         FKey K=Layout(GuideDevice)[Rebinding].Key;
-        if(SwapOther>=0)Map.Add(Layout(GuideDevice)[SwapOther].Key,Bound(GuideDevice,K));
+        if(SwapOther>=0)Map.Add(Layout(GuideDevice)[SwapOther].Key,Bound(ProfileLayout(),K));
         Map.Add(K,Proposal);
     }
     CancelBinding();ResetButtons();Preferences(true);
@@ -124,7 +128,7 @@ void AcceptBinding(){
 void ProposeBinding(FKey K){
     if(Rebinding<0||!Choices(GuideDevice).Contains(K))return;
     Proposal=K;
-    SwapOther=Layout(GuideDevice).IndexOfByPredicate([&](const LayoutSlot& S){return Bound(GuideDevice,S.Key)==K;});
+    SwapOther=Layout(GuideDevice).IndexOfByPredicate([&](const LayoutSlot& S){return Bound(ProfileLayout(),S.Key)==K;});
     if(SwapOther==Rebinding)CancelBinding();
     else if(SwapOther<0)AcceptBinding();
 }
@@ -152,5 +156,12 @@ void CaptureBinding(){
         }
         return;
     }
-    for(auto K:Choices(GuideDevice))if(Tap(K)){ProposeBinding(K);return;}
+    for(auto K:Choices(GuideDevice)){
+        if(GuideDevice==2&&GuideSecondary){
+            // Unreal routes a second pad to no local controller in a shared viewport.
+            for(const auto& device:CouchDevices)
+                if(device.Key!=CouchID[0]&&device.Value.Digital(K,true)){ProposeBinding(K);return;}
+        }
+        if(Tap(K)){ProposeBinding(K);return;}
+    }
 }

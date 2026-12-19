@@ -31,7 +31,15 @@ function bank(name,magic){
 const original=bank('Tide','AUD1'),extra=bank('Realms','AUD2')
 for(const key of extra.keys())assert(!original.has(key),key)
 const ns=[...extra.keys()]
-assert.equal(ns.length,108)
+assert.equal(ns.length,112)
+for(const key of ['xbough','xtread','xbranch','xblossom']){
+  const clip=extra.get(key)
+  assert(clip&&!clip.packed&&clip.count>12000,key)
+  const samples=new Int16Array(clip.bytes.buffer,clip.bytes.byteOffset,clip.count)
+  const power=samples.reduce((acc,v)=>acc+v*v,0)/samples.length
+  assert(power>330**2&&power<6500**2,key)
+  assert(Math.abs(samples[0])<10&&Math.abs(samples.at(-1))<300,key)
+}
 assert.equal(ns.filter(k=>k.startsWith('v0')).length,56)
 
 // Time windows in Adventure.inl, Stormflight, and LastDrawSimulation.inl.

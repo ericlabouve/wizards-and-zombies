@@ -4,7 +4,11 @@ A standalone Nightward client for Apple Silicon. [V1 playtest priorities](../Doc
 
 ## Play
 
-Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choose **Endless Survival** or **Adventure**, then select a wizard and a destination. Each machine has one local seat. The default expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
+Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choose **Endless Survival** or **Adventure**, then select a wizard and a destination. For solo or online play each client has a personal camera. For two people on the same Mac, choose **Players · 2**, then **Keyboard + controller** or **Two controllers**. Press **A** on each controller to join. Each player chooses a different wizard. With a mouse, select a player under the portraits before changing their wizard.
+
+Local co-op uses a single overhead camera on foot and a shared chase camera in Stormflight. Move and aim independently with the sticks, or use WASD and the mouse for the keyboard seat. Tap D-pad left or right to cycle specials. Either controller can pause. In **Settings → Controls → Xbox**, switch between the main and local P2 bindings to edit each layout separately. Online Party still uses one seat per Mac.
+
+The default solo Endless expedition includes three allies. The browser game, its online service, saved games and God Mode launcher stay separate.
 
 | Action | Keyboard and mouse | Xbox |
 | --- | --- | --- |

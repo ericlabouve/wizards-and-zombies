@@ -1,4 +1,5 @@
 #include "Astral.h"
+#include "InputKeyEventArgs.h"
 #include "ProceduralMeshComponent.h"
 #include "Modules/ModuleManager.h"
 #include "Engine/StaticMesh.h"
@@ -91,9 +92,11 @@ struct FExpedition {
     #include "HordeImpact.inl"
     #include "HordePose.inl"
     #include "Audio.inl"
+    #include "PickupArt.inl"
     #include "Magic.inl"
     #include "Party.inl"
     #include "SoulFlight.inl"
+    #include "LocalControls.inl"
     #include "Controls.inl"
     #include "Lens.inl"
     #include "FrontEnd.inl"
@@ -111,7 +114,7 @@ struct FExpedition {
         Lens->GetCameraComponent()->bConstrainAspectRatio=false;
         FParse::Value(FCommandLine::Get(),TEXT("Trial="),Test);
         if(Test==90)Friends=false;
-        SetLights(); LoadArt();LoadSurfaces(); Start();
+        SetLights(); LoadArt();LoadPickupArt();LoadSurfaces(); Start();
         if(Test){Menu=false;
             if(Test>=50&&Test<=59){
                 G.invulnerable=120;G.spawn=999;
@@ -155,9 +158,10 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
-        if((Test>=100&&Test<=103)||Test==106)dt=1.f/60;
+        if((Test>=100&&Test<=103)||Test==106||Test==145||(Test>=148&&Test<=150))dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
+        for(auto& device:CouchDevices)device.Value.Pressed.Reset();
         if(G.adventure&&!G.online&&G.won&&!Menu&&!InGamePanel)TravelOn();
         if(counterTime)dt*=Sim::CounterSpeed;
         if(WheelOpen&&!PartyActive())dt*=.15f;
@@ -220,6 +224,21 @@ void AExpeditionHUD::DrawHUD(){
     if(Canvas&&mode&&mode->Run)mode->Run->Draw(Canvas);
 }
 
+bool UAstralViewport::InputKey(const FInputKeyEventArgs& args){
+    auto* mode=GetWorld()?GetWorld()->GetAuthGameMode<AExpeditionMode>():nullptr;
+    if(mode&&mode->Run)mode->Run->WatchPad(args);
+    return Super::InputKey(args);
+}
+bool UAstralViewport::InputAxis(const FInputKeyEventArgs& args){
+    auto* mode=GetWorld()?GetWorld()->GetAuthGameMode<AExpeditionMode>():nullptr;
+    if(mode&&mode->Run)mode->Run->WatchPad(args);
+    return Super::InputAxis(args);
+}
+void UAstralViewport::LostFocus(FViewport* view){
+    auto* mode=GetWorld()?GetWorld()->GetAuthGameMode<AExpeditionMode>():nullptr;
+    if(mode&&mode->Run)mode->Run->ClearPadInputs();
+    Super::LostFocus(view);
+}
 bool UAstralViewport::InputChar(FViewport* View,int32 Id,TCHAR Ch){
     auto* Mode=GetWorld()?GetWorld()->GetAuthGameMode<AExpeditionMode>():nullptr;
     if(Mode&&Mode->Run&&Mode->Run->TypeChar(Ch))return true;

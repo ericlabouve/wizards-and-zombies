@@ -4,6 +4,36 @@ struct FGoldenTrail {
     V Point[26]{},End{};
     int Count=0,Gate=-1,Mask=-1,Depth=-1;
     float Next=0,Length=0;
+    // Negative destinations never index seals. The stored "Gate" still
+    // identifies the active route, including on the HUD and the pause chart.
+    enum { LeaveCamp=-2, BeyondSeal=-3, CaveMouth=-4, SpeakToAster=-5 };
+    static int StoryGoal(const Sim& S){
+        if(!S.adventure||S.dialogue||S.won||S.over||S.training)return -1;
+        if(S.meadowActive&&!S.meadowStarted)return S.meadowStage?BeyondSeal:LeaveCamp;
+        if(S.awaitingRoom)return BeyondSeal;
+        if(S.encounterLeft())return -1;
+        if(S.meadowActive&&S.meadowStage==3)return CaveMouth;
+        if(!S.meadowActive&&S.chapter==5&&S.dragon.state==1)return SpeakToAster;
+        return -1;
+    }
+    static V StoryEnd(const Sim& S,int goal){
+        if(goal==LeaveCamp)return {-13.f,Night::meadowSafeLine-2.f};
+        if(goal==CaveMouth)return Night::meadowEntrance;
+        if(goal==SpeakToAster)return S.dragon.p;
+        if(goal==BeyondSeal){
+            const int region=(S.meadowActive?S.meadowStage:S.chapter)-1;
+            if(region>=0&&region<S.arena().roomCount){
+                const auto& aperture=S.arena().seals[region].holes[0];
+                const auto& room=S.arena().regions[region];
+                const V direction=aperture.vertical?V{room.x-aperture.x,0}:V{0,room.z-aperture.z};
+                return V{aperture.x,aperture.z}+direction.unit()*2.8f;
+            }
+        }
+        return {};
+    }
+    bool StoryRoute(const Sim& S)const{
+        return Gate<-1&&Count>1&&S.opened==Mask&&Gate==StoryGoal(S);
+    }
     // A closed dragon chamber can be several purchases away. Relax both
     // directions of each seal, treating the starting court as a free node.
     static int NextSeal(const Sim& S,int Goal){
@@ -84,6 +114,13 @@ struct FGoldenTrail {
             Point[0]=StartAt;Point[Count-1]=stop;
             for(int i=last;i>=0;i=nodes[i].Parent)Point[bends--]=S.corners[i];
         };
+        if(Destination<0){
+            if(Destination<-1&&Destination==StoryGoal(S)){
+                const V stop=StoryEnd(S,Destination);
+                trace(stop,stop);
+            }
+            return;
+        }
         for(int r=0;r<Map.roomCount;++r)for(int j=0;j<Map.seals[r].count;++j){
             if(S.destination(r,j)!=Destination)continue;
             const auto& hole=Map.seals[r].holes[j];

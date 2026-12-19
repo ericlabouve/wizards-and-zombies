@@ -38,6 +38,7 @@ void SetLights(){
     post.bOverride_AutoExposureApplyPhysicalCameraExposure=true;post.AutoExposureApplyPhysicalCameraExposure=false;post.AutoExposureMethod=AEM_Manual;post.AutoExposureBias=-.07f;post.BloomIntensity=.68f;post.VignetteIntensity=.38f;
 }
 #include "Director.inl"
+#include "CouchLens.inl"
 void Camera(float dt){
     // Device-local rendering controls only. Keep the warning geometry,
     // simulation and dialogue clocks identical across network seats.
@@ -72,7 +73,14 @@ void Camera(float dt){
     FRotator rot(Look,Bearing,0);
     FVector eye;
     float fov=Focus?(ReduceMotion?69.f:57.f):80.f;
-    if(InSky()||InDraw()){
+    const bool shared=CouchView();
+    auto* lensCamera=Lens->GetCameraComponent();
+    lensCamera->bOverrideAspectRatioAxisConstraint=shared;
+    if(shared){
+        lensCamera->SetAspectRatioAxisConstraint(EAspectRatioAxisConstraint::AspectRatio_MaintainXFOV);
+        RigView={};
+        CouchLens(dt,eye,rot,fov);
+    }else if(InSky()||InDraw()){
         if(InSky())SkyLens(eye,target,fov);else DrawLens(eye,target,fov);
         rot=(target-eye).Rotation();
     }else if(Test==94){
@@ -151,6 +159,7 @@ void Camera(float dt){
     }else if(Reading()){
         eye=target-FVector(0,0,.28);
     }else DirectFollow(dt,target,eye,rot,fov);
+    if(!shared)SharedClock=-1;
     if(Reading()){
         // Compose around the centre of the uncovered half. Pull back
         // for wide spells so the book can't hide one of the two summons.

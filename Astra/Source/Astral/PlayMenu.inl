@@ -1,7 +1,7 @@
 // Local overlay on a live world. Never call Demonstrate or Start when
 // navigating the field guide, since both replace the active simulation.
 bool InGamePanel=false,InvertStickY=false,InvertStickX=false,SuppressSpellInput=false;
-bool DirectControls=false;
+bool DirectControls=false,RestartingLevel=false;
 int StickSpeed=4,Dragging=0;
 void ClosePanel(){
     InGamePanel=Paused=false;
@@ -10,7 +10,8 @@ void ClosePanel(){
 }
 void OpenPanel(){
     ResetButtons();
-    if(!PartyPlaying)G.player(Seat).cancelCharge();
+    if(!PartyPlaying)for(int i=0;i<G.localPlayers;i++)G.player(i).cancelCharge();
+    RestartingLevel=false;
     DirectControls=false;
     InGamePanel=true;Paused=!PartyPlaying;
     PartyEdges=0;PartyCast=-1;
@@ -20,7 +21,13 @@ bool PanelAction(int Id){
     if(!InGamePanel)return false;
     if(Id==Controls)DirectControls=Page==Screen::Vigil;
     if(Id==ResumeRun){ClosePanel();return true;}
-    if(Id==QuitRun){Go(Screen::ExitCheck,Back);return true;}
+    if(Id==RestartRun&&G.adventure&&!PartyPlaying){
+        RestartingLevel=true;Go(Screen::ExitCheck,Back);return true;
+    }
+    if(Id==ConfirmRestart&&RestartingLevel&&G.adventure&&!PartyPlaying&&Page==Screen::ExitCheck){
+        ClosePanel();FollowPortal=false;Start();return true;
+    }
+    if(Id==QuitRun){RestartingLevel=false;Go(Screen::ExitCheck,Back);return true;}
     if(Id==EndRun){Test=0;ClosePanel();ReturnHome();return true;}
     if(Id==Book){
         PreviewHero=G.party[Seat].type;Spell=Slot;
@@ -31,13 +38,19 @@ bool PanelAction(int Id){
     }
     if(Id>=ChooseSpell&&Id<ChooseSpell+10){Spell=Id-ChooseSpell;return true;}
     if(Id==EquipSpell){
-        if(PreviewHero==G.party[Seat].type&&Spell>=2&&(G.player(Seat).learned&(1<<Spell)))Slot=Spell;
+        for(int i=0;i<(SharedRun()?2:1);i++){
+            int viewer=SharedRun()?i:Seat;
+            if(PreviewHero==G.party[viewer].type&&Spell>=2&&(G.player(viewer).learned&(1<<Spell))){
+                if(SharedRun())CouchSlots[viewer]=Spell;
+                if(viewer==Seat)Slot=Spell;
+            }
+        }
         Go(Screen::Vigil,ResumeRun);return true;
     }
     if(Id!=Back)return false;
     if(Page==Screen::Vigil)ClosePanel();
     else if(Page==Screen::LensOptions)Go(Screen::Settings,OpenLens);
-    else if(Page==Screen::ExitCheck)Go(Screen::Vigil,QuitRun);
+    else if(Page==Screen::ExitCheck)Go(Screen::Vigil,RestartingLevel?RestartRun:QuitRun);
     else if(Page==Screen::Settings||Page==Screen::Guides)
         Go(Screen::Vigil,Page==Screen::Settings?Settings:Guides);
     else if(Page==Screen::Controls)Go(DirectControls?Screen::Vigil:Screen::Settings,Controls);

@@ -2,8 +2,11 @@
 // The rear camera is locked to the arena axes during the manual-aim duel.
 #include "LastDrawSimulation.inl"
 FLastDraw Bout;
-bool DrawHeld=false,DrawLeft=false;
-V DrawFacing{0,-1};
+struct FDrawControls{
+    bool held=false,left=false;
+    V facing{0,-1};
+} BoutControls[4];
+bool SharedDraw()const{return !G.online&&Bout.seats==2;}
 int LastDrawVoice()const{return Bout.voice();}
 int LastDrawMusic()const{
     if(Bout.stage>=FLastDraw::Escape||Bout.stage==FLastDraw::Smoke)return 3;
@@ -29,44 +32,44 @@ void SyncDrawActors(){
     }
 }
 void BeginDraw(bool beyond){
-    DrawHeld=DrawLeft=false;DrawFacing={0,-1};
+    for(auto& state:BoutControls)state={};
     const auto& p=G.player(0);
     const unsigned seed=G.online?unsigned(PartySeed):Test?113u:FPlatformTime::Cycles();
-    Bout.start(beyond,seed,G.party[0].maxHp,p.maxMana,Night::primaryAttackAtLevel(p.characterLevel),G.online?G.localPlayers:1);
+    Bout.start(beyond,seed,G.party[0].maxHp,p.maxMana,Night::primaryAttackAtLevel(p.characterLevel),G.localPlayers);
     for(int i=1;i<Bout.seats;i++)G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);
     G.dialogue=0;G.dragon={};G.living=G.pending=0;
     for(auto& e:G.dead)e={};
     SyncDrawActors();
 }
-FLastDraw::Command LocalDrawInput(float dt){
+FLastDraw::Command LocalDrawInput(float dt,int i){
     using D=FLastDraw;
     D::Command cmd;
-    const bool mouse=GameHeld(EKeys::LeftMouseButton);
-    cmd.hold=GameHeld(EKeys::Gamepad_RightTrigger)||mouse||GameHeld(EKeys::Z);
-    cmd.press=(!DrawHeld&&cmd.hold)||GameTap(EKeys::Gamepad_RightTrigger)||GameTap(EKeys::LeftMouseButton)||GameTap(EKeys::Z);
-    const bool left=GameHeld(EKeys::Gamepad_LeftTrigger)||GameHeld(EKeys::RightMouseButton)||GameHeld(EKeys::X);
-    cmd.left=(!DrawLeft&&left)||GameTap(EKeys::Gamepad_LeftTrigger)||GameTap(EKeys::RightMouseButton)||GameTap(EKeys::X);
+    auto& state=BoutControls[i];
+    const bool shared=SharedDraw();
+    auto held=[&](FKey key){return shared?LocalHeld(i,key):GameHeld(key);};
+    auto pressed=[&](FKey key){return shared?LocalPressed(i,key):GameTap(key);};
+    auto axis=[&](FKey key){return shared?LocalAxis(i,key):Axis(key);};
+    // Trigger axes and digital trigger events can arrive on adjacent frames.
+    // Count only one rising edge. A complete tap between frames still counts.
+    cmd.hold=held(EKeys::Gamepad_RightTrigger)||held(EKeys::LeftMouseButton)||held(EKeys::Z);
+    cmd.press=!state.held&&(cmd.hold||pressed(EKeys::Gamepad_RightTrigger)||pressed(EKeys::LeftMouseButton)||pressed(EKeys::Z));
+    const bool left=held(EKeys::Gamepad_LeftTrigger)||held(EKeys::RightMouseButton)||held(EKeys::X);
+    cmd.left=!state.left&&(left||pressed(EKeys::Gamepad_LeftTrigger)||pressed(EKeys::RightMouseButton)||pressed(EKeys::X));
     cmd.right=cmd.press;
-    DrawHeld=cmd.hold;DrawLeft=left;
-    cmd.move={GameHeld(EKeys::D)-GameHeld(EKeys::A)+Axis(EKeys::Gamepad_LeftX),
-              GameHeld(EKeys::S)-GameHeld(EKeys::W)-Axis(EKeys::Gamepad_LeftY)};
-    cmd.guard=GameTap(EKeys::Gamepad_LeftShoulder)||GameTap(EKeys::RightMouseButton)||GameTap(EKeys::X);
-    cmd.infuse=GameHeld(EKeys::Gamepad_RightShoulder)||GameHeld(EKeys::C)||GameHeld(EKeys::E)||GameHeld(EKeys::MiddleMouseButton);
-    cmd.skip=GameTap(EKeys::Gamepad_FaceButton_Bottom)||Tap(EKeys::Enter)||Tap(EKeys::SpaceBar);
-    float dx=0,dy=0;PC->GetInputMouseDelta(dx,dy);
-    const V stick={Axis(EKeys::Gamepad_RightX)*(InvertStickX?-1.f:1.f),Axis(EKeys::Gamepad_RightY)*(InvertStickY?1.f:-1.f)};
+    state.held=cmd.hold;state.left=left;
+    cmd.move={held(EKeys::D)-held(EKeys::A)+axis(EKeys::Gamepad_LeftX),
+              held(EKeys::S)-held(EKeys::W)-axis(EKeys::Gamepad_LeftY)};
+    cmd.guard=pressed(EKeys::Gamepad_LeftShoulder)||pressed(EKeys::RightMouseButton)||pressed(EKeys::X);
+    cmd.infuse=held(EKeys::Gamepad_RightShoulder)||held(EKeys::C)||held(EKeys::E)||held(EKeys::MiddleMouseButton);
+    cmd.skip=pressed(EKeys::Gamepad_FaceButton_Bottom)||pressed(EKeys::Enter)||pressed(EKeys::SpaceBar);
+    float dx=0,dy=0;
+    if(!shared||LocalMouse(i))PC->GetInputMouseDelta(dx,dy);
+    const V stick={axis(EKeys::Gamepad_RightX)*(InvertStickX?-1.f:1.f),axis(EKeys::Gamepad_RightY)*(InvertStickY?1.f:-1.f)};
     // Integrate local mouse deltas between relay sends. Remote replay has no
     // authority over the local cursor, even if the connection stalls.
-    if(Bout.stage!=D::Duel)DrawFacing={0,-1};
-    DrawFacing=stick.length()>.24f?stick.unit():Forward(Yaw(DrawFacing)+dx*MouseGain+(GameHeld(EKeys::Right)-GameHeld(EKeys::Left))*165.f*dt);
-    cmd.aim=DrawFacing;
-    if(Test==132&&Bout.stage==D::Hold)cmd.hold=Bout.age<Bout.delay+.16;
-    if(Test==133&&Bout.stage==D::Puffs)cmd.press=int(Bout.age*7)!=int((Bout.age+dt)*7);
-    if(Test==134&&Bout.stage==D::Tunnel)cmd.move.x=FMath::Clamp((Bout.tunnel(float(Bout.age)+dt)-Bout.player.x)/FMath::Max(.001f,7.2f*dt),-1.f,1.f);
-    if(Test==138&&Bout.stage==D::Boxing){
-        cmd.left=int(Bout.age*5)!=int((Bout.age+dt)*5);
-        cmd.right=int(Bout.age*5+.5)!=int((Bout.age+dt)*5+.5);
-    }
+    if(Bout.stage!=D::Duel)state.facing={0,-1};
+    state.facing=stick.length()>.24f?stick.unit():Forward(Yaw(state.facing)+dx*MouseGain+(held(EKeys::Right)-held(EKeys::Left))*165.f*dt);
+    cmd.aim=state.facing;
     return cmd;
 }
 void ApplyDrawInputs(FLastDraw::Command* cmd,float dt){
@@ -83,11 +86,13 @@ void ApplyDrawInputs(FLastDraw::Command* cmd,float dt){
     G.won=Bout.finished(RunChapter==4);
 }
 void DrawInput(float dt){
-    FLastDraw::Command cmd[4]={LocalDrawInput(dt)};
+    FLastDraw::Command cmd[4]{};
+    for(int i=0;i<(SharedDraw()?2:1);i++)cmd[i]=LocalDrawInput(dt,i);
+    if(Test>=130&&Test<=139)for(int i=0;i<Bout.seats;i++)DrawReviewCommand(cmd[i],i,dt);
     ApplyDrawInputs(cmd,dt);
 }
 Sim::PlayerInput LastDrawPartyInput(float dt=1.f/30){
-    return FLastDraw::encode(LocalDrawInput(dt));
+    return FLastDraw::encode(LocalDrawInput(dt,Seat));
 }
 void LastDrawPartyStep(const Sim::PlayerInput* input,float dt){
     FLastDraw::Command cmd[4]{};
@@ -229,7 +234,7 @@ void DrawSmokeDuel(){
         const float wind=e.wind?1-e.wind/(d.phase==1?.92f:.72f):0;
         const V p={e.p.x*emerge,e.p.z};
         const V facing=((e.wind?e.aim:d.wizardAt(d.nearest(p)).player)-p).unit();
-        DrawAster(p,facing,i?emerge:1.f,e.moving,wind,e.hit,0,0,1);
+        DrawAster(p,facing,i?emerge:1.f,e.moving,wind,e.hit,0,0,1,0,i);
         if(i)Emit("RAmethystRing",Pos(p,.068f),FQuat::Identity,.74f);
         if(e.wind){
             for(int j=0;j<e.count;j++){
@@ -281,10 +286,10 @@ void DrawSmokeDuel(){
             Emit("RJadeRing",Pos(w.player,.88f),Rotary(41,Time*125+180),1.01f);
         }
         if(d.stage==D::Duel){
-            if(i==Seat)for(int j=0;j<15;j++){
+            if(i==Seat||SharedDraw())for(int j=0;j<15;j++){
                 const V p=source+w.aim*(.72f*j+.32f);
                 if(FMath::Abs(p.x)>7.4f||FMath::Abs(p.z)>5.7f)break;
-                Emit("RHoney",Pos(p,1.23f),Rotary(90,Yaw(w.aim)),.076f);
+                Emit(i==Seat?"RHoney":"RJade",Pos(p,1.23f),Rotary(90,Yaw(w.aim)),.076f);
             }
             if(w.charge){
                 DrawWispRing(Pos(source,1.39f),Rotary(90,Yaw(w.aim)),.49f*w.charge,Time*9,.89f);
@@ -319,6 +324,7 @@ void DrawBout(){
     if(d.fighting()){DrawSmokeDuel();return;}
     if(d.stage==D::Trail||d.stage==D::End){
         for(int i=0;i<3;i++)if(!(d.mask&(1<<i)))AdventureEcho(D::traces[i],i);
+        if(d.seats>1)for(int i=0;i<d.seats;i++)Emit(i==Seat?"RHoneyRing":"RJadeRing",Pos(d.wizardAt(i).player,.053f),FQuat::Identity,.53f);
         return;
     }
     if(d.stage==D::Escape||d.stage==D::Smoke){
@@ -343,6 +349,7 @@ void DrawBout(){
         const V facing=(now*(1-pivot)+next*pivot).unit();
         if(d.seats>1){
             Emit("RHoneyRing",Pos(d.wizardAt(Seat).player,.062f),FQuat::Identity,.39f);
+            if(SharedDraw())Emit("RJadeRing",Pos(d.wizardAt(1).player,.062f),FQuat::Identity,.39f);
             if(d.stage==D::Boxing&&pivot>0)Emit("RScarletRing",Pos(next*.91f,.072f),FQuat::Identity,.48f-.072f*pivot);
         }
         DrawAster({.046f*FMath::Sin(t*6),-.64f*fall},facing,1,0,FistDrive(d.reply),FistRecoil(striker.slam)*.16f,0,armed);
@@ -369,41 +376,44 @@ void DrawBout(){
     }
     if(d.stage==D::Inhale||d.stage==D::Tunnel){
         const float elapsed=d.stage==D::Tunnel?t:0;
-        // Only render this viewer’s tunnel. Neighboring lanes have their
-        // own cameras and scoring, so their fog cannot obscure local input.
-        const float lane=d.lane(Seat),scale=d.scale();
-        for(int j=0;j<19;j++){
-            const float offset=.42f*(j-FMath::Fmod(elapsed*8,1.f));
-            const float veil=FMath::SmoothStep(.03f,1.45f,offset)*(1-FMath::SmoothStep(6.1f,7.51f,offset));
-            const float x=lane+scale*d.tunnel(elapsed+offset/3.36f);
-            const V p={x,3.6f-offset};
-            const FQuat orientation=Rotary(90,0,t*36+12*j);
-            const float size=D::Radius*scale*(1+.041f*FMath::Sin(12*t+j));
-            DrawWispRing(Pos(p,1.28f),orientation,size,t*3+j*.22f,.59f*veil);
-            if(j%4==0)DrawWispRing(Pos(p,1.28f),orientation,size*.97f,t*5+j*.39f,.32f*veil);
-            for(int k=0;k<5;k++){
-                const float a=j*.63f+k*1.2566f+t;
-                const auto at=Pos(p,1.28f)+FVector(0,size*FMath::Cos(a),size*FMath::Sin(a));
-                DrawCloud(at,(.36f+.095f*FMath::Cos(a+j))*scale,t+j+k,.264f*veil);
+        // Each online viewer sees only their own lane. Local co-op sees
+        // both side by side, with independent scoring and input feedback.
+        for(int i=0;i<d.seats;i++){
+            if(i!=Seat&&!SharedDraw())continue;
+            const float lane=d.lane(i),scale=d.scale();
+            for(int j=0;j<19;j++){
+                const float offset=.42f*(j-FMath::Fmod(elapsed*8,1.f));
+                const float veil=FMath::SmoothStep(.03f,1.45f,offset)*(1-FMath::SmoothStep(6.1f,7.51f,offset));
+                const float x=lane+scale*d.tunnel(elapsed+offset/3.36f);
+                const V p={x,3.6f-offset};
+                const FQuat orientation=Rotary(90,0,t*36+12*j);
+                const float size=D::Radius*scale*(1+.041f*FMath::Sin(12*t+j));
+                DrawWispRing(Pos(p,1.28f),orientation,size,t*3+j*.22f,.59f*veil);
+                if(j%4==0)DrawWispRing(Pos(p,1.28f),orientation,size*.97f,t*5+j*.39f,.32f*veil);
+                for(int k=0;k<5;k++){
+                    const float a=j*.63f+k*1.2566f+t;
+                    const auto at=Pos(p,1.28f)+FVector(0,size*FMath::Cos(a),size*FMath::Sin(a));
+                    DrawCloud(at,(.36f+.095f*FMath::Cos(a+j))*scale,t+j+k,.264f*veil);
+                }
             }
-        }
-        const V active={lane+scale*d.tunnel(elapsed),3.6f};
-        Emit(d.aligned(Seat)?"RJadeRing":"RScarletRing",Pos(active,1.28f),Rotary(90),D::Radius*scale);
-        Emit("RHoney",Pos(active,.086f),FQuat::Identity,.12f);
-        // A low marker follows the ring centre. Above it a point of light
-        // catches the exact lateral position, even behind a broad cloak.
-        const auto& self=d.wizardAt(Seat);
-        Emit("RHoney",Pos(self.player,1.28f)-FVector(.39,0,0),FQuat::Identity,.094f);
-        const float hint=elapsed+.42f;
-        const V future={lane+scale*d.tunnel(hint),2.2f};
-        Emit("RJade",Pos(future,.089f),FQuat::Identity,.061f);
-        if(self.flash>.01f){
-            const float u=1-self.flash;
-            for(int ray=0;ray<11;ray++){
-                const float a=ray*(2*PI/11)+u*.71f;
-                const FVector dir(0,FMath::Cos(a),FMath::Sin(a));
-                const auto loc=Pos(active,1.28f)+dir*(D::Radius+u*.26f)*scale;
-                Emit("RJade",loc,Rotary(0,0,90-360*ray/11.f),.091f*self.flash);
+            const V active={lane+scale*d.tunnel(elapsed),3.6f};
+            Emit(d.aligned(i)?"RJadeRing":"RScarletRing",Pos(active,1.28f),Rotary(90),D::Radius*scale);
+            Emit("RHoney",Pos(active,.086f),FQuat::Identity,.12f);
+            // A low marker follows the ring centre. Above it a point of light
+            // catches the exact lateral position, even behind a broad cloak.
+            const auto& self=d.wizardAt(i);
+            Emit(i==Seat?"RHoney":"RJade",Pos(self.player,1.28f)-FVector(.39,0,0),FQuat::Identity,.094f);
+            const float hint=elapsed+.42f;
+            const V future={lane+scale*d.tunnel(hint),2.2f};
+            Emit("RJade",Pos(future,.089f),FQuat::Identity,.061f);
+            if(self.flash>.01f){
+                const float u=1-self.flash;
+                for(int ray=0;ray<11;ray++){
+                    const float a=ray*(2*PI/11)+u*.71f;
+                    const FVector dir(0,FMath::Cos(a),FMath::Sin(a));
+                    const auto loc=Pos(active,1.28f)+dir*(D::Radius+u*.26f)*scale;
+                    Emit("RJade",loc,Rotary(0,0,90-360*ray/11.f),.091f*self.flash);
+                }
             }
         }
     }
@@ -417,6 +427,7 @@ void DrawLens(FVector& eye,FVector& target,float& fov)const{
     if(d.memory())shot({-.66f+glide*.29f,2.44f},1.68f,{.73f,-3.4f},1.73f,55);
     else if(d.stage==D::Split)shot({2*glide,5.3f},3.8f,{0,-3.4f},1.4f,69);
     else if(d.fighting()||d.stage==D::Trail||d.stage==D::End)shot({0,9.5f},17.7f,{0,.65f},1.08f,62);
+    else if(d.boxing()&&SharedDraw())shot({0,3.74f},2.58f,{0,.33f},1.28f,57);
     else if(d.boxing()&&d.seats>1){
         // Keep the local wizard in profile. Seeing over the other shoulders
         // makes a jab legible even when all four wizards attack together.
@@ -425,6 +436,7 @@ void DrawLens(FVector& eye,FVector& target,float& fov)const{
         shot(mine*2.37f+across*(mine.x>0?2.8f:-2.8f),2.74f,mine*.34f,1.28f,57);
     }
     else if(d.boxing())shot({-2.86f-.18f*glide,1.34f},1.48f,{0,.44f},1.17f,61);
+    else if(SharedDraw()&&(d.stage==D::Tunnel||d.stage==D::Inhale))shot({0,12.3f},4.91f,{0,2.35f},1.46f,84);
     else if(d.stage==D::Tunnel||d.stage==D::Inhale)shot({d.lane(Seat),9.5f},3.61f,{d.lane(Seat),2.48f},1.36f,76*d.scale()+8*(1-d.scale()));
     else if(d.stage==D::Smoke||d.stage==D::Escape)shot({-1.25f,2},1.8f,{0,-.91f},1.3f,56);
     else if(d.stage<=D::Smoke)shot({.83f+glide*.29f,-.74f},1.76f,{0,-3.4f},1.44f,45);
@@ -446,11 +458,31 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
     auto subtitle=[&](const FString& text,C tone=FLinearColor::White){
         box(x-456,h-90,912,61,shade);say(x,h-74,text,24,tone,true,873);
     };
-    if(d.seats>1&&d.stage>D::Smoke&&d.stage!=D::Escape&&d.stage!=D::Split){
+    auto member=[&](int i){
+        if(!PartyNames[i].IsEmpty()&&!SharedDraw())return PartyNames[i];
+        return FString(UTF8_TO_TCHAR(Night::roster[G.party[i].type].name));
+    };
+    if(d.seats>1&&(d.stage==D::Duel||d.stage==D::Trail)){
+        int32 width=0,height=0;
+        PC->GetViewportSize(width,height);
+        for(int i=0;i<d.seats&&width>0&&height>0;i++){
+            const auto& wizard=d.wizardAt(i);
+            if(!wizard.health)continue;
+            FVector2D px;
+            if(!PC->ProjectWorldLocationToScreen(Pos(wizard.player,2.47f)*100,px,true))continue;
+            const float left=float(px.X)*w/width,top=float(px.Y)*h/height-14;
+            if(top<88||top>h-123||left<62||left>w-62)continue;
+            box(left-54,top,108,21,shade);
+            say(left,top+2,member(i),15,i==Seat?gold:jade,true,98);
+            meter(left-54,top+21,108,wizard.health/wizard.maximum,red,3);
+        }
+    }
+    if(d.seats>1&&d.stage>D::Smoke&&d.stage!=D::Escape&&d.stage!=D::Split&&
+        !(SharedDraw()&&(d.fighting()||d.stage==D::Trail))){
         float y=d.boxing()?132.f:96.f;
         for(int i=0;i<d.seats;i++){
             const auto& mate=d.wizardAt(i);
-            const FString name=PartyNames[i].IsEmpty()?FString::Printf(TEXT("Wizard %d"),i+1):PartyNames[i];
+            const FString name=member(i);
             const FString stamp=d.stage==D::Ready?mate.ready?TEXT("Ready"):TEXT("…"):
                 d.stage==D::Hold?mate.released?TEXT("Clear"):TEXT("Hold"):
                 d.stage==D::Puffs?FString::Printf(TEXT("%d puffs"),mate.taps):
@@ -458,10 +490,11 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
                 d.boxing()?FString::Printf(TEXT("%d hits"),mate.landed):
                 d.fighting()?FString::Printf(TEXT("%d HP"),int(mate.health)):
                 FString::Printf(TEXT("%d embers"),mate.tokens);
-            box(30,y,209,30,shade);
-            say(40,y+4,name,16,i==Seat?gold:paper,false,107);
-            say(152,y+5,stamp,15,mate.health>0?jade:red,false,81);
-            y+=33;
+            const float start=SharedDraw()&&i?w-239:30;
+            box(start,y,209,30,shade);
+            say(start+10,y+4,name,16,i==Seat?gold:SharedDraw()?jade:paper,false,107);
+            say(start+122,y+5,stamp,15,mate.health>0?jade:red,false,81);
+            if(!SharedDraw())y+=33;
         }
     }
     const TCHAR* dialogue[]={
@@ -513,62 +546,127 @@ void DrawBoutHUD(float w,float h,Box& box,Say& say,Meter& meter)const{
         }
         if(d.stage==D::Fallen){subtitle(TEXT("You fell. Press RT or click to retry this duel."),red);return;}
         if(d.stage==D::DuelReady){subtitle(cast+TEXT("    Begin the duel"),gold);return;}
-        if(local.health<=0){
+        if(!SharedDraw()&&local.health<=0){
             subtitle(TEXT("Watching your party. Rejoin at the next phase."),gold);
             return;
         }
-        box(30,h-123,269,97,shade);
-        say(44,h-111,FString::Printf(TEXT("Health   %d       Mana   %d"),int(local.health),int(local.mana)),18,paper);
-        meter(44,h-81,237,local.health/local.maximum,red);
-        meter(44,h-67,237,local.mana/local.capacity,C(.25f,.65f,1));
-        say(44,h-53,FString::Printf(TEXT("Embers   %d    ·    %s"),local.tokens,names[local.spell]),16,gold,false,228);
+        for(int i=0;i<d.seats;i++){
+            if(i!=Seat&&!SharedDraw())continue;
+            const auto& caster=d.wizardAt(i);
+            const float left=i==Seat?30:w-299;
+            const auto tone=i==Seat?gold:jade;
+            box(left,h-131,269,105,shade);
+            say(left+14,h-123,FString::Printf(TEXT("%s   ·   %d HP     %d MP"),*member(i),int(caster.health),int(caster.mana)),18,tone,false,236);
+            meter(left+14,h-96,237,caster.health/caster.maximum,red);
+            meter(left+14,h-83,237,caster.mana/caster.capacity,C(.25f,.65f,1));
+            if(caster.health>0){
+                say(left+14,h-70,FString::Printf(TEXT("Embers   %d    ·    %s"),caster.tokens,names[caster.spell]),16,paper,false,238);
+                meter(left+14,h-43,237,caster.charge,tone);
+            }else say(left+14,h-68,TEXT("Rejoin at the next phase"),16,red);
+        }
         box(x-281,h-89,562,65,shade);
         say(x,h-82,TEXT("Aim with right stick or mouse    ·    Hold RT / click to draw"),18,paper,true);
         say(x,h-58,TEXT("Release to fire     ·     RB / C   Infuse     ·     LB / X   Ward"),17,gold,true);
-        meter(x-246,h-34,492,local.charge,jade);
+
     }else{
         const TCHAR* names[]={TEXT("Hold the flame"),TEXT("Rapid puffs"),TEXT("Smoke tunnel")};
         const TCHAR* rules[]={TEXT("Hold RT or left click. Release just after Aster’s flame goes out."),
             TEXT("Tap RT or left click more than 60 times in ten seconds."),TEXT("Press RT or click. Steer left and right inside the tunnel for 16 of 18 seconds.")};
         title(FString::Printf(TEXT("%d / 3    ·    %s"),d.round+1,names[d.round]));
-        if(d.stage==D::Ready&&local.ready)subtitle(!d.round?TEXT("Keep holding while the others get ready."):TEXT("Ready. Waiting for the party…"),gold);
+        if(d.stage==D::Ready&&local.ready&&!SharedDraw())subtitle(!d.round?TEXT("Keep holding while the others get ready."):TEXT("Ready. Waiting for the party…"),gold);
         else if(d.stage==D::Ready)subtitle(rules[d.round]);
         else if(d.stage==D::Hold){
             const bool go=t>d.delay;
-            if(local.released){subtitle(TEXT("Good timing. Waiting for the others…"),jade);return;}
+            if(local.released&&!SharedDraw()){subtitle(TEXT("Good timing. Waiting for the others…"),jade);return;}
             subtitle(go?TEXT("Release now!"):TEXT("Keep holding…"),go?jade:gold);
             if(go)meter(x-406,h-43,812,1-(t-d.delay)/D::Window,jade);
         }else if(d.stage==D::Puffs){
-            subtitle(FString::Printf(TEXT("You   %d      ·      %.1f s left      ·      Aster   %d"),local.taps,10.f-t,d.rivalTaps),local.taps>d.rivalTaps?jade:gold);
-            meter(x-406,h-43,812,local.taps/61.f,jade);
+            const int score=SharedDraw()?FMath::Max(local.taps,d.wizardAt(1).taps):local.taps;
+            subtitle(FString::Printf(TEXT("%s   %d      ·      %.1f s left      ·      Aster   %d"),SharedDraw()?TEXT("Best"):TEXT("You"),score,10.f-t,d.rivalTaps),score>d.rivalTaps?jade:gold);
+            meter(x-406,h-43,812,score/61.f,jade);
         }else if(d.stage==D::Inhale)subtitle(TEXT("Get ready to steer with the left stick or A and D."),gold);
         else if(d.stage==D::Tunnel){
-            subtitle(FString::Printf(TEXT("%.1f s inside   /   16      ·      %.1f s left"),local.inside,18-t),d.aligned(Seat)?jade:red);
-            meter(x-406,h-43,812,local.inside/16.f,jade);
+            if(SharedDraw()){
+                for(int i=0;i<2;i++){
+                    const float middle=(i?.75f:.25f)*w;
+                    const auto& runner=d.wizardAt(i);
+                    box(middle-183,h-90,366,61,shade);
+                    say(middle,h-80,FString::Printf(TEXT("%s    %.1f / 16 s    ·    %.1f s left"),*member(i),runner.inside,18-t),20,d.aligned(i)?jade:red,true,345);
+                    meter(middle-156,h-46,312,runner.inside/16.f,i?jade:gold);
+                }
+            }else{
+                subtitle(FString::Printf(TEXT("%.1f s inside   /   16      ·      %.1f s left"),local.inside,18-t),d.aligned(Seat)?jade:red);
+                meter(x-406,h-43,812,local.inside/16.f,jade);
+            }
         }else if(d.stage==D::Miss){
             const TCHAR* reasons[]={TEXT("Try again"),TEXT("Too early. Wait for the flame to go out."),TEXT("Too late. Release sooner."),
                 TEXT("You need 61 puffs to win."),TEXT("Outside the tunnel too long. Try again.")};
             subtitle(reasons[d.miss],red);
+        }else if(d.stage==D::Reward&&SharedDraw()){
+            subtitle(FString::Printf(TEXT("Round won    ·    %s +%d embers    ·    %s +%d embers"),*member(0),local.bonus,*member(1),d.wizardAt(1).bonus),gold);
         }else if(d.stage==D::Reward)subtitle(FString::Printf(TEXT("Round won     +%d embers     ·     %d total"),local.bonus,local.tokens),gold);
     }
 }
 
 // Render the actual encounter at reproducible instants for native QA.
+void DrawReviewCommand(FLastDraw::Command& cmd,int i,float dt)const{
+    using D=FLastDraw;
+    const auto& w=Bout.wizardAt(i);
+    const float t=float(Bout.age);
+    if(Test==132&&Bout.stage==D::Hold)cmd.hold=t<Bout.delay+.16f+.082f*i;
+    if(Test==133&&Bout.stage==D::Puffs)cmd.press=int(t*(7+i))!=int((t+dt)*(7+i));
+    if(Test==134&&Bout.stage==D::Tunnel){
+        const float offset=Bout.lane(i)+Bout.tunnel(t+dt)*Bout.scale()-w.player.x;
+        cmd.move.x=FMath::Clamp(offset/FMath::Max(.001f,7.2f*dt*Bout.scale()),-1.f,1.f);
+    }
+    if(Test==138&&Bout.stage==D::Boxing){
+        const float t0=t*5+i*.173f;
+        cmd.left=int(t0)!=int(t0+dt*5);
+        cmd.right=int(t0+.5f)!=int(t0+dt*5+.5f);
+    }
+    if((Test==135||Test==137)&&Bout.stage==D::Duel&&Bout.seats>1){
+        cmd.hold=FMath::Fmod(t+.41f*i,2.3f)<1.81f;
+        cmd.aim=(Bout.shades[i%Bout.opponents()].p-w.player).unit();
+        cmd.move={.53f*FMath::Cos(t*2+i),-.22f};
+    }
+}
 void DrawReview(int test){
     using D=FLastDraw;
     auto& d=Bout;
+    int seats=0;
+    if(!G.online&&FParse::Value(FCommandLine::Get(),TEXT("DrawReviewSeats="),seats)&&seats>=2&&seats<=4){
+        G.localPlayers=seats;
+        for(int i=0;i<seats;i++){
+            G.prepareHuman(i,(Hero+i)%4);
+            G.restoreProgress(Night::totalXPForLevel(RunChapter),0,i);
+            PartyNames[i]=UTF8_TO_TCHAR(Night::roster[G.party[i].type].name);
+        }
+        BeginDraw(RunChapter==4);
+    }
+    if(test>=132&&test<=134)d.set(D::Ready);
     switch(test){
         case 131:d.set(D::Bloom);d.age=1.85;break;
         case 132:d.set(D::Hold);break;
-        case 133:d.round=1;d.set(D::Puffs);d.age=3.5;d.taps=24;d.rivalTaps=21;break;
-        case 134:d.round=2;d.set(D::Tunnel);d.age=6.7;d.inside=6.23;d.player.x=d.tunnel(6.7f);break;
+        case 133:d.round=1;d.set(D::Puffs);d.age=3.5;d.rivalTaps=21;
+            for(int i=0;i<d.seats;i++)d.wizardAt(i).taps=24+3*i;
+            break;
+        case 134:d.round=2;d.set(D::Tunnel);d.age=6.7;
+            for(int i=0;i<d.seats;i++){
+                auto& w=d.wizardAt(i);w.inside=6.23f-.13f*i;w.player.x=d.lane(i)+d.scale()*d.tunnel(6.7f);
+            }
+            break;
         case 135:case 137:{
-            d.phase=test==137?2:1;d.banked=8;d.set(D::Duel);
+            d.phase=test==137?2:1;
+            for(int i=0;i<d.seats;i++)d.wizardAt(i).banked=8-i;
+            d.set(D::Duel);
             for(int j=0;j<135;j++)d.step(1.f/60,{});
             d.charge=.64f;d.summon(d.shades[0],0);break;
         }
         case 136:d.set(D::Split);d.age=1.8;break;
-        case 138:d.set(D::Boxing);d.age=3.5;d.punches=16;d.theirs=8;break;
+        case 138:
+            d.set(D::Boxing);d.age=3.5;d.punches=16;d.theirs=8;
+            for(int i=0;i<d.punches;i++)++d.wizardAt(i%d.seats).landed;
+            break;
         case 139:d.set(D::Trail);break;
     }
     SyncDrawActors();

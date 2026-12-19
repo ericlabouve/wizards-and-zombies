@@ -81,9 +81,9 @@ static float FabricWeight(int model,bool head,const FVector& point){
     switch(model){
         case 0: return -tips*outside; // Elara, under the brim
         case 1: // Orren, short swept hair and the end of the beard
-            return -.43f*ramp(0,17,9-z)*FMath::Max(ramp(9,18,-x),ramp(7,14,x)*ramp(2,10,-z));
-        case 2: return -.68f*ramp(2,47,-z)*ramp(10,20,x); // front braids
-        default: return -.86f*tips*ramp(11,34,y); // Sable, outside the hood
+            return -.58f*ramp(0,15,10-z)*FMath::Max(ramp(8,17,-x),ramp(7,14,x)*ramp(2,10,-z));
+        case 2: return -.82f*ramp(2,44,-z)*ramp(10,20,x); // front braids
+        default: return -.93f*tips*ramp(11,32,y); // Sable, outside the hood
     }
 }
 void Bank(const FString& Label,bool Reduced=false) {
@@ -105,8 +105,9 @@ void Bank(const FString& Label,bool Reduced=false) {
         }
         char key[120]={};stream.Serialize(key,k);
         const FString part(UTF8_TO_TCHAR(key));
-        const bool fabric=portrait&&kind<9&&part.Len()==4&&part[0]=='A'&&
-            part[2]=='_'&&(part[3]=='0'||part[3]=='1')&&Drape[kind-5];
+        const bool heroPart=portrait&&kind<9&&part.Len()==4&&part[0]=='A'&&part[2]=='_';
+        const bool sleeve=heroPart&&(part[3]=='3'||part[3]=='5');
+        const bool fabric=heroPart&&(part[3]=='0'||part[3]=='1'||sleeve)&&Drape[kind-5];
         const bool vault=part.StartsWith(TEXT("SVault"));
         const bool inverted=part==TEXT("SVault1");
         int finish=kind;
@@ -136,8 +137,16 @@ void Bank(const FString& Label,bool Reduced=false) {
                 FVector tangent(uv[2],uv[3],uv[4]);
                 if(tangent.Normalize())T=tangent;
                 b.SetInstanceTangentSpace(id,N,T,uv[5]<0?-1:1);
-                b.SetInstanceUV(id,{uv[0],uv[1]});
-                if(fabric){
+                const bool silk=sleeve&&!c[3]&&uv[1]<=-.999f;
+                b.SetInstanceUV(id,{uv[0],silk?1.f:uv[1]});
+                if(fabric&&sleeve){
+                    // Blender writes untextured ribbon weights above V=2.
+                    // Bank V is flipped. A virtual longitudinal coordinate
+                    // follows the silk even when the wrist turns upright.
+                    const float loose=silk?FMath::Clamp(-1.f-uv[1],0.f,1.f):0.f;
+                    b.SetInstanceUV(id,{-34.f*loose,pt.Y},1);
+                    b.SetInstanceUV(id,{-57.f*loose,loose},2);
+                }else if(fabric){
                     b.SetInstanceUV(id,{pt.X,pt.Y},1);
                     b.SetInstanceUV(id,{pt.Z,FabricWeight(kind-5,part[3]=='1',pt)},2);
                 }

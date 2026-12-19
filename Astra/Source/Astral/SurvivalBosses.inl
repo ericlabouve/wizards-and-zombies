@@ -22,10 +22,10 @@ void SurvivalBossLens(FVector& eye,FVector& target,float& fov) const {
     if(G.forestMovie()){
         const bool sprout=G.grovePhase==Sim::Sapling;
         const float age=G.groveTime;
-        const float reveal=sprout?SBEase(0,2.4f,age):SBEase(.34f,3.15f,age);
+        const float reveal=sprout?SBEase(0,2.4f,age):SBEase(2.54f,3.58f,age);
         const FVector root=Pos(Sim::RootHeart);
         const float arc=ReduceMotion?0.f:.37f*(reveal-.5f);
-        target=root+FVector(0,0,sprout?.31f+.19f*reveal:4.24f+1.91f*reveal);
+        target=root+FVector(0,0,sprout?.31f+.19f*reveal:3.65f+2.50f*reveal);
         const float radius=sprout?3.39f-.49f*reveal:15.7f-5.5f*reveal;
         eye=root+FVector(-FMath::Cos(.65f+arc)*radius,FMath::Sin(.65f+arc)*radius,
                         sprout?1.11f-.34f*reveal:4.33f-1.61f*reveal);
@@ -135,35 +135,79 @@ void SBDeform(const FSBFrame* bones,float size,int species){
     }
     for(int i:skin.Tri)Irises.Indices.Add(base+i);
 }
-// Analytic two-link solve. Keep a claw planted for 60% of each step, then
-// sweep forward. The toe target follows the actual Mount Pyre slope.
-void SBPlant(FSBFrame* bones,const FVector& root,const FQuat& turn,float size,float stride,float walk,bool swiping){
+// Two-link limb solve. The pole stays in creature space even when a foot
+// crosses the hip during a step, so a straightened elbow can't flip sides.
+static void SBReach(FSBFrame& hip,FSBFrame& knee,const FVector& endpoint,const FVector& goal,const FVector& bend){
+    const FVector arm=knee.P-hip.P,leg=endpoint-knee.P,dir=(goal-hip.P).GetSafeNormal();
+    const double a=arm.Size(),b=leg.Size();
+    if(a<.003||b<.003||dir.IsNearlyZero())return;
+    const double distance=FMath::Clamp((goal-hip.P).Size(),FMath::Abs(a-b)+.0001,a+b-.0001);
+    const double along=(a*a-b*b+distance*distance)/(2*distance);
+    const auto pole=(bend-dir*(dir|bend)).GetSafeNormal();
+    if(pole.IsNearlyZero())return;
+    const auto next=dir*along+pole*FMath::Sqrt(FMath::Max(0.,a*a-along*along));
+    hip.Q=FQuat::FindBetweenVectors(arm,next)*hip.Q;
+    knee.P=hip.P+next;
+    knee.Q=FQuat::FindBetweenVectors(leg,dir*distance-next)*knee.Q;
+}
+// Fit both ends of a rigid paw or root against the local terrain. Anchor the
+// midpoint in track space, then roll onto the lowest toe/heel without
+// stretching a joint. Exit early on flat land and at rest.
+void SBSole(FSBFrame& hip,FSBFrame& knee,const FVector& bend,FVector desired,
+            const FVector& toe,const FVector& heel,float size,float lift,float weight){
+    if(weight<=0.f)return;
+    auto floor=[&](const FVector& p){return Height({float(p.Y),float(-p.X)})+lift*size;};
+    const FVector middle=(toe+heel)*.5-knee.Rest;
+    const FSBFrame originalHip=hip,originalKnee=knee;
+    desired.Z=floor(desired);
+    for(int attempt=0;attempt<5;attempt++){
+        SBReach(hip,knee,knee.Point(middle,size),desired,bend);
+        const auto front=knee.Point(toe-knee.Rest,size),rear=knee.Point(heel-knee.Rest,size);
+        const double delta=FMath::Max(floor(front)-front.Z,floor(rear)-rear.Z);
+        if(FMath::Abs(delta)<.003*size)break;
+        desired.Z+=delta;
+    }
+    if(weight<1.f){
+        const auto local=originalHip.Q.UnrotateVector(originalKnee.P-originalHip.P);
+        hip.Q=FQuat::Slerp(originalHip.Q,hip.Q,weight);
+        knee.P=hip.P+hip.Q.RotateVector(local);
+        knee.Q=FQuat::Slerp(originalKnee.Q,knee.Q,weight);
+    }
+}
+// Hold the paw still for 60% of a gait cycle. A phase offset keeps three
+// contacts on the ground during a slow step and a timed lift frees the claw.
+void SBPlant(FSBFrame* bones,const FVector& root,const FQuat& turn,float size,float stride,float walk,
+             float weight,float swipe,float folded){
     for(int j=0;j<4;j++){
-        if(swiping&&j==2)continue;
         const bool front=!(j&1);
+        const float s=j<2?1.f:-1.f;
         const int joint=10+(j/2)*6+2*(j%2);
-        auto& hip=bones[joint];auto& knee=bones[joint+1];
-        const FVector tip(front?1.02:-.96,j<2?(front?.73:.84):(front?-.73:-.84),.023);
-        const FVector toe=knee.Point(tip-knee.Rest,size);
+        const FVector tip(front?1.019:-.961,s*(front?.73:.84),.022);
+        const FVector heel(front?.53:-1.43,tip.Y,.051);
         const float p=FMath::Frac(stride+(j>=2?.5f:0.f)+(front?0.f:.25f));
         const float swing=FMath::Clamp((p-.6f)/.4f,0.f,1.f);
-        FVector goal=root+turn.RotateVector((tip+FVector(1.72f*(.3f-p+SBEase(.6f,1,p)),0,0))*size);
-        goal.Z=FMath::Clamp(double(Height({float(goal.Y),float(-goal.X)})),root.Z-.5*size,root.Z+.5*size)+
-            (.023+.19*FMath::Square(FMath::Sin(PI*swing)))*size;
-        const double floor=Height({float(toe.Y),float(-toe.X)})+.018*size;
-        FVector planted=toe;planted.Z=FMath::Max(planted.Z,FMath::Clamp(floor,root.Z-.5*size,root.Z+.5*size));
-        goal=FMath::Lerp(planted,goal,walk);
-        if((goal-toe).SizeSquared()<.00001)continue;
-        const auto arm=knee.P-hip.P,leg=toe-knee.P,dir=(goal-hip.P).GetSafeNormal();
-        const double a=arm.Size(),b=leg.Size();
-        const double distance=FMath::Clamp((goal-hip.P).Size(),FMath::Abs(a-b)+.001,a+b-.001);
-        const double along=(a*a-b*b+distance*distance)/(2*distance);
-        const auto pole=(arm-dir*(dir|arm)).GetSafeNormal();
-        if(pole.IsNearlyZero())continue;
-        const auto next=dir*along+pole*FMath::Sqrt(FMath::Max(0.,a*a-along*along));
-        hip.Q=FQuat::FindBetweenVectors(arm,next)*hip.Q;
-        knee.P=hip.P+next;
-        knee.Q=FQuat::FindBetweenVectors(leg,dir*distance-next)*knee.Q;
+        const FVector along(1.72f*(.3f-p+SBEase(.6f,1,p))*walk+.18f*folded,s*.34f*folded,0);
+        const FVector goal=root+turn.RotateVector(((tip+heel)*.5+along)*size);
+        SBSole(bones[joint],bones[joint+1],turn.RotateVector(FVector(-1,s*((front?.15:.27)+folded*1.05),0)),goal,
+               tip,heel,size,.004f+.19f*walk*FMath::Square(FMath::Sin(PI*swing)),weight*(j==2?1-swipe:1));
+    }
+}
+// A short deterministic scatter from one recorded footprint. No particles
+// track the creature after the foot has left the site.
+void SBImpact(FVector origin,float age,float mass,int dye,bool wood){
+    if(age<0||age>.82f||mass<=.01f)return;
+    const int count=Fast?9:21;
+    for(int k=0;k<count;k++){
+        const float u=age/(.47f+.034f*(k%11));
+        if(u>=1.f)continue;
+        const float a=2.39996f*k+.61f;
+        const float span=(.31f+(.085f*(k%7)+.64f)*u)*mass;
+        FVector pt=origin+FVector(FMath::Cos(a),FMath::Sin(a),0)*span;
+        pt.Z=Height({float(pt.Y),float(-pt.X)})+mass*(.019+(.29+.074*(k%6))*4*u*(1-u));
+        const float diameter=(.19f+.041f*(k%4))*mass*(1-SBEase(.58f,1,u));
+        const bool glowing=k%4==3;
+        const auto part=glowing?Gems(dye):(wood&&k%2?"FXFrond":"FXBasalt");
+        Put(part,pt,FRotator(410*u,k*137,261*u),FVector(diameter*(glowing?.27:1.)));
     }
 }
 // Wind-up embers and a three-dimensional blast follow the animated mouth.
@@ -256,6 +300,8 @@ void SBSwipe(bool whip){
         }
     }
 }
+float SBLanded=-100;
+FVector SBStance=FVector::ZeroVector;
 float SBLast=-1,SBHeading=0,SBWalk=0,SBTracking=0;
 int SBPrev=-1,SBMap=-1,SBStage=-1;
 void SBDragon(float dt){
@@ -267,10 +313,17 @@ void SBDragon(float dt){
     const float stride=d.walked/(size*1.72f);
     const bool inAir=state==9||state==12||state==15;
     const bool landing=state==12&&d.round==5&&G.map!=1;
+    const bool parent=d.round>=4;
+    if(fresh)SBLanded=-100;
+    else if((SBPrev==12||SBPrev==15)&&!inAir){SBLanded=Time;SBStance=Pos(d.p);}
+    const float age=Time-SBLanded;
+    const float settle=SBEase(0,.12f,age)*(1-SBEase(.12f,.51f,age));
+    const float release=SBEase(.15f,.47f,age)*(1-SBEase(.47f,.77f,age));
+    const float brake=state==12||state==15?SBEase(.66f,.9f,p)*(1-SBEase(.91f,1.f,p)):0.f;
     const float air=state==9?SBEase(0,.18f,p):state==15?FMath::Sin(p*PI):
                     state==12?1.f-SBEase(.79f,1.f,p):0.f;
     const float beat=p*(state==9?3.15f:landing?2.5f:3.55f)*2*PI;
-    const float asleep=state<=1?1.f:state==2?1.f-SBEase(0,.74f,p):0.f;
+    const float asleep=state<=1?1.f:state==2&&!parent?1.f-SBEase(0,.74f,p):0.f;
     const float death=state==8||state==11?1.f:state==7?SBEase(0,1,p):0.f;
     const float inhale=state==4?SBEase(0,1,p):0.f,exhale=state==5?1.f:0.f;
     const float raise=state==2?FMath::Sin(PI*p):0.f;
@@ -279,13 +332,16 @@ void SBDragon(float dt){
     const float coil=state==14?SBEase(0,.36f,p)*(1-SBEase(.36f,.75f,p)):0.f;
     const float idle=FMath::Sin(Time*(.69f*asleep+1.68f*(1-asleep))+G.map)*(1-death);
     const float hurt=FMath::Clamp(d.hurt/.22f,0.f,1.f);
+    const float react=FMath::Sin(PI*hurt)*(1-death)*(1-asleep);
+    const float twist=(d.round%2?1.f:-1.f)*react*(parent?.67f:1.f);
     const float desired=Yaw(d.dir);
     if(!fresh&&state==3&&SBPrev==3)
         SBHeading=FMath::FixedTurn(SBHeading,desired,dt*360);
     else if(!fresh&&state==2)
         SBHeading=FMath::FixedTurn(SBHeading,desired,dt*(160+200*raise));
     else SBHeading=desired;
-    SBWalk=state==3?FMath::FInterpConstantTo(SBWalk,d.walkSpeed>.01f?1.f:0.f,dt,6.f):0.f;
+    if(fresh)SBWalk=0;
+    SBWalk=FMath::FInterpConstantTo(SBWalk,state==3&&d.walkSpeed>.01f?1.f:0.f,dt,6.f);
     const float step=FMath::Sin(stride*2*PI)*SBWalk;
     const auto gaze=state==4||state==5||state==13?d.aim:G.party[G.closestHuman(d.p)].p-d.p;
     const float look=(1-asleep)*(1-death)*FMath::Clamp(FMath::DegreesToRadians(
@@ -299,7 +355,8 @@ void SBDragon(float dt){
     const FQuat turn=Rotary(0,SBHeading+spin);
     const auto* joints=G.map==0?SBD0:G.map==1?SBD1:SBD2;
     FSBFrame bones[20];
-    const float mass=(.032f+.016f*asleep)*idle-.76f*asleep-.09f*stagger+.18f*raise-
+    const float grounded=(inAir?1.f-SBEase(.025f,.39f,FMath::Abs(d.height)/size):1.f);
+    const float mass=-.077f*grounded*(1-asleep)*(1-death)-.24f*settle+.037f*release-.034f*react+(.032f+.016f*asleep)*idle-.76f*asleep-.09f*stagger+.18f*raise-
                      .91f*death-SBWalk*(.11f+.022f*FMath::Cos(4*PI*stride));
     bones[0].R={.12*asleep-.072*inhale+.033*exhale-.068*stagger+.23*death+.25*coil,
                 .037*step,.032*step+.08*stagger+.52*death};
@@ -350,16 +407,42 @@ void SBDragon(float dt){
         bones[6].R.Y+=.63*FMath::Sin(2*PI*p);
         bones[5].R.X-=.46*FMath::Sin(PI*p);
     }else if(state==13){
-        const float wind=SBEase(0,.43f,p),sweep=SBEase(.43f,.61f,p),release=1-SBEase(.63f,1,p);
-        bones[0].R.Y+=(.22*wind-.56*sweep)*release;
-        bones[16].R.X-=(.82*wind-.29*sweep)*release;
-        bones[16].R.Z+=(.83*wind-1.54*sweep)*release;
-        bones[17].R.X+=(.70*wind-1.12*sweep)*release;
-        bones[3].R.Y+=(.2*wind-.37*sweep)*release;
-        bones[4].R.X+=.36*release*wind;
+        const float wind=SBEase(0,.43f,p),sweep=SBEase(.43f,.61f,p),uncoil=1-SBEase(.63f,1,p);
+        bones[0].R.Y+=(.22*wind-.56*sweep)*uncoil;
+        bones[16].R.X-=(.82*wind-.29*sweep)*uncoil;
+        bones[16].R.Z+=(.83*wind-1.54*sweep)*uncoil;
+        bones[17].R.X+=(.70*wind-1.12*sweep)*uncoil;
+        bones[3].R.Y+=(.2*wind-.37*sweep)*uncoil;
+        bones[4].R.X+=.36*uncoil*wind;
+    }
+    // Forelimbs brace before touchdown. Transfer weight through shoulders
+    // to the neck, with a delayed flick of the sail and tail.
+    bones[0].R.X+=.094*settle-.039*release-.13*brake;
+    bones[0].R.Z+=.058*twist;
+    bones[1].R.X+=.115*settle-.063*release-.068*react;
+    bones[3].R.Y+=.151*twist;
+    bones[3].R.Z+=.113*twist;
+    bones[4].R.X+=.166*react;
+    bones[6].R.X-=.087*settle-.091*release;
+    for(int k:{8,14}){
+        const float side=k==8?-1.f:1.f;
+        bones[k].R.Z+=side*(.41*brake+.19*settle-.14*release)+.092*twist;
+        bones[k+1].R.Z+=side*(-.19*brake+.135*settle-.12*release);
+        bones[k+2].R.X-=.33*brake;
+    }
+    if(G.map==1&&grounded>.01f){
+        // Align the rib cage with the slope before planting individual paws.
+        auto incline=[&](FVector direction){
+            const FVector f=turn.RotateVector(direction);
+            const V offset={float(f.Y)*size,float(-f.X)*size};
+            return FMath::Atan((Height(d.p-offset)-Height(d.p+offset))/(2*size))*grounded;
+        };
+        bones[0].R.X+=incline(FVector::ForwardVector);
+        bones[0].R.Z+=incline(FVector::RightVector);
     }
     SBBind(joints,bones,20,origin+turn.RotateVector(FVector(-.073*stagger,-.034*step,mass)*size),turn,size);
-    if(!inAir||FMath::Abs(d.height)<.09f)SBPlant(bones,origin,turn,size,stride,SBWalk,state==13);
+    const float swipe=state==13?SBEase(0,.16f,p)*(1-SBEase(.73f,1,p)):0.f;
+    if(grounded>.001f)SBPlant(bones,origin,turn,size,stride,SBWalk,grounded,swipe,asleep+death);
     SBShow(joints,bones,20,size,death>.94f);SBDeform(bones,size,G.map);
     SBChest=bones[1].P;SBChestAt=d.p;SBChestTime=Time;
     if(d.round>=4){
@@ -371,6 +454,7 @@ void SBDragon(float dt){
         if(death<.94f)Emit(father?"SBKingHeart":"SBQueenHeart",bones[1].P,bones[1].Q,size);
     }
     const int dye=d.round==5?4:G.map==1?1:G.map==2?2:5;
+    SBImpact(SBStance,age,2.46f*size,dye,G.map==2);
     const auto muzzle=bones[4].P+(bones[3].Q*SBQuat(bones[4].R*.44)).RotateVector(FVector(.645,0,.007)*size);
     if(state==4||state==5)SBBreath(muzzle,dye);
     // Heat leaves both nostrils before the guardian wakes. Use separate
@@ -413,6 +497,51 @@ FVector SurvivalKeeperContact(int i)const{
     return Time>=pose.At&&Time-pose.At<.12f&&(pose.Last-tree.p).length()<1.5f?
         pose.Heart:Pos(tree.p,i==3?5.7f:2.69f);
 }
+// Root tips snap loose in sequence. Deterministic paths keep the fracture
+// pattern fixed on the ground during the camera arc.
+void SBRoots(FVector source,float age,float size){
+    if(age<=-.86f||age>.69f)return;
+    const float pull=SBEase(-.86f,-.34f,age);
+    const float shake=SBEase(-.56f,-.27f,age)*(1-SBEase(-.27f,.19f,age));
+    const int n=Fast?3:6;
+    for(int k=0;k<n;k++){
+        FVector last=source;
+        for(int j=0;j<4;j++){
+            const float angle=2*PI*k/n+.26f*FMath::Sin(k+j*2.17f);
+            const float out=FMath::Clamp(4*pull-j,0.f,1.f);
+            if(out<.01f)break;
+            const float dist=size*(j+out)*(.31f+.065f*(k%3));
+            const FVector next=source+FVector(dist*FMath::Cos(angle),dist*FMath::Sin(angle),
+                .048+shake*size*(4-j)*.087*FMath::Sin(angle*1.92+j*.38));
+            const FVector direction=next-last;
+            const float force=(4-j)*.15f*(1-SBEase(-.11f,.14f,age));
+            if(direction.SizeSquared()>.001&&force>.01f){
+                Put("FXVine",last,FRotationMatrix::MakeFromZ(direction).Rotator(),
+                    FVector(force,force,direction.Size()*.61));
+                Ray(last+FVector::UpVector*.042,next+FVector::UpVector*.042,4,2.15f*force);
+            }
+            last=next;
+        }
+    }
+    SBImpact(source,age+.48f,1.14f*size,4,true);
+    SBImpact(source,age,.79f*size,5,true);
+}
+void SBRootedFeet(FSBFrame* bones,FVector at,FQuat turn,float size,float gait,float walk,float age){
+    for(int i=0;i<2;i++){
+        const float side=i?-1.f:1.f;
+        const float contact=age-(i?3.01f:2.5f);
+        const float tear=SBEase(-.65f,-.22f,contact)*(1-SBEase(-.22f,0,contact));
+        const float phase=FMath::Frac(gait+.5f*i+.25f);
+        const float lift=FMath::Square(FMath::Sin(PI*SBEase(.57f,1,phase)));
+        const float dx=1.53f*(.285f-phase+SBEase(.57f,1,phase))*walk+.34f*tear;
+        const auto toe=FVector(.493,side*.49,.04),heel=FVector(-.49,side*.49,.041);
+        const FVector goal=at+turn.RotateVector(FVector(dx,side*(.49+.136*tear),0)*size);
+        const int joint=7+i*4;
+        SBSole(bones[joint],bones[joint+1],turn.RotateVector(FVector(1,side*.16,0)),
+            goal,toe,heel,size,.031f+.23f*walk*lift+.55f*tear,SBEase(-.82f,-.38f,contact));
+        if(contact<.69f)SBRoots(at+turn.RotateVector(FVector(0,side*.49,.012)*size),contact,size);
+    }
+}
 void SBGrove(float dt){
     const bool grow=G.grovePhase==Sim::Sapling,awaken=G.grovePhase==Sim::Uprooting;
     const float age=G.groveTime,growth=grow?FMath::Clamp(age/Sim::SaplingTime,0.f,1.f):1.f;
@@ -449,8 +578,14 @@ void SBGrove(float dt){
             Emit(s<0?"SBRindLG":"SBRindRG",at,rot,shell);
         }
         const float burst=awaken?SBEase(1.8f,2.96f,age):0.f;
-        Put("SBCrag",center+FVector::UpVector*(1.18*FMath::Sin(PI*burst)),FRotator::ZeroRotator,
-            FVector(.34+1.77*growth+burst));
+        // Fling the old root collar outward in a low ring. The falling
+        // plates settle and subside before the second foot touches down.
+        const float clearRim=1-SBEase(.22f,1.f,burst);
+        if(clearRim>.01f){
+            const float span=.34f+1.77f*growth+1.97f*burst;
+            Put("SBCrag",center+FVector::UpVector*(.46*FMath::Sin(PI*burst)-.21*burst),
+                FRotator::ZeroRotator,FVector(span,span,clearRim*(.34+1.77*growth)));
+        }
         if(awaken&&age>1.8f&&age<3.41f)Band(center+FVector::UpVector*.15,
             8.9f*SBEase(1.8f,3.41f,age),4,FRotator::ZeroRotator,1.f-SBEase(2.87f,3.41f,age));
         if(grow&&root.vinesBlock>0){
@@ -472,10 +607,16 @@ void SBGrove(float dt){
         if(size<.002f)continue;
         auto& move=SBKeeper[i];
         const float aim=Yaw(tree.dir);
-        if(move.At<0||Time<move.At||Time-move.At>.25f||(boss&&(grow||awaken)))move.Heading=aim;
-        else move.Heading=FMath::FixedTurn(move.Heading,aim,dt*(boss?230.f:170.f));
-        move.Stride=FMath::FInterpTo(move.Stride,alive&&tree.walk>.01f?1.f:0.f,dt,6.7f);
-        move.Step+=tree.walk*dt*(boss?1.38f:2.52f);
+        const float travel=(tree.p-move.Last).length();
+        const bool newlyVisible=move.At<0||Time<move.At||Time-move.At>.25f||travel>1.f||
+            !alive||(boss&&(grow||awaken));
+        if(newlyVisible){
+            move.Heading=aim;move.Stride=move.Step=0;
+        }else{
+            move.Heading=FMath::FixedTurn(move.Heading,aim,dt*(boss?230.f:170.f));
+            move.Stride=FMath::FInterpTo(move.Stride,tree.walk>.01f?1.f:0.f,dt,6.7f);
+            move.Step=FMath::Fmod(move.Step+travel*(2*PI/(1.53f*size)),2*PI);
+        }
         const float step=FMath::Sin(move.Step)*move.Stride;
         const float progress=1-tree.windup;
         const float lift=SBEase(0,.38f,progress)*(1-SBEase(.51f,.726f,progress));
@@ -484,13 +625,24 @@ void SBGrove(float dt){
         const float breath=FMath::Sin(Time*1.84f+i*2.1f);
         const float howl=boss?scream:0.f;
         const float recoil=FMath::Sin(PI*tree.hurt/.23f);
-        const float heave=(boss?(rise-1)*1.69f:0.f)+.058f*FMath::Abs(step)+.016f*breath+.016f*howl*FMath::Sin(age*51);
+        const float warning=SBEase(0,.24f,tree.shield)*SBEase(0,.43f,4.4f-tree.shield);
+        const float hand=i==1?1.f:i==2?-1.f:0.f;
+        const float twist=hand*(.37f*lift-.6f*slam);
+        const float tear=boss&&awaken?FMath::Sin(2*PI*SBEase(1.8f,3.f,age)):0.f;
+        const float stomp=boss&&awaken?
+            SBEase(2.46f,2.55f,age)*(1-SBEase(2.55f,2.82f,age))+
+            SBEase(2.97f,3.06f,age)*(1-SBEase(3.06f,3.36f,age)):0.f;
+        const float heave=(boss?(rise-1)*1.69f:0.f)+.045f*FMath::Abs(step)+.016f*breath+
+             .016f*howl*FMath::Sin(age*51)-.081f-.071f*move.Stride-.12f*slam-.153f*stomp;
         const auto turn=Rotary(0,move.Heading)*SBQuat(FVector(fall*1.49,0,0));
         FSBFrame bones[13];
         bones[1].R={-.22*lift+.29*slam-.16*howl+.023*breath-.09*recoil,-step*.19,.042*step+.014*FMath::Sin(Time)};
         bones[2].R={.054*FMath::Sin(Time*1.34f)-.16*howl-.075*lift+(boss?(1-open)*.49:0.),
                     .12*FMath::Sin(Time*.81f+i),.08*recoil};
-        bones[3].R.X=.042+.048*breath+.29*lift+.83*howl;
+        bones[1].R+=FVector(.18*stomp-.12*warning,twist+.11*recoil*hand,.15*tear+.104*recoil*hand);
+        bones[2].R+=FVector(.11*stomp-.19*recoil,-.49*twist-.46*hand*recoil,.09*warning*hand);
+        bones[3].R.X=.052+.048*breath+.29*lift+.83*howl+.24*recoil+.07*howl*FMath::Sin(27*age);
+        bones[3].R.Z=.046*howl*FMath::Sin(age*48);
         bones[4].R.Z=.034*FMath::Sin(Time*1.41f)+.021*step+.062*howl*FMath::Sin(age*12);
         for(int j=0;j<2;j++){
             const float s=j?1.f:-1.f;
@@ -498,6 +650,19 @@ void SBGrove(float dt){
             bones[limb].R={-.12+s*step*.28-2.28*lift-.22*slam-.25*howl,
                           s*.18*step,s*(.11+.29*lift+.97*howl+1.65*release)};
             bones[limb+1].R.X=-.17-.11*step-.57*lift;
+            if(!boss){
+                // Keeper 0 drops both boughs together. 1 and 2 favor opposite
+                // arms and turn across the blow, with the other held in guard.
+                const float guard=hand*s<0?1.f:0.f;
+                bones[limb].R+=FVector(1.89*guard*lift-.84*warning+.17*recoil,
+                    .61*hand*(slam-lift)*(1-guard),s*(.37*warning+.14*recoil+.41*guard*lift));
+                bones[limb+1].R.X-=.53*guard*lift+.67*warning-.19*recoil;
+            }else{
+                const float cast=tree.rake?1.f:0.f;
+                bones[limb].R+=FVector(-.82*slam*cast+.19*s*tear+.21*stomp,
+                    s*.39*cast*slam,s*(.24*lift-.19*slam*cast+.18*stomp));
+                bones[limb+1].R.X-=.34*slam*cast+.27*howl;
+            }
             if(boss&&open<1){
                 bones[limb].R.Z=s*(2.96*(1-open)+open*(.11+1.65*release));
                 bones[limb].R.X=-.3;
@@ -506,6 +671,8 @@ void SBGrove(float dt){
             bones[limb+3].R.X=FMath::Max(0.f,-FMath::Cos(move.Step)*s)*.61*move.Stride+(boss?1-rise:0)*.56;
         }
         SBBind(rigs[i],bones,13,Pos(tree.p,heave*size),turn,size);
+        if(alive&&(!boss||!grow))
+            SBRootedFeet(bones,Pos(tree.p),turn,size,move.Step/(2*PI),move.Stride,boss&&awaken?age:6.f);
         SBShow(rigs[i],bones,13,size,fall>.78f);
         move.Heart=bones[1].Point(FVector(.62,0,.99),size);move.At=Time;move.Last=tree.p;
         // Tiny fireflies leak out of the glowing heart and gather in the

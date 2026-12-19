@@ -9,6 +9,9 @@ UCLASS()
 class UAstralViewport : public UGameViewportClient {
     GENERATED_BODY()
 public:
+    virtual bool InputKey(const FInputKeyEventArgs& EventArgs) override;
+    virtual bool InputAxis(const FInputKeyEventArgs& EventArgs) override;
+    virtual void LostFocus(FViewport* Viewport) override;
     virtual bool InputChar(FViewport*,int32,TCHAR) override;
 };
 struct FExpedition;

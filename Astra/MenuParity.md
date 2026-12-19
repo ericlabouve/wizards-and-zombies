@@ -7,11 +7,11 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Title screen with Endless Survival, Adventure, Online Party, Guides, Settings and Feature Request. The browser shows Online Party only on a hosted build. Unreal connects to the native relay.
 - [x] Best wave, furthest boss reached and most bosses defeated.
 - [x] Show the active control preset, best wave and named furthest boss with crossing number for the native arena.
-- [ ] Add records for the remaining arenas as each comes to Unreal. Keep local records separate until save migration has been tested.
+- [x] Local records for all four arenas, with the last played arena on the title screen.
 - [x] Choose Elara, Orren, Ivara or Sable, with no pick confirmed at entry. Show the chosen portrait. Offer Back and Enter the fray. The native setup checks for a wizard on launch.
 - [x] Endless Survival → Astra's World with CPU allies on or off. Native setup also offers View.
 - [x] Vesper Abbey, Mount Pyre and Cursed Elvin Forest appear alongside Astra’s World and launch into native play.
-- [ ] Local players 1 or 2, second seat selectors, independent cursors, duplicate wizard handling, shared artwork, Keyboard + Xbox or Two Xbox controllers, readiness before launch. Include split first person and shared overhead third person. Hide CPU fill in Adventure.
+- [x] One or two local players. Paired portraits, distinct wizard selection, pad enrollment, keyboard plus controller or two controllers. Shared camera in each chapter.
 - [x] Native solo Adventure with direct chapter starts at The Drowned Reliquary, Stormflight, The Last Draw and Beyond the Veil.
 - [x] Show chapter completion, description, starting level, HP, mana and attack multiplier in the picker.
 
@@ -22,20 +22,20 @@ This inventory follows the browser routes and their selectable items. Checked ro
 - [x] Xbox movement, look, sprint, jump, interact and pause. LT focuses, RT attacks or charges, LB defends or parries, RB casts, B dodges, X executes. Hold D-pad left for the wheel or tap right to cycle specials. View expands the map and clicking the right stick changes view.
 - [x] Native extras include horizontal and vertical stick inversion, independent mouse and right-stick speed sliders, volume slider, graphics, reduced flashes and reduced camera motion.
 - [x] Bind from the action list or diagram, choose an alternate input, cancel, swap conflicts, reset a device and persist independent layouts for the three presets. Stick axes, menu actions, Escape, Xbox B and the scroll gesture are fixed.
-- [ ] Add named player layouts on shared machines and independent Player 2 tabs once local multiplayer is available.
+- [x] Independent main and P2 Xbox layouts. Named profiles have not been ported.
 - [x] Separate laptop and mouse presets. Laptop uses trackpad cast and focus, Q and E for defense and special, T and R for cycling. Mouse uses left, right, both, wheel, Q and E.
 - [ ] Review direct slots 1–0, Tab book, frame-rate, music and mute shortcuts against native map, view and graphics keys.
 - [ ] First-person hands → Modeled or Illustrated. Native has modeled hands only.
 - [x] Music → Off, Soft or Full, plus Sound on or off. Keep independent music and master settings. Verify changes during pause.
 - [ ] Online first-person Movement preview on or off. Check local movement prediction before enabling.
-- [ ] Offline title only → Reset Adventure → Cancel or confirm. Preserve endless records and controls. Clear chapter progress, wizard XP and unlocked spells only after native Adventure saves exist.
+- [x] Offline Settings → Reset Adventure with confirmation. Saves chapter completion and preserves Endless records and controls. Character stats follow the selected chapter.
 
 ## Guides and God Mode
 
 - [x] Guides → Spellbook or Shard guide, with Back. Spellbook has four schools, ten selectable spells each, description, category, mana, cooldown and first or third person preview. Reselect a spell to replay. Practice includes damageable targets.
 - [x] Dedicated Replay button, target hits and kills, damage totals, restored status, remaining seeds and active summons. In the pause spellbook add learned markers and source labels for Starter, Level 2/4/6/8 and Chest only. Native can already equip a learned special without leaving play.
 - [x] Native Astra's World shard guide shows common and brute drops, unlock prices from the simulation, chest cost, ivory key and mana pickups.
-- [ ] Add browser map tabs for Vesper Abbey, Mount Pyre, Cursed Elvin Forest and Astra's World. Cover rewards, expiry, mounts, altars, relics and optional objectives for each ground. Use native prices when the versions differ.
+- [x] Shard Guide with routes and rewards for all four grounds and the Adventure dungeon. Gate prices come from the simulation.
 - [x] Settings → God Mode on or off for saved spells in solo play. Use D-pad up and down or Page Up and Page Down to cycle, and tap Y or H to cast. The [local converter](Art/local-spells.mjs) resolves the accepted library by level at launch.
 - [ ] While enabled show mana caps 10 through 90 by tens or Auto by level, model and model-specific thinking choices, plan status and Manage usage. Read available choices from the signed-in launcher.
 - [ ] Spellbook → God Mode → In game toggle, text request, Dictate or Stop, Model, Thinking, Create spell, three concurrent jobs, progress, Retry, result selection and return to Spellbook. Show saved spells with category, cost, cooldown, warning, generation details and effects. Add preview level 1–19, power, mana, duration, DPS and radius.

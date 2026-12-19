@@ -16,6 +16,7 @@ void Shore()
     using V2=Night::V;
     const FVector Zero=FVector::ZeroVector;
     const int Depth=G.crossing.depth;
+    const bool cutaway=CouchView();
     const float Bloom=G.won?1.f:(G.descending()&&G.crossing.destination==Night::Simulation::Heal?
         1.f-G.crossing.left/Night::Simulation::HealDuration:0.f);
     const int Season=Bloom>.21f?4:Depth;
@@ -29,7 +30,11 @@ void Shore()
     };
     static constexpr const char* Surf[]={"SSurf0","SSurf1","SSurf2","SSurf3","SSurf4"};
     static constexpr const char* BankKey[]={"SBank0","SBank1","SBank2","SBank3"};
-    for(auto Name:Sets[Season]) Put(Name,Zero);
+    // In the drowned chamber SVault1 contains a second surface above
+    // the floor. A shared camera can rise above it at opposite corners.
+    for(int i=0;i<4;i++)
+        if(cutaway&&Season==1&&i==0)Put("SVault0",Zero);
+        else Put(Sets[Season][i],Zero);
     Put(Surf[Season],FVector(0,0,Season<=1?.045*FMath::Sin(T*1.28f):0.));
     if(Season==4)
     {
@@ -77,11 +82,11 @@ void Shore()
         }
         else
         {
-            Put("SBastion1",Zero);
-            Put("STorus",Zero,FRotator(0,T*1.26f,0));
+            if(!cutaway)Put("SBastion1",Zero);
+            if(!cutaway)Put("STorus",Zero,FRotator(0,T*1.26f,0));
             // One large ray crosses the open channel. Its calves follow
             // slightly behind, with a second school under the distant surf.
-            for(int k=0;k<6;++k)
+            for(int k=0;!cutaway&&k<6;++k)
             {
                 const bool Outer=k>=3;
                 const int Rank=k%3;
@@ -110,14 +115,14 @@ void Shore()
     else if(Depth==2)
     {
         Put("SBastion2",Zero);
-        for(int k=0;k<5;k++)
+        for(int k=0;!cutaway&&k<5;k++)
         {
             const float a=.69f+1.25664f*k;
             const double Size=k%2?10.:18.;
             Put("SWheel",FVector(48*FMath::Cos(a),48*FMath::Sin(a),10+k*1.8),
                 FRotator(15+7*k,a*57.29578f,T*(k%2?1.75f:-1.2f)),FVector(Size));
         }
-        Put("SWheel",FVector(0,0,21),FRotator(90,1.7*T,0),FVector(32));
+        if(!cutaway)Put("SWheel",FVector(0,0,21),FRotator(90,1.7*T,0),FVector(32));
     }
     else
     {
@@ -142,7 +147,7 @@ void Shore()
         if(B.h>=4)
         {
             const auto At=Pos({B.x,B.z});
-            const FVector Scale(B.w,B.d,B.h/2.86f);
+            const FVector Scale(B.w,B.d,cutaway?.36f:B.h/2.86f);
             Put("STower",At,FRotator::ZeroRotator,Scale);
             Put("SLight",At,FRotator::ZeroRotator,Scale);
             continue;
@@ -154,7 +159,7 @@ void Shore()
         {
             const float t=((k+.5f)/Segments-.5f)*Width;
             V2 P{B.x+(Upright?0:t),B.z+(Upright?t:0)};
-            Put("SFence",Pos(P),Facing,FVector(1.,Width/Segments,Strand?.29:1.));
+            Put("SFence",Pos(P),Facing,FVector(1.,Width/Segments,Strand?.29:cutaway?.43:1.));
         }
     }
     for(int i=0;i<G.arena().roomCount;i++)
@@ -171,9 +176,9 @@ void Shore()
                 const float u=(k+.5f)/Teeth-.5f,t=u*H.w;
                 V2 P{H.x+(H.vertical?0:t),H.z+(H.vertical?t:0)};
                 const float Pulse=.05f*FMath::Sin(k*.67f+T*2.f);
-                Put("STooth",Pos(P),Facing,FVector(1.,H.w/Teeth, (Depth==0&&i==4?.48f:1.f)*(.86f+.47f*FMath::Abs(u)+Pulse)));
+                Put("STooth",Pos(P),Facing,FVector(1.,H.w/Teeth, (cutaway?.31f:Depth==0&&i==4?.48f:1.f)*(.86f+.47f*FMath::Abs(u)+Pulse)));
             }
-            const auto Medallion=Pos({H.x,H.z},Depth==0&&i==4?.88f:1.51f);
+            const auto Medallion=Pos({H.x,H.z},cutaway?.77f:Depth==0&&i==4?.88f:1.51f);
             Put("SLock",Medallion,Facing);
             Put("SKey",Medallion,Facing,FVector(1.+.015*FMath::Sin(T*2.f)));
         }

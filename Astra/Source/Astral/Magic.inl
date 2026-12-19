@@ -77,7 +77,8 @@ void TraceCrystal(int who){
 }
 #include "DuelArt.inl"
 void ResetFX(){
-    ResetHordeArt();DuelVFX.Reset();LastWarning=CounterResultUntil=0;
+    QuestCard={};
+    ResetHordeArt();ResetPickupArt();DuelVFX.Reset();LastWarning=CounterResultUntil=0;
     LastCastTime=-1.f;
     for(auto& movement:WizardMotion)movement={};
     for(auto& stroke:Strokes)stroke.Count=0;
@@ -103,8 +104,11 @@ void AfterStep(){
         Notify(OldMask==127?TEXT("Passage open  /  Cross the southern arch"):TEXT("Pearl found  /  A memory returns"));}
     for(int i=0;i<G.eventCount;i++){
         const auto& e=G.events[i];
+        if(G.adventure)TrailEvent(e);
+        PickupEvent(e);
         DirectorEvent(i);
         if(RecordDuel(e))continue;
+        if(e.type==Night::Learned&&SharedRun()&&e.who>=0&&e.who<2)CouchSlots[e.who]=e.slot;
         if(e.type==Night::Learned&&e.who==Seat){Slot=e.slot;Notify(UTF8_TO_TCHAR(G.spell(Slot,Seat).name));}
         if(e.type==Night::LevelUp&&e.who==Seat)Notify(FString::Printf(TEXT("Level %d    →    %d"),e.slot-1,e.slot));
         if(e.type==Night::Release||e.type==Night::SeedShot){
@@ -214,22 +218,8 @@ void WizardWake(int who){
 void Magic(float dt){
     if(Menu&&!Reading())return;
     const float t=Time;
-    const auto& arena=G.arena();
     const FRotator spin(0,t*64,0);
-    const V center=arena.chest;
-    Put("SCoffer",Pos(center),FRotator(0,-28,0));
-    Put("SClasp",Pos(center),FRotator(0,-28,0));
-    for(int j=0;j<2;j++)if(!(G.blessings&(1<<j))){
-        V p=j?arena.relic:arena.altar;
-        Put("LFont",Pos(p));Put(Gems(j?3:2),Pos(p,1.23f+.1f*FMath::Cos(t*2)),spin,FVector(.18,.18,.34));
-    }
-    for(int i=0;i<G.entryCount();i++){
-        auto en=G.entry(i);if(!G.entryActive(i))continue;
-        if(en.portal){Band(Pos(en.sill,.1),1,3);Band(Pos(en.sill,.14),.76,0);}
-        if(G.entryWards[i].hp>0){
-            for(int j=0;j<9;j++)Band(Pos(en.sill,.1+j*.27),1.27,0,FRotator(0,Yaw(en.inward),0),2);
-        }
-    }
+    PickupFixtures();
     if(G.map==4){
     for(int i=0;i<7;i++){
         const V point=Sim::Resonators[i];
@@ -258,15 +248,7 @@ void Magic(float dt){
     }
     Ocean();
     }
-    for(int i=0;i<G.shardPileCount;i++){
-        auto& pile=G.shardPiles[i];
-        const V p=pile.p;
-        // Seed phase from position so compacting the loot list cannot jerk other drops.
-        const float phase=p.x*1.7f+p.z*2.3f;
-        const float bob=FMath::Cos(phase+t*3.f);
-        if(pile.shards(Seat))Put("LShard",Pos(p,.31f+.065f*bob),FRotator(0,t*64+phase*57.f,0));
-        if(pile.orbs(Seat))Put("LMana",Pos(p+V{.18,.18},.25f-.055f*bob),FRotator(12,-t*48+phase*57.f,18));
-    }
+    PickupLoot();
     for(int i=G.localPlayers;i<G.partySize();i++)if(G.party[i].shieldTime>0&&G.party[i].shield>0){
         Band(Pos(G.party[i].p,.25f+WizardLift(i)),.73f,0);
         Band(Pos(G.party[i].p,1.06f+WizardLift(i)),1.08f,0,FRotator(78,t*76,0),.4f);

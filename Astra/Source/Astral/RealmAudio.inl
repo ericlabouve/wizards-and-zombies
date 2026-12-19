@@ -6,6 +6,9 @@ struct FRealmAudioState{
     float OtherCast[4]{};
     double SentryShot[4]={-1,-1,-1,-1};
     float TimeInSky=-1,Boost=0,NextFlap=0;
+    float TreeTime=-1,NextTread=0;
+    int DragonState=-1,Footfall=-1;
+    bool Wall[3]{};
 } RealmAudio;
 
 FString RealmDialogue()const{
@@ -153,15 +156,49 @@ float RealmScore(){
         mix.StartMusic(d.round==5?TEXT("maw"):TEXT("broodmother"),true,Beasts[where]);
     else if(fighting)mix.StartMusic(Beasts[where],true,TEXT("broodmother"));
     else mix.StartMusic(Opening[where],true,Second[where]);
+    if(d.round>0){
+        const float distance=(d.p-G.party[Seat].p).length();
+        const float nearGain=1.f/(1.f+.067f*distance);
+        const int step=FMath::FloorToInt(4.f*d.walked/(1.72f*FMath::Max(.01f,d.scale)));
+        if(st.DragonState==15&&d.state==3)mix.CueLocked(TEXT("xtread"),.78f*nearGain);
+        if(st.DragonState!=15&&d.state==15)mix.CueLocked(TEXT("xwing"),.48f*nearGain);
+        if(st.DragonState==3&&d.state==3&&step>st.Footfall&&G.age>=st.NextTread&&distance<28.f){
+            mix.CueLocked(TEXT("xtread"),((step&1)?.19f:.31f)*nearGain);
+            st.NextTread=G.age+.16f;
+        }
+        st.DragonState=d.state;
+        st.Footfall=step;
+    }
     if(G.inForest()){
         if(st.Grove!=G.grovePhase){
-            st.Grove=G.grovePhase;
+            st.Grove=G.grovePhase;st.TreeTime=-1;
             if(st.Grove==Sim::Sapling)mix.CueLocked(TEXT("sheal"),.58f);
             if(st.Grove==Sim::Uprooting)mix.CueLocked(TEXT("xroot"),.83f);
             if(st.Grove==Sim::Stilled)mix.CueLocked(TEXT("xgroan"),.73f);
         }
+        if(st.Grove==Sim::Uprooting){
+            // Leaf and root sounds follow the same keyframes as the limb
+            // release. Never replay past sounds after a cinematic skip.
+            auto beat=[&](float when,const TCHAR* key,float gain){
+                if(st.TreeTime<when&&G.groveTime>=when&&G.groveTime-when<.25f)
+                    mix.CueLocked(key,gain);
+            };
+            beat(.68f,TEXT("xbranch"),.51f);
+            beat(1.91f,TEXT("xbranch"),.43f);
+            beat(2.5f,TEXT("xtread"),.65f);
+            beat(3.01f,TEXT("xtread"),.84f);
+            beat(3.11f,TEXT("xbough"),.77f);
+        }
+        st.TreeTime=G.groveTime;
         for(int i=0;i<4;i++){
             const auto& tree=G.trees[i];
+            if(i<3){
+                if(tree.shield>4.05f&&!st.Wall[i]){
+                    const float distance=(tree.p-G.party[Seat].p).length();
+                    mix.CueLocked(TEXT("xblossom"),.48f/(1.f+.064f*distance));
+                }
+                st.Wall[i]=tree.shield>0;
+            }
             if(st.Blows[i]!=tree.strikes){
                 const float distance=(tree.p-G.party[Seat].p).length();
                 if(i==3||distance<16)mix.CueLocked(TEXT("xroot"),.57f/(1+.04f*distance));

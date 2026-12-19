@@ -11,12 +11,14 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     # A/B compare the identical trial camera and graphics settings.
     label=key
     frames=3600 if key.endswith('-long') else 480
-    key=key.removesuffix('-near').removesuffix('-long')
-    stage={'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
-    menu=key in ('title','choose','join','settings','book','hands','request','navigation','adventure','shards','pause','fieldbook','pause_settings')
+    shared=key.endswith('-duo')
+    key=key.removesuffix('-near').removesuffix('-long').removesuffix('-duo')
+    stage={'draught':117,'crown':117,'bestiary':117,'title':0,'beach':1,'returned':16,'dawn':8,'turn':9,'tour':90,'charge_camera':95,'sea':2,'seafast':2,'hour':31,'hourfull':31,'hourfast':31,'salt':32,'saltfast':32}.get(key,int(key) if key.isdigit() else 6)
+    menu=key in ('title','choose','join','duo','duorun','duocave','padprobe','settings','book','hands','request','navigation','adventure','shards','shardsloot','shards4','shardspyre','pause','fieldbook','pause_settings')
     spell = re.fullmatch(r'(book|hands)([0-9]|[1-3][0-9])', key)
     device=re.fullmatch(r'controls([012])',key)
     menu = menu or device or spell or key in ('weave','camera')
+    if key.startswith('chapterpause'):menu=True
     if menu:stage=0
     log=out/(label+'.log')
     shot=out/(label+'.png')
@@ -29,6 +31,10 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
               'DEFER '*shot_at+'Shot showui filename='+str(shot)+' -nosuffix']
     if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (370 if charge else 225 if stage in (104,105) else 265 if 100<=stage<=103 or stage==106 else 165 if stage==99 else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
+    if key=='draught':args.append('-DraughtReview')
+    if key=='crown':args.append('-CrownReview')
+    if key=='bestiary':args.append('-Bestiary')
+    if shared:args+=['-DrawReviewSeats=2','-FlightReviewSeats=2']
     if label.endswith('-near'):args.append('-FullMeshes')
     if key in ('wheel','wheel_god'):args+=['-WheelTrial']
     if key=='wheel_god':args+=['-GodPick']
@@ -45,6 +51,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if key in ('wheel','wheel_god'):assert 'ASTRA WHEEL sectors' in lines
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
+    if key=='padprobe':assert 'ASTRA COUCH controls passed' in lines
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines
     if stage==106:assert "ASTRA HALF COUNTER passed" in lines
     if 100<=stage<=103:assert "ASTRA COUNTER passed" in lines

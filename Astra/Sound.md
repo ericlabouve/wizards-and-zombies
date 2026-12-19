@@ -3,7 +3,7 @@
 The packaged game reads two 24 kHz banks. Everything plays offline.
 
 * `Content/AstraData/Tide.pcm` supplies the title and Astra’s World. Its 149 clips include 44 musical cues, 20 percussion layers, 59 spoken readings and 26 effects.
-* `Content/AstraData/Realms.pcm` loads on first entry to Adventure or the other Endless maps. It adds 29 two-layer scores, 56 spoken readings and 23 effects. The Unreal procedural stream decodes each score as needed, so a frame spent loading the next room can still have continuous music.
+* `Content/AstraData/Realms.pcm` loads on first entry to Adventure or the other Endless maps. It adds 29 two-layer scores, 56 spoken readings and 27 effects. The Unreal procedural stream decodes each score as needed, so a frame spent loading the next room can still have continuous music.
 
 ## Music and combat
 

@@ -114,7 +114,10 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         const float PanelW=538,PanelH=Exit?368:556;
         // The virtual canvas is at least 1320 × 800, even in portrait.
         const float M=W*.5f-(Exit?0.f:292.f),L=M-PanelW*.5f,T=(H-PanelH)*.5f;
-        if(!Exit)DrawChart(Canvas,L+PanelW+28,T,K,Rect,Frame,Text);
+        if(!Exit){
+            if(InSky()||InDraw())DrawChapterChart(L+PanelW+28,T,Rect,Frame,Text);
+            else DrawChart(Canvas,L+PanelW+28,T,K,Rect,Frame,Text);
+        }
         const auto& Player=G.player(Seat);
         Rect(L,T,PanelW,PanelH,C(.002,.008,.016,.95f));
         Frame(L,T,PanelW,PanelH,C(.63,.43,.2,.72),1.4f);
@@ -123,14 +126,14 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Rect(M-4,D-3,8,8,Gold);
         }
         const TCHAR* Regions[]={TEXT("THE SALT WAKE"),TEXT("THE INVERTED SEA"),TEXT("THE DEAD ENGINE"),TEXT("ASTRA'S WORLD")};
-        Text(M,T+43,G.map!=4?FString(RealmName(G.map)):FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
-        Text(M,T+99,Exit?(OnlineNow?TEXT("End the party?"):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
-        Text(M,T+151,FString::Printf(TEXT("Wave %02d      ·      %d slain      ·      %d XP"),G.wave,G.kills,Player.xp),24,White,false,true);
+        Text(M,T+43,G.adventure?FString(AdventureTitle(RunChapter)):G.map!=4?FString(RealmName(G.map)):FString(TEXT("ASTRA'S WORLD     /     "))+ (OnlineNow?TEXT("ONLINE PARTY"):G.crossing.depth==3?TEXT("THE LAST HOUR"):Regions[G.crossing.depth]),17,Gold,false,true,PanelW-50);
+        Text(M,T+99,Exit?(RestartingLevel?TEXT("Restart chapter?"):OnlineNow?TEXT("End the party?"):TEXT("Leave this run?")):OnlineNow?TEXT("Party menu"):G.adventure?TEXT("Adventure paused"):TEXT("Vigil paused"),44,Ivory,true,true,PanelW-52);
+        Text(M,T+151,G.adventure?ChapterTask():FString::Printf(TEXT("Wave %02d      ·      %d slain      ·      %d XP"),G.wave,G.kills,Player.xp),G.adventure?20:24,White,false,true,PanelW-48);
         Rect(L+45,T+187,PanelW-90,1,C(.9,.68,.36,.4));
         if(Exit){
-            Text(M,T+221,OnlineNow?TEXT("Leaving ends the run for everyone."):TEXT("Your current run will end."),22,Fog,false,true);
+            Text(M,T+221,RestartingLevel?TEXT("You’ll return to the start of this chapter."):OnlineNow?TEXT("Leaving ends the run for everyone."):TEXT("Your current run will end."),22,Fog,false,true);
             Button(Back,L+42,T+264,215,59,TEXT("Cancel"),true);
-            Button(EndRun,L+281,T+264,215,59,OnlineNow?TEXT("End party"):TEXT("Main menu"));return;
+            Button(RestartingLevel?ConfirmRestart:EndRun,L+281,T+264,215,59,RestartingLevel?TEXT("Restart"):OnlineNow?TEXT("End party"):TEXT("Main menu"));return;
         }
         const float A=L+45,B=PanelW-90;
         if(OnlineNow){
@@ -156,7 +159,11 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Button(ResumeRun,A,T+216,B,65,TEXT("Resume"),true);
         Button(Guides,A,T+297,B,53,TEXT("Guides"));
         Button(Settings,A,T+361,B,53,TEXT("Settings"));
-        Button(QuitRun,A,T+425,B,53,TEXT("Main menu"));
+        if(G.adventure){
+            const float Half=(B-16)*.5f;
+            Button(RestartRun,A,T+425,Half,53,TEXT("Restart chapter"));
+            Button(QuitRun,A+Half+16,T+425,Half,53,TEXT("Main menu"));
+        }else Button(QuitRun,A,T+425,B,53,TEXT("Main menu"));
         Text(M,T+514,
             FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),Player.characterLevel,Player.mana),19,Fog,false,true,PanelW-46);
         return;
@@ -174,22 +181,39 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Button(Request,X+Half+12,Y+149,Half,56,TEXT("Feature Request"));
         Rect(X,Y+235,Width,1,C(.91,.66,.36,.5));
         const TCHAR* Labels[]={TEXT("BEST WAVE"),TEXT("FURTHEST BOSS"),TEXT("BOSSES DEFEATED")};
-        int Records[]={BestWave,Reached,BestBoss};
+        const auto record=RecordMap==4?FGroundRecord{BestWave,BestBoss,Reached}:LocalRecords[RecordMap];
+        int Records[]={record.Waves,record.Encounter,record.Slain};
         for(int I=0;I<3;I++){
             float Mid=X+Width*(I+.5f)/3;
             Text(Mid,Y+266,Labels[I],15,Gold,false,true);
             Text(Mid,Y+299,FString::Printf(TEXT("%02d"),Records[I]),29,Ivory,true,true);
         }
         const TCHAR* BossNames[]={TEXT("Bell Prior"),TEXT("Sirocco"),TEXT("Asterion"),TEXT("Dawn & Dusk"),TEXT("Last Astronomer"),TEXT("Last Hour")};
-        FString Footer=PadMenu?FString(TEXT("Xbox controller")):KeyboardName();
-        if(Reached>0)Footer+=FString::Printf(TEXT("     /     %s   ·   Crossing %d"),BossNames[(Reached-1)%6],1+(Reached-1)/6);
+        FString Footer=FString(RealmName(RecordMap));
+        if(RecordMap==4&&Reached>0)Footer+=FString::Printf(TEXT("     /     %s   ·   Crossing %d"),BossNames[(Reached-1)%6],1+(Reached-1)/6);
+        if(RecordMap!=4&&record.Encounter>0){
+            const TCHAR* dragons[]={TEXT("Warden"),TEXT("Elder"),TEXT("Ancient"),TEXT("Big Mamma"),TEXT("Big Pappa")};
+            Footer+=FString(TEXT("    /    "))+dragons[FMath::Min(4,record.Encounter-1)];
+        }
         Text(X+Width*.5f,Y+344,Footer,18,Fog,false,true,Width);
         return;
     }
     float Width=Reading()?610:596,X=W*.045f+34,Y=(H-706)/2;
-    if((Choose||Page==Screen::Adventure)&&Picked&&!PartyActive()){
+    const bool DuoDraft=CouchPair&&(Choose||Page==Screen::Adventure)&&!PartyActive();
+    if(DuoDraft&&Picked&&SecondPicked){
+        const FString pair=FString::Printf(TEXT("duo%d%d.png"),FMath::Min(Hero,CouchHero),FMath::Max(Hero,CouchHero));
+        if(!Gallery.Contains(pair)){
+            if(auto* image=FImageUtils::ImportFileAsTexture2D(DataDir()/TEXT("Menu")/pair))
+                Gallery.Add(pair,TStrongObjectPtr<UTexture2D>(image));
+        }
+        if(auto* image=Gallery.Find(pair)){
+            const float ratio=float(image->Get()->GetSizeX())/image->Get()->GetSizeY();
+            const float height=FMath::Min(H*.99f,W*.79f/ratio);
+            Art(pair,W*.745f-height*ratio*.5f,H-height,height*ratio,height);
+        }
+    }else if((Choose||Page==Screen::Adventure)&&(Picked||(DuoDraft&&SecondPicked))&&!PartyActive()){
         float Tall=FMath::Min(H*1.14f,W*.72f);
-        Art(FString::Printf(TEXT("hero%d.png"),Hero),W*.75f-Tall/3,H*.03f,Tall*2/3,Tall);
+        Art(FString::Printf(TEXT("hero%d.png"),Picked?Hero:CouchHero),W*.75f-Tall/3,H*.03f,Tall*2/3,Tall);
     }
     Rect(X-34,Y-12,Width+68,730,C(.002,.006,.013,Reading()?.96f:.9f));
     for(float DY:{-12.f,717.f})Rect(X-34,Y+DY,Width+68,1,C(.98,.65,.30,.6));
@@ -212,8 +236,39 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Heading(TEXT("Online Party"),TEXT("NIGHTWARD    /    PRIVATE RELAY"));
         Text(X,Y+215,PartyStatus,25,PartyFailed?Gold:Blue,false,false,Width);Footer();return;
     }
+    if((Choose||Page==Screen::Adventure)&&!Joining)
+        Button(CouchToggle,X+Width-152,Y+17,152,44,DuoDraft?TEXT("Players  ·  2"):TEXT("Players  ·  1"));
+    if(DuoDraft){
+        const bool story=Page==Screen::Adventure;
+        const float half=(Width-12)/2;
+        Text(X,Y+40,story?TEXT("ADVENTURE    /    TWO WIZARDS"):TEXT("ENDLESS    /    TWO WIZARDS"),17,Gold);
+        for(int i=0;i<4;i++){
+            const float card=(Width-30)/4, left=X+i*(card+10);
+            const bool one=Picked&&Hero==i,two=SecondPicked&&CouchHero==i;
+            WizardCard(ChooseHero+i,i,left,Y+81,card,false,one||two);
+            if(one||two)Text(left+card/2,Y+207,one?TEXT("P1"):TEXT("P2"),16,one?Blue:Gold,false,true);
+        }
+        for(int i=0;i<2;i++){
+            const float l=X+i*(half+12);
+            Key(i?CouchSecond:CouchFirst,l,Y+227,half,45,false,i==Picking,i?Gold:Blue);
+            const auto name=(i?SecondPicked:Picked)?Utf(Night::roster[i?CouchHero:Hero].name):FString(TEXT("Choose wizard"));
+            Text(l+half/2,Y+249,(i?TEXT("P2   ·   "):TEXT("P1   ·   "))+name,20,i?Gold:Blue,true,true,half-16);
+        }
+        Text(X,Y+304,story?TEXT("STARTING CHAPTER"):TEXT("CHOOSE YOUR GROUND"),17,Gold);
+        for(int i=0;i<4;i++){
+            const float l=X+(i%2)*(half+12),y=Y+325+(i/2)*57;
+            const bool on=story?Chapter==i+1:GroundChoice==i;
+            Key(Destination+i,l,y,half,49,false,on,Blue);
+            Text(l+half*.5f,y+24,story?AdventureTitle(i+1):RealmName(i?i-1:4),20,on?Blue:White,true,true,half-16);
+        }
+        Button(CouchDevice,X,Y+456,story?Width:half,53,TwoPads?TEXT("Two controllers"):TEXT("Keyboard + controller"));
+        if(!story)Button(FriendsToggle,X+half+12,Y+456,half,53,Friends?TEXT("CPU allies  ·  On"):TEXT("CPU allies  ·  Off"));
+        Text(X,Y+545,TwoPads?FString::Printf(TEXT("Press A on each controller    ·    %d / 2 ready"),int(CouchID[0]>=0)+int(CouchID[1]>=0)):
+             CouchID[1]<0?TEXT("Press A on the controller to join."):TEXT("Controller ready    ·    Shared camera"),19,Fog,false,false,Width);
+        Footer(Launch,story?TEXT("Begin level"):TEXT("Enter the fray"));return;
+    }
     if(Choose){
-        Text(X,Y+41,Joining?TEXT("ONLINE PARTY    /    CHOOSE YOUR WIZARD"):TEXT("ENDLESS SURVIVAL    /    CHOOSE YOUR WIZARD"),18,Gold);
+        Text(X,Y+41,Joining?TEXT("ONLINE PARTY    /    CHOOSE YOUR WIZARD"):TEXT("CHOOSE YOUR WIZARD"),18,Gold);
         Cards(Y+81,false);
         Rect(X,Y+230,Width,1,C(1,.72,.35,.35));
         const bool storyParty=Joining&&PartyAdventure;
@@ -258,6 +313,13 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
         Text(X,Y+558,FString::Printf(TEXT("Level %d     ·     %d HP     ·     %d mana     ·     %.1f× primary attack"),Chapter,capacity,capacity,Night::primaryAttackAtLevel(Chapter)),20,Fog,false,false,Width);
         Footer(Launch,TEXT("Begin adventure"));return;
     }
+    if(Page==Screen::ResetStory){
+        Heading(TEXT("Reset Adventure?"),TEXT("NIGHTWARD    /    ON THIS DEVICE"));
+        Text(X,Y+185,TEXT("Clear chapter completions and return to Chapter 1."),22,White,false,false,Width);
+        Text(X,Y+226,TEXT("Endless records and controller layouts will stay saved."),20,Fog,false,false,Width);
+        Button(Back,X,Y+322,Width,62,TEXT("Cancel"),true);
+        Button(ConfirmReset,X,Y+404,Width,58,TEXT("Reset Adventure"));return;
+    }
     if(Page==Screen::Settings||Page==Screen::LensOptions){
         auto Setting=[&](int Id,int Index,const TCHAR* Label,const TCHAR* Value){
             const bool CameraPage=Page==Screen::LensOptions;
@@ -293,7 +355,7 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Footer();return;
         }
         Heading(TEXT("Settings"),TEXT("NIGHTWARD    /    THIS DEVICE"));
-        Setting(View,0,TEXT("View"),First?TEXT("First person"):TEXT("Third person"));
+        Setting(View,0,TEXT("View"),SharedRun()?TEXT("Shared"):First?TEXT("First person"):TEXT("Third person"));
         Setting(InputPreset,1,TEXT("Input style"),KeyboardName());
         Setting(Lock,2,TEXT("Focus lock  ·  Auto aim"),AimLabel());
         Setting(Quality,3,TEXT("Graphics"),Fast?TEXT("Performance"):TEXT("Full resolution"));
@@ -324,7 +386,12 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Selected==FlipX?TEXT("Normal looks right when you push the right stick right."):
             TEXT("Drag a slider or use left and right to adjust.");
         Text(X,Y+597,Hint,19,Fog,false,false,Width);
-        Footer(Controls,TEXT("Controls"));return;
+        if(Menu&&!SetupLink&&!Joining&&ClearedChapters){
+            Button(Back,X,Y+619,117,55,TEXT("Back"));
+            Button(ResetProgress,X+128,Y+619,245,55,TEXT("Reset Adventure"));
+            Button(Controls,X+384,Y+619,Width-384,55,TEXT("Controls"),true);
+        }else Footer(Controls,TEXT("Controls"));
+        return;
     }
     if(Page==Screen::Request){
         Heading(TEXT("Feature Request"),TEXT("NIGHTWARD    /    LOCAL FEEDBACK"));
@@ -447,33 +514,70 @@ void DrawFront(UCanvas* Canvas,float W,float H,float K){
             Type==TEXT("Healing")?TEXT("Restores lost health."):
             Type==TEXT("Control")?TEXT("Disrupts enemy movement."):
             Type==TEXT("Summon")?TEXT("Calls an ally to fight for you."):TEXT("Strengthens your party.");
-        if(InGamePanel&&PreviewHero==G.party[Seat].type){
+        if(InGamePanel&&!InDraw()&&PreviewHero==G.party[FieldSeat()].type){
             Rect(X+Width-172,Y+31,7,7,Blue);
             Text(X+Width-154,Y+34,TEXT("Learned this run"),18,Blue);
         }
         if(Spell>=2&&FieldLearned(Spell)){
-            Footer(EquipSpell,Slot==Spell?TEXT("Equipped"):TEXT("Equip spell"));
+            const int equipped=SharedRun()?CouchSlots[FieldSeat()]:Slot;
+            Footer(EquipSpell,equipped==Spell?TEXT("Equipped"):SharedRun()?(FieldSeat()?TEXT("Equip for P2"):TEXT("Equip for P1")):TEXT("Equip spell"));
         }else{
             Text(X+171,Y+645,Type+TEXT("   /   ")+Meaning,19,Fog,false,false,Width-173);Footer();
         }
         return;
     }
-    Heading(TEXT("Shard guide"),TEXT("GUIDES    /    ASTRA'S WORLD"));
-    int RowIndex=0;
-    auto Row=[&](const TCHAR* Label,const FString& Value){
-        float Top=Y+156+RowIndex++*44;
-        Text(X,Top,Label,21,Blue);Text(X+219,Top,Value,21,White,false,false,Width-220);
-    };
-    {
-        Row(TEXT("Common drowned"),TEXT("0 or 1 shard"));
-        Row(TEXT("Brute"),TEXT("4 or 5 shards"));
-        Row(TEXT("Manta Quay"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[4]));
-        Row(TEXT("Star Archive"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[2]));
-        Row(TEXT("The Well"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[3]));
-        Row(TEXT("Crown of Noon"),FString::Printf(TEXT("%d shards"),Sim::ShoreCost[5]));
-        Row(TEXT("Spell chest"),TEXT("400 shards or one ivory key"));
-        Text(X,Y+514,TEXT("Collect pointed shards to unlock gates and spells."),21,Fog,false,false,Width);
-        Text(X,Y+548,TEXT("Round blue orbs restore mana."),21,Fog);
+
+    const auto& ground=Night::arenas[GuideMap];
+    Heading(TEXT("Shard guide"),ShardRewards?TEXT("GUIDES    /    REWARDS"):TEXT("GUIDES    /    ROUTES"));
+    const TCHAR* tabs[]={TEXT("Astra"),TEXT("Abbey"),TEXT("Pyre"),TEXT("Forest"),TEXT("Story")};
+    for(int i=0;i<5;i++){
+        const float tw=(Width-24)/5,l=X+(tw+6)*i;
+        const bool on=(i?i-1:4)==GuideMap;
+        Key(Destination+i,l,Y+139,tw,50,false,on,Blue);
+        Text(l+tw*.5f,Y+164,tabs[i],20,on?Blue:White,true,true,tw-6);
     }
-    Footer();
+    Text(X,Y+225,UTF8_TO_TCHAR(ground.name),24,Gold,true,false,Width);
+    int index=0;
+    auto row=[&](const FString& caption,const FString& value){
+        float yy=Y+268+index++*40;
+        Rect(X,yy-19,Width,1,C(.55,.76,.96,.13));
+        Text(X,yy,caption,20,White,false,false,247);
+        Text(X+254,yy,value,20,Blue,false,false,Width-254);
+    };
+    FString tip,detail;
+    if(!ShardRewards){
+        for(int i=0;i<ground.roomCount;i++){
+            const auto& gate=ground.seals[i];
+            int cost=GuideMap==4?Sim::ShoreCost[i]:gate.cost;
+            row(UTF8_TO_TCHAR(gate.name),cost?FString::Printf(TEXT("%d shards"),cost):GuideMap==3?TEXT("Clear the encounter"):TEXT("Open"));
+        }
+        switch(GuideMap){
+        case 0:tip=TEXT("Open both ends of a mirror to travel through it.");
+            detail=TEXT("Crypt ↔ Chapel       /       Bell Court ↔ Sanctum");break;
+        case 1:tip=TEXT("Save enough for the Caldera before climbing.");
+            detail=TEXT("Keep clear of the crater after the eruption.");break;
+        case 2:tip=TEXT("Leave the three wandering trees in peace to stay safe.");
+            detail=TEXT("Fell all three and watch Briar Hollow for five minutes.");break;
+        case 3:tip=TEXT("Clear the meadow, then follow the seals below.");
+            detail=TEXT("Defeat each room’s guardians before opening the next.");break;
+        default:tip=TEXT("Both beaches are open. Buy the four remaining gates.");
+            detail=TEXT("Look for ivory keys to open the chest for free.");break;
+        }
+    }else{
+        if(GuideMap==3){
+            row(TEXT("Cave creatures"),TEXT("65 on a kill, 35 on an assist"));
+        }else{
+            row(TEXT("Common  /  brute"),TEXT("0–1   /   4–5 shards"));
+            if(GuideMap!=4)row(TEXT("Dragon  /  Mamma  /  Pappa"),TEXT("10–12   /   50–60   /   75–90"));
+            row(TEXT("Centaur"),TEXT("Free   ·   sprint to trample"));
+        }
+        row(TEXT("Spell chest"),GuideMap==4?TEXT("400 shards or an ivory key"):TEXT("400 shards"));
+        row(TEXT("Altar"),GuideMap==4?TEXT("Heal and shield for 180s"):TEXT("Heal and shield for 120s"));
+        row(TEXT("Relic"),TEXT("+50% base power for the party"));
+        tip=FString::Printf(TEXT("Each player has %d minutes to collect their own drops."),int(Sim::ShardLifetime/60));
+        detail=TEXT("Pointed shards pay for gates. Blue orbs restore 1 mana.");
+    }
+    Text(X,Y+526,tip,20,Fog,false,false,Width);
+    Text(X,Y+561,detail,20,Fog,false,false,Width);
+    Footer(ShardPage,ShardRewards?TEXT("Gate prices"):TEXT("Rewards and relics"));
 }

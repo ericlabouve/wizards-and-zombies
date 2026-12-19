@@ -1,7 +1,7 @@
 // Build with node Astra/Art/realms-audio.mjs. No network, TTS or audio tools.
 // Each packed score byte stores two IMA nibbles, one for each independent
 // music stem. Unreal decodes the active and retiring pairs on demand.
-import {readFileSync,writeFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {packScore,unpackStems} from '../../Web/scoreCodec.mjs'
 import {minuteVoices} from './minute.mjs'
@@ -223,10 +223,58 @@ for(const [id,hz,dur] of [['hiss',109,.85],['drake',81,2.15],['mother',63,2.56],
     return (.4*air*throat+grit*air+.61*w+(.38-air*.22)*h)*min(1,u*9)*(1-u**2)*(.84+.16*sin(47*t))
   },.14)
 }
+// A splitting root resonates through the hollow trunk. Three slightly
+// detuned cavities answer an aperiodic pulse, plus the high squeal of
+// tearing wood. No samples or external sound libraries.
+function chamberMode(decay){
+  const r=exp(-1/(rate*decay))
+  let y=0,z=0
+  return (v,hz)=>{
+    const angle=tau*hz/rate
+    const result=v*(1-r)*sin(angle)*2+2*r*cos(angle)*y-r*r*z
+    z=y;y=result
+    return result
+  }
+}
+{
+  let phase=0,growl=0
+  const low=chamberMode(.0035),mid=chamberMode(.0024),high=chamberMode(.0014)
+  field('xbough',2.05,(t,h,w,r)=>{
+    const pressure=min(1,t*7)*min(1,(2.05-t)*1.81)
+    const jaw=min(1,t*2.3)*min(1,(2.05-t)*.97)
+    phase+=tau/rate*(42+18*jaw+13*envelope(t,.11,.83)+r*47+sin(t*50)*1.4)
+    growl+=tau/rate*(441+157*envelope(t,.16,.72)-t*71+296*w)
+    const source=tanh(6.1*sin(phase)+1.1*sin(phase*.667)+1.4*w+1.8*h)
+    const resonances=1.06*low(source,224+244*jaw)+.71*mid(source,823+71*jaw)+.36*high(source,1497-292*jaw)
+    const wood=sin(growl+.8*sin(phase*.33))*(.06*envelope(t,.05,.95)+.03*envelope(t,.81,.7))+.028*h
+    return pressure*((.044*source+resonances+.14*w)*(.85+.16*sin(9.7*t)+.1*sin(t*23))+wood)
+  },.133)
+}
+field('xtread',.61,(t,h,w,r)=>{
+  const grit=(noise()>.985?1.25:.15)*h*exp(-9*t)
+  const body=sin(tau*93*t/(1+2.71*t))*exp(-11*t)
+  return grit+(w*.71+r*2.8)*exp(-6.1*t)+body*.71
+})
+{
+  const snap=chamberMode(.0027),fiber=chamberMode(.005)
+  field('xbranch',.83,(t,h,w,r)=>{
+    const splinter=noise()>.996?14:1
+    const snapAt=offset=>t<offset?0:exp(-151*(t-offset))
+    const strike=.49*splinter*h*(.9*exp(-6*t)+.33*envelope(t,.29,.32)+
+      4*snapAt(.036)+2*snapAt(.123)+4*snapAt(.37)+2*snapAt(.523))
+    return .081*strike+.63*snap(strike,715+246*t)+.83*fiber(strike,254+61*t)+.29*r
+  })
+}
+field('xblossom',1.32,(t,h,w,r)=>{
+  const bells=.16*bell(t,493)+.15*bell(t-.094,623)+.11*bell(t-.2,750)
+  return (h*.13+w*.48+r*1.28)*exp(-4.9*t)+bells*min(1,(1.32-t)*2.2)
+})
 const header=Buffer.alloc(12)
 header.write('AUD2');header.writeUInt32LE(rate,4);header.writeUInt32LE(files.size,8)
 const folder=new URL('../Content/AstraData/',import.meta.url)
 mkdirSync(folder,{recursive:true})
 const buffer=Buffer.concat([header,...files.values()])
-writeFileSync(new URL('Realms.pcm',folder),buffer)
+const pending=new URL('.Realms-'+process.pid+'.tmp',folder)
+writeFileSync(pending,buffer)
+renameSync(pending,new URL('Realms.pcm',folder))
 console.log({dialogue,scores:catalog.length+Object.keys(pages).length,clips:files.size,totalBytes:buffer.length})

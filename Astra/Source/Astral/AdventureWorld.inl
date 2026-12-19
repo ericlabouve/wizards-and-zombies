@@ -33,6 +33,28 @@ float AdventureHeight(Night::V p) const{
 bool AdventureFoe(int slot)const{
     return G.dead[slot].type==3||G.dead[slot].type==4;
 }
+void ReliquaryReview(){
+    const bool draught=FParse::Param(FCommandLine::Get(),TEXT("DraughtReview"));
+    if(draught||FParse::Param(FCommandLine::Get(),TEXT("CrownReview"))){
+        G.opened=31;G.rebuildMap();G.enterChapter(5);
+        G.party[0].p=G.dragon.p+V{0,-7.42f};G.party[0].dir={0,1};
+        G.awaitingRoom=false;G.pending=G.living=0;Bearing=180;First=false;
+        G.beginPotion();
+        if(draught){G.advancePotion(1.54f);return;}
+        G.advancePotion(6.75f);G.mirrorActive=15;
+        G.dragonPhase(3,30);G.invulnerable=30;
+        return;
+    }
+    if(!FParse::Param(FCommandLine::Get(),TEXT("Bestiary")))return;
+    for(auto& foe:G.dead)foe={};
+    G.pending=0;G.living=0;G.invulnerable=40;
+    G.party[0].p={0,11};G.party[0].dir={0,-1};Bearing=0;Look=-4;First=false;
+    G.addDead({-1.96f,7.2f},3);G.addDead({1.91f,7.1f},4);
+    for(int i=0;i<2;i++){
+        G.dead[i].dir=(G.party[0].p-G.dead[i].p).unit();
+        G.dead[i].speed=.29f;
+    }
+}
 struct FReliquaryBone{const char* Part;int Parent;FVector Rest;};
 struct FReliquaryPose{
     FVector At[18];
@@ -41,7 +63,7 @@ struct FReliquaryPose{
     FReliquaryPose(){for(auto& r:Bend)r=FRotator::ZeroRotator;}
 };
 template<int N> void ReliquaryPose(FReliquaryPose& pose,const FReliquaryBone (&bones)[N],
-                                   FVector origin,float face,float size,bool fists=false){
+                                   FVector origin,float face,float size,bool fists=false,bool solveFeet=false,bool phial=false){
     static_assert(N<=18);
     const auto q=Rotary(0,face);
     for(int j=0;j<N;j++){
@@ -50,68 +72,122 @@ template<int N> void ReliquaryPose(FReliquaryPose& pose,const FReliquaryBone (&b
         pose.Rotation[j]=orientation*pose.Bend[j].Quaternion();
         pose.At[j]=parent<0?origin+q.RotateVector(bones[j].Rest)*size:
             pose.At[parent]+orientation.RotateVector(bones[j].Rest-bones[parent].Rest)*size;
+        if(solveFeet||(phial&&(j==12||j==13||j==15||j==16)))continue;
         if(fists&&j>=14&&j<=16){
             if(j!=16)Emit(j==14?"RFistR":"RFistL",pose.At[j],pose.Rotation[j],size);
         }else if(*bones[j].Part)Emit(bones[j].Part,pose.At[j],pose.Rotation[j],size);
     }
 }
-float ReliquaryStride[Night::MaxDead]={};
+#include "ReliquaryMotion.inl"
+FReliquaryMotion FoeMotion[Night::MaxDead],RivalMotion[3];
+
+// One analytical two-link chain for paws, boots and the drinking hand.
+// Clamp the reachable arc so fast movement cannot stretch or invert a limb.
+static void ReliquaryReach(FReliquaryPose& pose,int base,int hinge,int tip,const FQuat& frame,
+                            FVector sourceA,FVector sourceB,FVector want,FVector pole){
+        const double first=sourceA.Size(),second=sourceB.Size();
+        const auto hip=pose.At[base];
+        const FVector axis=(want-hip).GetSafeNormal();
+        const double span=FMath::Clamp((want-hip).Size(),FMath::Abs(first-second)+.001,first+second-.0001);
+        const double along=(first*first+span*span-second*second)/(2*span);
+        const double radius=FMath::Sqrt(FMath::Max(0.,first*first-along*along));
+        const auto bent=hip+axis*along+(pole-axis*(pole|axis)).GetSafeNormal()*radius;
+        const auto sole=hip+axis*span;
+        pose.At[hinge]=bent;
+        pose.At[tip]=sole;
+        pose.Rotation[base]=FQuat::FindBetweenNormals(frame.RotateVector(sourceA).GetSafeNormal(),(bent-hip).GetSafeNormal())*frame;
+        pose.Rotation[hinge]=FQuat::FindBetweenNormals(frame.RotateVector(sourceB).GetSafeNormal(),(sole-bent).GetSafeNormal())*frame;
+}
+
+// Solve a knee in its anatomical plane, then keep the paw parallel to the
+// floor regardless of shoulder roll. The tip is a real pivot in the bank.
+template<int N> void ReliquaryFeet(FReliquaryPose& pose,const FReliquaryBone (&bones)[N],
+                                    const FReliquaryMotion& m,V ground,float run,float pounce){
+    constexpr bool dog=N==17;
+    const auto frame=Rotary(0,m.yaw);
+    const auto forward=frame.GetForwardVector(),side=frame.GetRightVector();
+    const auto centre=Pos(ground);
+    for(int limb=0;limb<(dog?4:2);limb++){
+        const int thigh=dog?5+3*limb:4+4*limb,knee=thigh+1,paw=dog?thigh+2:10+limb;
+        const bool fore=dog&&limb>=2;
+        const float sign=limb%2?-1.f:1.f;
+        const auto step=m.plant(((limb%2==0)==fore)?.5f:0.f,dog?1.24f:1.18f,dog?.133f:.17f);
+        const auto foot=bones[paw].Rest;
+        const float ahead=step.offset*run;
+        const float swing=FMath::Clamp(m.drive+sign*m.turn*.58f,-1.f,1.f);
+        FVector want=centre+forward*(foot.X+ahead*swing+pounce*(fore?.21f:.052f))+
+            side*(foot.Y+.62f*ahead*m.slide);
+        const V at={float(want.Y),float(-want.X)};
+        want.Z=AdventureHeight(at)+foot.Z-(dog?.007f:.022f)+step.up*run+
+            pounce*(fore?.145f:0.f);
+        const auto sourceA=bones[knee].Rest-bones[thigh].Rest;
+        const auto sourceB=bones[paw].Rest-bones[knee].Rest;
+        const auto pole=forward*(fore?-1:1)+side*(sign*.088f);
+        ReliquaryReach(pose,thigh,knee,paw,frame,sourceA,sourceB,want,pole);
+        pose.Rotation[paw]=frame*Rotary(step.roll*run+(fore?18*pounce:0),0);
+    }
+    for(int j=0;j<N;j++)if(*bones[j].Part)Emit(bones[j].Part,pose.At[j],pose.Rotation[j],1.f);
+}
 void DrawReliquaryFoe(int slot){
     #include "AdventureBind.inl"
     (void)AsterBind;(void)AsterOrbits;
     const auto& a=G.dead[slot];
     const bool hound=a.type==3;
-    const float dt=FMath::Clamp(Time-LastCastTime,0.f,.1f);
+    auto& motion=FoeMotion[slot];
+    const float shove=FMath::Clamp(a.mind.shoveLeft/Sim::ShoveTime,0.f,1.f);
+    const float stun=FMath::SmoothStep(0.f,.18f,a.stun);
+    motion.tick(a.type,slot,Time,a.p,Yaw(a.dir),a.moving,a.hurt,shove);
     const float strike=FMath::Clamp(a.casting/Sim::SwipeRecovery,0.f,1.f);
-    const float brace=a.mind.swipeLeft>0?1-FMath::Clamp(a.mind.swipeLeft/Sim::swipeWindup(a),0.f,1.f):0;
-    const float run=a.moving*(1-.7f*strike);
-    ReliquaryStride[slot]+=dt*run*(hound?9.f:5.f);
-    const float phase=ReliquaryStride[slot]+slot*2.4f;
+    const float wind=a.mind.swipeLeft>0?1-FMath::Clamp(a.mind.swipeLeft/Sim::swipeWindup(a),0.f,1.f):0;
+    // Start extension before the hit tick, then let the recoil continue
+    // through the opening in which a player can punish a miss.
+    const float bite=FMath::SmoothStep(.72f,1.f,wind)+FMath::SmoothStep(.11f,.95f,strike);
+    const float brace=FMath::SmoothStep(0.f,.64f,wind)*(1-bite);
+    const float run=FMath::Min(1.f,motion.pace*1.57f+FMath::Abs(motion.turn)*.51f)*(1-.75f*strike)*(1-shove);
+    const float phase=motion.phase*2.f*PI;
     const float wave=FMath::Sin(phase)*run,load=FMath::Cos(phase*2)*run;
-    const float bite=FMath::SmoothStep(.04f,.8f,strike);
-    const float hurt=FMath::Clamp(6*a.hurt,0.f,1.f);
-    const float look=FMath::Sin(2.3f*Time+slot);
+    const float hurt=FMath::Clamp(motion.hit*10.f,-.36f,1.f);
+    const float pain=hurt*motion.angle;
+    const float look=FMath::Sin(2.3f*Time+slot),turn=motion.turn;
+    const float lead=FMath::Clamp(float(FReliquaryMotion::difference(Yaw(a.dir),motion.yaw)),-34.f,34.f);
     FReliquaryPose pose;
     auto& r=pose.Bend;
-    const float face=Yaw(a.dir);
-    const FVector forward=Rotary(0,face).GetForwardVector();
-    const FVector base=Pos(a.p,load*(hound?.038f:.033f)-brace*.07f)+forward*(bite*.22f-.07f*brace-hurt*.06f);
+    const auto frame=Rotary(0,motion.yaw);
+    const FVector forward=frame.GetForwardVector();
+    const float drop=(hound?.045f:.027f)+run*(hound?.061f:.054f)+brace*.07f+stun*.069f+hurt*.026f;
+    const FVector base=Pos(a.p,(hound?.028f:.025f)*load-drop)+forward*(bite*.157f-.064f*brace-hurt*.039f)
+        +frame.GetRightVector()*(hound?.013f:.044f)*wave;
     if(hound){
-        r[0]=FRotator(load*3-8*brace+7*bite,0,2*wave+hurt*12);
-        r[1]=FRotator(2*look+10*brace-12*bite+11*hurt,3*look,0);
-        r[2]=FRotator(-9-19*brace-20*bite+3*look,0,0);
-        r[3]=FRotator(7*look,21*wave+12*look,0);
-        r[4]=FRotator(-3*look,24*FMath::Sin(phase-.7f),0);
-        for(int leg=0;leg<4;leg++){
-            const int j=5+leg*3;
-            const float fore=leg>=2?1.f:-1.f;
-            const float move=(leg%2?1:-1)*fore*wave;
-            const float knee=fore*FMath::Max(0.f,-move);
-            r[j].Pitch=31*move+fore*(14*bite-9*brace);
-            r[j+1].Pitch=34*knee-fore*14*brace;
-            r[j+2].Pitch=-15*move-13*knee;
-        }
-        ReliquaryPose(pose,HoundBind,base,face,1.f);
+        r[0]=FRotator(load*3-8*brace+7*bite-6*stun+8*shove-motion.lean*3,0,2*wave+pain*9-6*turn);
+        r[1]=FRotator(2*look+12*brace-13*bite+8*hurt-16*stun+9*shove,lead+3*look-8*pain,4*turn-7*pain);
+        r[2]=FRotator(-6-27*brace-24*FMath::Sin(bite*PI)+4*look-7*shove,0,0);
+        r[3]=FRotator(7*look+6*load+motion.flap.x*.37f,14*wave+10*look+motion.tail.x,0);
+        r[4]=FRotator(-3*look,15*FMath::Sin(phase-.7f)*run+motion.twist.x,0);
+        ReliquaryPose(pose,HoundBind,base,motion.yaw,1.f,false,true);
+        ReliquaryFeet(pose,HoundBind,motion,a.p,run,bite);
     }else{
-        r[0]=FRotator(3*load-8*bite+9*hurt,5*wave+16*brace-18*bite,5*wave);
-        r[1]=FRotator(4*look+5*hurt,6*look-10*brace,0);
+        const float active=a.mind.combo?-1.f:1.f;
+        r[0]=FRotator(2*load-9*bite+6*hurt+12*shove-9*stun-motion.lean*4,
+            5*wave+active*(22*brace-26*bite)+9*pain,4*wave-4*turn+5*pain);
+        r[1]=FRotator(2*look+7*hurt-19*stun,lead+4*look-11*brace*active,3*look-9*pain);
         for(int arm=0;arm<2;arm++){
             const int j=2+4*arm;
             const float side=arm?-1.f:1.f;
-            const float move=wave*side;
-            r[j]=FRotator(-move*19+(arm?23:71)*bite+brace*24,0,side*(7+21*brace));
-            r[j+1].Pitch=17+22*FMath::Max(0.f,move)+brace*49+14*bite;
-            r[j+2].Pitch=move*24+brace*12;
-            r[j+3].Pitch=-FMath::Max(0.f,move)*27-16*brace;
+            const bool attackArm=side==active;
+            r[j]=FRotator(-wave*side*26+(attackArm?92:19)*bite+(attackArm?92:8)*brace+27*shove+12*hurt,
+                -side*(23*brace-8*bite),side*(7+18*brace+9*stun)+11*pain);
+            r[j+1].Pitch=16+17*FMath::Max(0.f,wave*side)+(attackArm?68:16)*brace+9*bite+11*shove;
         }
-        ReliquaryPose(pose,SentinelBind,base,face,1.f);
+        ReliquaryPose(pose,SentinelBind,base,motion.yaw,1.f,false,true);
+        ReliquaryFeet(pose,SentinelBind,motion,a.p,run,0);
     }
     EnemyCrown[slot]=pose.At[1]+FVector(0,0,hound?.39:.58);
     for(int j:{-1,1}){
-        const FVector eye=pose.At[1]+pose.Rotation[1].RotateVector(hound?FVector(.126,.092*j,.069):FVector(.148,.071*j,.13));
-        Put(brace>0?"RScarlet":"RJade",eye,FRotator(90,0,0),FVector(.019,.031,.014)*(1+brace*.7f));
+        const FVector eye=pose.At[1]+pose.Rotation[1].RotateVector(hound?FVector(.178,.148*j,.122):FVector(.151,.071*j,.13));
+        Put(brace>0?"RScarlet":"RJade",eye,FRotator(90,0,0),FVector(.010,.016,.009)*(1+brace*.7f));
     }
 }
+FVector AsterSpark{};
 float AsterSampleTime=-1.f,AsterJaw=0,AsterWord=0;
 float AsterSpeaking(){
     // Only the central Aster samples the voice. Reuse it for the two echoes
@@ -138,13 +214,23 @@ void DrawBriar(FVector lip,FQuat facing,float size,float heat){
     Put("RHoney",bowl+FVector(0,0,.041)*size,FRotator(3,Time*128,0),
         FVector(.036,.036,.054+.018*FMath::Cos(14*Time))*(size*heat));
 }
-void DrawAster(V position,V direction,float size,float stride,float cast,float hurt,float drink=0,float boxing=0,float smoke=0,float mountLift=0){
+void DrawAster(V position,V direction,float size,float stride,float cast,float hurt,float drink=0,float boxing=0,float smoke=0,float mountLift=0,int echo=0){
     #include "AdventureBind.inl"
     (void)HoundBind;(void)SentinelBind;
     if(size<.002f)return;
-    const float face=Yaw(direction);
+    auto& motion=RivalMotion[echo];
+    const bool riding=mountLift>0;
+    motion.tick(riding?2:1,echo,Time,position,Yaw(direction),stride,hurt,0,riding?1.f:0.f,cast);
+    const bool vault=!InSky()&&!InDraw();
+    const float draft=vault&&G.duelPhase==1?G.potionProgress:0.f;
+    const float kneel=FMath::SmoothStep(.0f,.15f,draft)*(1-FMath::SmoothStep(.22f,.46f,draft));
+    const float face=riding?Yaw(direction):motion.yaw;
+    const float drag=FMath::Clamp(float(motion.pace*1.31f),0.f,1.f)*(1-boxing);
+    const float turn=motion.turn;
+    const float lead=FMath::Clamp(FReliquaryMotion::difference(Yaw(direction),face),-39.f,39.f);
+    stride=riding?stride:FMath::Min(1.f,FMath::Max(drag,stride*.42f));
     const float breath=FMath::Sin(Time*2.34f);
-    const float phase=Time*(boxing>0?13.f:8.2f);
+    const float phase=riding?Time*8.2f:motion.phase*2*PI;
     const float swing=stride*FMath::Sin(phase),step=stride*FMath::Cos(phase*2);
     const float flinch=FMath::Clamp(hurt*6,0.f,1.f);
     const float attack=FMath::Clamp(cast,0.f,1.f);
@@ -163,7 +249,18 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
     r[1]=FRotator(-3-7*stride-6*attack+2*breath+18*flinch,-13*swing+18*attack-9*reach,-3*swing+6*shift);
     r[2]=FRotator(4+5*stride+4*attack+17*drink-7*smoke+2*breath,9*swing-12*attack+5*breath,2*breath+flinch*14);
     r[3]=FRotator(-9*stride+3*breath-6*attack,3*swing,3*breath);
-    r[17].Pitch=-.4f-6.8f*talking-3.1f*flinch;
+    r[17].Pitch=-.4f-10.f*talking-3.1f*flinch;
+    r[17].Yaw=1.1f*talking*glance;
+    r[1].Pitch-=motion.lean*4.3f+3.7f*drag+23*kneel;
+    r[2].Pitch-=18*kneel;
+    r[1].Roll-=turn*5.2f;
+    r[1].Yaw+=lead*.31f;
+    r[2].Yaw+=lead*.68f;
+    r[2].Roll+=turn*2.8f;
+    r[2].Pitch+=2.1f*drag+.8f*motion.lean;
+    r[3].Pitch+=motion.flap.x*.64f;
+    r[3].Yaw+=motion.tail.x*.73f;
+    r[3].Roll+=turn*2.8f;
     r[1].Yaw+=rest*(8+5*word);
     r[1].Pitch+=rest*(-3+2*glance+5*word);
     r[2].Yaw+=rest*(-8-5*word-2*glance);
@@ -187,17 +284,24 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         const bool useLeft=InDraw()?Bout.theirs%2==1:shift<0;
         const float jab=(bool(side)==useLeft)?attack*boxing:0;
         r[4+side]=FRotator(-7*stride+9*k+3*FMath::Sin(phase*.47f+side),4*breath,sign*5*attack);
-        r[j].Pitch=25*k+6*boxing;
-        r[j+1].Pitch=-28*FMath::Max(0.f,k)-11*boxing;
+        r[j].Pitch=25*k+6*boxing+36*kneel;
+        r[j+1].Pitch=-28*FMath::Max(0.f,k)-11*boxing-63*kneel;
         if(mountLift>0){
             r[j]=FRotator(57+2*breath,sign*14,-sign*23);
             r[j+1]=FRotator(-72+2*swing,0,sign*6);
             r[4+side]=FRotator(-42+9*FMath::Sin(Time*7+side),5*breath,sign*11);
             r[3].Pitch=-33+6*FMath::Sin(Time*6.2f);
         }
+        const float sideWind=FMath::Sin(Time*3.27f+side*.94f+1.3f*motion.slide);
+        r[4+side].Pitch+=.68f*(motion.tip.x-motion.flap.x)+sideWind*(.56f+1.37f*drag);
+        r[4+side].Yaw+=motion.twist.x*.67f+motion.tail.x*.24f+sign*2.8f*drag;
+        r[4+side].Roll+=sign*(1.2f*sideWind+3.5f*drag)+turn*2.8f;
         float arm=(mountLift>0?27:0)-15*k+(side?30:67)*attack+2*breath;
         float elbow=21+9*FMath::Abs(k)+(side?33:9)*attack;
         const float phrase=rest*word*(side?.69f:1.f);
+        const float cadence=rest*(.44f+.56f*word)*FMath::Sin(1.6f*Time+.43f*side);
+        arm+=cadence*(side?6:10)+turn*sign*6;
+        elbow+=7*cadence+(side?1.f:.6f)*motion.lean*6.f;
         arm+=phrase*(16+12*glance);
         elbow+=phrase*(44+7*breath);
         if(side){arm=FMath::Lerp(arm,51.f,reach);elbow=FMath::Lerp(elbow,108.f,reach);}
@@ -206,10 +310,23 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         r[j].Pitch+=boxing*(7+2*sign*shift+6*heel)+fall*72;
         r[j+1].Pitch-=boxing*(12+8*heel)+fall*52;
         r[14+side]=FRotator(side?-15*reach:-12*attack,0,sign*5*breath);
+        if(!side&&vault){
+            // The wand rises diagonally from the fist at rest. Cock the
+            // wrist as the forearm extends so the tip sweeps downrange.
+            r[14].Pitch-=32.f*attack;
+            r[14].Yaw-=15.f*attack;
+        }
     }
     const auto frame=Rotary(0,face);
-    const FVector at=Pos(position,mountLift)+frame.RotateVector(FVector(.038*attack-.04*flinch,.058*shift,.019*step-.026*heel-.017*flinch-.73*fall))*size;
-    ReliquaryPose(pose,AsterBind,at,face,size,boxing>.01f||InDraw()||mountLift>0);
+    const FVector at=Pos(position,mountLift)+frame.RotateVector(FVector(.038*attack-.04*flinch,.058*shift,.019*step-.026*heel-.017*flinch-.73*fall-.143*kneel))*size;
+    ReliquaryPose(pose,AsterBind,at,face,size,boxing>.01f||InDraw()||mountLift>0,false,drink>.02f);
+    if(mountLift<=0&&boxing<.5f){
+        for(int i:{-1,1}){
+            const auto anchor=pose.At[1]+pose.Rotation[1].RotateVector(FVector(.181,.324*i,.332))*size;
+            Emit("RPendant",anchor,frame*Rotary(motion.pendant.x*.56f+3*breath+4*shift,4*glance,
+                motion.pendant.x+3*i*breath+2*swing),size);
+        }
+    }
     // Eyes are seated on the modeled orbits. A brief closing blink, iris
     // saccades and an asymmetrical brow move independently of the head.
     const auto& head=pose.Rotation[2];
@@ -218,7 +335,12 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
         const float cycle=FMath::Fmod(Time+.15f*FMath::Sin(Time*.44f),3.97f);
         const float blink=FMath::Max(1-FMath::SmoothStep(.008f,.092f,FMath::Abs(cycle-2.72f)),flinch*.93f);
         const float gaze=.0012f*FMath::Sin(2.8f*Time)+.00057f*FMath::Sin(5.2f*Time);
-        const auto ripple=Rotary(-1.28f*breath+1.6f*impact,1.83f*glance);
+        const auto ripple=Rotary(-1.28f*breath+1.6f*impact+.13f*motion.flap.x,1.83f*glance+.22f*motion.tail.x);
+        Emit("RTeeth",skull,head,size);
+        Emit("RLowerLip",pose.At[17],pose.Rotation[17],size);
+        Emit("RWaves",skull,head*ripple,size);
+        Emit("RStubble",pose.At[17],pose.Rotation[17],size);
+        Emit("RWhiskers",skull,head,size);
         Emit("RSideburn",skull,head*ripple,size);
         for(int i=0;i<2;i++){
             const float sign=i?-1.f:1.f;
@@ -234,14 +356,41 @@ void DrawAster(V position,V direction,float size,float stride,float cast,float h
             Emit("RBrow",socket+q.RotateVector(FVector(.001,0,high))*size,q*Rotary(0,0,-sign*(8+9*attack)),size);
         }
     }
-    if(drink>.02f)Emit("RPotion",pose.At[15]+FVector(0,0,.099)*size,Rotary(-112*drink,face),size);
+    if(vault){
+        AsterSpark=pose.At[14]+pose.Rotation[14].RotateVector(FVector(.312648,.029311,.376154))*size;
+        const float rise=G.duelPhase>=2?1.f:FMath::SmoothStep(.6f,.98f,draft);
+        if(rise>.01f){
+            const auto circlet=head*Rotary(0,2.2f*glance);
+            const auto offset=skull+head.RotateVector(FVector(0,0,.19*(1-rise)))*size;
+            Emit("RCrownKeys",offset,circlet,size*rise);
+            Emit("RCrownCoals",offset,circlet,size*rise);
+        }
+    }
+    if(drink>.02f){
+        // The neck meets the animated lips and tips back as the head rises.
+        // Drive the elbow from the bottle, so it cannot slide out of the grip.
+        const float tilt=FMath::SmoothStep(.28f,1.f,drink);
+        const auto rotation=frame*Rotary(113*tilt,-10+3*breath);
+        const auto lip=skull+head.RotateVector(FVector(.123,-.015,.074))*size;
+        const auto aim=lip-rotation.RotateVector(FVector(0,0,.143))*size;
+        const auto wrist=FMath::Lerp(pose.At[15],aim+frame.RotateVector(FVector(-.008,-.076,-.015))*size,
+            FMath::SmoothStep(.15f,.97f,drink));
+        const auto pole=frame.RotateVector(FVector(.21,-.65,-1));
+        ReliquaryReach(pose,12,13,15,frame,(AsterBind[13].Rest-AsterBind[12].Rest)*size,
+                        (AsterBind[15].Rest-AsterBind[13].Rest)*size,wrist,pole);
+        Emit("RAster12",pose.At[12],pose.Rotation[12],size);
+        Emit("RAster13",pose.At[13],pose.Rotation[13],size);
+        Emit("RFistL",pose.At[15],pose.Rotation[13]*Rotary(-18,19),size);
+        const auto bottle=pose.At[15]+frame.RotateVector(FVector(.008,.076,.015))*size;
+        Emit("RPotion",bottle,rotation,size*FMath::SmoothStep(.02f,.22f,drink));
+    }
     if(smoke>.01f){
         const auto& mouth=pose.At[2];
         const bool out=InDraw()&&Bout.stage==FLastDraw::Hold&&Bout.age>=Bout.delay;
         DrawBriar(mouth+head.RotateVector(FVector(.106,-.015,.074))*size,head*Rotary(-7+2*breath,-12),size,out?0.f:1.f);
     }
     if(attack>.01f&&boxing<.01f&&drink<.01f&&smoke<.01f){
-        const FVector hand=pose.At[14]+frame.RotateVector(FVector(.17,0,.03))*size;
+        const FVector hand=vault?AsterSpark:pose.At[14]+frame.RotateVector(FVector(.17,0,.03))*size;
         Emit("RAmethyst",hand,Rotary(Time*122,Time*68),size*attack*.176f);
         Emit("RAmethystRing",hand,Rotary(77,face,Time*150),size*attack*.36f);
     }
@@ -314,15 +463,16 @@ void AdventureSummit(bool beyond){
     }
 }
 void AdventureGates(bool meadow){
+    const bool overhead=CouchView();
     const auto& arena=G.arena();
     for(int j=0;j<arena.roomCount;j++){
         const auto& hole=arena.seals[j].holes[0];
         const V p={hole.x,hole.z};
         const FRotator turn(0,hole.vertical?90:0,0);
-        const FVector scale(hole.w/4.4f,1,meadow?.81:1);
+        const FVector scale(hole.w/4.4f,1,overhead?.21:meadow?.81:1);
         const bool open=(G.opened&(1<<j))!=0;
         const bool ready=!open&&j==(meadow?G.meadowStage:G.chapter)&&G.clueGiven;
-        Put("RArc",Pos(p),turn,scale);
+        if(!overhead||!open)Put("RArc",Pos(p),turn,scale);
         if(open)continue;
         Put("RSeal",Pos(p,-.06f),turn,scale);
         const auto latch=Pos(p,2.07f*scale.Z);
@@ -333,6 +483,7 @@ void AdventureGates(bool meadow){
     }
 }
 void StarlingGarden(){
+    const bool overhead=CouchView();
     ReliquarySky(0);
     Put("RMeadow",FVector::ZeroVector);
     Put("RThatch",FVector::ZeroVector);
@@ -348,9 +499,10 @@ void StarlingGarden(){
             const auto d=Forward(90*edge);
             const V across={-d.z,d.x};
             const V edgePoint=d*24.35f+across*(3*i-22.5f);
-            Put("RHedge",Pos(edgePoint,-.16f),FRotator(0,90*edge,0),FVector(1.12,1,.69));
+            Put("RHedge",Pos(edgePoint,-.16f),FRotator(0,90*edge,0),FVector(1.12,1,overhead?.38:.69));
             const V treePoint=edgePoint+d*rng.FRandRange(2.1f,6.26f);
-            Put(i%3==0?"RAutumn":i%3==1?"ROak":"RFir",Pos(treePoint,-.53f),FRotator(0,97*i+edge*13,0),FVector(rng.FRandRange(.85f,1.98f)));
+            const float treeSize=rng.FRandRange(.85f,1.98f);
+            Put(i%3==0?"RAutumn":i%3==1?"ROak":"RFir",Pos(treePoint,-.53f),FRotator(0,97*i+edge*13,0),FVector(overhead?.32f*treeSize:treeSize));
         }
     }
     for(const V sign:Night::meadowSigns){
@@ -358,17 +510,19 @@ void StarlingGarden(){
         Put("RPlanter",Pos(sign));
     }
     const V entrance=Night::meadowEntrance;
-    Put("RArc",Pos(entrance+V{0,1.22f}),FRotator::ZeroRotator,FVector(.87,1.37,.97));
-    Put("RDark",Pos(entrance+V{0,2.17f},-.14f),FRotator::ZeroRotator,FVector(.32,5.3,5.04));
+    Put("RArc",Pos(entrance+V{0,1.22f}),FRotator::ZeroRotator,FVector(.87,1.37,overhead?.22:.97));
+    Put("RDark",Pos(entrance+V{0,2.17f},-.14f),FRotator::ZeroRotator,FVector(.32,5.3,overhead?1.02:5.04));
     for(int side:{-1,1}){
-        Put("RCrags",Pos(entrance+V{side*3.86f,1.96f}),FRotator(0,side*39,0),FVector(1,1,2.1));
+        Put("RCrags",Pos(entrance+V{side*3.86f,1.96f}),FRotator(0,side*39,0),FVector(1,1,overhead?.46:2.1));
         ReliquaryFlame(entrance+V{side*2.14f,-.94f});
     }
     if(G.meadowStage==3&&G.clueGiven)ReliquaryStar(entrance,1.83f,"RJade",1.38f);
     // The kingfishers circle the next seal or the safe-line crossing.
     V guide={-13,10};
-    if(G.meadowStage==3)guide=entrance;
-    else if(G.meadowStarted||G.meadowStage){
+    if(!G.meadowStarted){
+        guide=FGoldenTrail::StoryEnd(G,G.meadowStage?FGoldenTrail::BeyondSeal:FGoldenTrail::LeaveCamp);
+    }else if(G.meadowStage==3)guide=entrance;
+    else{
         auto& hole=G.arena().seals[G.meadowStage].holes[0];
         guide={hole.x,hole.z};
         guide=guide+V{hole.vertical?-2.6f:0.f,G.meadowStage==0?2.6f:G.meadowStage==2?-2.6f:0.f};
@@ -385,11 +539,12 @@ void StarlingGarden(){
     }
 }
 void DrownedVault(){
+    const bool overhead=CouchView();
     const auto& a=G.arena();
     Put("RVaultFloor",FVector::ZeroVector);
     // Saint reliefs repeat the celestial gate silhouette in the opening and
     // final rooms. Cool light visibly spills downwards from the central stone.
-    for(int chamber=0;chamber<2;chamber++){
+    for(int chamber=0;!overhead&&chamber<2;chamber++){
         const V centre=chamber?V{16,23.76f}:V{0,.481f};
         const float yaw=chamber?180:0;
         const auto at=Pos(centre,3.08f);
@@ -405,7 +560,7 @@ void DrownedVault(){
         }
     }
     // Preserve clear sight lines during pulled-back camera shots.
-    if(!Lens||Lens->GetActorLocation().Z<800){
+    if(!overhead&&(!Lens||Lens->GetActorLocation().Z<800)){
         Put("RCeiling",FVector(0,0,10.1));
         for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++)
             Put("RFangs",FVector(7*j,7*i,9.22),FRotator(0,i*133+62*j,0),FVector(1.75,1.75,1));
@@ -414,7 +569,7 @@ void DrownedVault(){
         const V d=Forward(90*j),t={-d.z,d.x};
         for(int i=0;i<16;i++){
             const V p=d*24.3f+t*(3*i-22.5f);
-            Put("RBrick",Pos(p),FRotator(0,90*j,0),FVector(1.01,1,1.48));
+            Put("RBrick",Pos(p),FRotator(0,90*j,0),FVector(1.01,1,overhead?.16:1.48));
             if(i%3==0)ReliquaryFlame(p-d*.8f,.84f);
         }
     }
@@ -425,33 +580,102 @@ void DrownedVault(){
             case 14:case 17:Put("RSarcophagus",Pos(p),FRotator::ZeroRotator,FVector(b.d/4.2,b.w/2.2,1));break;
             case 16:Put("RSkulls",Pos(p));break;
             case 18:case 19:Put("RDesk",Pos(p));Put("RCandles",Pos(p+V{.87f,0},1.14f));break;
-            case 20:Put("RColumn",Pos(p),FRotator::ZeroRotator,FVector(1.33,1.33,.35));ReliquaryStar(p,3.63f,"RJade",3.44f);break;
-            default:Put("RColumn",Pos(p),FRotator::ZeroRotator,FVector(b.w/1.4,b.w/1.4,b.h/5.5));break;
+            case 20:Put("RColumn",Pos(p),FRotator::ZeroRotator,FVector(1.33,1.33,overhead?.18:.35));ReliquaryStar(p,overhead?1.28f:3.63f,"RJade",3.44f);break;
+            default:Put("RColumn",Pos(p),FRotator::ZeroRotator,FVector(b.w/1.4,b.w/1.4,overhead?.2:b.h/5.5));break;
         }
     }
-    Put("RLibrary",Pos({0,-23.1f}),FRotator(0,180,0));
+    Put("RLibrary",Pos({0,-23.1f}),FRotator(0,180,0),FVector(1,1,overhead?.27:1.));
     for(int side:{-1,1}){
-        Put("RLibrary",Pos({6.71f*side,-10.9f}),FRotator(0,-90*side,0),FVector(.77,.82,1));
+        Put("RLibrary",Pos({6.71f*side,-10.9f}),FRotator(0,-90*side,0),FVector(.77,.82,overhead?.27:1.));
         Put("RSkulls",Pos({-16.f+3.28f*side,-23.1f}),FRotator(0,-90,0),FVector(.6f,.76f,1.15f));
     }
     for(int i=-2;i<=2;i++){
         Put("RPool",Pos({i*.85f,12+i*3.4f}),FRotator(0,127*i,0),FVector(1.55,1.2,1));
         if(i)ReliquaryFlame({-16+i*2.f,11.5f});
     }
-    Put("RChest",Pos(a.chest),FRotator(0,-29,0));
-    ReliquaryStar(a.chest,1.37f,"RHoney",.67f);
-    for(int j=0;j<2;j++){
-        const auto p=j?a.relic:a.altar;
-        Put("RBrazier",Pos(p));
-        if(!(G.blessings&(1<<j)))ReliquaryStar(p,1.88f,j?"RAmethyst":"RJade");
-    }
+    // PickupFixtures draws the animated chest and both altars once.
+
 }
 
+#include "ReliquaryStory.inl"
 #include "ReliquaryCamera.inl"
 void AsterConversation(FVector& eye,FVector& target,float& fov)const{
     const auto shot=FReliquaryCamera::frame(G);
     eye=Pos(shot.eye,shot.high);target=Pos(shot.target,shot.look);fov=shot.lens;
+    if(!ReduceMotion){
+        // Move down the checked sightline, preserving the wall and party
+        // clearance of the selected shoulder. Push in tighter on accusations.
+        const float phase=FMath::SmoothStep(0.f,G.dialogue<5?4.1f:2.2f,Time-QuestCard.Started);
+        if(G.dialogue<7){
+            const float push=G.dialogue==3||G.dialogue==4?.13f:.067f;
+            eye=FMath::Lerp(eye,target,push*phase);
+            fov-=phase*(G.dialogue==4?4.6f:2.f);
+        }
+        if(G.dialogue==7)fov+=3.f*phase;
+    }
 }
+// Twelve swept panels reflect bands of cold vault light. Facet seams rotate
+// around the true interception centre, and the newest reflected hit sends a
+// ring back across the ward in the original caster's direction.
+void ReliquaryMirror(V point,float scale){
+    const float warm=G.mirrorActive>0?FMath::SmoothStep(0.f,.19f,G.mirrorActive):
+        .13f+.75f*FMath::SmoothStep(0.f,1.35f,1.35f-G.mirrorWindup);
+    const auto centre=Pos(point,1.09f*scale);
+    const float radius=(.96f+.026f*FMath::Sin(4*Time))*scale;
+    const float spin=Time*(ReduceMotion?.08f:.44f);
+    const FLinearColor edge(.15f,.81f,1,.48f*warm),glass(.24f,.59f,1,.046f*warm);
+    for(int panel=0;panel<12;panel++){
+        const float azimuth=panel*PI/6+spin;
+        const FVector ray(FMath::Cos(azimuth),FMath::Sin(azimuth),0),up(0,0,1.22f);
+        const FVector next(FMath::Cos(azimuth+PI/6),FMath::Sin(azimuth+PI/6),0);
+        for(int layer=0;layer<=8;layer++){
+            const float theta=-PI*.5f+PI*layer/8;
+            const auto v=centre+up*(radius*FMath::Sin(theta));
+            const float width=radius*FMath::Cos(theta);
+            const auto a=v+ray*width,b=v+next*width;
+            const FLinearColor sparkle(.96f,.67f,.32f,.128f*warm);
+            const auto tint=(layer+panel*3)%11==0?sparkle:glass;
+            Plasma.Vertex(a,edge);
+            Plasma.Vertex(FMath::Lerp(a,b,.034f),tint);
+            Plasma.Vertex(FMath::Lerp(a,b,.966f),tint);
+            Plasma.Vertex(b,edge);
+            if(layer)Plasma.Row(4);
+        }
+    }
+    for(int j:{-1,1}){
+        const float tilt=28*FMath::Sin(Time*1.41f+j);
+        Emit("RJadeRing",centre,Rotary(tilt,Time*47+90*j),radius);
+    }
+    for(const auto& shot:G.reflections)if(shot.active&&shot.elapsed<.35f){
+        const float age=shot.elapsed/.35f;
+        const auto q=Rotary(-90,Yaw(shot.to-shot.from));
+        const auto local=centre+q.GetUpVector()*radius*(1-.38f*age);
+        Emit("RHoneyRing",local,q,scale*(.12f+.68f*age));
+        break;
+    }
+}
+void ReliquaryLance(const FVector& from,const FVector& to,float age){
+    const auto path=to-from;
+    if(path.SizeSquared()<.001)return;
+    const auto basis=path.Rotation().Quaternion();
+    const auto right=basis.GetRightVector(),up=basis.GetUpVector();
+    const float light=(ReduceFlashes?.48f:.82f)*FMath::Sin(age*PI);
+    for(int i=0;i<3;i++){
+        for(int j=0;j<=22;j++){
+            const float u=j/22.f,spin=u*13+Time*8+i*PI;
+            const auto radial=right*FMath::Cos(spin)+up*FMath::Sin(spin);
+            const auto cross=i?radial:up;
+            const auto mid=from+path*u+radial*(i?.17f*FMath::Sin(u*PI):0.f);
+            const float extent=i?.071f:.237f;
+            const FLinearColor tint=i?FLinearColor(.58f,.14f,1,light):FLinearColor(.97f,.65f,1,light);
+            Plasma.Vertex(mid-cross*extent,FLinearColor(.44f,.12f,1,0));
+            Plasma.Vertex(mid,tint);
+            Plasma.Vertex(mid+cross*extent,FLinearColor(.44f,.12f,1,0));
+            if(j)Plasma.Row(3);
+        }
+    }
+}
+
 void DrawReliquaryDuel(){
     const auto& b=G.dragon;
     if(G.chapter!=5||!b.state||G.won)return;
@@ -466,23 +690,26 @@ void DrawReliquaryDuel(){
     const float spell=leaving&&escape<Sim::PortalCastEnd?FMath::SmoothStep(0.f,.9f,escape):pulse;
     const V dir=FReliquaryCamera::asterFacing(G);
     DrawAster(b.p,dir,size*(1-vanish),running,spell,b.hurt,drink);
-    Crown[FMath::Clamp(b.round,0,5)]=Pos(b.p,2.12f*size);
+    Crown[FMath::Clamp(b.round,0,5)]=Pos(b.p,(G.duelPhase==2?2.37f:2.12f)*size);
     if(G.duelPhase==1){
         for(int j=0;j<3;j++)
             Emit("RJadeRing",Pos(b.p,(.3f+.45f*j)*size),Rotary(8*FMath::Cos(Time*6+j),Time*120),(.5f+.29f*drink)*size);
     }
-    if(G.mirrorActive>0||G.mirrorWindup>0){
-        const float d=size*(G.mirrorActive>0?.78f:.48f);
-        for(int j=0;j<3;j++)
-            Emit("RJadeRing",Pos(b.p,1.03f*size),Rotary(60,Time*133+120*j),d);
-    }
+    if(G.mirrorActive>0||G.mirrorWindup>0)ReliquaryMirror(b.p,size);
     for(const auto& shot:G.reflections)if(shot.active){
         const auto at=Pos(shot.p,1.15f);
         Emit("RJade",at,Rotary(90,Yaw(shot.to-shot.from)),.246f);
         Emit("RAmethystRing",at,Rotary(90,Yaw(shot.to-shot.from)),.206f);
     }
     if(priming||firing){
+        if(priming)for(int k=0;k<(Fast?9:16);k++){
+            const float u=FMath::Frac(Time*1.73f+k*.618f);
+            const float spin=Time*4.6f+k*2.4f;
+            const auto offset=FVector(.49*FMath::Sin(spin),.49*FMath::Cos(spin),-.47)*(1-u)*size;
+            Emit(G.attackKind==2?"RJade":"RAmethyst",AsterSpark+offset,Rotary(19,k*23),.041f*size*FMath::Sin(u*PI));
+        }
         if(G.attackKind==0){
+            if(firing)ReliquaryLance(AsterSpark,Pos(b.p+b.aim*b.breathLength,1.02f),b.phase);
             const float yaw=Yaw(b.aim);
             const V side={b.aim.z,-b.aim.x};
             for(int j=0;j<15;j++){
@@ -490,7 +717,7 @@ void DrawReliquaryDuel(){
                 const V p=b.p+b.aim*along;
                 for(int edge:{-1,1})
                     Put("RScarlet",Pos(p+side*(edge*.9f),.055f),FRotator(90,yaw,0),FVector(.048,.072,.035*b.breathLength));
-                if(firing)Put("RAmethyst",Pos(p,.74f+.21f*FMath::Sin(Time*29+j)),FRotator(90,yaw,0),FVector(.68,.86,.091*b.breathLength));
+                if(firing)Put("RAmethyst",Pos(p,.089f+.045f*FMath::Sin(Time*24+j)),FRotator(90,yaw,0),FVector(.039,.135,.039*b.breathLength));
             }
         }else if(G.attackKind==1){
             const float radius=firing?7*b.phase:7;
@@ -524,6 +751,7 @@ void DrawReliquaryDuel(){
 void AdventureWorld(){
     LoadAdventureArt();
     const bool meadow=G.meadowActive;
+    const float height=CouchView()?(meadow?.34f:.15f):1.f;
     if(meadow)StarlingGarden();else DrownedVault();
     // Use the same extents and door widths as simulation collision. The
     // remaining entries are landmarks and, at runtime, closed gate blockers.
@@ -536,13 +764,17 @@ void AdventureWorld(){
         for(int j=0;j<n;j++){
             const float t=length*((j+.5f)/n-.5f);
             const V p={b.x+(vertical?0:t),b.z+(vertical?t:0)};
-            Put(meadow?"RHedge":"RBrick",Pos(p,meadow?-.07f:0.f),FRotator(0,vertical?90:0,0),FVector(1,length/(3*n)+.015,1));
+            Put(meadow?"RHedge":"RBrick",Pos(p,meadow?-.07f:0.f),FRotator(0,vertical?90:0,0),FVector(1,length/(3*n)+.015,height));
         }
     }
     AdventureGates(meadow);
     for(int slot=0;slot<Night::MaxDead;slot++)
         if(G.dead[slot].hp>0&&AdventureFoe(slot))DrawReliquaryFoe(slot);
     if(!meadow)DrawReliquaryDuel();
+    if(QuestCard.Beat!=G.dialogue){
+        QuestCard.Beat=G.dialogue;
+        QuestCard.Started=Time;
+    }
 }
 
 UPointLightComponent* VaultLight[3]={};
@@ -573,7 +805,7 @@ void UpdateVaultLights(){
         VaultLight[i]->SetIntensity(amount);
     };
     const bool close=last&&(Bout.stage<=FLastDraw::Smoke||Bout.boxing());
-    key(0,close?V{-.79f,Bout.boxing()?1.52f:-1.46f}:focus+front*2.4f+side*1.35f,top,FLinearColor(1,.654f,.451f),last?7400:4400);
+    key(0,close?V{-.79f,Bout.boxing()?1.52f:-1.46f}:focus+front*2.4f+side*1.35f,top,FLinearColor(1,.654f,.451f),last?7400:opponent?5200:6400);
     key(1,focus-front*1.3f-side*1.6f,top,FLinearColor(.14f,.7f,1),1950);
     key(2,hero+V{1,-1},2.9f,FLinearColor(.75f,.43f,1),910);
 }

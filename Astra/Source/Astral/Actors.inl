@@ -46,8 +46,10 @@ FCastingBeat CastingBeat(int who) const
 
 // Per-seat presentation state. The caster still occupies the simulated point,
 // even when their boots and the camera lift clear of the sand.
+#include "WizardSteps.inl"
 struct FWizardMotion {
     V Last{};
+    float Clock=0,Course=0,Brake=0,Turn=0,Touch=0,Jump=0;
     FVector Travel{},Wake[12]{};
     float Speed=0,Run=0,Air=0,Height=0,Lateral=0,Ahead=0,Wind=0,Sample=0;
 };
@@ -73,17 +75,25 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
     auto& m=WizardMotion[who];
     const auto& a=G.party[who];
     const V delta=a.p-m.Last;
-    if(reset||blocked||delta.dot(delta)>2.25f){
-        m={};m.Last=a.p;
+    const float elapsed=G.age-m.Clock;
+    if(reset||blocked||delta.dot(delta)>2.25f||elapsed<0.f||elapsed>.28f){
+        m={};m.Last=a.p;m.Course=CastHeading[who];m.Clock=G.age;m.Jump=jump;
         return;
     }
-    if(dt<=0)return;
+    if(dt<=0||elapsed<=0)return;
+    dt=elapsed;
+    const float turn=FMath::FindDeltaAngleDegrees(m.Course,CastHeading[who]);
+    m.Course=CastHeading[who];m.Clock=G.age;
+    m.Turn+=(FMath::Clamp(turn/(330.f*dt),-1.f,1.f)-m.Turn)*(1-FMath::Exp(-dt*9));
+    const float impact=m.Jump>.001f&&jump<.001f?1.f:0.f;
+    m.Jump=jump;
+    const float oldSpeed=m.Speed;
     m.Last=a.p;
     const FVector travel(-delta.z,delta.x,0);
     const float metres=travel.Size();
     // Online movement can arrive several simulation ticks at once. Filter
     // distance over time before testing speed or selecting a stride.
-    const float follow=1-FMath::Exp(-dt*10);
+    const float follow=1-FMath::Exp(-dt*14);
     m.Speed=FMath::Min(13.f,m.Speed+(metres/dt-m.Speed)*follow);
     if(metres>.0001f)m.Travel+=(travel/metres-m.Travel)*(1-FMath::Exp(-FMath::Max(dt,metres*.14f)*12));
     const float heading=FMath::DegreesToRadians(CastHeading[who]);
@@ -94,6 +104,7 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
     const bool flying=who<G.localPlayers?G.player(who).sprinting:m.Speed>(m.Wind>0?5.5f:6.15f);
     const bool glide=flying&&m.Speed>.85f&&a.moving>.07f&&jump<.005f;
     const float previous=m.Height;
+    const float prevAir=m.Air;
     m.Wind=FMath::Clamp(m.Wind+dt*(glide?3.2f:-4.4f),0.f,1.f);
     // Ease out under the rising jump, never stack the two full heights.
     m.Air=FMath::SmoothStep(0.f,1.f,m.Wind)*(1-FMath::SmoothStep(0.f,.42f,jump));
@@ -102,6 +113,8 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
     // Upward motion takes over the held lift before the floating pose ends.
     if(jump>.005f&&who<G.localPlayers&&G.player(who).jumpVelocity>0)
         m.Height=FMath::Max(m.Height,previous-dt*G.player(who).jumpVelocity*.85f);
+    m.Brake=FMath::Clamp(m.Brake*FMath::Exp(-dt*7.6f)+(oldSpeed-m.Speed)/5.2f,0.f,1.f);
+    m.Touch=FMath::Clamp(m.Touch*FMath::Exp(-dt*11)+impact+FMath::Max(0.f,prevAir-m.Air)*1.34f,0.f,1.f);
     if(m.Air>.001f){
         const FVector position=Pos(a.p);
         if(m.Sample<=0){
@@ -116,6 +129,8 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
 }
 
 #include "GarmentWind.inl"
+#include "SleeveWind.inl"
+#include "SkyRider.inl"
 
     inline static const FVector Bind[8][12]={
 #include "ActorBind.inl"
@@ -141,6 +156,7 @@ void TravelPose(int who,float dt,bool reset,bool blocked,float jump){
         Put(name,p,q.Rotator(),FVector(factor));
     };
 
+#include "WizardGait.inl"
 #include "HordeTravel.inl"
 
 void Actors(){
@@ -189,7 +205,7 @@ void Actors(){
         const bool walker=index>=4;
         if(passage&&walker)break;
         const int slot=index-4;
-        if((!walker&&index>=G.partySize())||(walker&&(G.dead[slot].hp<=0||Mini(slot)||(G.adventure&&AdventureFoe(slot))))){
+        if((!walker&&(index>=G.partySize()||(InSky()&&G.party[index].hp<=0)))||(walker&&(G.dead[slot].hp<=0||Mini(slot)||(G.adventure&&AdventureFoe(slot))))){
             CastLastModel[index]=0;
             if(!walker)WizardMotion[index]=FWizardMotion{};
             continue;
@@ -256,8 +272,9 @@ void Actors(){
         const float effort=FMath::SmoothStep(.08f,1.85f,motion.Speed);
         CastPace[index]+=(effort-CastPace[index])*(1.f-FMath::Exp(-stepTime*16.f));
         const float pace=fallen||riding||soaring||surf||passage?0.f:CastPace[index]*(1-air)*(1-FMath::SmoothStep(0.f,.32f,jump));
-        const float cadence=(6.6f+run*4.4f)*style.Tempo*pace;
-        CastStride[index]+=stepTime*cadence;
+        const auto gait=FWizardSteps::Fit(motion.Speed,run,motion.Lateral,style.Tempo);
+        CastStride[index]+=stepTime*gait.Frequency*(1-air)*(1-FMath::SmoothStep(0.f,.32f,jump));
+        if(CastStride[index]>2*PI)CastStride[index]-=2*PI;
         const float phase=CastStride[index];
         const float swing=FMath::Sin(phase)*pace;
         const float pass=FMath::Cos(phase)*pace;
@@ -266,7 +283,9 @@ void Actors(){
         const float release=fallen?0.f:FMath::Clamp(a.casting/.31f,0.f,1.f);
         const float dodge=human?FMath::Sin(PI*G.player(index).dodgeLeft/Sim::DodgeDuration):0.f;
         const float guard=human?FMath::SmoothStep(0.f,.13f,G.player(index).parryLeft):0.f;
-        const FCastingBeat beat=fallen||passage?FCastingBeat{}:
+        const bool flight=InSky();
+        const FRiderPose rider=flight?RideSky(index,model,dt,switched):FRiderPose{};
+        const FCastingBeat beat=fallen||passage?FCastingBeat{}:flight?rider.Cast:
             human?CastingBeat(index):FCastingBeat{0.f,release,0.f};
         const float charge=beat.Gather;
         const float brace=!riding&&!soaring&&!surf&&jump<.01f&&air<.005f?
@@ -301,51 +320,63 @@ void Actors(){
             continue;
         }
 
-        // Use the actual authored boot positions on the support leg. Correct
-        // the body as one unit rather than sliding the foot through the floor.
-        FQuat thigh[2],shin[2];
+        // Keep the airborne poses and the two-person camera independent
+        // of the foot solve. A gentle blend lets the heels leave the ground
+        // before the skirt starts flying, and return under the moving hip.
+        const float plant=fallen||riding||soaring||surf||passage||InDraw()?0.f:
+            (1-air)*(1-FMath::SmoothStep(0.f,.24f,jump));
+        FWizardFooting footing;
+        if(plant>0)footing=WizardFooting(index,model,facing,b,gait,phase,pace,run,breath,brace,dodge);
+        FQuat thigh[2],shin[2],shoe[2];
         FVector knee[2];
-        double sole=10.;
         for(int k=0;k<2;k++){
             const float side=k?1.f:-1.f;
             const int j=6+k*2;
+            if(plant>=1.f){
+                thigh[k]=footing.Upper[k];shin[k]=footing.Lower[k];shoe[k]=footing.Shoe[k];
+                knee[k]=b[j]+thigh[k].RotateVector(b[j+1]-b[j]);
+                continue;
+            }
             const float fold=FMath::Max(0.f,side*pass);
             const float tuck=(k?23.f:44.f)*jumpKnee;
             const float reach=(style.Step+(style.Stride-style.Step)*run)*motion.Ahead;
             const float cross=side*swing*motion.Lateral*(19+run*5);
             const float drift=air*(2.6f*FMath::Sin(3.2f*anim+side)+(k?(model==3?24.f:8.f):-6.f));
-            const float high=riding?51.f:side*swing*reach+tuck+fold*(14+run*6)+brace+
+            const float high=riding?51.f+rider.Knee+side*rider.Bank*3.6f:side*swing*reach+tuck+fold*(14+run*6)+brace+
                 drift-air*motion.Ahead*style.TrailLeg;
-            const float low=riding?-24.f:high-fold*(42.f+run*26)-1.37f*tuck-
+            const float low=riding?-24.f+rider.Heels+side*rider.Bank*4.8f:high-fold*(42.f+run*26)-1.37f*tuck-
                 2*brace-air*(k?33:17);
             const float slip=air*motion.Lateral*29-cross;
             thigh[k]=Rotary(high,0,riding?side*39.f:slip+air*side*6);
             shin[k]=Rotary(low,0,riding?-side*4.f:slip+air*side*3);
-            knee[k]=b[j]+thigh[k].RotateVector(b[j+1]-b[j]);
-            for(double edge:{-.053,.121}){
-                const FVector contact=knee[k]+shin[k].RotateVector(FVector(edge,0,-b[j+1].Z));
-                const FVector world=facing.RotateVector(contact)*scale;
-                const Night::V probe={a.p.x+float(world.Y),a.p.z-float(world.X)};
-                const float floorDelta=pace<.05f?0.f:FMath::Clamp(Height(probe)-Height(a.p),-.13f,.13f);
-                sole=FMath::Min(sole,world.Z-floorDelta);
+            shoe[k]=shin[k]*Rotary(riding?11.f:air*11.f+8.f*jumpKnee);
+            if(plant>0){
+                thigh[k]=FQuat::Slerp(thigh[k],footing.Upper[k],plant);
+                shin[k]=FQuat::Slerp(shin[k],footing.Lower[k],plant);
+                shoe[k]=FQuat::Slerp(shoe[k],footing.Shoe[k],plant);
             }
+            knee[k]=b[j]+thigh[k].RotateVector(b[j+1]-b[j]);
         }
         const double rise=fallen?.21:riding?1.515+saddleBob-b[0].Z+jump:
-            lift+(jump>.005f?0.:FMath::Clamp(-sole,-.27,.14)*(1-air))+.004*breath;
-        const FVector base=InSky()?SkyFeet[index]+facing.RotateVector(FVector(0,0,1.52-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+            lift+.004*breath*(1-plant);
+        FVector base=InSky()?SkyFeet[index]+facing.RotateVector(FVector(0,0,1.52+rider.Bounce-b[0].Z)):passage?PassageRider(index):Pos(a.p,float(rise)+(fallen?float(b[0].Z):0.f))-(fallen?facing.RotateVector(b[0])+FVector(0,0,b[0].Z):FVector::ZeroVector);
+        if(plant>0)base+=facing.RotateVector(footing.Offset*plant);
         auto at=[&](const FVector& relative){return base+facing.RotateVector(relative*scale);};
-        const float lean=-dodge*29.f+guard*10.f-motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
+        const float settle=ReduceMotion?.45f:1.f;
+        const float bank=settle*motion.Turn*(pace+air*.83f);
+        const float brake=settle*motion.Brake;
+        const float lean=rider.Lean+brake*motion.Ahead*8.f-motion.Touch*5.2f-dodge*29.f+guard*10.f-motion.Ahead*((3.5f+(style.Lean-3.5f)*run)*pace+air*style.FloatLean)*(1-.65f*beat.Fire)
             +(model==2?-5.f:8.f)*charge-(model==1?14.f:7.f)*beat.Fire+4.f*beat.Echo-(riding?6.f:passage&&soaring?14.f+3.f*breath:0.f);
-        const float twist=riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
+        const float twist=flight?rider.Twist:riding?FMath::Clamp(FMath::FindDeltaAngleDegrees(strideYaw,aim),-77.f,77.f):0.f;
         const float castTurn=guard*27.f-dodge*23.f+(model==3?27.f:13.f)*charge-(model==3?28.f:model==2?5.f:14.f)*beat.Fire;
-        FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
-            pass*(1.6+1.5*run)+motion.Lateral*style.Roll*(pace+air*1.7f)+
+        FQuat torso=Rotary(lean+effortHit*8.+.75*breath,twist+castTurn-bank*7.f-swing*(5.f+run*4.f)+motion.Lateral*(air*12.f+pace*6.f),
+            rider.Roll+bank*5.3f-brake*motion.Lateral*4.f+pass*(1.6+1.5*run)+motion.Lateral*style.Roll*(pace+air*1.7f)+
             air*1.8*FMath::Sin(anim*3.1)+(model==3?9.:3.)*(charge-beat.Fire));
         if(human&&InDraw())torso=DrawHeroTurn(torso,false,index);
         const FQuat chest=facing*torso;
         auto upper=[&](int j){return at(b[0]+torso.RotateVector(b[j]-b[0]));};
-        FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f,
-            breath*.8);
+        FQuat head=chest*Rotary(-lean*.61+breath*1.25+effortHit*4.,-castTurn*.72+FMath::Sin(anim*1.2f)*2.f+rider.Look+bank*10.f,
+            breath*.8+rider.Level);
         if(human&&InDraw())head=DrawHeroTurn(head,true,index);
         const FVector headPoint=upper(1);
         Dress(index,model,dt,switched,fallen,riding||surf||soaring,lift,at(b[0]),chest,
@@ -356,11 +387,11 @@ void Actors(){
             const FVector joint=at(knee[k]);
             const FQuat calf=facing*shin[k];
             Emit(Part[model][leg+1],joint,calf,scale);
-            // The boots end 12–21 cm below the knee. Reuse the tapered
-            // trouser mesh inside each boot so a lifted skirt never exposes
-            // the space between the knee cap and the leather cuff.
-            static constexpr float inseam[]={.51f,.48f,.58f,.48f};
-            Put(Part[model][leg],joint,calf.Rotator(),FVector(.68,.64,inseam[model]));
+            static constexpr const char* soles[4][2]={
+                {"AShoe0_0","AShoe0_1"},{"AShoe1_0","AShoe1_1"},
+                {"AShoe2_0","AShoe2_1"},{"AShoe3_0","AShoe3_1"}};
+            const FVector ankle=joint+calf.RotateVector(FVector(0,0,AnkleHeight-b[leg+1].Z)*scale);
+            Emit(soles[model][k],ankle,facing*shoe[k],scale);
             const int j=2+2*k;
             const float side=k?-1.f:1.f;
             // Shoulder elevation, elbow bend, outward roll and sweep (degrees).
@@ -380,20 +411,34 @@ void Actors(){
             const FJointCue& hit=cues[model&3][k][1];
             const float rest=1-charge-beat.Fire;
             const float pump=(12.f+(style.Arm-12.f)*run)*swing*side*motion.Ahead;
-            const float wing=air*(k?style.FreeArm:9.f);
+            const float wing=air*(k?style.FreeArm:9.f)+
+                brake*(k?15.f:8.f)+FMath::Abs(bank)*6.f+motion.Touch*(k?8.f:5.f);
             const float sail=air*(model==2?25.f:model==1?12.f:model==3?-21.f:-8.f);
-            const float shoulder=rest*(16.f+pump+sail+breath*1.8f+air*(k?-11.f:9.f))+charge*pre.Raise+beat.Fire*hit.Raise-beat.Echo*10;
+            // The free arm reaches down to the mane. Keep that contact
+            // through the wand strike, and let go for a ward or major cast.
+            const float rein=flight&&k?1.f-rider.Shield:0.f;
+            const float grip=rein*(1-rider.Special);
+            const float held=flight?(k?30.f:17.f)+rider.Grip+4.f*rider.Surge:0.f;
+            const float shoulder=rest*(held+16.f+pump+sail+breath*1.8f+air*(k?-11.f:9.f))+charge*pre.Raise+beat.Fire*hit.Raise-beat.Echo*10;
             const float elbow=rest*(44.f+breath*3.f+pace*run*14.f+5.f*pass*side-air*(k?19.f:9.f))+charge*pre.Bend+beat.Fire*hit.Bend+beat.Echo*(k?13:30);
             const float spread=rest*(4.2f+wing+pace*run*6.f)+charge*pre.Out+beat.Fire*hit.Out+(soaring?22.f:0.f);
             const float sweep=charge*pre.Sweep+beat.Fire*hit.Sweep+rest*(side*wing*.4f-9.f*motion.Lateral*swing);
             const float liftArm=(k?guard*68.f:0.f)+(k?-12.f:26.f)*dodge;
             if(human&&InDraw()&&DrawHeroArm(index,model,k,upper(j),chest,b,scale))continue;
-            const FQuat arm=chest*Rotary(shoulder+liftArm,sweep+guard*22.f,-side*(spread+26.f*dodge));
-            const FQuat hand=arm*Rotary(elbow,side*(k?6.f:1.f),side*spread*.31f);
+            const float upperPitch=shoulder+liftArm+grip*beat.Fire*(46.f-hit.Raise)
+                +rider.Shield*(k?56.f:7.f);
+            const float forePitch=elbow+grip*beat.Fire*(44.f-hit.Bend)-rider.Shield*(k?37.f:0.f);
+            const float spreadArm=spread+26.f*dodge+grip*beat.Fire*(4.f-hit.Out)+
+                (flight?(k?3.f*rider.Bank:9.f+6.f*rider.Drive+5.f*rider.Bank):0.f);
+            const float swingArm=sweep+guard*22.f+grip*(17.f-beat.Fire*hit.Sweep)+
+                (flight&&!k?-8.f*rest:0.f);
+            const FQuat arm=chest*Rotary(upperPitch,swingArm,-side*spreadArm);
+            const FQuat hand=arm*Rotary(forePitch,side*(k?6.f:1.f),side*spread*.31f);
             const FVector armTop=upper(j);
             const FVector wristBase=armTop+arm.RotateVector((b[j+1]-b[j])*scale);
             Emit(Part[model][j],armTop,arm,scale);
             Emit(Part[model][j+1],wristBase,hand,scale);
+            SleeveWind(index,model,k,wristBase-at(b[0]),hand,phase,anim,fallen,beat.Fire);
             if(!walker){
                 const FVector tip=wristBase+hand.RotateVector(b[10+k]-b[j+1]);
                 if(!k)WandPoint[index]=tip;

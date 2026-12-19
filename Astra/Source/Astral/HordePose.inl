@@ -61,7 +61,19 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
         +swing*(runner?14.f:brute?7.f:10.f)+26.f*torque+9.f*turn-11.f*sideways-12.f*kickY*skid;
     const float roll=variation*3.f-load*(brute?6.f:3.f)+spill*20.f
         +lead*(overhead?0.f:9.f)*(prepare-recoil)-stagger*11.f+7.f*sideways+5.f*turn+16.f*kickY*skid;
-    const FQuat torso=Rotary(lean,twist,roll);
+    // The Starling dead negotiate grass hummocks and the bank of the brook.
+    // Probe a stride in advance so the leading toe rises before meeting a hill,
+    // counter-roll across slopes and catch the downhill step with the arms.
+    float grade=0,crossGrade=0,dragBeat=0;
+    if(G.adventure&&G.meadowActive){
+        const auto direction=facing.GetForwardVector();
+        const Night::V ahead={float(direction.Y),float(-direction.X)};
+        const Night::V right={-ahead.z,ahead.x};
+        grade=walk*(AdventureHeight(a.p+ahead*.5f)-AdventureHeight(a.p-ahead*.5f));
+        crossGrade=walk*(AdventureHeight(a.p+right*.5f)-AdventureHeight(a.p-right*.5f));
+        dragBeat=FMath::Square(FMath::Max(0.f,FMath::Sin(phase+.49f*variation)))*walk;
+    }
+    const FQuat torso=Rotary(lean-31*grade-4.7f*dragBeat,twist+3.1f*dragBeat,roll+36*crossGrade);
     const FQuat chest=facing*torso;
 
     // Place the heel/toe along a near-linear ground stroke. Only the return
@@ -95,7 +107,8 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
         const float lateralStep=reachStep*travel.Across+side*.047f*FMath::Abs(sideways)+kickY*stumble;
         const float sideFoot=side*FMath::Max(.101f,side*(float(b[leg+1].Y)+lateralStep));
         const float lift=knee*knee*walk*(runner?.205f:brute?.111f:k?.067f:.119f)
-            +climb*(k?.122f:.39f)+catchLift*intensity;
+            +climb*(k?.122f:.39f)+catchLift*intensity
+            +knee*knee*(.42f*FMath::Max(0.f,grade)+.19f*FMath::Max(0.f,side*crossGrade));
         const FVector delta=facing.RotateVector(FVector(foot,sideFoot,0)*scale);
         const Night::V sample={a.p.x+float(delta.Y),a.p.z-float(delta.X)};
         target[k]=foot-advance;
@@ -147,7 +160,7 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
     const auto upper=[&](int j){return world(b[0]+torso.RotateVector(b[j]-b[0]));};
     EmitHorde(slot,0,Part[model][0],world(b[0]),chest,scale);
     const float lookAround=a.mind.victim<0?FMath::Sin(anim*1.13f)*17.f:load*2.f;
-    const FQuat head=chest*Rotary(-lean*.68f-35.f*stagger+breath*2.f-high*push*25.f,
+    const FQuat head=chest*Rotary(-lean*.68f-35.f*stagger+breath*2.f-high*push*25.f+grade*36+5*dragBeat,
         -twist*.73f+lookAround+high*spill*22.f+turn*12.f,-roll*.5f+variation*7.f+spill*high*15.f);
     const FVector crown=upper(1);
     EnemyCrown[slot]=crown+FVector(0,0,scale*(diver?.77:.52));
@@ -176,12 +189,13 @@ void HordePose(int slot,int model,const Night::Actor& a,const FQuat& facing,
         const float settle=overhead?58.f:strike?77.f:27.f;
         const float wound=FMath::Max(0.f,side*float(surface.Y))*force;
         const float shoulder=rest*(1-attack)+swingArm+prepare*liftArm+cut*releaseArm+recoil*settle
-            +toll*55.f+climb*42.f-stagger*31.f+force*10.f-wound*27.f;
+            +toll*55.f+climb*42.f-stagger*31.f+force*10.f-wound*27.f-grade*47+side*11*dragBeat;
         const float elbow=(runner?61.f:brute?24.f:33.f)*(1-attack)+prepare*(strike?39.f:57.f)
             +cut*(strike?3.f:32.f)+recoil*22.f+load*side*5.f+force*low*31.f-wound*12.f;
         const float outward=(runner?7.f:brute?13.f:10.f)*(1-attack)+force*18.f+wound*23.f+
             (overhead?6.f:24.f)*prepare+(strike?5.f:19.f)*reach
-            +FMath::Abs(sideways)*(side*sideways>0?18.f:8.f)+21.f*intensity*brace+12.f*brake;
+            +FMath::Abs(sideways)*(side*sideways>0?18.f:8.f)+21.f*intensity*brace+12.f*brake
+            +FMath::Max(0.f,-side*crossGrade)*75;
         const float sweep=side*(overhead?-9.f:strike?prepare*24.f-cut*9.f-recoil*25.f:reach*28.f);
         const FQuat arm=chest*Rotary(shoulder,sweep,-side*outward);
         const FQuat fore=arm*Rotary(elbow,-side*(12.f+reach*6.f),side*outward*.42f);

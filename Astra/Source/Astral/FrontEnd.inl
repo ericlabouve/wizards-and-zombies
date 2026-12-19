@@ -1,12 +1,12 @@
 // Each visible control contributes its rectangle to the same hit map used by
 // the mouse, D-pad, left stick and arrow keys. No second navigation layout.
-enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Vigil, ExitCheck, LensOptions };
+enum class Screen { Home, Choose, Adventure, Guides, Settings, Request, Book, Controls, Shards, Vigil, ExitCheck, LensOptions, ResetStory };
 enum Action {
     Endless=1,Adventure,Online,Guides,Settings,Request,Back,Launch,
     FriendsToggle,View,Lock,Quality,DimFlashes,SteadyCamera,FlipX,FlipY,MouseScale,PadScale,VolumeScale,PartySize,
     NameField,IdeaField,SaveIdea,Category,Subject,Ground,Book,Controls,Shards,
     ResumeRun,QuitRun,EndRun,EquipSpell,LocalGod,SoundSwitch,MusicSwitch,ReplayDemo,InputPreset,
-    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,
+    OpenLens,DistanceScale,ShakeScale,SmoothingScale,BlurScale,AutoFOV,CineFinish,LeftSide,HelpFrame,PartyMode,RestartRun,ConfirmRestart,ShardPage,ResetProgress,ConfirmReset,CouchToggle,CouchDevice,CouchFirst,CouchSecond,
     Destination=80,ChooseHero=100,ChooseSpell=200
 };
 Screen Page=Screen::Home;
@@ -19,13 +19,17 @@ bool Joining=false,Picked=false,Pointer=false,BookFirst=false;
 int SetupLink=0; // Return to the same party draft after Settings or My controls.
 int Selected=Endless,Editing=0,Volume=8,BestWave=0,BestBoss=0,Reached=0;
 int Chapter=1,GroundChoice=0;
+struct FGroundRecord { int Waves=0,Slain=0,Encounter=0; };
+FGroundRecord LocalRecords[3]{};
+int RecordMap=4,GuideMap=4;
+bool ShardRewards=false;
 int SubjectIndex=0,GroupIndex=0,GroundIndex=0,Spell=0,PreviewHero=0;
 float Ratio=1,Repeat=0,DemoTime=0;
 FVector2D PreviousMouse{-1,-1};
 FIntPoint LastStep{0,0};
 #include "PlayMenu.inl"
 bool Reading()const{return Menu&&Page==Screen::Book&&!PartyActive();}
-bool LiveFirst()const{return Reading()?BookFirst:First;}
+bool LiveFirst()const{return Reading()?BookFirst:!SharedRun()&&First;}
 // Native Astra defaults to assisted focus. Manual aim remains an explicit choice.
 bool Trackpad=false,PadMenu=false;
 int ClickSlot=0;
@@ -53,6 +57,14 @@ void Preferences(bool Save){
         else GConfig->GetBool(Section,Key,Value,GGameUserSettingsIni);
     };
     num(TEXT("Wave"),BestWave);num(TEXT("Defeated"),BestBoss);num(TEXT("Reached"),Reached);
+    for(int i=0;i<3;i++){
+        auto& record=LocalRecords[i];
+        num(*FString::Printf(TEXT("Wave_%d"),i),record.Waves);
+        num(*FString::Printf(TEXT("Defeated_%d"),i),record.Slain);
+        num(*FString::Printf(TEXT("Reached_%d"),i),record.Encounter);
+    }
+    num(TEXT("RecordMap"),RecordMap);
+    if(RecordMap<0||RecordMap>2)RecordMap=4;
     if(!Save){
         int previous=0;num(TEXT("CompletedAdventure"),previous);
         ClearedChapters=(1<<FMath::Clamp(previous,0,4))-1;
@@ -95,13 +107,23 @@ void RecordRun(){
     if(QA()||G.training||G.adventure)return;
     int Kills=G.crossing.revolutions*6+G.dragonsSlain();
     int Seen=Kills+int(G.dragon.state>=2&&G.dragon.hp>0);
-    if(G.wave>BestWave||Kills>BestBoss||Seen>Reached){
+    if(G.map>=0&&G.map<3){
+        auto& record=LocalRecords[G.map];
+        if(G.wave>record.Waves||Kills>record.Slain||Seen>record.Encounter||RecordMap!=G.map){
+            record.Waves=FMath::Max(record.Waves,int(G.wave));
+            record.Slain=FMath::Max(record.Slain,Kills);record.Encounter=FMath::Max(record.Encounter,Seen);
+            RecordMap=G.map;Preferences(true);
+        }
+        return;
+    }
+    if(G.wave>BestWave||Kills>BestBoss||Seen>Reached||RecordMap!=4){
+        RecordMap=4;
         BestWave=FMath::Max(BestWave,int(G.wave));BestBoss=FMath::Max(BestBoss,Kills);Reached=FMath::Max(Reached,Seen);
         Preferences(true);
     }
 }
 void SyncPointer(){
-    const bool show=Soul.Host<0&&(Menu||InGamePanel||G.over||G.won);
+    const bool show=Soul.Host<0&&(Menu||InGamePanel||G.over||G.won||(SharedRun()&&LocalMouse(0)&&!InSky()&&!InDraw()&&!Cinema()));
     if(Pointer==show)return;
     Pointer=show;PC->bShowMouseCursor=Pointer;
     if(Pointer)PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
@@ -111,13 +133,18 @@ void Go(Screen Target,int Id){
     CancelBinding();Dragging=0;Page=Target;Selected=Id;Editing=0;Buttons.Reset();Note.Reset();
 }
 void ReturnHome(){
-    PartyStop();RunGround=4;RunChapter=1;Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
+    PartyStop();CouchPair=false;ResetJoiningPads();RunGround=4;RunChapter=1;Start();Menu=true;SetupLink=0;Joining=Picked=false;Go(Screen::Home,Endless);
 }
 static constexpr int DemoTargets=7;
 int DemoHitMask=0;
 float DemoRest=0,DemoBaseHP=0;
+int FieldSeat()const{
+    if(SharedRun()&&PreviewHero==G.party[1].type)return 1;
+    return Seat;
+}
 bool FieldLearned(int Index)const{
-    return InGamePanel&&PreviewHero==G.party[Seat].type&&(G.player(Seat).learned&(1<<Index));
+    const int p=FieldSeat();
+    return InGamePanel&&!InDraw()&&PreviewHero==G.party[p].type&&(G.player(p).learned&(1<<Index));
 }
 void Demonstrate(bool Restore=false){
     G.start(PreviewHero,4,113,true);
@@ -186,6 +213,10 @@ void Activate(int Id){
         if(Id==Back)ReturnHome();
         return;
     }
+    if(Page==Screen::Shards&&Id>=Destination&&Id<Destination+5){
+        GuideMap=Id==Destination?4:Id-Destination-1;
+        return;
+    }
     if(Id>=Destination&&Id<Destination+4){
         if(Page==Screen::Adventure||(Joining&&PartyAdventure))Chapter=Id-Destination+1;
         else GroundChoice=Id-Destination;
@@ -193,6 +224,7 @@ void Activate(int Id){
     }
     if(Id>=ChooseHero&&Id<ChooseHero+4){
         if(Reading()){PreviewHero=Id-ChooseHero;Spell=0;Demonstrate();}
+        else if(CouchPair)PickPartner(Picking,Id-ChooseHero);
         else{Hero=Id-ChooseHero;Picked=true;Note.Reset();}
         return;
     }
@@ -200,6 +232,7 @@ void Activate(int Id){
     if(Page==Screen::Choose&&Joining&&(Id==Settings||Id==Controls))SetupLink=Id;
     switch(Id){
     case Back:
+        if(Page==Screen::ResetStory){Go(Screen::Settings,ResetProgress);return;}
         if(Editing){Editing=0;break;}
         if(Page==Screen::LensOptions){Go(Screen::Settings,OpenLens);return;}
         if(SetupLink&&((Page==Screen::Controls&&SetupLink==Controls)||Page==Screen::Settings)){
@@ -215,6 +248,13 @@ void Activate(int Id){
         break;
     case Online: case Endless: Joining=Id==Online;Picked=false;Go(Screen::Choose,ChooseHero+Hero);break;
     case Adventure: Picked=false;Go(Screen::Adventure,ChooseHero+Hero);break;
+    case ResetProgress:if(Menu&&!SetupLink&&!Joining)Go(Screen::ResetStory,Back);return;
+    case ConfirmReset:
+        if(Menu&&!SetupLink&&Page==Screen::ResetStory){
+            Chapter=1;ClearedChapters=0;Preferences(true);
+            Go(Screen::Settings,ResetProgress);
+        }
+        return;
     case Guides: Go(Screen::Guides,Book);break;
     case OpenLens:Go(Screen::LensOptions,DistanceScale);return;
     case AutoFOV:DynamicField=!DynamicField;Preferences(true);return;
@@ -230,7 +270,10 @@ void Activate(int Id){
         Trackpad=!Trackpad;
         ScrollFocus=false;ClickSlot=0;
         Preferences(true);return;
-    case Shards: Go(Screen::Shards,Back);break;
+    case Shards:
+        GuideMap=Menu?RecordMap:G.map;ShardRewards=false;
+        Go(Screen::Shards,Destination+(GuideMap==4?0:GuideMap+1));break;
+    case ShardPage:ShardRewards=!ShardRewards;return;
     case ReplayDemo:if(Reading())Demonstrate();return;
     case Book: PreviewHero=Hero;BookFirst=false;Spell=0;Go(Screen::Book,ChooseSpell);Demonstrate();break;
     case NameField:case IdeaField:Editing=Id;Note.Reset();break;
@@ -238,10 +281,22 @@ void Activate(int Id){
     case Subject:SubjectIndex=(SubjectIndex+1)%5;break;
     case Ground:GroundIndex=(GroundIndex+1)%5;break;
     case SaveIdea:SubmitIdea();break;
+    case CouchToggle:
+        CouchPair=!CouchPair;ResetJoiningPads();
+        Picking=Picked&&CouchPair?1:0;Note.Reset();
+        break;
+    case CouchFirst:case CouchSecond:
+        Picking=Id==CouchSecond?1:0;Selected=ChooseHero+(Picking?CouchHero:Hero);Note.Reset();break;
+    case CouchDevice:
+        TwoPads=!TwoPads;CouchID[0]=CouchID[1]=-1;Note.Reset();break;
     case PartyMode:PartyAdventure=!PartyAdventure;Note.Reset();break;
     case PartySize:PartyCount=PartyCount==4?2:PartyCount+1;break;
     case Launch:
         if(!Picked){Note=TEXT("Choose a wizard first.");Selected=ChooseHero+Hero;break;}
+        if(CouchPair){
+            if(!SecondPicked){Picking=1;Note=TEXT("Choose the second wizard.");Selected=ChooseHero+CouchHero;break;}
+            if(CouchID[1]<0||(TwoPads&&CouchID[0]<0)){Note=TEXT("Press A on each controller to join.");return;}
+        }
         Preferences(true);Buttons.Reset();
         if(Joining){Alias.TrimStartAndEndInline();Selected=Back;PartyBoot(true);}else{
             RunGround=Page==Screen::Adventure?3:GroundChoice?GroundChoice-1:4;
@@ -272,9 +327,18 @@ void OpenFront(){
     Preferences(false);LoadGallery();SyncPointer();
     if(PartyBoot()){Selected=Back;return;}
     if(Preview==TEXT("adventure")){Activate(Adventure);Activate(ChooseHero+2);Activate(Selected=Destination+1);}
-    if(Preview==TEXT("shards")){Activate(Guides);Activate(Shards);}
+    if(Preview.StartsWith(TEXT("shards"))){
+        Activate(Guides);Activate(Shards);
+        if(Preview!=TEXT("shards"))Activate(Destination+1+(Preview==TEXT("shards4")?3:1));
+        if(Preview==TEXT("shardsloot"))Activate(ShardPage);
+    }
     if(Preview==TEXT("choose")){Activate(Endless);Activate(ChooseHero);}
     if(Preview==TEXT("join"))Activate(Online);
+    if(Preview==TEXT("duo")||Preview==TEXT("duorun")||Preview==TEXT("duocave")){
+        Activate(Preview==TEXT("duocave")?Adventure:Endless);Activate(CouchToggle);
+        Activate(ChooseHero);Activate(ChooseHero+1);CouchID[1]=37;Selected=Launch;
+        if(Preview!=TEXT("duo")){Activate(Destination+(Preview==TEXT("duocave")?0:1));Activate(Launch);}
+    }
     if((Preview==TEXT("alice")||Preview==TEXT("ben"))&&
        FPlatformMisc::GetEnvironmentVariable(TEXT("ASTRA_PARTY_URL")).StartsWith(TEXT("ws://127.0.0.1:"))){
         Activate(Online);Activate(ChooseHero+int(Preview==TEXT("ben")));
@@ -293,6 +357,11 @@ void OpenFront(){
     if(Preview==TEXT("controls")){
         FParse::Value(FCommandLine::Get(),TEXT("Sample="),GuideDevice);
         GuideDevice=FMath::Clamp(GuideDevice,0,2);Activate(Settings);Activate(Controls);
+    }
+    if(Preview.StartsWith(TEXT("chapterpause"))){
+        Activate(Adventure);Activate(ChooseHero+2);
+        Activate(Destination+FMath::Clamp(FCString::Atoi(*Preview.Right(1)),1,4)-1);
+        Activate(Launch);OpenPanel();
     }
     if(Preview==TEXT("pause")||Preview==TEXT("fieldbook")||Preview==TEXT("pause_settings")){
         Start();OpenPanel();
@@ -367,7 +436,7 @@ void MenuInput(float DT){
     if(Preview==TEXT("navigation")){NavigationProbe();return;}
     if(Reading())Practice(DT);
     if(Page==Screen::Controls&&BindingActive()){CaptureBinding();return;}
-    if(InGamePanel&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right))){ClosePanel();return;}
+    if(InGamePanel&&(Tap(EKeys::P)||Tap(EKeys::Gamepad_Special_Right)||(SharedRun()&&LocalPause()))){ClosePanel();return;}
     if(Page==Screen::Controls){
         if(Tap(EKeys::Gamepad_LeftShoulder))GuideAction(Selected=GuideTab+(GuideDevice+2)%3);
         if(Tap(EKeys::Gamepad_RightShoulder))GuideAction(Selected=GuideTab+(GuideDevice+1)%3);
@@ -375,6 +444,7 @@ void MenuInput(float DT){
     if(Tap(EKeys::Escape)||Tap(EKeys::Gamepad_FaceButton_Right)){Activate(Back);return;}
     if(Page==Screen::Controls&&GuideInput())return;
     bool Confirm=Tap(EKeys::Enter)||Tap(EKeys::Gamepad_FaceButton_Bottom);
+    if(CouchPair&&Menu&&(Page==Screen::Choose||Page==Screen::Adventure)&&PadSelectWizard())return;
     if(Editing){
         if(Confirm){Editing=0;return;}
         if(!Tap(EKeys::LeftMouseButton))return;

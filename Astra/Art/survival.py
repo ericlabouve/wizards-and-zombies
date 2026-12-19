@@ -79,7 +79,7 @@ def path(points,radii,c,n=6,loop=False):
     else:faces.append(tuple(prev))
 def hoop(p,r,t,c,vertical=False,n=40,m=6):
     path([Vector(p)+(Vector((r*cos(tau*i/n),0,r*sin(tau*i/n))) if vertical else arc(tau*i/n,r)) for i in range(n)],t,c,m,True)
-def block(p,x,y,h,c,e=.028):
+def block(p,x,y,h,c,e=.028,cap=None):
     x*=.5;y*=.5;e=min(e,x*.45,y*.45,h*.25)
     prev=[]
     for z,inset,t in [(0,e,.55),(e,0,.7),(h-e,0,1.),(h,e,1.14)]:
@@ -89,6 +89,36 @@ def block(p,x,y,h,c,e=.028):
         if prev:connect(prev,ring)
         else:faces.append(tuple(ring[::-1]))
         prev=ring
+    if cap:
+        # These faces become the room silhouettes when the co-op camera
+        # looks down. Cut the inlay directly into the coping, leaving no
+        # floating decals or z-fighting as the camera widens.
+        z=p[2]+h
+        for shrink,sink,tint in [(.902,.016,.208),(.836,.012,.46)]:
+            inner=[dot((verts[i][0]*shrink,verts[i][1]*shrink,z-sink),scale(c,tint))for i in ring]
+            connect(ring,inner)
+            ring=inner
+        if cap=='arcade':
+            # A pair of low ridges meet over the two lancets below.
+            a=dot((-.56,0,z+.033),scale(c,.49))
+            b=dot(( .56,0,z+.039),scale(c,.73))
+            for i in range(8):
+                faces.append((ring[i],ring[(i+1)%8],a if i<4 else b))
+            faces.append((ring[0],a,b))
+            faces.append((ring[4],b,a))
+            return
+        # Metal compass in a dark engraved field. North and south rays
+        # extend over the end panels of the long sarcophagus.
+        for r,dy,lift,base in [(.302,1,.001,iron),(.283,1,.008,scale(gold,.71)),
+                               (.257,1,.004,iron),(.231,.39,.008,dusk),
+                               (.218,.32,.026,scale(gold,.45))]:
+            inner=[dot(arc((i+1)*pi/4,r*(1 if i%2 else dy),z+lift),
+                       scale(base,1 if i<4 else .76)) for i in range(8)]
+            connect(ring,inner)
+            ring=inner
+        peak=dot((0,0,z+.058),scale(gold,1.21))
+        for i in range(8):faces.append((ring[i],ring[(i+1)%8],peak))
+        return
     faces.append(tuple(ring))
 def tip(p,r,h,c,n=6):
     lathe(p,[(0,r*.15,.4),(.34*h,r,1),(.65*h,r*.74,1.1),(h,.012*r,1.4)],c,n)
@@ -127,6 +157,35 @@ for ix,(horizon,mid,zenith) in enumerate([
             p=arc(a,r)
             lathe(p+Vector((0,0,-6)),[(0,20,.22),(peak*.64+3,13,.65),
                   (peak*.91+4,6,1),(peak+5,U(.15,3),1.2)],c,6,rough=.3,turn=a)
+    # High co-op views look down behind the walls, where the playable
+    # mesh ends. Continue into the existing skyline batch: harbour water
+    # for Vesper, shadowed lava fields and mossy forest skirts.
+    spans=(36.6,43.,52.,55.,59.,72.,94.,151.,253.) if ix==1 else (
+           25.,26.,28.,31.,36.,49.,71.,130.,253.)
+    low,high=[((.012,.025,.044),(.067,.135,.197)),
+              ((.034,.018,.037),(.214,.063,.036)),
+              ((.011,.029,.031),(.054,.134,.077))][ix]
+    for side in range(4):
+        for layer,d in enumerate(spans):
+            row=[]
+            for k in range(25):
+                x,y=d,(1-k/12)*d
+                for _ in range(side):x,y=-y,x
+                mottling=cloud(.115*x,.112*y,7)+.64*cloud(.23*x,.37*y,9)
+                ridge=sin(.883*x+1.764*y+mottling)
+                colour=lerp(low,high,.34+.54*mottling+.12*ridge)
+                if ix==0:
+                    z=-.32+.047*ridge
+                    colour=scale(colour,.71+.27*ridge)
+                elif ix==1:
+                    z=-.42-(layer*.28)*(1.35-mottling)
+                    if ridge>.86:colour=lerp(colour,fire,.13)
+                else:
+                    z=-.17+(.26+max(0,layer-2)*1.71)*mottling if layer>1 else -.17
+                fog=max(0,min(1,(d-31)/76))
+                row.append(dot((x,y,z),lerp(colour,mid,.39*fog)))
+                if k and layer:faces.append((prev[k-1],prev[k],row[k],row[k-1]))
+            prev=row
     save("EWHorizon"+str(ix),"sky")
 for _ in range(650):
     az=U(0,tau);e=U(.2,1.52)
@@ -257,7 +316,7 @@ save("EWGrass")
 def lancet(x,y,z,w,h,c,thick):
     path([(x+u*w,y,z+v*h) for u,v in [(-1,0),(-1,.62),(-.87,.79),(-.58,.91),(0,1),(.58,.91),(.87,.79),(1,.62),(1,0)]],thick,c)
 block((0,0,-.12),2.04,.61,3.18,scale(stone,.5))
-for h,w in [(.1,.79),(.34,.75),(2.91,.74),(3.08,.81)]:block((0,0,h),2.035,w,.15,stone)
+for h,w in [(.1,.79),(.34,.75),(2.91,.74),(3.08,.81)]:block((0,0,h),2.035,w,.15,stone,cap="arcade" if h>3 else None)
 for s in (-1,1):
     for a in (-.499,.499):
         lancet(a,s*.311,.45,.43,2.32,stone,.073)
@@ -265,7 +324,7 @@ for s in (-1,1):
         block((a,s*.31,.52),.055,.12,2.04,scale(stone,.72))
 save("SBankEWArcade","matte",False)
 for z,w,h,col in [(-.22,1,.34,.8),(.12,.93,.08,1),(.2,.856,.08,.93),(.28,.82,.53,.66),(.81,.88,.12,1),(.93,.95,.07,1.1)]:
-    block((0,0,z),w,w,h,scale(stone,col),.034)
+    block((0,0,z),w,w,h,scale(stone,col),.034,cap="compass" if z>.9 else None)
 for i in range(4):
     a=i*pi/2
     lathe(arc(a+pi/4,.494,.24),[(0,.11,.55),(.08,.097,1),(.51,.075,.82),(.6,.117,1)],stone)
@@ -277,7 +336,7 @@ for s in (-1,1):
 save("SBankEWPier","matte",False)
 block((0,0,-.05),.916,.86,.95,stone)
 block((0,0,.12),1,.94,.1,scale(stone,.8))
-block((0,0,.85),1,1,.15,scale(stone,1.1))
+block((0,0,.85),1,1,.15,scale(stone,1.1),cap="compass")
 for s in [-1,1]:
     for a in [-.325,0,.325]:lancet(a,.427*s,.25,.117,.54,scale(stone,.74),.016)
 save("SBankEWSarc","matte",False)
@@ -649,6 +708,15 @@ def export_distances():
         before=len(obj.data.loop_triangles)
         mod=obj.modifiers.new('Far silhouette','DECIMATE')
         mod.use_collapse_triangulate=True
+        if name in ("SBankEWPier","SBankEWSarc","SBankEWArcade"):
+            # Preserve the heraldic inlay across the distance switch. The
+            # cheaper model can give up fluting before its engraved face.
+            level=3.19 if name=="SBankEWArcade" else .96
+            group=obj.vertex_groups.new(name="Relief")
+            group.add([v.index for v in obj.data.vertices if v.co.z<level],1,'REPLACE')
+            mod.vertex_group=group.name
+            mod.vertex_group_factor=45
+        else:group=None
         while ratio<1.:
             mod.ratio=ratio
             bpy.context.view_layer.update()
@@ -668,6 +736,7 @@ def export_distances():
         bank.add(name,pos.tolist(),indices,paint,finish,smooth)
         print(name,before,'->',len(indices),'parts',count)
         obj.modifiers.remove(mod)
+        if group:obj.vertex_groups.remove(group)
     with (root/'Astra/Content/AstraData/survival.lod').open('wb') as f:
         f.write(struct.pack('<II',0x41535431,len(bank.items)))
         for blob in bank.items.values():f.write(blob)

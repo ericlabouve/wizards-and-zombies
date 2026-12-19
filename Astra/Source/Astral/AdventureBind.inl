@@ -50,4 +50,6 @@ static const FReliquaryBone SentinelBind[] = {
     {"RSentinel7", 6, FVector(0.031000,-0.494000,1.500000)}, // 7 elbow1
     {"RSentinel8", 0, FVector(0.000000,-0.182000,1.150000)}, // 8 leg1
     {"RSentinel9", 8, FVector(0.041000,-0.182000,0.640000)}, // 9 shin1
+    {"RSentinel10", 5, FVector(-0.005000,0.182000,0.140000)}, // 10 boot-1
+    {"RSentinel11", 9, FVector(-0.005000,-0.182000,0.140000)}, // 11 boot1
 };

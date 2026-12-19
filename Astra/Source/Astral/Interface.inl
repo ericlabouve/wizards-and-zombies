@@ -34,6 +34,7 @@ void Story(){
 }
 int DialSerial=-1;
 float DialAt=-100.f;
+#include "CouchHud.inl"
 void Draw(UCanvas* canvas){
     using C=FLinearColor;
     const C gold(1,.68f,.31f),ice(.31f,.86f,1),paper(.92f,.96f,1),ink(.006f,.013f,.029f,.86f),rose(1,.22f,.13f);
@@ -237,6 +238,7 @@ void Draw(UCanvas* canvas){
             say(m,94,clear?FString(TEXT("Clear of the strike")):instruction,22,clear?ice:lethal?rose:gold,true,276);
         }
     }
+    if(G.adventure)TrailHUD(w,box,say,meter);
     const bool RegentAlive=G.ink.slot>0&&G.ink.slot<=Night::MaxDead&&G.dead[G.ink.slot-1].hp>0;
     const bool hunt=G.newt.phase!=Sim::Gone&&G.newt.phase!=Sim::Shatter;
     if(!danger&&(hunt||RegentAlive)){
@@ -324,7 +326,12 @@ void Draw(UCanvas* canvas){
         dot(d.p,9,rose);
         if(G.twinsApart())dot(G.court.twin,9,C(.75,.43,1));
     }
-    if(Trail.Count>1&&!InFlight&&Goal>=0&&!danger){
+    const bool FollowingStory=Trail.StoryRoute(G);
+    if(FollowingStory){
+        dot(Trail.End,Expanded?17.f:11.f,gold);
+        dot(Trail.End,Expanded?10.f:6.f,ink);
+    }
+    if(Trail.Count>1&&!InFlight&&(Goal>=0||FollowingStory)&&!danger){
         for(int k=1;k<Trail.Count;k++){
             const auto v=Trail.Point[k]-Trail.Point[k-1];
             for(float t=0;t<v.length();t+=Expanded?.54f:1.26f)
@@ -380,6 +387,7 @@ void Draw(UCanvas* canvas){
             else say(m,137,FString::Printf(TEXT("Dial ×%d   ·   +%d shard%s"),Gain,Gain,Gain==1?TEXT(""):TEXT("s")),18,ice,true,274);
         }
     }
+    if(SharedRun()&&!Cinema()){SharedHud(canvas,w,h,scale,box,say,meter);return;}
     const bool showCounter=p.counterChain.left>0&&a.hp>0&&!Cinema()&&!PartyReplay;
     if(!InFlight&&!showCounter){
         const bool locked=Focus&&AimMode!=2&&p.autoLocked&&G.targetAlive(p.target);

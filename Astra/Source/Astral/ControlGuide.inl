@@ -7,7 +7,7 @@ inline static constexpr KeySpot GuideSpots[]={
     #include "ControlGuideSpots.inl"
 };
 #include "Bindings.inl"
-static constexpr int RestoreKeys=335;
+static constexpr int RestoreKeys=335,OtherPad=336;
 FVector2D GuideOrigin{0,0};
 
 bool GuideAction(int Id){
@@ -16,6 +16,7 @@ bool GuideAction(int Id){
         Selected=Id;
         return true;
     }
+    if(Id==OtherPad){GuideSecondary=!GuideSecondary;Selected=OtherPad;return true;}
     if(Id==RestoreKeys){RestoreLayout=true;return true;}
     if(Id<GuideRow||Id>=GuideRow+20)return false;
     Selected=Id;
@@ -59,7 +60,8 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
     Rect(X,Y,1240,728,Ink);
     for(float Edge:{0.f,727.f})Rect(X,Y+Edge,1240,1,C(1,.67f,.31f,.69f));
     Text(X+29,Y+49,TEXT("Controls"),43,Ivory,true);
-    Text(X+520,Y+50,TEXT("Select an action to change it    ·    LB / RB switch devices"),20,Fog,false,true,480);
+    if(GuideDevice==2)Button(OtherPad,X+308,Y+23,446,53,GuideSecondary?TEXT("Controller layout   ·   Local P2"):TEXT("Controller layout   ·   Main player"));
+    else Text(X+520,Y+50,TEXT("Select an action to change it    ·    LB / RB switch devices"),20,Fog,false,true,480);
     Button(RestoreKeys,X+790,Y+23,250,53,TEXT("Reset device"));
     Button(Back,X+1065,Y+23,145,53,TEXT("Back"));
     for(int I=0;I<3;++I){
@@ -138,7 +140,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
         FString Keys;
         bool Modified=false;
         for(auto& S:Layout(GuideDevice))if(S.Row==SlotIndex){
-            FKey Value=Bound(GuideDevice,S.Key);
+            FKey Value=Bound(ProfileLayout(),S.Key);
             Modified|=Value!=S.Key;
             if(!Keys.IsEmpty())Keys+=TEXT(" / ");
             Keys+=ShortKey(Value);
@@ -179,7 +181,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
         if(!RestoreLayout){
             auto& Src=SlotsList[Rebinding];auto& Other=SlotsList[SwapOther];
             Detail=FString(Rows[Src.Row].Name)+TEXT("  →  ")+ShortKey(Proposal)+TEXT("      ·      ")+
-                Rows[Other.Row].Name+TEXT("  →  ")+ShortKey(Bound(GuideDevice,Src.Key));
+                Rows[Other.Row].Name+TEXT("  →  ")+ShortKey(Bound(ProfileLayout(),Src.Key));
         }
         Text(Mid,Top-18,Detail,23,Ivory,false,true,690);
         Box(Mid-264,Top+34,178,RestoreLayout?TEXT("Reset   Enter / A"):TEXT("Swap   Enter / A"),true);
@@ -189,7 +191,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
         if(ChoosingSlot){
             int J=0;
             for(int I=0;I<SlotsList.Num();I++)if(SlotsList[I].Row==Row){
-                FString Name=ShortKey(Bound(GuideDevice,SlotsList[I].Key));
+                FString Name=ShortKey(Bound(ProfileLayout(),SlotsList[I].Key));
                 if(Row==0||Row==3){
                     const TCHAR* Direction[]={TEXT("Forward"),TEXT("Left"),TEXT("Back"),TEXT("Right")};
                     Name=FString(Direction[J])+TEXT("  ")+Name;
@@ -198,7 +200,7 @@ void DrawControls(float W,float H,R& Rect,F& Frame,A& Art,T& Text,K& Key,B& Butt
             }
             Text(Mid-112,Top+60,TEXT("Select a key    ·    Enter / A"),20,Fog,false,true,340);
         }else{
-            Text(Mid,Top-16,FString(TEXT("Replacing  "))+ShortKey(Bound(GuideDevice,SlotsList[Rebinding].Key)),24,Ivory,false,true);
+            Text(Mid,Top-16,FString(TEXT("Replacing  "))+ShortKey(Bound(ProfileLayout(),SlotsList[Rebinding].Key)),24,Ivory,false,true);
             Text(Mid-115,Top+60,GuideDevice==2?TEXT("Press a controller button"):TEXT("Press a key or mouse button"),22,Gold,false,true,340);
         }
     }
