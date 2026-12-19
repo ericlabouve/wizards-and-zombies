@@ -126,7 +126,7 @@ struct PlayerState {
     // Releases are explicit. A neutral network frame cancels a held shot.
     float primaryCharge, shotCharge, bufferedCharge, bufferLeft;
     struct Counter {
-        float left;
+        float left,incoming;
         int source,round,done,count,pattern[6];
         bool moon;
     } counterChain;
@@ -1221,12 +1221,15 @@ struct Simulation : PlayerState {
         V neighbours[MaxDead];
         shamble(e,dt,neighbours,crowdPositions(neighbours));
     }
+    float incomingDamage(float amount)const{
+        return map==4?amount*(1+.15f*echoPower()):amount;
+    }
     void wound(int victim,V origin,float amount,bool continuous=false,int threat=-1){
         if(nativeShore&&victim>=0&&victim<localPlayers&&party[victim].hp>0&&!soaring(victim)&&
            counterThreat(victim,origin,amount,threat))return;
         if(victim<0||victim>=partySize()||soaring(victim)||(victim<localPlayers&&(player(victim).invulnerable>0||protectedByBarrier(victim)||inMeadowCamp(party[victim].p))))return;
         Actor& a=party[victim];
-        if(map==4)amount*=1+.15f*echoPower();
+        amount=incomingDamage(amount);
         if(victim<localPlayers&&a.hp>0&&reflectStrength[victim]>0){
             amount=reflectIncoming(victim,origin,amount);
             if(amount<=0)return;
@@ -1234,6 +1237,10 @@ struct Simulation : PlayerState {
         const float blocked=low(a.shield,amount);a.shield-=blocked;
         if(map==4&&a.shield<=0)a.shieldTime=0;
         const float damage=victim<localPlayers?interceptDamage(victim,amount-blocked):amount-blocked;
+        applyHealthDamage(victim,origin,damage,continuous);
+    }
+    void applyHealthDamage(int victim,V origin,float damage,bool continuous){
+        Actor& a=party[victim];
         a.hp=high(0,a.hp-damage);
         a.returnTime=15;
         // A sustained stream respects active protection. Throttle its sound and

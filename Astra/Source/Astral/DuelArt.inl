@@ -15,7 +15,7 @@ bool RecordDuel(const Night::Event& e){
     const int school=G.party[e.who].type&3;
     if(e.type==Night::CounterMiss){
         if(local){
-            CounterResult=FString::Printf(TEXT("Counter ended   ·   %d / %d"),e.slot,e.combo);CounterResultUntil=Time+1.f;
+            CounterResult=FString::Printf(TEXT("%d / %d   ·   %d%% blocked   ·   −%.1f HP"),e.slot,e.combo,FMath::RoundToInt(100.f*e.slot/e.combo),e.size);CounterResultUntil=Time+1.7f;
             SoundStage.Cue(TEXT("shit"),.19f);
         }
         return true;
@@ -38,7 +38,7 @@ bool RecordDuel(const Night::Event& e){
             break;
         case Night::Evade:s.Cue(TEXT("srift"),volume*.59f);break;
         case Night::Parry:s.Cue(TEXT("stoll"),volume);s.Cue(TEXT("scrack"),volume*.82f);
-            if(local){if(!G.player(Seat).counterChain.left)Notify(TEXT("Parried"));CombatRumble(.56f,.115f);} break;
+            if(local){if(!G.player(Seat).counterChain.left)Notify(TEXT("Parried   ·   100% blocked"));CombatRumble(.56f,.115f);} break;
         case Night::PerfectDodge:s.Cue(TEXT("spearl"),volume);
             if(local){Notify(TEXT("Perfect dodge   ·   +12 mana"));CombatRumble(.23f,.08f);}break;
         case Night::Stagger:s.Cue(TEXT("scrack"),volume*.64f);break;

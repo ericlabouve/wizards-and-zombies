@@ -423,7 +423,8 @@ void Draw(UCanvas* canvas){
         box(left,top,338,130,C(.004f,.009f,.022f,.96f));
         box(left,top,338,2,gold);
         say(36,top+8,TEXT("ARCANE COUNTER"),18,gold);
-        say(308,top+8,FString::Printf(TEXT("%d / %d"),chain.done,chain.count),19,teal,true);
+        say(253,top+8,FString::Printf(TEXT("%d%% blocked"),FMath::RoundToInt(100.f*chain.done/chain.count)),16,ice,true,88);
+        say(326,top+8,FString::Printf(TEXT("%d / %d"),chain.done,chain.count),18,teal,true,46);
         box(34,mid-26,314,52,C(.019f,.038f,.069f));
         box(34,mid-1,314,2,C(.13f,.23f,.30f));
         const float speed=74.f/Sim::CounterBeat,half=speed*Sim::CounterTolerance;

@@ -146,7 +146,7 @@ struct FExpedition {
                 dt-=elapsed*(RigView.Slip>.1f?.65f:.91f);
             }
         }
-        if(Test>=100&&Test<=103)dt=1.f/60;
+        if((Test>=100&&Test<=103)||Test==106)dt=1.f/60;
         const bool counterTime=!Menu&&G.counterActive();
         Input(dt);
         if(counterTime)dt*=Sim::CounterSpeed;

@@ -89,19 +89,30 @@
         for(int i=0;i<localPlayers;++i)if(player(i).counterChain.left>0)return true;
         return false;
     }
-    void startCounter(int who,int id){
+    void startCounter(int who,int id,float incoming){
         auto& ps=player(who);
         if(ps.counterChain.left>0||!targetAlive(id)||party[who].hp<=0)return;
         if(id!=MaxDead&&dead[id].type!=2)return;
         auto& c=ps.counterChain;
         c={};c.left=CounterLead+counterLate();c.source=id;c.round=dragon.round;
         c.count=id==MaxDead?(dragon.round>=5?6:5):(dead[id].maxHp>=600?4:3);
+        c.incoming=incoming;
         c.moon=id==MaxDead&&court.moonOnly;
         // Do not advance the random stream used for enemy attacks and drops.
         const unsigned key=++ps.counterSerial*2654435761u+unsigned(id*17+who*71+wave);
         c.pattern[0]=1+int((key>>16)%4);
         for(int i=1;i<c.count;++i)c.pattern[i]=1+(c.pattern[i-1]+int((key>>(i*5))%3))%4;
 
+    }
+    void missCounter(int who,V source){
+        auto& c=player(who).counterChain;
+        // Settle the original hit once. LB can also cast a ward, and
+        // the rhythm window grants invulnerability against other hits.
+        // Neither should absorb the unearned share of this same attack.
+        const float loss=incomingDamage(c.incoming)*(c.count-c.done)/c.count;
+        emit(CounterMiss,who,party[who].p,source,loss,c.done,c.count);
+        c={};
+        applyHealthDamage(who,source,loss,false);
     }
     void advanceCounter(int who,float dt,int flags,int slot){
         auto& ps=player(who);
@@ -110,20 +121,22 @@
         const bool boss=c.source==MaxDead;
         const V from=party[who].p;
         if(party[who].hp<=0||!targetAlive(c.source)||soaring(who)||
-           (boss&&(c.round!=dragon.round||c.moon!=court.moonOnly))||
-           (flags&(2|32))||slot==0||slot>1){c={};return;}
+           (boss&&(c.round!=dragon.round||c.moon!=court.moonOnly))){c={};return;}
         const V at=targetPoint(c.source);
-        if((at-from).length()>36.f||!clear(from,at)){c={};return;}
+        if((flags&(2|32))||slot==0||slot>1||(at-from).length()>36.f||!clear(from,at)){
+            missCounter(who,at);return;
+        }
         const int dir=(flags&CounterMask)>>10;
         c.left=decay(c.left,dt);
         if(!c.left||(dir&&(dir!=c.pattern[c.done]||untilCounterBeat(who)>CounterTolerance+.00001f))){
-            emit(CounterMiss,who,from,at,0,c.done,c.count);
-            c={};return;
+            missCounter(who,at);return;
         }
         ps.invulnerable=high(ps.invulnerable,.09f);
         if(!dir)return;
         const int beat=++c.done,count=c.count;
         const int id=c.source;
+        // Earn the guardian's reflected strike in equal shares too.
+        const float reflected=boss?2*c.incoming/count:0;
         if(beat==count)c={};
         else c.left+=CounterBeat; // Preserve the rhythm even after early/late hits.
         // Damage is committed one beat at a time. Never retarget if an
@@ -132,7 +145,7 @@
         const float amount=base*(beat==count?3.f:beat==1?.6f:beat==2?.9f:1.05f);
         emit(CounterHit,who,from,at,float(beat),id,count);
         party[who].casting=.23f;
-        if(boss)damageDragon(amount,true,who);
+        if(boss)damageDragon(amount+reflected,true,who);
         else damage(dead[id],amount,true,who,at-from,.71f,0);
     }
     bool courtUnblockable()const{
@@ -149,17 +162,19 @@
         emit(Parry,who,party[who].p,origin,1,-1);
         if(source==MaxDead){
             strainCourt(who,origin,.5f);
-            const bool moon=court.moonOnly;
-            damageDragon(2*amount,true,who);
-            if(court.moonOnly==moon)startCounter(who,source);
+            startCounter(who,source,amount);
         }else{
             auto& e=dead[source];
             if(e.hp>0&&!e.pact){
                 strain(e,who,1);
-                startCounter(who,source);
+                startCounter(who,source,amount);
                 if(e.type<2){
                     e.mind.shove=(e.p-party[who].p).unit()*1.15f;
                     e.mind.shoveLeft=ShoveTime;
+                    // One timed tap completes the whole counter for a
+                    // walker or runner. It never opens the rhythm track.
+                    damage(e,spell(0,who).power*primaryAttackAtLevel(ps.characterLevel),
+                           true,who,e.p-party[who].p,.71f);
                 }
             }
         }

@@ -61,11 +61,13 @@ static void parry(int hz,int hero,int kind){
     tick(hz,64,{},1);
     while(e.mind.swipeLeft>0)tick(hz,0,{},1);
     assert(a.hp==100&&has(Parry)&&has(Stagger));
+    if(kind<2)assert(!g.counterActive()&&e.hp<e.maxHp);
+    else assert(g.counterActive());
     assert(e.stun>2&&g.executionTarget(0)==0);
     g.castMana=40;a.hp=60;
     tick(hz,2);
     assert(e.hp==0&&has(Execute)&&g.executeLeft>1);
-    assert(g.castMana>=60&&a.hp>=75&&g.kills==1);
+    assert(g.castMana>=60&&std::abs(a.hp-(kind==2?40.f:75.f))<.1f&&g.kills==1);
     // Holding X to seal a wall cannot silently consume a newly staggered enemy.
     start(hero);
     auto& next=striker(kind,.08f);
@@ -102,7 +104,7 @@ static void boss(int hz){
     const float hp=g.dragon.hp;
     g.parryLeft=.25f;
     g.wound(0,g.dragon.p,24,false,MaxDead);
-    assert(has(Parry)&&g.dragon.hp==hp-48);
+    assert(has(Parry)&&g.dragon.hp==hp&&g.counterActive());
     g.invulnerable=0;g.parryLeft=.25f;g.court.move=Simulation::Midnight;
     g.wound(0,g.dragon.p,24,false,MaxDead);
     assert(g.party[0].hp<g.party[0].maxHp);
@@ -120,7 +122,7 @@ static void courtTiming(int hz,int move,float lead,bool success){
         if(has(Parry)||has(Hit))break;
     }
     if(success){
-        assert(has(Parry)&&g.party[0].hp==100&&g.dragon.hp==hp-48);
+        assert(has(Parry)&&g.party[0].hp==100&&g.dragon.hp==hp&&g.counterActive());
         assert(g.court.posture>.49f);
     }else{
         assert(has(Hit)&&g.party[0].hp==76&&g.dragon.hp==hp);

@@ -28,8 +28,8 @@ void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
-    if(idx>=100&&idx<=103){
-        Hero=idx-100;Friends=false;Start();First=idx==102;
+    if((idx>=100&&idx<=103)||idx==106){
+        Hero=idx==106?0:idx-100;Friends=false;Start();First=idx==102;
         if(idx==103){
             G.pending=1;G.spawn=600;G.living=0;G.opened=63;G.rebuildMap();
             for(auto& e:G.dead)e={};
@@ -45,7 +45,7 @@ void Fixture(int idx){
         for(auto& e:G.dead)e={};
         G.party[0].p={-1.7f,9};G.party[0].dir={0,-1};
         auto& foe=*G.addDead({-1.7f,7.26f},2);
-        foe.dir={0,1};foe.hp=foe.maxHp=idx==101?1000:450;
+        foe.dir={0,1};foe.hp=foe.maxHp=(idx==101||idx==106)?1000:450;
         foe.mind.victim=0;foe.mind.swipeLeft=.09f;
         Bearing=0;Look=-7;
         return;
@@ -213,22 +213,34 @@ int ReadCounterFlick(float sx,float sy){
     return x>y?(sx<0?1:2):(sy>0?3:4);
 }
 int CounterFrame=0,CounterProof=0;
+float CounterHealthAtMiss=-1;
 void CounterReview(){
     const int frame=CounterFrame++;
     if(Test==103&&frame<240&&frame%2==0)Plate(TEXT("Bell"),frame/2);
     auto& c=G.player(0).counterChain;
     const bool pulse=c.left>0&&G.untilCounterBeat(0)<=1.f/60;
     int dir=pulse&&c.left>0?c.pattern[c.done]:0;
+    if(Test==106&&dir&&c.done==2)dir=dir%4+1;
     if(frame==0)ensureAlways(ReadCounterFlick(1,0)==0);
     const int flick=ReadCounterFlick((dir==2)-(dir==1),(dir==3)-(dir==4));
     if(dir)ensureAlways(flick==dir&&ReadCounterFlick((dir==2)-(dir==1),(dir==3)-(dir==4))==0);
     G.step(1.f/60,{},{0,-1},0,frame?-1:1,false,false,false,false,{},false,false,false,frame?Sim::counterEdge(flick):64);
-    for(int i=0;i<G.eventCount;i++)if(G.events[i].type==Night::CounterHit)++CounterProof;
+    for(int i=0;i<G.eventCount;i++){
+        if(G.events[i].type==Night::CounterHit)++CounterProof;
+        if(G.events[i].type==Night::CounterMiss)CounterHealthAtMiss=G.party[0].hp;
+    }
     AfterStep();
     if(frame==68){
         ensureAlways(Test==102?RigView.CounterMix==0:RigView.CounterMix>.9f);
     }
     if(frame==243){
+        if(Test==106){
+            const auto& hero=G.party[0];
+            if(CounterProof==2&&FMath::Abs(CounterHealthAtMiss-82.5f)<.01f&&hero.shield>0&&G.dead[0].hp<1000&&!c.left&&!RigView.CounterMix){
+                UE_LOG(LogTemp,Display,TEXT("ASTRA HALF COUNTER passed hp=%.1f"),CounterHealthAtMiss);
+            }else {UE_LOG(LogTemp,Error,TEXT("Half counter failed hp=%.1f shield=%.1f hits=%d"),CounterHealthAtMiss,hero.shield,CounterProof);}
+            return;
+        }
         const int expected=Test==103?5:Test==101?4:3;
         if(CounterProof==expected&&(Test==103?G.dragon.hp<G.dragon.maxHp:G.dead[0].hp<G.dead[0].maxHp)&&!c.left&&!RigView.CounterMix){UE_LOG(LogTemp,Display,TEXT("ASTRA COUNTER passed"));}
         else {UE_LOG(LogTemp,Error,TEXT("ASTRA COUNTER failed, hits %d"),CounterProof);}
@@ -249,7 +261,7 @@ void Input(float dt){
     if(Test==93){DuelReview();return;}
     if(Test==94){HordeReview();return;}
     if(Test==95){ChargeCameraInput();return;}
-    if(Test>=100&&Test<=103){CounterReview();return;}
+    if((Test>=100&&Test<=103)||Test==106){CounterReview();return;}
     const bool transferTrial=Test==99||Test==104||Test==105;
     if(transferTrial&&G.over&&Soul.Host<0){
         if(++SoulTrial==(Test==99?12:78)){

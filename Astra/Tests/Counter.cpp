@@ -1,6 +1,7 @@
 #include "../../Source/Nightward/Simulation.h"
 #include <cassert>
 #include <cstdio>
+#include <initializer_list>
 #include <cmath>
 #include "../Relay/wire.inl"
 using namespace Night;
@@ -46,11 +47,60 @@ static void waitBeat(int who=0,float early=0){
     while(g.untilCounterBeat(who)>early+dt)tick();
     assert(g.player(who).counterChain.left>0);
 }
+// Check every possible stopping point, including the final beat, with
+// an active shield. A defender cannot clear the debt by cancelling.
+static void fractions(int seats,int count,int hits){
+    start(seats);
+    const int who=seats-1;
+    if(count<5)parry(who,2,count==4?700:450);
+    else{
+        g.placeDragon(1,5);g.dragon.p={0,5};g.dragonPhase(3,5);
+        g.dragon.round=count==6?6:1;
+        g.court.move=Simulation::Hammer;g.player(who).parryLeft=.25f;
+        g.wound(who,g.dragon.p,32,false,MaxDead);
+    }
+    auto& hero=g.party[who];
+    hero.shield=65;hero.shieldTime=6;
+    assert(g.player(who).counterChain.count==count);
+    const float original=count<5?g.dead[0].hp:g.dragon.hp;
+    for(int j=0;j<hits;++j){
+        waitBeat(who);tick(next(who),who);
+        assert(hero.hp==100);
+    }
+    if(hits<count){
+        waitBeat(who);tick(Simulation::counterEdge((next(who)>>10)%4+1),who);
+        const auto& miss=g.events[0];
+        assert(miss.type==CounterMiss&&miss.slot==hits&&miss.combo==count&&miss.who==who);
+        assert(std::abs(miss.size-32.f*(count-hits)/count)<.001f);
+    }
+    // Player regeneration is 2 HP/s, including the settling tick.
+    const float regen=hits<count?2.f*Simulation::CounterSpeed/(g.online?30:60):0;
+    const float expected=100-32.f*(count-hits)/count+regen;
+    assert(!g.counterActive()&&std::abs(hero.hp-expected)<.001f&&hero.shield==65);
+    assert(((count<5?g.dead[0].hp:g.dragon.hp)<original)==(hits>0));
+    tick();
+    assert(std::abs(hero.hp-expected-regen/Simulation::CounterSpeed)<.001f);
+    for(int i=0;i<who;++i)assert(g.party[i].hp==100);
+}
 int main(){
+    for(int seats : {1,4})for(int n=3;n<=6;++n)
+        for(int h=0;h<=n;++h)fractions(seats,n,h);
+    start();
+    g.crossing.revolutions=1;
+    parry(0,2,700);
+    for(int j=0;j<2;++j){waitBeat();tick(next());}
+    tick(32);
+    assert(std::abs(g.party[0].hp-81.6f)<.01f);
+    start();
+    parry();
+    waitBeat();tick(next());
+    g.party[0].hp=10;
+    tick(2);
+    assert(g.party[0].hp==0&&!g.counterActive()&&!g.executeLeft);
     for(int i=0;i<4;i++){
         start(1,i);
-        parry(0,i%2);
-        assert(!g.counterActive());
+        auto& weak=parry(0,i%2);
+        assert(!g.counterActive()&&weak.hp<weak.maxHp);
         for(int seats=1;seats<=4;++seats){
             start(seats,i);
             const int who=seats-1,hz=g.online?30:60;
@@ -73,13 +123,13 @@ int main(){
             for(int j=0;j<hz;++j)tick();
             assert(g.counterActive());
             for(int j=0;j<hz/2;++j)tick();
-            assert(!g.counterActive());
+            assert(!g.counterActive()&&g.party[who].hp>=68&&g.party[who].hp<69);
         }
     }
     start();
     auto& early=parry();
     tick(next()); // Correct direction outside the timing gate.
-    assert(!g.counterActive()&&early.hp==450&&g.events[0].type==CounterMiss);
+    assert(!g.counterActive()&&early.hp==450&&std::abs(g.party[0].hp-68)<.01f&&g.events[0].type==CounterMiss);
     start();
     auto& tough=parry(0,2,600);
     assert(g.counterChain.count==4);
@@ -97,7 +147,7 @@ int main(){
     assert(!g.counterActive()&&missed.hp==partial&&g.events[0].type==CounterMiss&&g.executionTarget(0)==0);
     start();
     parry();
-    tick(32);assert(g.dodgeLeft>0&&!g.counterActive());
+    tick(32);assert(g.dodgeLeft>0&&!g.counterActive()&&std::abs(g.party[0].hp-68)<.01f);
     start();
     auto& lethal=parry();
     lethal.hp=.01f;waitBeat();tick(next());
