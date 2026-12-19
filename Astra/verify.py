@@ -24,7 +24,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     charge=40<=stage<=47
     commands=[profiles.get(key,'r.ScreenPercentage 100'),'r.VSync 0','t.MaxFPS '+('0' if profile else '60'),
               'DEFER '*(205 if charge else 69)+'Shot showui filename='+str(shot)+' -nosuffix']
-    if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (370 if charge else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
+    if key not in ('tour','weave','charge_camera'):commands.append('DEFER ' * (370 if charge else 165 if stage==99 else 100)+(f'csvprofile frames={frames}' if profile else 'Quit'))
     args=[str(exe),'-windowed','-ForceRes','-ResX=1560','-ResY=900','-nosplash','-unattended','-stdout','-FullStdOutLogOutput','-Trial='+str(stage),'-ExecCmds='+','.join(commands)]
     if label.endswith('-near'):args.append('-FullMeshes')
     if key=='wheel':args+=['-WheelTrial']
@@ -42,6 +42,7 @@ for key in sys.argv[1:] or ['title','beach','native','returned','dawn']:
     if key=='navigation':assert 'ASTRA FRONT navigation passed with 40 spells' in lines
     if 'ASTRA score | 149 clips' not in lines:raise RuntimeError('Missing or outdated audio bank')
     if key=='weave':assert 'ASTRA WEAVE 80 casts passed' in lines
+    if stage==99:assert 'ASTRA soul arrived hero=1 party=3 hp=67.0' in lines
     if key=='charge_camera':assert 'ASTRA charge camera passed' in lines
     if key=='tour':assert 'ASTRA TOUR victory after 12 guardians' in lines
     assert shot.exists() and shot.stat().st_mtime>=start and 'ASTRA READY' in lines,key

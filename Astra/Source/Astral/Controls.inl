@@ -17,7 +17,7 @@ void Picture(){
     if(!Menu)Notify(Fast?TEXT("Performance"):TEXT("Full resolution"));
 }
 void Start(){
-    StepsTaken={};
+    Soul={};StepsTaken={};
     for(auto& name:PartyNames)name.Reset();
     G.start(Hero,4,Test?113:int(FPlatformTime::Cycles()&0x7fffffff),true);G.configureParty(1,Friends,(Hero+1)%4,false);
     Seat=0;Bearing=Yaw(G.party[0].dir);Look=-6;Slot=2;ClickSlot=0;Time=Acc=0;
@@ -28,6 +28,13 @@ void Fixture(int idx){
     // Explicit QA builds can directly enter an encounter. Normal play never
     // reads fixtures or takes their progression and invulnerability bonuses.
     if(idx==1||idx==90||idx==91||idx==92||idx==93||idx==94||idx==95)return;
+    if(idx==98||idx==99){
+        Hero=0;Friends=true;Start();G.training=true;
+        G.party[1].p={4,8};G.party[2].p={-6,6};G.party[3].p={2,3};
+        G.party[1].hp=67;
+        G.wound(0,{0,6},500);
+        return;
+    }
     if(idx==96||idx==97){
         Friends=false;Start();First=idx==97;AimMode=1;
         G.training=true;G.pending=1;G.spawn=999;G.invulnerable=60;
@@ -186,6 +193,8 @@ void Input(float dt){
     if(Test==93){DuelReview();return;}
     if(Test==94){HordeReview();return;}
     if(Test==95){ChargeCameraInput();return;}
+    if(Test==99&&++SoulTrial==12)FinishAction(ContinueSoul);
+    if(Soul.Host>0){TickSoulFlight(Test==99?1.f/50:dt);return;}
     if(Menu){MenuInput(dt);return;}
     StepsTaken.Track(G,Seat);
     if(InGamePanel){
@@ -367,6 +376,7 @@ void Input(float dt){
         BufferedPrimary=false;
         if(cast==0&&!(Test>1&&FParse::Param(FCommandLine::Get(),TEXT("Crowd"))))cast=-1;
         AfterStep(); Acc-=1.f/60;
+        if(G.over){Acc=0;break;}
     }
     TrackFocus(dt);
 }

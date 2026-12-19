@@ -84,6 +84,7 @@ struct FExpedition {
     #include "Audio.inl"
     #include "Magic.inl"
     #include "Party.inl"
+    #include "SoulFlight.inl"
     #include "Controls.inl"
     #include "Lens.inl"
     #include "FrontEnd.inl"
@@ -165,7 +166,7 @@ struct FExpedition {
         RenderedWorld=true;
         if(!Menu)RecordRun();
         if(!Paused)Time+=dt;
-        Eyes=LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
+        Eyes=Soul.Host<0&&LiveFirst()&&(!Menu||Reading())&&!Cinema()&&!G.soaring(Seat)?Seat:-1;
         PetDraw=false;
         if(Passage())PassageSet();else Shore();
         // When the river thaws the arena's props and enemies are gone.
@@ -177,7 +178,8 @@ struct FExpedition {
         }
         Pet->SetVisibility(PetDraw);
         Pet->bPauseAnims=Paused;
-        Camera(dt);
+        if(Soul.Host>0)DrawSoulFlight();
+        else Camera(dt);
         if(Test==95)CheckChargeCamera();
         if(Reversal()||G.won||G.descending())DivineArt.Commit();
         SeaSurface.Commit();Plasma.Commit();Irises.Commit();

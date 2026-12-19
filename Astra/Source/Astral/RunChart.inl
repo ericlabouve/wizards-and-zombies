@@ -120,9 +120,18 @@ void DrawChart(UCanvas* Canvas,float L,float Top,float K,TRect& Rect,TFrame& Fra
         Text(Left+14,Top+533,KeyText[I],17,Paper,false,false,79);
     }
 }
-enum { Again=510,Reselect,HomeAfterRun };
+enum { Again=510,Reselect,HomeAfterRun,ContinueSoul };
 bool FinishAction(int Id){
     if(Menu||InGamePanel||(!G.over&&!G.won))return false;
+    if(Id==ContinueSoul){
+        const int host=G.soulHost();
+        if(host>0&&Soul.Host<0){
+            Soul.Host=host;Soul.Elapsed=0;
+            ResetButtons();Buttons.Reset();Acc=0;
+            SoundStage.Cue(TEXT("srift"),.46f);
+        }
+        return true;
+    }
     Test=0;
     if(!G.online&&(Id==Again||Id==Reselect)){
         const bool ChangeHero=Id==Reselect;
@@ -143,11 +152,24 @@ void DrawFinished(UCanvas* Canvas,float W,float H,float K,TRect& Rect,TFrame& Fr
     Rect(0,0,W,H,C(.003f,.009f,.015f,.54f));
     Rect(L,T,538,556,C(.002f,.008f,.016f,.95f));Frame(L,T,538,556,Gilt);
     Text(M,T+51,TEXT("N I G H T W A R D      /      A S T R A ’ S   W O R L D"),18,Gilt,false,true,460);
-    Text(M,T+119,G.won?TEXT("One minute past noon"):TEXT("The tide took you"),40,C::White,true,true,470);
+    const int host=G.soulHost();
+    Text(M,T+119,host>0?TEXT("A soul can cross"):G.won?TEXT("One minute past noon"):TEXT("The tide took you"),40,C::White,true,true,470);
     Rect(L+46,T+166,446,1,Gilt);
     const int Bosses=G.crossing.revolutions*6+G.dragonsSlain();
     Text(M,T+210,FString::Printf(TEXT("Wave %02d    ·    %d slain    ·    %d guardians"),G.wave,G.kills,Bosses),23,Ice,false,true);
     Text(M,T+248,FString::Printf(TEXT("%s     /     Level %d     /     %d shards"),UTF8_TO_TCHAR(Night::roster[G.party[Seat].type].name),G.player(Seat).characterLevel,G.player(Seat).mana),21,C::White,false,true);
+    if(host>0){
+        if(Selected<Again||Selected>ContinueSoul)Selected=ContinueSoul;
+        const auto& body=G.party[host];
+        Text(M,T+292,FString::Printf(TEXT("Keep your progress    ·    %d%% health    ·    %d %s left"),
+            FMath::CeilToInt(body.hp*100/body.maxHp),G.partySize()-2,G.partySize()==3?TEXT("ally"):TEXT("allies")),19,Ice,false,true,472);
+        Button(ContinueSoul,L+46,T+323,446,67,FString(TEXT("Continue as "))+UTF8_TO_TCHAR(Night::roster[body.type].name),true);
+        Button(Again,L+46,T+409,216,52,TEXT("Restart"));
+        Button(Reselect,L+276,T+409,216,52,TEXT("Change wizard"));
+        Button(HomeAfterRun,L+46,T+474,446,50,TEXT("Main menu"));
+        DrawChart(Canvas,L+566,T,K,Rect,Frame,Text);
+        return;
+    }
     if(G.online||Selected<Again||Selected>HomeAfterRun)Selected=G.online?HomeAfterRun:Again;
     if(!G.online){
         Button(Again,L+46,T+308,446,66,G.won?TEXT("Play again"):TEXT("Try again"),true);

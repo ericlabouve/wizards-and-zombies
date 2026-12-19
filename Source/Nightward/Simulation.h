@@ -191,7 +191,8 @@ struct Simulation : PlayerState {
 #include "OrreryCourt.inl"
 #include "OrreryDescent.inl"
 #include "GlassNewt.inl"
-    int partySize()const{return !adventure&&fillParty?4:localPlayers;}
+    int spentBodies;
+    int partySize()const{return !adventure&&fillParty?4-spentBodies:localPlayers;}
     const Arena& arena()const{return activeMap;}
     struct CentaurSite { V home, direction; int region; };
     static constexpr CentaurSite CentaurSites[]={

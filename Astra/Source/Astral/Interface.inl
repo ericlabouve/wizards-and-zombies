@@ -75,6 +75,11 @@ void Draw(UCanvas* canvas){
         say(54,h-90,fmt(Night::roster[Hero].name)+TEXT("    /    ")+Modes[TravelMode],29,paper);
         return;
     }
+    if(Soul.Host>0){
+        box(0,0,w,42,ink);box(0,h-62,w,62,ink);
+        say(m,h-45,FString(TEXT("Soulbound to "))+UTF8_TO_TCHAR(Night::roster[G.party[Soul.Host].type].name),24,gold,true);
+        return;
+    }
     if(Menu||InGamePanel||G.over||G.won){DrawFront(canvas,w,h,scale);return;}
     if(WheelOpen&&!Cinema()){DrawWheel(canvas,w,h,scale,box,say);return;}
     if(!Cinema()&&p.executeLeft>0&&!First&&ExecutionView&&!ReduceMotion){

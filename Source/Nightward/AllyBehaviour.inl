@@ -131,3 +131,48 @@
         if(moon)damageDragon(power,false,i,-1,true);
         else damageTarget(target,power,false,i);
     }
+
+    // The private relay has human seats only. In solo play the simulation
+    // remains stopped at defeat until the client completes the soul flight.
+    int soulHost()const{
+        if(!nativeShore||online||localPlayers!=1||!over||won||party[0].hp>0)return -1;
+        int best=-1;
+        float score=0;
+        for(int i=1;i<partySize();++i){
+            const auto& a=party[i];
+            if(a.hp<=0||a.maxHp<=0)continue;
+            const float weight=(a.p-party[0].p).length()+(clear(party[0].p,a.p)?0.f:1000.f);
+            if(best<0||weight<score){best=i;score=weight;}
+        }
+        return best;
+    }
+    bool takeBody(int host){
+        if(host<1||host!=soulHost())return false;
+        const int last=partySize()-1;
+        const float life=party[host].hp/party[host].maxHp;
+        if(mounted(0)){centaur.parked=party[0].p;centaur.riding=false;}
+        party[0]=party[host];
+        party[0].maxHp=capacityAtLevel(characterLevel);
+        party[0].hp=party[0].maxHp*clamp(life,0,1);
+        party[0].moving=party[0].casting=party[0].hurt=party[0].returnTime=0;
+        party[0].boost=1;party[0].boostTime=0;
+        // Compact the CPU slots so normal companion revival, healing and
+        // travel to another zone can never recreate a spent body.
+        party[host]=party[last];party[last]={};
+        allies[host]=allies[last];allies[last]={};
+        ++spentBodies;
+        for(auto& route:partyRoutes)route.valid=false;
+        for(auto& e:dead){
+            if(e.mind.victim==host)e.mind.victim=0;
+            else if(e.mind.victim==last)e.mind.victim=host;
+        }
+        // Zones resolve spell slots through their owner's current school.
+        // End the previous wizard's lingering casts before changing schools.
+        for(auto& z:zones)if(z.owner==0)z={};
+        calls[0]={};manta[0]={};reflectStrength[0]=0;
+        cancelCharge();shotMarks=0;shotCharge=0;
+        autoLocked=false;target=-1;lock=windup=recovery=0;
+        invulnerable=2.f;alertHandsFor=1.15f;
+        over=false;eventCount=0;
+        return true;
+    }

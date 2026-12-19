@@ -90,8 +90,9 @@ void RecordRun(){
     }
 }
 void SyncPointer(){
-    if(Pointer==(Menu||InGamePanel||G.over||G.won))return;
-    Pointer=Menu||InGamePanel||G.over||G.won;PC->bShowMouseCursor=Pointer;
+    const bool show=Soul.Host<0&&(Menu||InGamePanel||G.over||G.won);
+    if(Pointer==show)return;
+    Pointer=show;PC->bShowMouseCursor=Pointer;
     if(Pointer)PC->SetInputMode(FInputModeGameAndUI().SetHideCursorDuringCapture(false).SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock));
     else PC->SetInputMode(FInputModeGameOnly());
 }

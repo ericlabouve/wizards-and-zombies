@@ -39,6 +39,8 @@ Open `Astra/Play.command` or the newly built `.web-build/Astra/Astral.app`. Choo
 
 **Settings → Controls** shows the keyboard and mouse, laptop and trackpad, and Xbox diagrams. Use LB and RB to switch devices. Choose an action or click its diagram to reassign a button. For paired actions select the key to change first. Confirm a swap if the button is already in use. Escape cancels. B is a combat binding and still backs out of menus. Reset device restores just the current layout. Diagram positions show defaults. Edited assignments appear in gold. Each device type has its own saved layout on this Mac. **Settings** has separate sliders for mouse sensitivity, stick speed and volume. Drag or use left and right. Switch horizontal and vertical stick inversion independently.
 
+**Continue as an ally** appears on defeat in solo Astra’s World runs with a living CPU teammate. The nearest visible survivor takes priority. If none are visible, your soul can still reach the closest survivor. The game pauses during the transfer. You inherit the new wizard’s position, spell school and health percentage, with two seconds of protection. You keep your wave, level, shards, mana and unlocked spell slots. Each transfer permanently reduces the party by one for this run, including after the rewind.
+
 **Settings → Focus lock · Auto aim** enables tracking while focused by default in both native views. Choose **Always off** for manual aim. Under **Settings → Camera** adjust combat framing, follow distance, smoothing, field of view changes and execution shots. Reduced motion is available.
 
 **During combat**
@@ -155,7 +157,7 @@ python3 Astra/Tests/review.py scene cast
 python3 Astra/Tests/gallery.py  # Open Review.html in the package directory
 # Optional 480-frame movement review at 30 fps
 python3 Astra/Tests/review.py stride
-for name in HordeMoves Duels Focus Charge Volley Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
+for name in HordeMoves Duels Focus Charge Volley Soul Economy Twins Targeting BeaconRoute PostCutSwipe; do c++ -std=c++17 -O2 Astra/Tests/$name.cpp -o .web-build/$name && .web-build/$name; done
 c++ -std=c++17 -O2 Astra/Relay/shore-test.cpp -o .web-build/shore-test
 .web-build/shore-test
 c++ -std=c++17 -O2 Astra/Relay/pressure-test.cpp -o .web-build/pressure-test
@@ -165,7 +167,7 @@ c++ -std=c++17 -O2 Tools/verify-orrery-escape.cpp -o .web-build/escape
 .web-build/escape --native-all
 python3 Astra/verify.py weave book9 book28 book38 hands12
 python3 Astra/verify.py title choose adventure join settings request shards book hands navigation
-python3 Astra/verify.py 23 24 25 26 96 97 charge_camera
+python3 Astra/verify.py 23 24 25 26 96 97 98 99 charge_camera
 node Astra/Relay/menu-probe.mjs
 python3 Astra/verify.py beach 22 2 4 18 19 20 21 turn returned dawn
 python3 Astra/verify.py tour
